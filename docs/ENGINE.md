@@ -52,7 +52,9 @@ export default model('marko', { voxel: 0.05 /* svet po voxelu */, palette: { ...
 
 - Junaci ~32 voxela visine, bosovi 48-80, čudovišta 24-32 (LOD „horde" 12-16).
 - Svaki model: animacije `idle`, `walk`, `attack` (junaci i `cast`), prepoznatljiva silueta i oružje.
-- Ključ ključa animacije: `{ rx, ry, rz }` u stepenima i `{ x, y, z }` pomeraj u voxelima; interpolacija glatka.
+- Ključ animacije: `{ rx, ry, rz }` u stepenima, `{ x, y, z }` pomeraj u voxelima i `{ sx, sy, sz }` razmera dela
+  oko pivota (podrazumevano 1; 0 sakriva deo, npr. munja ili jezik koji izbija); interpolacija glatka.
+- `glow: ['kljuc', ...]` u opcijama modela: boje koje same svetle (iskre, žar, kugla svetlosti), bez senke i AO.
 
 ## 3. Mapa (`content/maps/<id>.js`) i navigacija (`engine/world`)
 

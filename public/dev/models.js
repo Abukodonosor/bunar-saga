@@ -23,6 +23,8 @@ if (q.get('ui') === '0') document.body.classList.add('noui');
 
 const r = createRenderer($('view'));
 r.setPost({ outline: 1 });
+// galerija je pregled modela, ne scena: bez izmaglice, da ni krajnji modeli u nizu ne izblede
+r.setLook({ fogNear: 1e4, fogFar: 2e4 });
 const vox = createVoxelRenderer(r);
 
 const state = {
@@ -35,6 +37,7 @@ const state = {
   lod: q.get('lod') ?? '',
   grid: q.get('grid') === '1',
   group: q.get('group') ?? 'heroes',
+  ids: q.get('ids')?.split(',') ?? null, // grupna slika samo odabranih modela
   t0: performance.now(),
 };
 const current = () => all.find(m => m.id === state.id);
@@ -98,21 +101,26 @@ const ground = (r0, cx, cz, w, d) => {
 function frame(ms) {
   const aspect = r.resize(),
     t = state.fixedT ?? (ms - state.t0) / 1000,
-    list = state.grid ? GROUPS[state.group][1] : [current()].filter(Boolean);
+    list = state.grid
+      ? state.ids
+        ? all.filter(m => state.ids.includes(m.id))
+        : GROUPS[state.group][1]
+      : [current()].filter(Boolean);
   r.begin();
   let height = 2,
     span = 2;
   list.forEach((md, i) => {
     const h = modelHeight(md) * md.voxel;
     height = Math.max(height, h);
-    const x = state.grid ? (i - (list.length - 1) / 2) * Math.max(2.2, h * 0.9) : 0;
+    const x = state.grid ? (i - (list.length - 1) / 2) * Math.max(1.4, h * 0.62) : 0;
     span = Math.max(span, Math.abs(x) + h);
     vox.add(md, x, 0, 0, 0, state.anim, t, { lod: state.lod || undefined });
     r.blob(x, 0, h * 0.35, 0.35, 0.005);
   });
   ground(r, 0, 0, span + 2, 4);
   // kamera orbitira oko sredine modela
-  const dist = (Math.max(height * 1.6, span * 1.1) + 1.5) / state.zoom,
+  // kadar sa rezervom iznad glave: podignuta ruka u magiji ne izlazi iz slike
+  const dist = (Math.max(height * 1.9, (span * 1.1) / (Math.tan(0.3) * aspect)) + 1.5) / state.zoom,
     yaw = (state.yaw * Math.PI) / 180,
     pitch = (state.pitch * Math.PI) / 180,
     target = [0, height * 0.45, 0],

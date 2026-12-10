@@ -1,7 +1,7 @@
 // Crtanje voxel modela (WebGL2). Svaki deo modela je staticna mreza (pravi se jednom), a po frejmu se za svaku
 // pojavu modela racuna samo matrica svakog dela iz animacije. Isti deo kod 300 cudovista = jedan instancirani poziv,
 // pa horde ostaju jeftine. Kace se na postojeci renderer kao dodatni prolaz (deli dubinu, svetlo i izmaglicu).
-import { meshPart } from './mesh.js';
+import { meshPart, STRIDE } from './mesh.js';
 import { evalPose } from './anim.js';
 
 const VS = `#version 300 es
@@ -13,12 +13,15 @@ layout(location=4) in vec4 i_m1;
 layout(location=5) in vec4 i_m2;
 layout(location=6) in vec4 i_m3;
 layout(location=7) in vec4 i_tint;
+layout(location=8) in float a_glow;
 uniform mat4 u_vp;
 out vec3 v_nrm;
 out vec3 v_col;
 out vec3 v_world;
 out vec4 v_tint;
+out float v_glow;
 void main() {
+  v_glow = a_glow;
   mat4 m = mat4(i_m0, i_m1, i_m2, i_m3);
   vec4 w = m * vec4(a_pos, 1.0);
   v_world = w.xyz;
@@ -34,6 +37,7 @@ in vec3 v_nrm;
 in vec3 v_col;
 in vec3 v_world;
 in vec4 v_tint;
+in float v_glow;
 uniform vec3 u_light;
 uniform vec3 u_sun;
 uniform vec3 u_ambSky;
@@ -51,6 +55,7 @@ void main() {
   vec3 view = normalize(u_eye - v_world);
   float rim = pow(1.0 - max(dot(n, view), 0.0), 3.0) * 0.18;
   c += rim * u_sun;
+  c = mix(c, v_col * v_tint.rgb * 1.15 + 0.06, v_glow); // svetli sam: bez senke
   c = mix(c, vec3(1.0), v_tint.a);
   float dist = length(u_eye - v_world);
   c = mix(c, u_fog, smoothstep(u_fogRange.x, u_fogRange.y, dist) * 0.85);
@@ -86,7 +91,7 @@ const mul = (out, a, b) => {
   return out;
 };
 const DEG = Math.PI / 180;
-// Lokalna matrica dela: T(at + pomeraj) * Ry * Rx * Rz * T(-pivot)
+// Lokalna matrica dela: T(at + pomeraj) * Ry * Rx * Rz * S(razmera) * T(-pivot)
 function local(out, at, pivot, pose) {
   const ry = (pose?.ry ?? 0) * DEG,
     rx = (pose?.rx ?? 0) * DEG,
@@ -107,25 +112,28 @@ function local(out, at, pivot, pose) {
     r20 = -sy * cz + cy * sx * sz,
     r21 = sy * sz + cy * sx * cz,
     r22 = cy * cx;
+  const sxv = pose?.sx ?? 1,
+    syv = pose?.sy ?? 1,
+    szv = pose?.sz ?? 1;
   const tx = at[0] + (pose?.x ?? 0),
     ty = at[1] + (pose?.y ?? 0),
     tz = at[2] + (pose?.z ?? 0);
   const [px, py, pz] = pivot;
-  out[0] = r00;
-  out[1] = r10;
-  out[2] = r20;
+  out[0] = r00 * sxv;
+  out[1] = r10 * sxv;
+  out[2] = r20 * sxv;
   out[3] = 0;
-  out[4] = r01;
-  out[5] = r11;
-  out[6] = r21;
+  out[4] = r01 * syv;
+  out[5] = r11 * syv;
+  out[6] = r21 * syv;
   out[7] = 0;
-  out[8] = r02;
-  out[9] = r12;
-  out[10] = r22;
+  out[8] = r02 * szv;
+  out[9] = r12 * szv;
+  out[10] = r22 * szv;
   out[11] = 0;
-  out[12] = tx - (r00 * px + r01 * py + r02 * pz);
-  out[13] = ty - (r10 * px + r11 * py + r12 * pz);
-  out[14] = tz - (r20 * px + r21 * py + r22 * pz);
+  out[12] = tx - (r00 * sxv * px + r01 * syv * py + r02 * szv * pz);
+  out[13] = ty - (r10 * sxv * px + r11 * syv * py + r12 * szv * pz);
+  out[14] = tz - (r20 * sxv * px + r21 * syv * py + r22 * szv * pz);
   out[15] = 1;
   return out;
 }
@@ -158,7 +166,7 @@ export function createVoxelRenderer(r) {
     const key = `${md.id}|${part.name}`;
     let m = meshes.get(key);
     if (m) return m;
-    const { verts, index } = meshPart(part, md.palette);
+    const { verts, index } = meshPart(part, md.palette, { glow: md.glow ?? [] });
     const vao = gl.createVertexArray();
     gl.bindVertexArray(vao);
     const vb = gl.createBuffer();
@@ -170,8 +178,10 @@ export function createVoxelRenderer(r) {
       [2, 24],
     ]) {
       gl.enableVertexAttribArray(loc);
-      gl.vertexAttribPointer(loc, 3, gl.FLOAT, false, 36, off);
+      gl.vertexAttribPointer(loc, 3, gl.FLOAT, false, STRIDE * 4, off);
     }
+    gl.enableVertexAttribArray(8);
+    gl.vertexAttribPointer(8, 1, gl.FLOAT, false, STRIDE * 4, 36);
     const ib = gl.createBuffer();
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib);
     gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, index, gl.STATIC_DRAW);

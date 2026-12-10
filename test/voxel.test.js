@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { model, modelHeight, shade } from '../public/engine/voxel/builder.js';
-import { meshPart } from '../public/engine/voxel/mesh.js';
+import { meshPart, STRIDE } from '../public/engine/voxel/mesh.js';
 import { evalPose } from '../public/engine/voxel/anim.js';
 
 const cube = (n = 1) =>
@@ -50,11 +50,11 @@ test('mesher: trouglovi gledaju napolje (geometrijska normala = normala lica)', 
   const md = cube(2),
     { verts, index } = meshPart(md.parts[0], md.palette);
   for (let i = 0; i < index.length; i += 3) {
-    const p = [0, 1, 2].map(k => [...verts.subarray(index[i + k] * 9, index[i + k] * 9 + 3)]);
+    const p = [0, 1, 2].map(k => [...verts.subarray(index[i + k] * STRIDE, index[i + k] * STRIDE + 3)]);
     const u = p[1].map((v, j) => v - p[0][j]),
       v = p[2].map((x, j) => x - p[0][j]);
     const g = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
-    const n = [...verts.subarray(index[i] * 9 + 3, index[i] * 9 + 6)];
+    const n = [...verts.subarray(index[i] * STRIDE + 3, index[i] * STRIDE + 6)];
     assert.ok(g[0] * n[0] + g[1] * n[1] + g[2] * n[2] > 0, `trougao ${i / 3}`);
   }
 });
@@ -68,7 +68,7 @@ test('mesher: ugao u udubljenju je tamniji (AO), slobodna povrsina nije', () => 
   // gornje lice voxela (1,0,0): ugao kod zida (x=1, y=1) je tamniji od ugla na x=2
   let dark = 1,
     light = 0;
-  for (let i = 0; i < verts.length; i += 9) {
+  for (let i = 0; i < verts.length; i += STRIDE) {
     if (verts[i + 4] !== 1 || verts[i + 1] !== 1) continue;
     if (verts[i] === 1) dark = Math.min(dark, verts[i + 6]);
     if (verts[i] === 3) light = Math.max(light, verts[i + 6]);
@@ -113,4 +113,38 @@ test('modelHeight: visina u voxelima prati roditelje', () => {
     m.part('glava', { parent: 'noge', size: [2, 4, 2], at: [0, 10, 0] }).box(0, 0, 0, 1, 3, 1, 'a');
   });
   assert.equal(modelHeight(md), 14);
+});
+
+test('glow: boja koja svetli nema AO ni ton; ostale imaju', () => {
+  const md = model('g', { palette: { a: '#808080', iskra: '#ffee88' }, glow: ['iskra'] }, m => {
+    const p = m.part('t', { size: [3, 2, 1] });
+    p.box(0, 0, 0, 2, 0, 0, 'iskra').set(0, 1, 0, 'a');
+  });
+  assert.deepEqual(md.glow, [false, true, false]);
+  const { verts } = meshPart(md.parts[0], md.palette, { glow: md.glow });
+  for (let i = 0; i < verts.length; i += STRIDE)
+    if (verts[i + 9] === 1) assert.ok(Math.abs(verts[i + 8] - 0x88 / 255) < 1e-6, 'puna boja, bez AO');
+  assert.ok(
+    [...verts].some((v, i) => i % STRIDE === 9 && v === 0),
+    'obicna boja nije glow',
+  );
+});
+
+test('animacija: razmera (sx, sy, sz) je 1 kad nije zadata i interpolira se', () => {
+  const md = model('s', { palette: { a: '#ffffff' } }, m => {
+    m.part('jezik', { size: [1, 1, 1] }).set(0, 0, 0, 'a');
+    m.anim('attack', {
+      dur: 1,
+      loop: false,
+      keys: {
+        jezik: [
+          [0, { sz: 1 }],
+          [1, { sz: 5 }],
+        ],
+      },
+    });
+    m.anim('idle', { dur: 1, keys: { jezik: [[0, { rx: 10 }]] } });
+  });
+  assert.equal(evalPose(md, 'attack', 0.5).jezik.sz, 3);
+  assert.equal(evalPose(md, 'idle', 0).jezik.sx, 1);
 });

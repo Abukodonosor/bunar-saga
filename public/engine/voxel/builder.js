@@ -135,7 +135,8 @@ function checkAnim(name, a, parts) {
   }
 }
 
-// model(id, { voxel, palette, height? }, fn): fn(m) pravi delove i animacije. Vraca zamrznut opis modela.
+// model(id, { voxel, palette, glow?, meta? }, fn): fn(m) pravi delove i animacije. Vraca zamrznut opis modela.
+// glow: kljucevi palete (ili '#rrggbb') koji sami svetle (iskre, zar, kugla svetlosti): bez senke i AO.
 export function model(id, opts, fn) {
   const palette = [null], // indeks 0 = prazno
     index = new Map(),
@@ -169,7 +170,7 @@ export function model(id, opts, fn) {
     },
     // LOD varijanta (npr. 'horde'): poseban, jednostavniji model sa istim imenima animacija.
     lod(name, lodOpts, lodFn) {
-      lods[name] = model(`${id}@${name}`, { voxel: opts.voxel, palette: named, ...lodOpts }, lodFn);
+      lods[name] = model(`${id}@${name}`, { voxel: opts.voxel, palette: named, glow: opts.glow, ...lodOpts }, lodFn);
     },
     shade,
   };
@@ -179,6 +180,8 @@ export function model(id, opts, fn) {
     id,
     voxel: opts.voxel ?? 0.05,
     palette,
+    // glow[i] = boja i svetli sama (indeks kao u paleti)
+    glow: palette.map(h => !!h && (opts.glow ?? []).some(g => (named[g] ?? g) === h)),
     parts: [...parts.values()],
     anims,
     lods,

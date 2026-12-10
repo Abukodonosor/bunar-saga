@@ -3,7 +3,9 @@
 // - ambient occlusion po temenu (tri suseda oko ugla: uvuceni uglovi su tamniji, kao u pravim voxel igrama),
 // - blaga varijacija tona po voxelu (deterministicki hash), da velike povrsine ne budu ravne kao plastika,
 // - dijagonala kvadrata se bira po AO, da prelaz bude gladak.
-// Izlaz: { verts: Float32Array [x,y,z, nx,ny,nz, r,g,b]*, index: Uint16/Uint32Array, faces }
+// Izlaz: { verts: Float32Array [x,y,z, nx,ny,nz, r,g,b, glow]*, index: Uint16/Uint32Array, faces }
+// Boje koje svetle (glow) nemaju AO ni varijaciju tona: treba da izgledaju kao izvor svetla.
+export const STRIDE = 10;
 
 const FACES = [
   // normala, cetiri ugla (u jedinicnoj kocki), osa "u" i "v" za AO susede
@@ -87,7 +89,7 @@ const rgb = hex => {
   return [((v >> 16) & 255) / 255, ((v >> 8) & 255) / 255, (v & 255) / 255];
 };
 
-export function meshPart(part, palette, { tone = 0.06 } = {}) {
+export function meshPart(part, palette, { tone = 0.06, glow = [] } = {}) {
   const [w, h, d] = part.size,
     get = (x, y, z) => (x < 0 || y < 0 || z < 0 || x >= w || y >= h || z >= d ? 0 : part.data[x + w * (y + h * z)]),
     colors = palette.map(c => (c ? rgb(c) : null));
@@ -104,7 +106,8 @@ export function meshPart(part, palette, { tone = 0.06 } = {}) {
         for (const f of FACES) {
           const [nx, ny, nz] = f.n;
           if (get(x + nx, y + ny, z + nz)) continue;
-          const start = verts.length / 9,
+          const start = verts.length / STRIDE,
+            lit = glow[ci] ? 1 : 0,
             ao = [];
           for (const [cx, cy, cz] of f.c) {
             // susedi ugla u sloju ispred lica: dve strane i dijagonala
@@ -118,8 +121,8 @@ export function meshPart(part, palette, { tone = 0.06 } = {}) {
               cr = get(ox + su[0] + sv[0], oy + su[1] + sv[1], oz + su[2] + sv[2]) ? 1 : 0;
             const level = s1 && s2 ? 0 : 3 - (s1 + s2 + cr);
             ao.push(level);
-            const b = AO[level] * k;
-            verts.push(x + cx, y + cy, z + cz, nx, ny, nz, base[0] * b, base[1] * b, base[2] * b);
+            const b = lit ? 1 : AO[level] * k;
+            verts.push(x + cx, y + cy, z + cz, nx, ny, nz, base[0] * b, base[1] * b, base[2] * b, lit);
           }
           // dijagonala ide kroz svetliji par uglova (inace AO pravi "rascep" na kvadratu)
           if (ao[0] + ao[2] >= ao[1] + ao[3]) index.push(start, start + 1, start + 2, start, start + 2, start + 3);
@@ -127,7 +130,7 @@ export function meshPart(part, palette, { tone = 0.06 } = {}) {
           faces++;
         }
       }
-  const vcount = verts.length / 9;
+  const vcount = verts.length / STRIDE;
   return {
     verts: new Float32Array(verts),
     index: vcount > 65535 ? new Uint32Array(index) : new Uint16Array(index),
