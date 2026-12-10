@@ -122,3 +122,23 @@ test('server: domacin koji se vrati u sobu dobija spisak telefona koji su jos tu
     await stop(200);
   }
 });
+
+test('server: domacin sme da posalje pogled veci od 2 KB i 80 poruka u sekundi, telefon ne sme veliku poruku (regresija)', async () => {
+  const { port, stop } = await start(0);
+  try {
+    const h = await open(`ws://127.0.0.1:${port}/ws?role=host`);
+    const { code } = await h.next(m => m.t === 'room');
+    const p = await open(`ws://127.0.0.1:${port}/ws?role=phone&room=${code}`);
+    await p.next(m => m.t === 'hello');
+    const big = { k: 'view', pad: 'x'.repeat(6000) };
+    for (let i = 0; i < 80; i++) h.send2({ t: 'to', pid: 0, data: { ...big, i } });
+    let got = 0;
+    for (let i = 0; i < 80; i++) if ((await p.next(m => m.t === 'data')).data.pad.length === 6000) got++;
+    assert.equal(got, 80, 'svi pogledi stigli, veza domacina ziva');
+    const closed = new Promise(r => p.on('close', r));
+    p.send2({ k: 'in', pad: 'y'.repeat(5000) });
+    await closed; // telefon sa prevelikom porukom se prekida
+  } finally {
+    await stop(200);
+  }
+});

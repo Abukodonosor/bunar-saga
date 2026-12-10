@@ -14,7 +14,8 @@ const QRCode = require('qrcode');
 const PORT = +process.env.PORT || 8080,
   ROOT = path.join(__dirname, 'public'),
   MAX_PHONES = 8,
-  MAX_MSG = 2048;
+  MAX_MSG = 2048, // telefon: male poruke (palice, komande)
+  MAX_HOST_MSG = 64 * 1024; // domacin: pogled za telefon (inventar, prodavnica, mini-mapa) je veci od 2 KB
 const TYPES = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
@@ -148,10 +149,12 @@ function start(port = PORT) {
   }, 5000);
   sweep.unref();
   server.on('close', () => clearInterval(sweep));
-  // Svaka veza ima limit poruka; ko stalno preteruje, prekida se.
-  const limited = (ws, handle) => {
-    const L = rateLimiter();
+  // Svaka veza ima limit poruka; ko stalno preteruje, prekida se. Telefon: male poruke, 20/s. Domacin salje pogled
+  // svakom telefonu ~10/s (8 telefona = 80/s), pa ima vise prostora i vece poruke.
+  const limited = (ws, handle, { max = MAX_MSG, rate = 20, burst = 40 } = {}) => {
+    const L = rateLimiter({ rate, burst });
     ws.on('message', raw => {
+      if (raw.length > max) return ws.close(); // prevelika poruka: kao ranije maxPayload, ali po ulozi
       if (!L.allow()) return L.dropped > 400 && ws.close();
       let m;
       try {
@@ -163,7 +166,7 @@ function start(port = PORT) {
     });
   };
 
-  const wss = new WebSocketServer({ server, path: '/ws', maxPayload: MAX_MSG });
+  const wss = new WebSocketServer({ server, path: '/ws', maxPayload: MAX_HOST_MSG });
   wss.on('connection', (ws, req) => {
     ws.on('error', () => ws.terminate()); // npr. prevelika poruka: prekini vezu, ne obaraj server
     const q = new URL(req.url, 'http://x').searchParams,
@@ -192,25 +195,29 @@ function start(port = PORT) {
         if (!room) return bye(ws, 'Server je pun. Probaj za minut.');
         send(ws, { t: 'room', code: room.code, token: room.hostToken });
       }
-      limited(ws, m => {
-        if (room.host !== ws) return;
-        const pid = Number.isInteger(m.pid) ? m.pid : -1;
-        if (m.t === 'to') send(room.phones.get(pid)?.conn, { t: 'data', data: m.data });
-        else if (m.t === 'all') room.phones.forEach(p => send(p.conn, { t: 'data', data: m.data }));
-        else if (m.t === 'meta')
-          R.setMeta(room.code, ws, m.meta); // max, status (igra traje: duzi rok za povratak telefona)
-        else if (m.t === 'close') {
-          // namerno zatvaranje (Esc u lobiju): telefoni odmah saznaju da sobe vise nema
-          const closed = R.close(room.code, ws);
-          closed?.phones.forEach(p => bye(p.conn, 'Host je zatvorio sobu.'));
-        } else if (m.t === 'kick') {
-          const p = R.kick(room.code, pid);
-          if (p) {
-            bye(p.conn, 'Host te je izbacio iz sobe.');
-            send(ws, { t: 'leave', pid });
+      limited(
+        ws,
+        m => {
+          if (room.host !== ws) return;
+          const pid = Number.isInteger(m.pid) ? m.pid : -1;
+          if (m.t === 'to') send(room.phones.get(pid)?.conn, { t: 'data', data: m.data });
+          else if (m.t === 'all') room.phones.forEach(p => send(p.conn, { t: 'data', data: m.data }));
+          else if (m.t === 'meta')
+            R.setMeta(room.code, ws, m.meta); // max, status (igra traje: duzi rok za povratak telefona)
+          else if (m.t === 'close') {
+            // namerno zatvaranje (Esc u lobiju): telefoni odmah saznaju da sobe vise nema
+            const closed = R.close(room.code, ws);
+            closed?.phones.forEach(p => bye(p.conn, 'Host je zatvorio sobu.'));
+          } else if (m.t === 'kick') {
+            const p = R.kick(room.code, pid);
+            if (p) {
+              bye(p.conn, 'Host te je izbacio iz sobe.');
+              send(ws, { t: 'leave', pid });
+            }
           }
-        }
-      });
+        },
+        { max: MAX_HOST_MSG, rate: 200, burst: 400 },
+      );
       ws.on('close', () => {
         R.hostGone(room.code, ws);
         if (room.host === null)
