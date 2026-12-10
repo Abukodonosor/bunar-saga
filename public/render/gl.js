@@ -40,8 +40,29 @@ void main() {
   v_wp = p + i_posRot.xyz;
   gl_Position = u_vp * vec4(v_wp, 1.0);
 }`;
+// Tackasta svetla efekata (munje, eksplozije, vatra, bunar): mali niz u uniformama, deli ga i voxel shader.
+// Bez senki; meki pad sa kvadratom rastojanja i deo svetla i za lica okrenuta od izvora (da se tlo jasno obasja).
+// u_expo (1 = obicno) blago zatamni scenu pred ultimate, pa svetla magije jace iskoce.
+export const MAX_LIGHTS = 12;
+export const LIGHT_GLSL = `
+#define MAX_LIGHTS ${MAX_LIGHTS}
+uniform float u_expo;
+uniform int u_nl;
+uniform vec4 u_lp[MAX_LIGHTS];
+uniform vec3 u_lc[MAX_LIGHTS];
+vec3 pointLights(vec3 n, vec3 wp) {
+  vec3 acc = vec3(0.0);
+  for (int i = 0; i < MAX_LIGHTS; i++) {
+    if (i >= u_nl) break;
+    vec3 L = u_lp[i].xyz - wp;
+    float d = length(L);
+    float k = clamp(1.0 - d / u_lp[i].w, 0.0, 1.0);
+    acc += u_lc[i] * (k * k) * (0.4 + 0.6 * max(dot(n, L / max(d, 1e-3)), 0.0));
+  }
+  return acc;
+}`;
 const LIT_FS = `#version 300 es
-precision mediump float;
+precision highp float;
 in vec3 v_nrm;
 in vec4 v_col;
 in vec3 v_wp;
@@ -53,6 +74,7 @@ uniform vec3 u_ambGround;
 uniform vec3 u_fog;
 uniform vec4 u_map; // centar mape xz, pola sirine/dubine
 uniform vec2 u_fogRange;
+${LIGHT_GLSL}
 out vec4 o;
 void main() {
   vec3 n = normalize(v_nrm);
@@ -60,7 +82,8 @@ void main() {
   vec3 amb = mix(u_ambGround, u_ambSky, n.y * 0.5 + 0.5);
   // laznji AO: bocne strane blizu tla su tamnije (zljebovi izmedju polja, kontakt modela sa tlom)
   float ao = mix(1.0, clamp(0.55 + v_wp.y * 1.1, 0.55, 1.0), 1.0 - abs(n.y));
-  vec3 c = mix(v_col.rgb * (amb + u_sun * sun) * ao, v_col.rgb, v_glow);
+  vec3 lit = (amb + u_sun * sun) * ao * u_expo + pointLights(n, v_wp);
+  vec3 c = mix(v_col.rgb * lit, v_col.rgb, v_glow);
   // izmaglica samo van mape: dekor u daljini se stapa sa nebom, igraliste ostaje ostro
   vec2 d = max(abs(v_wp.xz - u_map.xy) - u_map.zw, 0.0);
   c = mix(c, u_fog, smoothstep(u_fogRange.x, u_fogRange.y, length(d)) * 0.85);
@@ -115,11 +138,74 @@ precision mediump float;
 in vec2 v_uv;
 in vec4 v_tint;
 uniform sampler2D u_tex;
+uniform float u_cut; // 0.5 u sceni (bez blend-a); malo za natpise preko svega (blede glatko)
 out vec4 o;
 void main() {
   vec4 c = texture(u_tex, v_uv) * v_tint;
-  if (c.a < 0.5) discard;
+  if (c.a < u_cut) discard;
   o = c;
+}`;
+
+// Nalepnice na tlu (decal): pravougaonik okrenut oko Y, oblik se racuna u shaderu (bez teksture).
+// kind: 0 meka mrlja, 1 prsten (p = debljina), 2 pravougaonik (p = popuna, ivica jaca), 3 isecak/kupa
+// (p = pola ugla, napred je lokalni +z), 4 isprekidan prsten koji se okrece (p = faza), 5 tanka pukotina/crta.
+const DECAL_VS = `#version 300 es
+layout(location=0) in vec2 a_corner;
+layout(location=1) in vec4 i_pos; // x, y, z, rot
+layout(location=2) in vec4 i_shape; // pola sirine, pola duzine, kind, p
+layout(location=3) in vec4 i_color;
+uniform mat4 u_vp;
+out vec2 v_uv;
+out vec4 v_c;
+out vec2 v_k;
+void main() {
+  v_uv = a_corner;
+  v_c = i_color;
+  v_k = i_shape.zw;
+  float c = cos(i_pos.w), s = sin(i_pos.w);
+  vec2 q = a_corner * i_shape.xy;
+  gl_Position = u_vp * vec4(i_pos.x + c * q.x + s * q.y, i_pos.y, i_pos.z - s * q.x + c * q.y, 1.0);
+}`;
+const DECAL_FS = `#version 300 es
+precision mediump float;
+in vec2 v_uv;
+in vec4 v_c;
+in vec2 v_k;
+out vec4 o;
+void main() {
+  float d = length(v_uv), k = v_k.x, p = v_k.y, a;
+  if (k < 0.5) a = 1.0 - smoothstep(0.15, 1.0, d);
+  else if (k < 1.5) {
+    float inner = 1.0 - p;
+    a = smoothstep(inner - 0.05, inner + 0.02, d) * (1.0 - smoothstep(0.95, 1.0, d));
+    a += 0.18 * d * d * (1.0 - smoothstep(0.95, 1.0, d));
+  } else if (k < 2.5) {
+    vec2 q = abs(v_uv);
+    float e = max(q.x, q.y * 0.98);
+    a = (1.0 - smoothstep(0.93, 1.0, e)) * (p + (1.0 - p) * smoothstep(0.78, 0.95, q.x));
+  } else if (k < 3.5) {
+    float ang = abs(atan(v_uv.x, v_uv.y));
+    float inside = (1.0 - smoothstep(p - 0.02, p + 0.02, ang)) * (1.0 - smoothstep(0.96, 1.0, d));
+    float edge = max(smoothstep(0.84, 0.96, d), smoothstep(p - 0.1, p - 0.01, ang));
+    a = inside * (0.28 + 0.72 * edge);
+  } else if (k < 4.5) {
+    float ang = atan(v_uv.y, v_uv.x) / 6.2831853;
+    float dash = step(0.45, fract(ang * 20.0 + p));
+    a = smoothstep(0.84, 0.9, d) * (1.0 - smoothstep(0.96, 1.0, d)) * (0.3 + 0.7 * dash) + 0.08 * d * d * step(d, 1.0);
+  } else {
+    a = (1.0 - smoothstep(0.2, 1.0, abs(v_uv.x))) * (1.0 - smoothstep(0.7, 1.0, abs(v_uv.y)));
+  }
+  o = vec4(v_c.rgb, v_c.a * clamp(a, 0.0, 1.0));
+}`;
+
+// Bljesak preko celog ekrana (ultimate, preobrazaj): dodaje svetlo, meko ka ivicama.
+const FLASH_FS = `#version 300 es
+precision mediump float;
+in vec2 v_p;
+uniform vec4 u_c;
+out vec4 o;
+void main() {
+  o = vec4(u_c.rgb, u_c.a * (1.0 - 0.45 * smoothstep(0.2, 1.5, length(v_p))));
 }`;
 
 // Vinjeta: jedan trougao preko celog ekrana, bez render target-a (samo blend preko gotove slike).
@@ -176,13 +262,16 @@ function batch(stride) {
     },
     reset: () => (n = 0),
     push(...v) {
+      data.set(v, this.slot());
+    },
+    // mesto za jos jednu instancu (pomeraj u data); bez pravljenja niza po pozivu (cestice, horde)
+    slot() {
       if ((n + 1) * stride > data.length) {
         const bigger = new Float32Array(data.length * 2);
         bigger.set(data);
         data = bigger;
       }
-      data.set(v, n * stride);
-      n++;
+      return n++ * stride;
     },
   };
 }
@@ -273,7 +362,16 @@ export function createRenderer(canvas) {
     spriteP = program(gl, SPRITE_VS, SPRITE_FS),
     vigP = program(gl, VIG_VS, VIG_FS),
     vigVao = gl.createVertexArray(),
-    postP = program(gl, POST_VS, POST_FS);
+    postP = program(gl, POST_VS, POST_FS),
+    decalP = program(gl, DECAL_VS, DECAL_FS),
+    flashP = program(gl, VIG_VS, FLASH_FS);
+  // svetla efekata: [x, y, z, poluprecnik] i [r, g, b] (boja * jacina) po svetlu; puni ih setLights svaki frejm
+  const lightPos = new Float32Array(MAX_LIGHTS * 4),
+    lightCol = new Float32Array(MAX_LIGHTS * 3),
+    flash = [0, 0, 0, 0];
+  let nLights = 0,
+    expo = 1,
+    lastCam = null;
   let look = DEFAULT_LOOK,
     lookSrc = null,
     post = null, // { outline } ili null (bez naknadnog prolaza, kao ranije)
@@ -336,7 +434,8 @@ export function createRenderer(canvas) {
       ]),
       batch: batch(14),
     });
-    shapes[name] = { count: mesh.length / 6, solid: layer(), glass: layer(), layer };
+    // add: sjaj koji se SABIRA sa slikom (iskre, munje, plamen) - svetli i preko svetle trave
+    shapes[name] = { count: mesh.length / 6, solid: layer(), glass: layer(), add: layer(), layer };
   }
   // Staticki slojevi (teren): instance se salju jednom, crtaju se svaki frejm u neprovidnom prolazu dok su vidljivi.
   const statics = new Set();
@@ -365,16 +464,68 @@ export function createRenderer(canvas) {
   ];
   const blobs = { ...instanceVao(gl, cornerAttr(quadCorners([-1, 1], [-1, 1])), blobAttrs), batch: batch(8) };
   const rings = { ...instanceVao(gl, cornerAttr(quadCorners([-1, 1], [-1, 1])), blobAttrs), batch: batch(8) };
-  const sprites = {
-    ...instanceVao(gl, cornerAttr(quadCorners([-0.5, 0.5], [0, 1])), [
-      [1, 3],
-      [2, 2],
-      [3, 4],
-      [4, 4],
-    ]),
-    batch: batch(13),
+  const spriteAttrs = [
+    [1, 3],
+    [2, 2],
+    [3, 4],
+    [4, 4],
+  ];
+  const sprites = { ...instanceVao(gl, cornerAttr(quadCorners([-0.5, 0.5], [0, 1])), spriteAttrs), batch: batch(13) };
+  // natpisi preko svega (brojevi stete): crtaju se posle konture, bez dubine
+  const overlay = { ...instanceVao(gl, cornerAttr(quadCorners([-0.5, 0.5], [0, 1])), spriteAttrs), batch: batch(13) };
+  const decalAttrs = [
+    [1, 4],
+    [2, 4],
+    [3, 4],
+  ];
+  const decals = { ...instanceVao(gl, cornerAttr(quadCorners([-1, 1], [-1, 1])), decalAttrs), batch: batch(12) };
+  const decalsAdd = { ...instanceVao(gl, cornerAttr(quadCorners([-1, 1], [-1, 1])), decalAttrs), batch: batch(12) };
+  const setLightUniforms = (u, cam) => {
+    gl.uniform1f(u.u_expo, expo);
+    gl.uniform1i(u.u_nl, nLights);
+    if (nLights) {
+      gl.uniform4fv(u['u_lp[0]'], lightPos);
+      gl.uniform3fv(u['u_lc[0]'], lightCol);
+    }
+    return cam;
   };
 
+  const put = (b, x, y, z, sx, sy, sz, rot, c, a, rx, rz, glow) => {
+    const i = b.slot(),
+      d = b.data;
+    d[i] = x;
+    d[i + 1] = y;
+    d[i + 2] = z;
+    d[i + 3] = rot;
+    d[i + 4] = sx;
+    d[i + 5] = sy;
+    d[i + 6] = sz;
+    d[i + 7] = c[0];
+    d[i + 8] = c[1];
+    d[i + 9] = c[2];
+    d[i + 10] = a;
+    d[i + 11] = rx;
+    d[i + 12] = rz;
+    d[i + 13] = glow;
+  };
+  const spritePut = (b, x, y, z, w, h, rect, tint) => {
+    const [W, H] = atlasSize,
+      i = b.slot(),
+      d = b.data;
+    d[i] = x;
+    d[i + 1] = y;
+    d[i + 2] = z;
+    d[i + 3] = w;
+    d[i + 4] = h;
+    d[i + 5] = rect[0] / W;
+    d[i + 6] = rect[1] / H;
+    d[i + 7] = (rect[0] + rect[2]) / W;
+    d[i + 8] = (rect[1] + rect[3]) / H;
+    d[i + 9] = tint[0];
+    d[i + 10] = tint[1];
+    d[i + 11] = tint[2];
+    d[i + 12] = tint[3];
+  };
   let atlas = null,
     atlasSize = [1, 1];
   const upload = (b, buf) => {
@@ -406,10 +557,13 @@ export function createRenderer(canvas) {
       atlasSize = [img.width, img.height];
     },
     begin() {
-      for (const s of Object.values(shapes)) (s.solid.batch.reset(), s.glass.batch.reset());
+      for (const s of Object.values(shapes)) (s.solid.batch.reset(), s.glass.batch.reset(), s.add.batch.reset());
       blobs.batch.reset();
       rings.batch.reset();
       sprites.batch.reset();
+      overlay.batch.reset();
+      decals.batch.reset();
+      decalsAdd.batch.reset();
     },
     // Izgled scene (tema): delovi koji nedostaju ostaju podrazumevani. `size` je {w, h} mape (za izmaglicu).
     setLook(l = {}, size = null) {
@@ -420,22 +574,48 @@ export function createRenderer(canvas) {
     // Oblik: ime iz MESHES, pozicija osnove, velicina, rotacija oko Y, boja [r,g,b] (0-1).
     // a < 1 ide u providni prolaz; rx/rz nagib oko osnove (rad); glow 0-1 = koliko ne zavisi od svetla.
     shape(name, x, y, z, sx, sy, sz, rot, c, a = 1, rx = 0, rz = 0, glow = 0) {
-      shapes[name][a < 0.999 ? 'glass' : 'solid'].batch.push(
-        x,
-        y,
-        z,
-        rot,
-        sx,
-        sy,
-        sz,
-        c[0],
-        c[1],
-        c[2],
-        a,
-        rx,
-        rz,
-        glow,
-      );
+      put(shapes[name][a < 0.999 ? 'glass' : 'solid'].batch, x, y, z, sx, sy, sz, rot, c, a, rx, rz, glow);
+    },
+    // Isto kao shape, ali svetlo koje se sabira sa slikom (bez senke, ne pise dubinu): iskre, munje, plamen, sjaj.
+    glow(name, x, y, z, sx, sy, sz, rot, c, a = 1, rx = 0, rz = 0) {
+      put(shapes[name].add.batch, x, y, z, sx, sy, sz, rot, c, a, rx, rz, 1);
+    },
+    // Nalepnica na tlu: centar, pola sirine (x) i pola duzine (lokalno z), rotacija oko Y (lokalno +z ide u
+    // (sin rot, cos rot)), kind/p kao u DECAL_FS, boja [r,g,b], providnost; add = svetlo koje se sabira.
+    decal(x, y, z, hw, hl, rot, kind, p, c, a = 1, add = false) {
+      const b = (add ? decalsAdd : decals).batch,
+        i = b.slot(),
+        d = b.data;
+      d[i] = x;
+      d[i + 1] = y;
+      d[i + 2] = z;
+      d[i + 3] = rot;
+      d[i + 4] = hw;
+      d[i + 5] = hl;
+      d[i + 6] = kind;
+      d[i + 7] = p;
+      d[i + 8] = c[0];
+      d[i + 9] = c[1];
+      d[i + 10] = c[2];
+      d[i + 11] = a;
+    },
+    // Svetla efekata za ovaj frejm: pos [x,y,z,poluprecnik]*n, col [r,g,b]*n (vec pomnozeno jacinom).
+    setLights(pos, col, n) {
+      nLights = Math.max(0, Math.min(MAX_LIGHTS, n));
+      for (let i = 0; i < nLights * 4; i++) lightPos[i] = pos[i];
+      for (let i = 0; i < nLights * 3; i++) lightCol[i] = col[i];
+    },
+    // Ekran: bljesak [r,g,b,a] (sabira se preko slike) i ekspozicija scene (1 = obicno, manje = tamnije).
+    setScreen(f = null, e = 1) {
+      if (f) for (let i = 0; i < 4; i++) flash[i] = f[i];
+      else flash[3] = 0;
+      expo = e;
+    },
+    // svetla i ekspozicija za druge prolaze (voxel modeli koriste iste uniforme)
+    lightUniforms: setLightUniforms,
+    // kamera poslednjeg crtanja (zum za efekte koji moraju da se vide i iz daleka)
+    get cam() {
+      return lastCam;
     },
     // Staticki sloj oblika `name`: set(data, n) salje n instanci (14 float-ova po instanci, isti raspored kao
     // shape(): x, y, z, rot, sx, sy, sz, r, g, b, a, rx, rz, glow) jednom; `visible` ukljucuje crtanje (odsecanje
@@ -472,19 +652,11 @@ export function createRenderer(canvas) {
     },
     // Sprite: osnova na (x,y,z), velicina u svetu, pravougaonik u atlasu [sx, sy, sw, sh], boja [r,g,b,a].
     sprite(x, y, z, w, h, rect, tint = [1, 1, 1, 1]) {
-      const [W, H] = atlasSize;
-      sprites.batch.push(
-        x,
-        y,
-        z,
-        w,
-        h,
-        rect[0] / W,
-        rect[1] / H,
-        (rect[0] + rect[2]) / W,
-        (rect[1] + rect[3]) / H,
-        ...tint,
-      );
+      spritePut(sprites.batch, x, y, z, w, h, rect, tint);
+    },
+    // Sprite preko svega (posle konture, bez dubine, glatko bledi): brojevi stete, oznake.
+    overlaySprite(x, y, z, w, h, rect, tint = [1, 1, 1, 1]) {
+      spritePut(overlay.batch, x, y, z, w, h, rect, tint);
     },
     // Dodatni prolaz crtanja: fn(cam, look) se zove posle punih oblika (deli dubinu, pa se sve pravilno preklapa).
     addPass(fn) {
@@ -520,6 +692,7 @@ export function createRenderer(canvas) {
       gl.uniform3fv(lit.u.u_fog, look.fog);
       gl.uniform4fv(lit.u.u_map, map);
       gl.uniform2f(lit.u.u_fogRange, look.fogNear, look.fogFar);
+      lastCam = setLightUniforms(lit.u, cam);
       drawShapes('solid');
       for (const st of statics) {
         if (!st.visible || !st.n) continue;
@@ -536,6 +709,7 @@ export function createRenderer(canvas) {
         gl.activeTexture(gl.TEXTURE0);
         gl.bindTexture(gl.TEXTURE_2D, atlas);
         gl.uniform1i(spriteP.u.u_tex, 0);
+        gl.uniform1f(spriteP.u.u_cut, 0.5);
         upload(sprites.batch, sprites.buf);
         gl.bindVertexArray(sprites.vao);
         gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, sprites.batch.n);
@@ -557,10 +731,28 @@ export function createRenderer(canvas) {
         gl.bindVertexArray(b.vao);
         gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, b.batch.n);
       }
+      const drawDecals = b => {
+        if (!b.batch.n) return;
+        upload(b.batch, b.buf);
+        gl.bindVertexArray(b.vao);
+        gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, b.batch.n);
+      };
+      if (decals.batch.n || decalsAdd.batch.n) {
+        gl.useProgram(decalP.p);
+        gl.uniformMatrix4fv(decalP.u.u_vp, false, cam.vp);
+        drawDecals(decals);
+        gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
+        drawDecals(decalsAdd);
+        gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+      }
       // providni oblici (cestice, voda, stit) posle senki, da senke ne padaju preko njih; zadnja lica se ne crtaju
       gl.useProgram(lit.p);
       gl.enable(gl.CULL_FACE);
       drawShapes('glass');
+      // sjaj se sabira (redosled nije bitan), pa ide poslednji
+      gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
+      drawShapes('add');
+      gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
       gl.disable(gl.CULL_FACE);
       gl.depthMask(true);
       if (usePost) {
@@ -591,6 +783,30 @@ export function createRenderer(canvas) {
         gl.bindVertexArray(vigVao);
         gl.drawArrays(gl.TRIANGLES, 0, 3);
       }
+      gl.disable(gl.DEPTH_TEST);
+      gl.enable(gl.BLEND);
+      if (flash[3] > 0.003) {
+        gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
+        gl.useProgram(flashP.p);
+        gl.uniform4fv(flashP.u.u_c, flash);
+        gl.bindVertexArray(vigVao);
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+        gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+      }
+      if (overlay.batch.n && atlas) {
+        gl.useProgram(spriteP.p);
+        gl.uniformMatrix4fv(spriteP.u.u_vp, false, cam.vp);
+        gl.uniform3fv(spriteP.u.u_right, cam.right);
+        gl.uniform3fv(spriteP.u.u_up, cam.up);
+        gl.uniform1f(spriteP.u.u_cut, 0.02);
+        gl.activeTexture(gl.TEXTURE0);
+        gl.bindTexture(gl.TEXTURE_2D, atlas);
+        gl.uniform1i(spriteP.u.u_tex, 0);
+        upload(overlay.batch, overlay.buf);
+        gl.bindVertexArray(overlay.vao);
+        gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, overlay.batch.n);
+      }
+      gl.enable(gl.DEPTH_TEST);
       gl.disable(gl.BLEND);
       gl.bindVertexArray(null);
     },

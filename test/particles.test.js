@@ -80,3 +80,19 @@ test('cestice: crtaju se postojecim oblicima, samo zive', () => {
   assert.deepEqual(seen[0].c, [1, 0.5, 0]);
   assert.equal(seen[1].name, 'ball', 'nepoznat oblik postaje lopta');
 });
+
+test('cestice: sjaj (add) ide u r.glow, varnica (stretch) se izduzi u pravcu brzine', () => {
+  const p = createParticles(4),
+    glow = [],
+    solid = [];
+  emit(p, { mesh: 'box', x: 0, y: 1, z: 0, vx: 4, life: 1, size: 0.1, add: true, stretch: 0.1 });
+  emit(p, { mesh: 'oct', life: 1, size: 0.2 });
+  const r = {
+    glow: (name, x, y, z, sx, sy) => glow.push({ name, sy }),
+    shape: name => solid.push(name),
+  };
+  drawParticles(p, r);
+  assert.equal(glow.length, 1);
+  assert.equal(solid.length, 1);
+  assert.ok(glow[0].sy > 0.3, 'duzina = velicina + brzina * stretch');
+});

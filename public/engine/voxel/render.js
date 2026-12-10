@@ -3,6 +3,7 @@
 // pa horde ostaju jeftine. Kace se na postojeci renderer kao dodatni prolaz (deli dubinu, svetlo i izmaglicu).
 import { meshPart, STRIDE } from './mesh.js';
 import { evalPose } from './anim.js';
+import { LIGHT_GLSL } from '../../render/gl.js';
 
 const VS = `#version 300 es
 layout(location=0) in vec3 a_pos;
@@ -32,7 +33,7 @@ void main() {
 }`;
 // Svetlo u dva-tri meka nivoa (citljivo kao pixel art), plus blago svetlo sa ivice da se silueta odvoji od tla.
 const FS = `#version 300 es
-precision mediump float;
+precision highp float;
 in vec3 v_nrm;
 in vec3 v_col;
 in vec3 v_world;
@@ -46,13 +47,15 @@ uniform vec3 u_fog;
 uniform vec2 u_fogRange;
 uniform vec3 u_eye;
 uniform vec4 u_map;
+${LIGHT_GLSL}
 out vec4 o;
 void main() {
   vec3 n = normalize(v_nrm);
   float d = max(dot(n, -u_light), 0.0);
   float band = 0.35 + 0.4 * smoothstep(0.02, 0.12, d) + 0.25 * smoothstep(0.5, 0.62, d);
   vec3 amb = mix(u_ambGround, u_ambSky, n.y * 0.5 + 0.5);
-  vec3 c = v_col * v_tint.rgb * (amb * 0.75 + u_sun * band * 0.7);
+  // svetla efekata (munja, eksplozija) obasjavaju i modele, ne samo teren
+  vec3 c = v_col * v_tint.rgb * ((amb * 0.75 + u_sun * band * 0.7) * u_expo + pointLights(n, v_world));
   vec3 view = normalize(u_eye - v_world);
   float rim = pow(1.0 - max(dot(n, view), 0.0), 3.0) * 0.18;
   c += rim * u_sun;
@@ -265,6 +268,8 @@ export function createVoxelRenderer(r) {
     gl.uniform2f(prog.u.u_fogRange, look.fogNear, look.fogFar);
     gl.uniform3fv(prog.u.u_eye, cam.eye ?? [0, 10, 10]);
     gl.uniform4fv(prog.u.u_map, r.mapRect ?? [0, 0, 1e4, 1e4]);
+    if (r.lightUniforms) r.lightUniforms(prog.u, cam);
+    else gl.uniform1f(prog.u.u_expo, 1);
     gl.enable(gl.CULL_FACE);
     for (const m of lists) {
       gl.bindBuffer(gl.ARRAY_BUFFER, m.buf);
