@@ -17,14 +17,25 @@ function candidates(state, range) {
   const g = state.grid,
     f = flowField(g),
     path = [...pathCells(g, f)].map(i => ({ x: (i % g.w) + 0.5, z: Math.floor(i / g.w) + 0.5 })),
-    cover = path.map(c => state.towers.filter(t => Math.hypot(t.x + 0.5 - c.x, t.y + 0.5 - c.z) <= 3).length),
+    // linije letaca (od kapije pravo do bunara), na svakih pola polja
+    flight = state.gates.flatMap(gi => {
+      const gx = (gi % g.w) + 0.5,
+        gz = Math.floor(gi / g.w) + 0.5,
+        n = Math.ceil(Math.hypot(state.well.x - gx, state.well.z - gz) * 2);
+      return Array.from({ length: n }, (_, k) => ({
+        x: gx + ((state.well.x - gx) * k) / n,
+        z: gz + ((state.well.z - gz) * k) / n,
+      }));
+    }),
+    targets = [...path, ...flight],
+    cover = targets.map(c => state.towers.filter(t => Math.hypot(t.x + 0.5 - c.x, t.y + 0.5 - c.z) <= 3).length),
     out = [];
   for (let y = 0; y < g.h; y++)
     for (let x = 0; x < g.w; x++) {
       const i = y * g.w + x;
       if (g.cells[i] !== 0 || f.dist[i] < 2) continue;
       let score = 0;
-      path.forEach((c, k) => {
+      targets.forEach((c, k) => {
         if (Math.hypot(x + 0.5 - c.x, y + 0.5 - c.z) <= range) score += 1 / (1 + cover[k]);
       });
       if (score > 0) out.push({ x, y, score, d: f.dist[i] });

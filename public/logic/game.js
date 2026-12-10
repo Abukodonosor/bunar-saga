@@ -200,9 +200,10 @@ export function tick(state, dt) {
     state.waveTime += dt;
     while (state.queue.length && state.queue[0].time <= state.waveTime) {
       const s = state.queue.shift();
+      // boss ima svoju (vec veliku) snagu: raste samo sa brojem igraca, ne i sa rednim brojem talasa
       const mob = spawnMob(state.grid, s.type, state.gates[s.gate], {
         id: state.nextId++,
-        hpMul: state.hpMul,
+        hpMul: MOB_TYPES[s.type].boss ? hpMultiplier(0, state.players.size) : state.hpMul,
         well: state.well,
       });
       state.mobs.push(mob);

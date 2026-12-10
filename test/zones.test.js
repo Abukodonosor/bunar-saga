@@ -125,3 +125,17 @@ test('moci: svaka postoji za svakog cuvara i radi; hladjenje', () => {
     assert.ok(takeEvents(s).some(e => e.e === 'power' && e.id === id));
   }
 });
+
+// Balans (T26): test-bot (gradi uz stazu i linije letaca, bez moci) pobedjuje svaku zonu sa 1, 2 i 4 igraca,
+// a bez kula se gubi. Ako ovo padne posle izmene brojki, igra je postala nepobediva ili trivijalna.
+test('balans: svaka zona pobediva za 1, 2 i 4 igraca; bez kula poraz', async () => {
+  const { playOut } = await import('./bot.js');
+  for (const zone of Object.keys(ZONES)) {
+    for (const n of [1, 2, 4]) {
+      const players = Array.from({ length: n }, (_, i) => ({ id: i ? `p${i}` : 'a' }));
+      const s = playOut(createGame({ zone, players }));
+      assert.equal(s.phase, 'won', `${zone}, ${n} igraca: izgubljeno u talasu ${s.wave}`);
+    }
+    assert.equal(playOut(createGame({ zone, players: [{ id: 'a' }] }), { bot: false }).phase, 'lost', zone);
+  }
+});

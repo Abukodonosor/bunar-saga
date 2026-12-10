@@ -210,7 +210,7 @@ T26 (balans) posle T17-T19
 - **Gotovo kada:** spisak nalaza; potvrđeni ispravljeni uz regresioni test.
 - **Zavisi od:** T16
 
-### [ ] T26 Balans zona
+### [x] T26 Balans zona
 
 - **Problem:** svaka zona mora biti pobediva, ali ne trivijalna.
 - **Gotovo kada:** test-bot pobeđuje svaku zonu sa 1, 2 i 4 igrača; bez kula se gubi; brojke u PLAN.md.

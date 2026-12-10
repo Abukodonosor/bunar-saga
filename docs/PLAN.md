@@ -299,7 +299,8 @@ lobby (QR, ulazak) -> HUB (šetnja) -> zona (partija sa bosom) -> HUB (zona ozna
 | `stump` | Stari Panj           | 1100  | 0,4    | 40          | ne   | na 8 s ukoreni sve kule u dometu 3 na 3 s |
 | `eagle` | Gromoorao            | 700   | 0,8    | 40          | da   | na 7 s oluja: 2 s ne prima štetu          |
 
-Bosovi su obična čudovišta sa poljem `boss` i stanjem sposobnosti; kule ih gađaju kao i ostale.
+Bosovi su obična čudovišta sa poljem `boss` i stanjem sposobnosti; kule ih gađaju kao i ostale. Život bosa raste
+samo sa brojem igrača (ne i sa rednim brojem talasa), jer je već zadat za poslednji talas zone.
 
 ### 10.4 Moći čuvara (`logic/powers.js`)
 
@@ -331,7 +332,10 @@ Moć se koristi samo tokom partije (faza gradnje ili talasa). Domaćin proverava
 
 ### 10.7 Balans
 
-Test-bot mora da pobedi svaku zonu sa 1, 2 i 4 igrača, a igra bez kula mora da izgubi. Brojke su u jednom mestu po
+Test-bot mora da pobedi svaku zonu sa 1, 2 i 4 igrača, a igra bez kula mora da izgubi (`test/zones.test.js`).
+Bot pokriva i stazu i prave linije letača (kapija → bunar), kao razuman igrač; moći ne koristi. Rezultat
+podešavanja (čistoća na kraju, 1/2/4 igrača): Dolina 100/100/100, Močvara 85/75/53, Šuma 85/60/30,
+Planina 100/100/60. Planina je dobila manje letača. Brojke su u jednom mestu po
 modulu (`RULES`, `MOB_TYPES`, `TOWER_TYPES`, `BOSSES`, `POWERS`, `ZONES`).
 
 ### 10.8 Nove poruke
