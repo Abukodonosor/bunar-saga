@@ -1,0 +1,125 @@
+# Engine i sadržaj — ugovori (grana `hero-siege`)
+
+Status: v1 (2026-12-10). Ovo je zajednički ugovor za sve delove koji se rade paralelno. Ko menja ugovor, menja ovaj
+fajl u istom commitu i to jasno napiše u poruci commita.
+
+## 1. Pravilo broj jedan: engine ne zna za sadržaj
+
+- `public/engine/` je kod: simulacija, navigacija, voxel render, unos, mreža. **Nijedan fajl u engine-u ne pominje
+  konkretnog junaka, čudovište, mapu, predmet ili mod po imenu.**
+- `public/content/` su podaci: junaci, čudovišta, bosovi, predmeti, mape, modovi (cilj partije, faze, talasi,
+  događaji), voxel modeli. Novi sadržaj = novi fajl + jedan red u registru, bez izmene engine-a.
+- Svaka vrsta sadržaja ima **šemu** u `public/engine/content/schema.js` i validator; `test/content.test.js` validira
+  CEO sadržaj (svaki id jedinstven, svaka referenca postoji, brojke u granicama, svaki junak ima model i 4 magije...).
+- Kad podacima nešto ne može da se izrazi, engine dobija novi **opšti** mehanizam (npr. novi tip efekta magije), nikad
+  poseban slučaj za jedan sadržaj.
+
+```
+public/engine/
+  content/   schema.js (šeme + validate), registry.js (createRegistry(contentIndex) -> lookup po id-u)
+  sim/       čista simulacija hero siege-a (fiksni korak 1/30 s, seed RNG, bez DOM-a)
+  world/     format mape, teren sa visinama, kolizije, pathfinding / flow field, kamera
+  voxel/     builder (pravljenje modela od voxela), mesher (lica + AO + tonovi), anim (poze), render
+  render/    crtanje sveta (teren, entiteti, efekti, HUD na platnu) — samo čita stanje
+  input/     dve palice (multi-touch), tastatura + miš, mini-mapa
+  net/       protokol (parse/validate poruka), klijenti soba
+public/content/
+  index.js   registar: uvozi sve ispod i izvozi { heroes, monsters, bosses, items, maps, modes, models }
+  heroes/<id>.js  monsters/<id>.js  bosses/<id>.js  items/<id>.js  maps/<id>.js  modes/<id>.js
+  models/heroes/<id>.js  models/monsters/<id>.js  models/bosses/<id>.js  models/props/<id>.js
+```
+
+Stari kod tower defense-a (`public/logic`, `public/render`, `public/host`, `public/pad`) ostaje dok ga novi ne
+zameni; server, sobe, QR i zvuk se ponovo koriste.
+
+## 2. Voxel modeli (`engine/voxel`, `content/models`)
+
+Model je JS modul koji izvozi podatke napravljene builder-om (`engine/voxel/builder.js`):
+
+```js
+import { model } from '../../../engine/voxel/builder.js';
+export default model('marko', { voxel: 0.05 /* svet po voxelu */, palette: { ... } }, m => {
+  const torso = m.part('torso', { size: [12, 12, 8], pivot: [6, 0, 4], at: [0, 14, 0] });
+  torso.box(0, 0, 0, 11, 11, 7, 'tunic');   // koordinate u voxelima dela, boja = ključ palete ili '#rrggbb'
+  const armR = m.part('armR', { parent: 'torso', size: [4, 11, 4], pivot: [2, 10, 2], at: [-2, 11, 4] });
+  ...
+  m.anim('idle',   { dur: 1.2, loop: true,  keys: { torso: [[0, { y: 0 }], [0.5, { y: 0.6 }]], ... } });
+  m.anim('walk',   { dur: 0.6, loop: true,  keys: { ... } });
+  m.anim('attack', { dur: 0.5, loop: false, keys: { ... }, hit: 0.3 /* trenutak udarca */ });
+  m.lod('horde', ...)  // jednostavnija varijanta za horde (obavezna za čudovišta)
+});
+```
+
+- Junaci ~32 voxela visine, bosovi 48-80, čudovišta 24-32 (LOD „horde" 12-16).
+- Svaki model: animacije `idle`, `walk`, `attack` (junaci i `cast`), prepoznatljiva silueta i oružje.
+- Ključ ključa animacije: `{ rx, ry, rz }` u stepenima i `{ x, y, z }` pomeraj u voxelima; interpolacija glatka.
+
+## 3. Mapa (`content/maps/<id>.js`) i navigacija (`engine/world`)
+
+Mapa je podatak:
+
+```js
+export default {
+  id: 'dolina-osam', name: 'Dolina osam staza', size: [96, 96], // polja (1 polje = 1 jedinica sveta)
+  regions: [{ id: 'suma', theme: 'suma', rect: [x, z, w, h] }, ...],        // 4 tematske oblasti
+  terrain: { ... },   // visine, voda, staze, prepreke (format definiše world/, validira schema)
+  well: { x, z },  shop: { x, z, r },
+  lanes: [{ id, spawn: { x, z }, barracks: { x, z }, iceTower: { x, z }, order }],   // 8 staza; `order` = redosled otvaranja
+  arenas: [{ id, rect: [x, z, w, h], entry: { x, z }, bossSpawn: { x, z } }],
+  props: [{ model: 'kuca', x, z, rot }],
+};
+```
+
+`engine/world/nav.js` (čisto) izvozi `createNav(map)` sa:
+
+| Funkcija                                  | Značenje                                         |
+| ----------------------------------------- | ------------------------------------------------ |
+| `walkable(x, z)`                          | da li se tu hoda (zemlja)                        |
+| `height(x, z)`                            | visina terena (za crtanje i domet)               |
+| `move(x, z, dx, dz, radius)`              | pomeraj sa kolizijom, vraća `{ x, z }`           |
+| `flowToWell()` / `dirToWell(field, x, z)` | flow field ka bunaru i jedinični smer iz tačke   |
+| `flowTo(x, z)`                            | flow field ka proizvoljnoj tački (arene, bosovi) |
+| `regionAt(x, z)`                          | id oblasti (tema)                                |
+
+Simulacija koristi samo ovaj API; za testove sme da ima jednostavnu verziju istog API-ja nad starim mrežama.
+
+## 4. Sadržaj za simulaciju (šeme, sažeto)
+
+- **Junak:** `{ id, name, group, role, model, base: { hp, dmg, armor, speed, range, atkCd }, grow: {...},
+attack: { kind: 'melee'|'ranged', projectile? }, abilities: [Q, W, E, R], transform: { level: 10, name, model,
+mult: {...}, upgrades: {...} } }`.
+- **Magija:** `{ id, name, cd, target: 'self'|'aim'|'point'|'enemy', range?, effects: [ ... ] }`; efekti su opšti
+  tipovi: `damage`, `status`, `heal`, `shield`, `buff`, `dash`, `blink`, `pull`, `knock`, `chain`, `summon`, `zone`,
+  `barrage`, `execute`, `drain`(troši život za štetu). Oblik: `circle | line | cone | self | allies`. Brojke kao
+  `{ base, perLevel }`, skaliraju se sa Mudrošću.
+- **Statusi i kombinacije:** statusi (`stun`, `slow`, `root`, `charged`, `wet`, `burning`, `marked`...) su podaci;
+  kombinacija je pravilo `{ status, tag, bonus: { mult?, effect? } }` (npr. munja na `wet` = lanac + 50%).
+- **Čudovište/boss:** `{ id, name, model, hp, dmg, armor, speed, range, atkCd, gold, xp, fly?, tags, abilities? }`;
+  boss dodatno faze i posebna pravila kao podaci (npr. `invulnerableWhile: { alive: 'ptica' }` za Baš Čelika).
+- **Predmet:** `{ id, name, cost?, stats: {...}, use?: effect, stack?, rare?, desc }`; knjige su predmeti sa
+  `permanent: true`.
+- **Mod:** `{ id, name, objective, phases: [...], waves: {...}, events: [...], wishes: [...], difficulty: {...} }`.
+
+## 5. Stanje koje render čita (sim -> render)
+
+- Junak: `{ id, heroId, x, z, face, anim, animT, transformed, hp, maxHp, color, dead, target }`.
+- Neprijatelj: `{ id, kind, x, z, face, anim, animT, hp, maxHp, boss, elite, fly, statuses }`.
+- Zgrada: `{ id, kind: 'barracks'|'iceTower', x, z, hp, maxHp }`; prizvani saveznici i projektili sa `{ x, z, kind }`.
+- Događaji (`takeEvents`): `{ e: 'hit'|'kill'|'cast'|'boom'|'pulse'|'chain'|'heal'|'levelup'|'transform'|'drop'|
+'wave'|'phase'|'event'|'teleport'|'won'|'lost', ... }`.
+
+`anim` je ime animacije modela, `animT` sekunde od njenog početka; render ne izmišlja stanje.
+
+## 6. Protokol telefon ↔ domaćin (`engine/net/protocol.js`)
+
+| Smer              | `k`      | Polja                                                                                                 |
+| ----------------- | -------- | ----------------------------------------------------------------------------------------------------- |
+| telefon → domaćin | `in`     | `mx, my` (leva palica), `ax, ay` (desna; izostavljeno = auto napad), `seq`; ≤ 20×/s, samo pri promeni |
+| telefon → domaćin | `target` | `id` ili `null` (otključaj); `tap: { x, z }` sa mini-mape → domaćin bira najbliže                     |
+| telefon → domaćin | `cast`   | `slot` 0..3                                                                                           |
+| telefon → domaćin | `item`   | `slot` 0..5, `act: 'use'                                                                              | 'sell'` |
+| telefon → domaćin | `buy`    | `item`                                                                                                |
+| telefon → domaćin | `vote`   | `option`                                                                                              |
+| domaćin → telefon | `view`   | junak, inventar (6), prodavnica, mini-mapa (kvantizovano), meta, glasanje, faza, bunar                |
+
+Sve poruke prolaze kroz parser koji vraća bezbedan oblik ili `null`.

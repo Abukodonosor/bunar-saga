@@ -104,3 +104,44 @@ Magije idu u smeru džojstika (ili u smeru u kom heroj gleda); snaga raste sa ni
   (mini-mapa).
 - Balans trajanja (20-30 min) je prva procena; posle osnove dodaje se bot-test kao u TD verziji.
 - Kod tower defense-a ostaje na grani dok siege ne zameni sve; čišćenje je poseban korak.
+
+## 11. Dopune v3 (svet, borba, modovi)
+
+Svet, družine, neprijatelji i poglavlja: [SVET.md](SVET.md). Ugovori engine/sadržaj: [ENGINE.md](ENGINE.md).
+Uputstvo za novi sadržaj: [KAKO-DODATI.md](KAKO-DODATI.md). Mapa: [MAPA.md](MAPA.md).
+
+- **Engine i sadržaj su odvojeni** (`public/engine`, `public/content`): nova mapa, junak, čudovište, boss, predmet ili
+  mod se dodaje kao podatak i validira testom, bez izmene engine-a.
+- **Junaci** su podaci (statistike, 4 magije od opštih efekata, preobražaj). **Preobražaj na 10. nivou**: jače
+  statistike, pojačane magije, drugi izgled modela.
+- **Kombinacije magija među junacima**: statusi + pravila (npr. Perunova munja na mokrom ili Teslinom „naelektrisanom"
+  neprijatelju skače dalje i jače; Vesnino korenje + Markov zamah; mravojedov jezik skupi gomilu za Perunov grom).
+- **Timske želje**: povremeno bunar nudi 3 želje; telefoni glasaju 15 s; većina pobeđuje (trajno pojačanje tima).
+- **Poglavlja** su kapije na livadi (hub); svako poglavlje je cela partija čije se arene završavaju bosom poglavlja;
+  finale je Baš Čelik sa pticom.
+- **Borba i kontrole:** dve palice (multi-touch): leva hodanje, desna pravac pucanja; puštena desna = automatski
+  napad. Tap na neprijatelja zaključava metu (heroj puca dok meta ne padne ili dok igrač ne preuzme desnom palicom);
+  zaključana meta je jasno označena, a kad nestane vraća se automatsko ciljanje. Tap se radi na mini-mapi telefona
+  (telefon kao kontroler) ili direktno na 3D prikazu (samo telefon). Računar: WASD hodanje, miš nišani, klik
+  zaključava metu.
+- **Inventar 6 mesta:** predmeti iz prodavnice i sa bosova; korišćenje, prodaja, pregled šta predmet daje (čitljivo na
+  telefonu).
+- **Načini igre:** (1) veliki ekran + telefoni kao kontroleri (glavni); (2) samo računar (tastatura + miš); (3) samo
+  telefon (3D prikaz i dodirne kontrole na istom uređaju).
+- **Izazov:** težine lako / normalno / teško / ekstrem i modifikatori partije (npr. „brze horde", „bez lečenja",
+  „bunar od stakla", „dupli bosovi") — sve kao podaci moda.
+- **Grafika:** voxel/pixel 3D u duhu Adventure Pack-a, ali finije: junaci ~32 voxela, bosovi više, senčenje u više
+  tonova, ambient occlusion, konture, odvojeni udovi sa glatkom animacijom (idle, hod, napad), prepoznatljivo oružje;
+  horde koriste jednostavniji LOD. Galerija modela: `public/dev/models.html`.
+
+### Redosled (važi od sada)
+
+1. Voxel engine i SVI modeli (junaci, horde, bosovi) + galerija i screenshotovi u `docs/`. (u toku, paralelno)
+2. Gameplay: simulacija iz podataka, mapa i navigacija, kontrole sa dve palice, inventar. (u toku, paralelno)
+3. Spajanje u igru (veliki ekran + telefon), pa načini igre (samo računar, samo telefon), pa težine i modifikatori.
+
+### Backlog
+
+- Ostali junaci (posle prvih 6): Gilgameš, Herkules, Kamenko, Kiklop, Patuljak, Dažbog, Vila Ravijojla, Walter Russell,
+  Azazel, pa Veles, Svetovid, Stribog, Mokoš, Jarilo. Modeli za sve se prave odmah; magije redom.
+- Bosovi za arene i događaje: Morana, ala, troglavi zmaj.
