@@ -2,10 +2,10 @@
 // prava mera je broj koji se ispise.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { step } from '../public/engine/sim/siege.js';
-import { takeEvents } from '../public/engine/sim/siege.js';
-import { makeSiege, spawn } from './helpers/world.js';
-import { createBots, botsThink } from './helpers/bot.js';
+import { step } from '../../public/engine/sim/siege.js';
+import { takeEvents } from '../../public/engine/sim/siege.js';
+import { makeSiege, spawn } from '../helpers/world.js';
+import { createBots, botsThink } from '../helpers/bot.js';
 
 test('perf: 400 neprijatelja + 8 junaka, prosecan korak < 8 ms', () => {
   const s = makeSiege({

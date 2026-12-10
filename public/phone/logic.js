@@ -1,6 +1,7 @@
 // Ciste pomocne funkcije telefona (bez DOM-a, testiraju se u node-u): tekst statova, da li moze da se kupi,
 // mini-mapa (raspored, tap -> svet, najbliza tacka).
 import { QMAX } from '../engine/net/protocol.js';
+import { FLAG } from '../engine/net/snapshot.js';
 
 // "+12 napad"; nepoznat stat ostaje sa svojim kljucem (sadrzaj moze da doda nov stat pre prevoda)
 export function statLines(stats, t) {
@@ -42,6 +43,23 @@ export function tapToWorld(px, py, r, w, h) {
     v = (py - r.y0) / r.dh;
   if (!(u >= 0 && u <= 1 && v >= 0 && v <= 1)) return null;
   return { x: Math.round(u * w * 100) / 100, z: Math.round(v * h * 100) / 100 };
+}
+
+// Prikaz B, dodir na 3D svet: najblizi ziv neprijatelj (ili neprijateljska zgrada) tacki na tlu (x, z), u krugu
+// maxR polja (+ njegov poluprecnik). ents su entiteti snimka (engine/net/snapshot.js). null = nikog blizu.
+export function nearestFoe(ents, x, z, maxR = 2.2) {
+  let best = null,
+    bd = Infinity;
+  for (const e of ents ?? []) {
+    if (!(e.flags & FLAG.foe) || e.flags & FLAG.dead || e.type === 'projectile' || e.type === 'zone') continue;
+    const rr = maxR + (e.r ?? 0.4),
+      d = (e.x - x) ** 2 + (e.z - z) ** 2;
+    if (d <= rr * rr && d < bd) {
+      bd = d;
+      best = e;
+    }
+  }
+  return best;
 }
 
 // indeks najblize tacke u ravnom nizu [qx, qz, ...] (za trenutni odziv na telefonu pre odgovora domacina)

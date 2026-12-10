@@ -1,11 +1,25 @@
 // Seme sadrzaja i validate(registry). Greske su citljive poruke "vrsta/id: sta ne valja"; prazan niz = sve u redu.
 // Validator zna samo opste oblike (tipove efekata, oblike, vrste faza), nikad konkretan sadrzaj.
 import { createRegistry, KINDS } from './registry.js';
-import { EFFECT_TYPES, SHAPES } from '../sim/effects.js';
+import { EFFECT_TYPES, SHAPES, NESTED } from '../sim/effects.js';
 import { PHASE_KINDS, EVENT_KINDS } from '../sim/director.js';
-import { UPGRADE_TYPES, PASSIVE_ON } from '../sim/upgrades.js';
+// pasive junaka (magije) i pasive poboljsanja (izbor na nivou) imaju razlicite okidace: dva imena, bez sudara
+import { UPGRADE_TYPES, PASSIVE_ON as UPGRADE_PASSIVE_ON } from '../sim/upgrades.js';
+import { AIM_SHAPES, RANK_FIELDS, resolveAbility, hasEffectKey } from '../sim/abilities.js';
+import { CLASSES, CLASS_RULES } from '../sim/classes.js';
+import { PASSIVE_ON } from '../sim/passives.js';
 
-export { EFFECT_TYPES, SHAPES, PHASE_KINDS, EVENT_KINDS, UPGRADE_TYPES, PASSIVE_ON };
+export {
+  EFFECT_TYPES,
+  SHAPES,
+  PHASE_KINDS,
+  EVENT_KINDS,
+  UPGRADE_TYPES,
+  UPGRADE_PASSIVE_ON,
+  AIM_SHAPES,
+  CLASSES,
+  PASSIVE_ON,
+};
 export const TARGETS = ['self', 'aim', 'point', 'enemy'];
 export const ATTACKS = ['melee', 'ranged'];
 export const GROUPS = ['predanja', 'bogovi', 'vizionari', 'cudni'];
@@ -93,10 +107,19 @@ export function validate(input) {
       'spread',
       'threshold',
       'value',
+      't',
     ])
       if (e[f] !== undefined && !isVal(e[f])) err(w, `${f} mora biti broj ili { base, perLevel }`);
-    for (const f of ['atk', 'angle', 'tick', 'interval', 'cost', 'ratio', 'falloff', 'pct'])
+    for (const f of ['atk', 'angle', 'tick', 'interval', 'cost', 'ratio', 'falloff', 'pct', 'air', 'speed'])
       if (e[f] !== undefined && !isNum(e[f])) err(w, `${f} mora biti broj`);
+    if (e.key !== undefined && !isStr(e.key)) err(w, 'key mora biti rec');
+    if (e.pierce !== undefined && e.pierce !== true && !isVal(e.pierce)) err(w, 'pierce je broj ili true');
+    if (e.tick !== undefined) num(w, 'tick', e.tick, 0.05, 60);
+    if (e.type === 'leap') num(w, 'air', e.air ?? 0.45, 0, 3);
+    if (e.type === 'missile') num(w, 'speed', e.speed ?? 18, 2, 80);
+    if (e.type === 'wall' && e.orient !== undefined && !['across', 'along'].includes(e.orient))
+      err(w, 'wall.orient mora biti across|along');
+    if (e.type === 'revive') num(w, 'pct', e.pct ?? 0.5, 0.05, 1);
     if (e.status !== undefined && !statusIds.has(e.status)) err(w, `nepoznat status ${JSON.stringify(e.status)}`);
     if (e.type === 'status' && !e.status) err(w, 'status efekat nema status');
     if (e.type === 'buff' && !BUFF_STATS.includes(e.stat)) err(w, `buff: nepoznat stat ${JSON.stringify(e.stat)}`);
@@ -112,10 +135,51 @@ export function validate(input) {
         if (e.unit.onHit && !statusIds.has(e.unit.onHit.status)) err(w, 'unit.onHit: nepoznat status');
       }
     }
-    if (e.type === 'zone' || e.type === 'barrage') {
-      if (depth > 2) return err(w, 'zone su preduboko ugnjezdene');
+    if (NESTED.includes(e.type)) {
+      // zona/aura/projektil/odlozen udar moraju imati pod-efekte; skok, juris i zid smeju bez njih
+      const must = ['zone', 'barrage', 'aura', 'missile', 'delay'].includes(e.type);
+      if (!must && e.effects === undefined) return;
+      if (depth > 2) return err(w, 'pod-efekti su preduboko ugnjezdeni');
       effects(w, e.effects, depth + 1);
     }
+  }
+
+  function aimData(where, a) {
+    if (!isObj(a)) return err(where, 'aim mora biti objekat { shape, range, r?, width?, length?, arc? }');
+    if (!AIM_SHAPES.includes(a.shape)) err(where, `aim.shape mora biti ${AIM_SHAPES.join('|')}`);
+    for (const f of ['range', 'r', 'width', 'length'])
+      if (a[f] !== undefined && !isVal(a[f])) err(where, `aim.${f} mora biti broj ili { base, perLevel }`);
+    num(where, 'aim.arc', a.arc, 5, 360, true);
+  }
+
+  // rangovi: rastuci nivoi, poznata polja, ispravni efekti posle svakog ranga
+  function ranks(where, ab) {
+    if (ab.ranks === undefined) return;
+    if (!Array.isArray(ab.ranks) || !ab.ranks.length) return err(where, 'ranks je neprazan niz { level, ... }');
+    let prev = 0,
+      cur = ab.effects || [];
+    ab.ranks.forEach((r, i) => {
+      const w = `${where}.ranks[${i}]`;
+      if (!isObj(r)) return err(w, 'rang nije objekat');
+      if (!Number.isInteger(r.level) || r.level < 1 || r.level > 30 || r.level <= prev)
+        err(w, `level mora biti ceo broj 1-30, veci od prethodnog (sada ${r.level})`);
+      prev = r.level;
+      for (const k in r) if (!RANK_FIELDS.includes(k)) err(w, `nepoznato polje ${k}`);
+      num(w, 'cd', r.cd, 0, 600, true);
+      num(w, 'range', r.range, 0, 40, true);
+      num(w, 'mult', r.mult, 0.1, 10, true);
+      num(w, 'radius', r.radius, 0.1, 5, true);
+      if (r.aim) aimData(w, { ...(ab.aim || {}), ...r.aim });
+      if (r.effects) cur = r.effects;
+      if (r.patch !== undefined) {
+        if (!isObj(r.patch)) err(w, 'patch je { kljuc|indeks: { polja } }');
+        else for (const k in r.patch) if (!hasEffectKey(cur, k)) err(w, `patch: nema efekta ${k}`);
+      }
+      if (r.add !== undefined && !Array.isArray(r.add)) err(w, 'add je niz efekata');
+      const res = resolveAbility(ab, r.level, null);
+      cur = res.effects;
+      effects(w, res.effects);
+    });
   }
 
   function ability(where, ab, opts = {}) {
@@ -126,7 +190,58 @@ export function validate(input) {
     if (!TARGETS.includes(ab.target)) err(where, `target mora biti jedno od ${TARGETS.join('|')}`);
     num(where, 'range', ab.range, 0, 40, true);
     if (ab.tags !== undefined && !(Array.isArray(ab.tags) && ab.tags.every(isStr))) err(where, 'tags je niz reci');
+    if (ab.aim !== undefined) aimData(where, ab.aim);
+    else if (opts.full && (ab.target === 'point' || ab.target === 'aim'))
+      err(where, 'magija koja se nisani treba aim { shape, range, ... } (indikator na tlu)');
     effects(where, ab.effects);
+    ranks(where, ab);
+  }
+
+  function passive(where, p) {
+    if (!isObj(p)) return err(where, 'passive mora biti objekat');
+    if (!isStr(p.id) || !isStr(p.name) || !isStr(p.desc)) err(where, 'passive treba id, name i desc');
+    if (!PASSIVE_ON.includes(p.on)) err(where, `passive.on mora biti ${PASSIVE_ON.join('|')}`);
+    num(where, 'passive.every', p.every, p.on === 'tick' ? 0.1 : 1, 600, true);
+    num(where, 'passive.cd', p.cd, 0, 600, true);
+    num(where, 'passive.chance', p.chance, 0, 1, true);
+    num(where, 'passive.below', p.below, 0, 1, true);
+    num(where, 'passive.range', p.range, 0, 40, true);
+    if (p.tags !== undefined && !(Array.isArray(p.tags) && p.tags.every(isStr))) err(where, 'passive.tags je niz reci');
+    effects(where, p.effects);
+    ranks(where, p);
+  }
+
+  // klasa: melee/ranged, mora da se slaze sa vrstom napada i da postuje granice klase
+  function heroClass(w, h) {
+    if (h.class === undefined) {
+      if (!h.draft) err(w, `gotov junak treba class: ${CLASSES.join('|')}`);
+      return;
+    }
+    if (!CLASSES.includes(h.class)) return err(w, `class mora biti ${CLASSES.join('|')}`);
+    if (h.attack?.kind !== h.class) err(w, `class ${h.class} a attack.kind ${h.attack?.kind}`);
+    const rules = CLASS_RULES[h.class];
+    if (isObj(h.base)) for (const k in rules) num(w, `${h.class} base.${k}`, h.base[k] ?? 0, ...rules[k]);
+  }
+
+  function attack(w, a) {
+    if (!isObj(a) || !ATTACKS.includes(a.kind)) return err(w, 'attack.kind mora biti melee|ranged');
+    const c = a.cleave;
+    if (c !== undefined && c !== false && !isNum(c)) {
+      if (!isObj(c)) err(w, 'attack.cleave je { arc, r, pct } (ili broj u starom zapisu)');
+      else {
+        num(w, 'attack.cleave.arc', c.arc, 10, 360, true);
+        num(w, 'attack.cleave.r', c.r, 0.5, 8, true);
+        num(w, 'attack.cleave.pct', c.pct, 0, 2, true);
+      }
+    }
+    num(w, 'attack.speed', a.speed, 4, 80, true);
+    if (a.splash !== undefined) {
+      if (!isObj(a.splash)) err(w, 'attack.splash je { r, pct }');
+      else {
+        num(w, 'attack.splash.r', a.splash.r, 0.2, 5);
+        num(w, 'attack.splash.pct', a.splash.pct, 0, 2, true);
+      }
+    }
   }
 
   function combos(where, list) {
@@ -153,16 +268,20 @@ export function validate(input) {
     if (!isObj(h.base)) err(w, 'nema base');
     else for (const k in HERO_BASE) num(w, `base.${k}`, h.base[k], ...HERO_BASE[k]);
     if (h.grow !== undefined && (!isObj(h.grow) || !Object.values(h.grow).every(isNum))) err(w, 'grow su brojevi');
-    if (!isObj(h.attack) || !ATTACKS.includes(h.attack.kind)) err(w, 'attack.kind mora biti melee|ranged');
+    attack(w, h.attack);
+    heroClass(w, h);
+    if (h.passive !== undefined) passive(`${w}.passive`, h.passive);
+    else if (!h.draft) err(w, 'gotov junak treba passive { id, name, desc, on, effects }');
     if (!Array.isArray(h.abilities)) err(w, 'nema magije');
     else {
       if (!h.draft && h.abilities.length !== 4) err(w, `junak mora imati 4 magije (ima ${h.abilities.length})`);
       const ids = new Set();
       h.abilities.forEach((ab, i) => {
-        ability(`${w}.abilities[${i}]`, ab);
+        ability(`${w}.abilities[${i}]`, ab, { full: !h.draft });
         if (ids.has(ab.id)) err(w, `magija ${ab.id} dvaput`);
         ids.add(ab.id);
       });
+      if (h.passive?.id) ids.add(h.passive.id);
       const t = h.transform;
       if (!h.draft && !isObj(t)) err(w, 'nema preobrazaj');
       if (isObj(t)) {
@@ -412,7 +531,8 @@ export function validate(input) {
     }
     if (u.type === 'passive') {
       const p = u.passive;
-      if (!isObj(p) || !PASSIVE_ON.includes(p.on)) err(w, `passive.on mora biti ${PASSIVE_ON.join('|')}`);
+      if (!isObj(p) || !UPGRADE_PASSIVE_ON.includes(p.on))
+        err(w, `passive.on mora biti ${UPGRADE_PASSIVE_ON.join('|')}`);
       else {
         if (p.on === 'tick') num(w, 'passive.every', p.every, 0.2, 600);
         num(w, 'passive.gold', p.gold ?? 0, 0, 1e4);

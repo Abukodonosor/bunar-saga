@@ -59,16 +59,16 @@ export default {
       { fx: 'light', at: 'self', i: 1.8, r: 4.5, dur: 0.8, color: '#ffb070' },
       { fx: 'sfx', name: 'gulp' },
     ],
-    'marko-zamah': [
-      { fx: 'slash', at: 'self', rk: 0.85, arc: 360, dur: 0.32, turns: 1, h: 0.8, color: '#ffe9a8' },
-      { fx: 'shock', at: 'self', rk: 1.05, w: 0.3, dur: 0.4, dust: true, color: '#fff1c8' },
+    // skok sa buzdovanom: udar pri doskoku (fx odlaze korake za vreme leta)
+    'marko-skok': [
+      { fx: 'shock', rk: 1.1, w: 0.35, dur: 0.45, dust: true, color: '#fff1c8' },
+      { fx: 'crack', n: 9, rk: 1.1, dur: 1.6, color: '#ffb040' },
       {
         fx: 'burst',
-        at: 'self',
         n: 24,
         mesh: 'box',
         speed: 6,
-        up: 2,
+        up: 3,
         size: 0.06,
         life: 0.4,
         gravity: 8,
@@ -76,19 +76,20 @@ export default {
         stretch: 0.05,
         color: GOLD,
       },
-      { fx: 'shake', amp: 0.18, dur: 0.2 },
+      { fx: 'burst', n: 16, mesh: 'box', speed: 4, up: 5, size: 0.14, life: 1, gravity: 14, color: ROCK },
+      { fx: 'light', i: 3, r: 6, dur: 0.4, color: '#ffd070' },
+      { fx: 'shake', amp: 0.3, dur: 0.3 },
       { fx: 'sfx', name: 'slam' },
     ],
-    // Junacka snaga: buzdovan u zemlju - pukotine, kamenje iz tla, dva talasa i zlatni stit
-    'marko-snaga': [
+    // Buzdovan sa neba: tacka pukne - pukotine, kamenje iz tla, dva talasa; Marko dobija zlatni stit
+    'marko-buzdovan': [
       { fx: 'dim', to: 0.6, dur: 1.2 },
-      { fx: 'column', at: 'self', r: 1.4, h: 7, dur: 0.5, color: '#ffd34e' },
-      { fx: 'crack', at: 'self', n: 14, rk: 1.25, dur: 2.4, color: '#ffb040' },
-      { fx: 'shock', at: 'self', rk: 1, w: 0.4, dur: 0.5, dust: true, color: '#fff1c8' },
-      { fx: 'shock', at: 'self', rk: 1.45, w: 0.2, dur: 0.75, delay: 0.12, color: '#ffd34e' },
+      { fx: 'column', r: 1.4, h: 7, dur: 0.5, color: '#ffd34e' },
+      { fx: 'crack', n: 14, rk: 1.25, dur: 2.4, color: '#ffb040' },
+      { fx: 'shock', rk: 1, w: 0.4, dur: 0.5, dust: true, color: '#fff1c8' },
+      { fx: 'shock', rk: 1.45, w: 0.2, dur: 0.75, delay: 0.12, color: '#ffd34e' },
       {
         fx: 'spikes',
-        at: 'self',
         rk: 0.85,
         n: 20,
         mesh: 'box',
@@ -98,10 +99,9 @@ export default {
         ring: true,
         delay: 0.05,
       },
-      { fx: 'burst', at: 'self', n: 30, mesh: 'box', speed: 5, up: 7, size: 0.16, life: 1.2, gravity: 14, color: ROCK },
+      { fx: 'burst', n: 30, mesh: 'box', speed: 5, up: 7, size: 0.16, life: 1.2, gravity: 14, color: ROCK },
       {
         fx: 'burst',
-        at: 'self',
         n: 26,
         mesh: 'ball',
         speed: 4,
@@ -114,7 +114,7 @@ export default {
         drag: 2,
       },
       { fx: 'dome', at: 'self', r: 1.5, dur: 1.6, color: '#ffd34e' },
-      { fx: 'light', at: 'self', i: 5, r: 9, dur: 0.9, color: '#ffd070' },
+      { fx: 'light', i: 5, r: 9, dur: 0.9, color: '#ffd070' },
       { fx: 'flash', a: 0.28, color: '#fff0c0' },
       { fx: 'shake', amp: 0.8, dur: 0.6 },
       { fx: 'sfx', name: 'slam' },

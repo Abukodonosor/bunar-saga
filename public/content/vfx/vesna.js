@@ -6,11 +6,9 @@ export default {
   hero: 'vesna',
   color: '#8bd45c',
   abilities: {
-    'vesna-korenje': [
-      { fx: 'spikes', rk: 1, n: 18, mesh: 'cone', h: 1.3, dur: 1.9, color: ROOTS },
-      { fx: 'spikes', rk: 0.5, n: 7, mesh: 'pyr', h: 0.9, dur: 1.9, color: ROOTS, delay: 0.06 },
-      { fx: 'crack', n: 7, rk: 1.1, dur: 1.8, color: '#5a3a20', dark: true },
-      { fx: 'shock', rk: 1.1, w: 0.25, dur: 0.5, color: '#8bd45c' },
+    // trnje: zid od korenja i trnja izbije poprecno na nisan (zid crta `walls.trnje`)
+    'vesna-trnje': [
+      { fx: 'crack', n: 7, rk: 1, r: 3, dur: 1.8, color: '#5a3a20', dark: true },
       { fx: 'burst', n: 26, mesh: 'oct', speed: 3, up: 4, size: 0.12, life: 1, gravity: 4, color: LEAVES },
       {
         fx: 'burst',
@@ -68,7 +66,19 @@ export default {
       { fx: 'sfx', name: 'roots', delay: 0.05 },
     ],
   },
+  walls: {
+    trnje: { mesh: 'cone', color: ROOTS, h: 1.4, glow: 0, thorns: '#8bd45c' },
+  },
   zones: {
+    prolece: {
+      color: '#9dff8a',
+      color2: '#ffb3d1',
+      fill: 0.08,
+      edge: 'ring',
+      spin: 0.4,
+      emit: { rate: 10, mesh: 'star', size: 0.12, life: 1.3, up: 1, color: PETALS, float: true },
+      light: { i: 0.9, r: 6, flicker: 0.1, color: '#b8ff9a' },
+    },
     livada: {
       color: '#8bd45c',
       color2: '#ffb3d1',

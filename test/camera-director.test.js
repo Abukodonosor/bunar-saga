@@ -11,7 +11,10 @@ import {
   groundRect,
 } from '../public/engine/render/camera.js';
 import { createDirector, frameTarget, shakeOffset, TUNING } from '../public/siege/camera-director.js';
-import map from '../public/content/maps/dolina-osam.js';
+// Stalna probna mapa 96x96 (koordinate u testovima su za nju): prava mapa raste i menja oblik, a ovi testovi
+// proveravaju pravila kadriranja, ne izgled jedne mape.
+const map = { size: [96, 96], play: [0, 0, 96, 96], well: { x: 48, z: 48 } };
+import realMap from '../public/content/maps/dolina-osam.js';
 
 const ASPECTS = [1920 / 891, 16 / 9, 4 / 3, 1, 0.6];
 const CASES = {
@@ -193,10 +196,10 @@ test('rucni zum (bias) i drmanje: ograniceni, drmanje se gasi i iskljucuje', () 
 });
 
 test('rez pri prelasku u arenu: kamera skace u arenu i ostaje u njoj', () => {
-  const d = createDirector({ map, listen: false });
-  const s = game([[48, 48]]);
+  const d = createDirector({ map: realMap, listen: false });
+  const s = game([[realMap.well.x, realMap.well.z]]);
   run(d, s, 16 / 9, 1);
-  const ar = map.arenas[0];
+  const ar = realMap.arenas[0];
   s.area = ar.id;
   s.areaRect = ar.rect;
   s.heroes[0].x = ar.entry.x;

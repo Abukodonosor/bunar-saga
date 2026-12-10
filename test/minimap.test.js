@@ -1,6 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import map from '../public/content/maps/dolina-osam.js';
+// Stalna probna mapa 96x96 (koordinate u testovima su za nju): prava mapa raste i menja oblik, a ovi testovi
+// proveravaju pravila kadriranja, ne izgled jedne mape.
+const map = { size: [96, 96], play: [0, 0, 96, 96], well: { x: 48, z: 48 } };
+import realMap from '../public/content/maps/dolina-osam.js';
 import { terrainPixels, minimapLayout, enemyHeat, viewPolygon, GROUND } from '../public/siege/minimap.js';
 import { mapMarkers, viewFor } from '../public/engine/sim/view.js';
 import { createDirector } from '../public/siege/camera-director.js';
@@ -10,12 +13,12 @@ import { makeSiege, content } from './helpers/world.js';
 
 const px = (t, x, z) => [...t.data.slice((z * t.w + x) * 4, (z * t.w + x) * 4 + 4)];
 
-test('teren mini-mape: staza, voda i praznina se razlikuju, nepoznat znak ne puca', () => {
-  const t = terrainPixels(map);
-  assert.equal(t.data.length, map.size[0] * map.size[1] * 4);
+test('teren mini-realMape: staza, voda i praznina se razlikuju, nepoznat znak ne puca', () => {
+  const t = terrainPixels(realMap);
+  assert.equal(t.data.length, realMap.size[0] * realMap.size[1] * 4);
   const find = ch => {
-    for (let z = 0; z < map.size[1]; z++) {
-      const x = map.terrain.ground[z].indexOf(ch);
+    for (let z = 0; z < realMap.size[1]; z++) {
+      const x = realMap.terrain.ground[z].indexOf(ch);
       if (x >= 0) return [x, z];
     }
     return null;

@@ -31,12 +31,12 @@ export default {
       { fx: 'sfx', name: 'zap' },
     ],
     'tesla-polje': [
-      { fx: 'shock', at: 'self', rk: 1, w: 0.2, dur: 0.5, color: '#9fb7ff' },
-      { fx: 'halo', at: 'self', r: 1.2, h: 2, dur: 0.6, n: 2, color: '#9fb7ff' },
+      { fx: 'shock', rk: 1, w: 0.2, dur: 0.5, color: '#9fb7ff' },
+      { fx: 'halo', r: 1.2, h: 2, dur: 0.6, n: 2, color: '#9fb7ff' },
       { fx: 'sfx', name: 'hum' },
     ],
-    // Svetska struja: Tesla se napuni (stub i prsteni), nebo potamni, pa munja preskace celu hordu
-    'tesla-oluja': [
+    // Preopterecenje: Tesla se napuni (stub i prsteni), nebo potamni, munja preskace hordu, a aura iskri oko njega
+    'tesla-preopterecenje': [
       { fx: 'dim', to: 0.45, dur: 1.8 },
       { fx: 'column', at: 'self', r: 1.1, h: 9, dur: 0.8, color: '#8fd0ff' },
       { fx: 'halo', at: 'self', r: 1.4, h: 3.5, dur: 0.9, n: 3, color: '#ffe08a' },
@@ -65,9 +65,19 @@ export default {
   },
   // lanac posle ove magije: deblji, svaki skok zasvetli
   chainBy: {
-    'tesla-oluja': { color: '#8fd0ff', color2: '#ffffff', w: 0.2, light: 3.5, step: 0.035 },
+    'tesla-preopterecenje': { color: '#8fd0ff', color2: '#ffffff', w: 0.2, light: 3.5, step: 0.035 },
   },
   zones: {
+    preopterecenje: {
+      color: '#8fd0ff',
+      color2: '#ffe08a',
+      fill: 0.08,
+      edge: 'dash',
+      spin: 1.6,
+      emit: { rate: 18, mesh: 'box', size: 0.06, life: 0.4, up: 1.2, add: true, stretch: 0.04, color: SPARK },
+      light: { i: 1.6, r: 6, flicker: 0.7 },
+      every: { t: 0.3, steps: [{ fx: 'arc', w: 0.07, dur: 0.15, color: '#cfe0ff' }] },
+    },
     'magnetno-polje': {
       color: '#9fb7ff',
       color2: '#ffffff',

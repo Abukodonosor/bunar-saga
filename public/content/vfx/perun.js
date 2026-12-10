@@ -41,25 +41,22 @@ export default {
       { fx: 'flash', a: 0.1, color: '#cfeeff' },
       { fx: 'sfx', name: 'thunder' },
     ],
+    // gromovna strela je projektil magije: let i pogodak crta `missiles['gromovna-strela']`
     'perun-strela': [
-      { fx: 'beam', len: 'line', w: 0.7, dur: 0.32, color: '#bfe9ff' },
-      { fx: 'beam', len: 'line', w: 0.22, dur: 0.26, color: '#ffffff' },
-      { fx: 'arc', at: 'end', w: 0.1, dur: 0.3, color: '#ffffff' },
       {
         fx: 'burst',
-        along: true,
-        n: 40,
+        at: 'caster',
+        n: 20,
         mesh: 'box',
-        speed: 3,
-        up: 2.5,
+        speed: 4,
+        up: 2,
         size: 0.06,
-        life: 0.5,
+        life: 0.4,
         add: true,
         stretch: 0.06,
         color: BOLT,
       },
-      { fx: 'light', at: 'mid', i: 4, r: 8, dur: 0.4, flicker: 0.4 },
-      { fx: 'light', at: 'end', i: 3, r: 6, dur: 0.35 },
+      { fx: 'light', at: 'caster', i: 3, r: 6, dur: 0.3, flicker: 0.5 },
       { fx: 'sfx', name: 'zap' },
     ],
     'perun-oluja': [
@@ -68,8 +65,8 @@ export default {
       { fx: 'light', i: 3, r: 7, dur: 0.4 },
       { fx: 'sfx', name: 'thunder' },
     ],
-    // Kisa munja: nebo se zatamni, oblak nad krugom, pa desetine udara (svaki je `booms.munja`)
-    'perun-kisa': [
+    // Perunov gnev: nebo se zatamni, oblak nad Perunom, pa desetine udara oko njega (svaki je `booms.munja`)
+    'perun-gnev': [
       { fx: 'dim', to: 0.42, dur: 2.8 },
       { fx: 'shake', amp: 0.5, dur: 0.5 },
       { fx: 'flash', a: 0.3, color: '#cfeeff' },
@@ -93,6 +90,19 @@ export default {
       { fx: 'sfx', name: 'ult' },
       { fx: 'sfx', name: 'thunder', delay: 0.1 },
     ],
+  },
+  missiles: {
+    'gromovna-strela': {
+      color: '#bfe9ff',
+      core: '#ffffff',
+      size: 0.5,
+      trail: 12,
+      spark: 30,
+      light: 3.2,
+      mesh: 'oct',
+      zig: true,
+      bolt: true,
+    },
   },
   zones: {
     // olujni oblak: tamni oblaci gore, kisa iskri, munje udaraju nasumicno u krug

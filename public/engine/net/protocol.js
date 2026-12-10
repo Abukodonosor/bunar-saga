@@ -20,6 +20,7 @@ export const LIMITS = Object.freeze({
   recipe: 4,
 });
 export const INV_SLOTS = 6;
+export const VIEW_MODES = Object.freeze(['A', 'B']);
 export const CAST_SLOTS = 4;
 
 const BAD_KEYS = new Set(['__proto__', 'constructor', 'prototype', 'hasOwnProperty', 'toString', 'valueOf']);
@@ -182,6 +183,9 @@ export function parsePhoneMsg(d, opts = {}) {
       return { k: 'ready', v: d.v === true };
     case 'hello':
       return { k: 'hello', name: cleanName(d.name) };
+    case 'mode':
+      // prikaz telefona: A = kontroler, B = igra na telefonu (domacin mu salje i `snap`, engine/net/snapshot.js)
+      return VIEW_MODES.includes(d.v) ? { k: 'mode', v: d.v } : null;
     default:
       return null;
   }

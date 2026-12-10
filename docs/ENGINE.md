@@ -205,13 +205,22 @@ Ovo su dogovori između delova koji se rade paralelno. Imena su konačna; ko ih 
   range: manje života, brži, projektili (`attack.projectile`). Oznaka se prikazuje na izboru junaka.
   Melee: Marko, Gilgameš, Herkules, Kamenko, Patuljak, Biberče, Azazel, Čovek mravojed, Veles, Svetovid.
   Range: Perun, Tesla, Kiklop, Dažbog, Vila Ravijojla, Walter Russell, Vesna, Stribog, Mokoš, Jarilo.
-- Magija: `aim: { shape: 'circle' | 'line' | 'cone' | 'point' | 'self', range, r?, width?, arc? }` opisuje indikator
-  (desna palica / miš nišani, indikator se vidi na tlu); `ranks: [{ level, ...izmene }]` = unapređenja po nivoima
-  junaka (npr. nivo 1, 4, 7, 10 sa većim brojkama ili dodatnim efektom).
-- Novi opšti efekti: `leap` (skok u luku na tačku, udar pri doskoku), `wall` (privremeni zid koji neprijatelji ne mogu
-  da prođu), `aura` (stalni ili vremenski krug oko junaka koji deluje na saveznike ili neprijatelje svaki tik).
-  Pasiva: `passive: { id, name, desc, on: 'hit' | 'kill' | 'tick' | 'damaged', effects }` na junaku (peti, nevidljivi
-  slot). Postojeći: `dash`, `pull`, `summon`, `knock`, `chain`, `zone`, `barrage`, `drain`...
+- Magija: `aim: { shape: 'circle' | 'line' | 'cone' | 'point' | 'self' | 'wall', r?, width?, length?, arc? }` opisuje
+  indikator (desna palica / miš nišani, indikator se vidi na tlu); `range` indikatora je `range` magije. `ranks:
+[{ level, ...izmene }]` = unapređenja po nivoima junaka (npr. 4, 7, 10: `cd`, `range`, `mult`, `radius`,
+  `patch: { kljucEfekta: {...} }`, `add: [...]`). Tačno značenje polja je u `docs/KAKO-DODATI.md`.
+- Ciljanje: sa nišanom smer je nišan, a magija na tačku se lepi za najgušću gomilu u kupi ±25° (inače pun domet);
+  bez nišana zaključana meta, pa najgušća gomila u dometu (tačka) ili najbliži (smer). Render crta indikator iz
+  `aimPreview(s, hero, slot)` (`engine/sim/heroes.js`), iste logike kao bacanje.
+- Novi opšti efekti: `leap` (skok u luku na tačku, udar pri doskoku), `wall` (privremeni zid koji protivnička strana
+  ne može da pređe; `s.walls`), `aura` (krug oko junaka koji ga prati i deluje na saveznike ili neprijatelje svaki
+  tik), `missile` (skillshot projektil magije, `pierce`), `delay` (udar posle upozorenja), `revive` (vraća pale junake);
+  `dash` dobija `effects` za pogotke na pređenom putu. Pasiva: `passive: { id, name, desc, on: 'hit' | 'kill' |
+'tick' | 'damaged', effects }` na junaku (peti, nevidljivi slot). Postojeći: `pull`, `summon`, `knock`, `chain`,
+  `zone`, `barrage`, `drain`...
+- Događaji: `cast` dobija `hero, slot, ult, rank, shape, r`; novi `swing` (melee zamah), `leap` (start/land/cancel),
+  `wall` (up/down), `aura` (start/pulse/end), `missile` (fire/hit/end), `telegraph`, `passive`; `respawn` sa
+  `revive: true`. Polja su u `docs/KAKO-DODATI.md` (Događaji za efekte).
 - Svaki junak meša vrste (ne samo „šteta u krugu"); ultimate menja tok borbe.
 
 ### 7.10 Zamak oko bunara

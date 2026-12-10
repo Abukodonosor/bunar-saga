@@ -6,33 +6,21 @@ export default {
   color: '#c08a4a',
   slash: '#ffd8b0',
   abilities: {
+    // jezik je projektil magije: `missiles.jezik` crta ruzicasti jezik od mravojeda do vrha koji leti
     'mravojed-jezik': [
-      { fx: 'beam', len: 'line', w: 0.28, dur: 0.5, solid: true, tip: 0.42, color: '#ff7aa8' },
       {
         fx: 'burst',
-        along: true,
-        n: 22,
+        at: 'caster',
+        n: 12,
         mesh: 'ball',
-        speed: 0.8,
+        speed: 1,
         up: 0.8,
         size: 0.25,
         size1: 0.6,
-        life: 0.7,
+        life: 0.6,
         color: DIRT,
         alpha: 0.55,
         drag: 2,
-      },
-      {
-        fx: 'burst',
-        at: 'end',
-        n: 10,
-        mesh: 'ball',
-        speed: 2,
-        up: 2,
-        size: 0.1,
-        life: 0.5,
-        gravity: 8,
-        color: '#ff9ac0',
       },
       { fx: 'sfx', name: 'slurp' },
     ],
@@ -66,7 +54,7 @@ export default {
       },
       { fx: 'sfx', name: 'swarm' },
     ],
-    'mravojed-gutljaj': [
+    'mravojed-gozba': [
       { fx: 'beam', at: 'target', len: 'target', w: 0.3, dur: 0.4, solid: true, tip: 0.45, color: '#ff7aa8' },
       {
         fx: 'swirl',
@@ -122,6 +110,19 @@ export default {
       { fx: 'sfx', name: 'ult' },
       { fx: 'sfx', name: 'swarm', delay: 0.1 },
     ],
+  },
+  missiles: {
+    jezik: {
+      tether: true,
+      color: '#ff7aa8',
+      core: '#ff9ac0',
+      size: 0.42,
+      trail: 0,
+      spark: 0,
+      light: 0,
+      mesh: 'ball',
+      solid: true,
+    },
   },
   zones: {
     mravinjak: {

@@ -55,8 +55,11 @@ test('melee/range i redosled junaka (gotovi prvi)', () => {
   assert.equal(heroClass(content.hero('perun')), 'ranged');
   const order = rosterOrder(content.heroes);
   assert.equal(order.length, content.heroes.length);
-  const firstDraft = order.findIndex(h => h.draft);
-  assert.ok(firstDraft > 0 && order.slice(firstDraft).every(h => h.draft));
+  // pravilo vazi i kad u sadrzaju vise nema nacrta: proverava se na vestackom spisku
+  const mixed = rosterOrder([{ id: 'a', draft: true }, { id: 'b' }, { id: 'c', draft: true }, { id: 'd' }]);
+  const firstDraft = mixed.findIndex(h => h.draft);
+  assert.ok(firstDraft > 0 && mixed.slice(firstDraft).every(h => h.draft));
+  assert.ok(order.every((h, i) => !h.draft || order.slice(i).every(x => x.draft)));
 });
 
 test('hladjenja i ikonice magija', () => {

@@ -1,6 +1,6 @@
 # Kontrole i inventar (hero siege)
 
-Status: v1 (2026-12-10). Dopuna za [ENGINE.md](ENGINE.md), odeljak 6, i [PLAN-HERO-SIEGE.md](PLAN-HERO-SIEGE.md),
+Status: v2 (2026-12-11): prikazi A/B, podešavanja palica, snimci (odeljci 7-8). Dopuna za [ENGINE.md](ENGINE.md), odeljak 6, i [PLAN-HERO-SIEGE.md](PLAN-HERO-SIEGE.md),
 odeljak 11. Kod: `public/engine/input/`, `public/engine/net/protocol.js`, `public/phone/`, `public/dev/pad.html`.
 
 ## 1. Telefon kao kontroler (glavni način)
@@ -137,3 +137,145 @@ kakav jeste.
 
 Provera u pravom browseru (dva istovremena dodira preko CDP-a, screenshot-ovi u `docs/img/phone-*.png`):
 `TDA_BROWSER=1 SHOTS=docs/img node --test test/input-browser.test.js`.
+
+## 7. Telefon v2: dva prikaza, podešavanja, prodavnice, povratak, izbor, zamak
+
+### 7.1 Prikazi A i B (jedno dugme)
+
+Dugme u traci gore (**3D** / **Kontroler**) menja prikaz usred partije; telefon javlja `{ k: 'mode', v: 'A' | 'B' }`
+(i posle svakog ponovnog ulaska, posle `hello`). U istoj partiji jedni mogu biti u A, drugi u B. Izbor se pamti
+(`localStorage 'tda.phone.view'`).
+
+- **A = kontroler** (gleda se veliki ekran): kao do sada (odeljak 1) + dopune ispod.
+- **B = igra na telefonu**: položeno, ceo ekran je 3D svet (isti modeli, teren i renderer kao veliki ekran,
+  `public/phone/game3d.js` + `draw-snap.js`), kamera prati **tvog** junaka. Leva palica dole levo, desna dole desno,
+  magije u luku u donjem desnom uglu (ultimate u samom uglu, pod palcem), napici i **Kući** iznad luka, mini-mapa i
+  meta gore desno, život/iskustvo/zlato gore levo. **Kratak dodir na neprijatelja** (< 250 ms, bez pomeranja):
+  `pickGround` + najbliži živ neprijatelj u krugu 2,2 polja → `target { id }`; bez neprijatelja `target { tap }`.
+  Uspravno: natpis „Okreni telefon” (iOS Safari ne da zaključavanje); gde browser dozvoljava (Android Chrome) prelazak
+  u B traži ceo ekran i `screen.orientation.lock('landscape')`. Kapije zamka se crtaju (žive: vrata sa trakom života,
+  srušene: kamenje).
+- **Grafika B** (`localStorage 'tda.gfx'`, isti ključ kao veliki ekran): telefon podrazumevano crta **brzo**
+  (`low`: rezolucija 1 piksel po CSS pikselu, bez kontura, horda i elitni u LOD-u, bez senki horde); `high` =
+  konture, do 1,75 piksela po CSS pikselu, puni modeli. Menja se u podešavanjima bez prekida igre.
+
+### 7.2 Podešavanja (⚙, bilo kad, igra teče)
+
+Mali panel u sredini (palice levo i desno i dalje rade; ulaz teče). Pamti se u `localStorage 'tda.sticks'` (JSON) i
+važi odmah, u oba prikaza i na izboru junaka:
+
+| Podešavanje     | Vrednosti                                                                                        |
+| --------------- | ------------------------------------------------------------------------------------------------ |
+| Palica          | `floating` (centar gde palac sleti, kao do sada) · `fixed` (centar uvek na istom mestu, vidi se) |
+| Veličina        | mala 0,8 · srednja 1 · velika 1,25 × poluprečnik po ekranu                                       |
+| Ruke            | dešnjak · **levak**: hodanje desno, nišan i magije levo (i luk magija i mini-mapa u B)           |
+| Palica za nišan | da · **ne**: nema desne palice, junak samo automatski napada; ceo ekran je palica za hodanje     |
+| Prikaz, grafika | A / B; brzo / lepo                                                                               |
+
+Opcije su u čistom jezgru palica (`createSticks({ mode, radius, swap, aim, anchors })`, `setOptions`, `roleAt`) i
+`bindSticks(..., { mode, swap, aim, size, anchors })` → `setOptions`, `relayout`. Bez nišana `output()` nikad nema
+`ax/ay`. Testovi: `test/phone-sticks.test.js`.
+
+### 7.3 Izbor junaka hodanjem
+
+Na izboru junaka telefon prikazuje levu palicu (po podešavanjima; bez nišana) i šalje `in { mx, my, seq }` kao u
+igri: duh igrača hoda do junaka oko fontane na velikom ekranu. Spisak junaka (dodir = `pick`) i **Spreman?** ostaju.
+
+### 7.4 Prodavnice-kule, napici, povratak, izbor, kapije i kule zamka
+
+Polja pogleda prave GAMEPLAY i HUD (ENGINE.md 7.1-7.4, 7.10, 7.11); telefon ih čita preko
+`parseViewExt` (`public/phone/view-ext.js`, isti oblik i kad polja nema, pa radi i sa starim domaćinom):
+
+```js
+shops: [{ id, kind, name, near, items: [{ id, name, desc, stats, cost, canAfford, book, icon?, rarity?, recipe? }] }],
+quick: [slot, ...],                       // brza dugmad (najviše 3); bez polja: staro dugme `potion`
+recall: { cd, cdMax, chan, on } | null,   // chan = preostalo kanalisanje (s); bez polja dugme je uvek spremno
+choice: { level, options: [{ id, name, desc }] } | null,
+gates: [{ id, hp, maxHp?, near, broken?, cost? }],                 // hp bez maxHp = udeo 0..1
+towers: [{ id, name?, hp, maxHp?, level, near, upgradeCost, repairCost }],
+// predmeti (inv, shop, shops): icon (id iz content/icons), rarity 'obican'|'redak'|'epski'|'legendarni',
+// recipe: [id | { id, name }]
+```
+
+| Šta                      | Telefon (oba prikaza)                                                                                                                                                     | Poruka                                  |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------- |
+| Kula-prodavnica u dometu | dugme **Prodavnica: ime** (trepće; NE otvara se samo); panel se zatvara ručno ili sam kad se udaljiš (poruka „zatvorena”). U B je panel u sredini, palice ostaju slobodne | `buy { item, shop }`                    |
+| Brzi napici              | do 3 dugmeta sa ikonicom i brojem (A: ispod mape; B: iznad luka magija), rade u borbi                                                                                     | `item { slot, act: 'use' }`             |
+| Povratak                 | **Kući** (hlađenje kao senka, „Vraćam se… N” dok kanališe)                                                                                                                | `recall`                                |
+| Izbor na nivou           | prozor sa 3 kartice u sredini; posle dodira se skriva do sledećeg izbora                                                                                                  | `choose { option }`                     |
+| Kapija blizu, oštećena   | **Popravi kapiju ● cena** (srušena: **Podigni kapiju**)                                                                                                                   | `repair { gate }`                       |
+| Kula zamka blizu         | **Popravi kulu ● cena** (kad je oštećena), **Unapredi (nivo) ● cena**; sivo bez zlata                                                                                     | `repair { tower }`, `upgrade { tower }` |
+
+Dugmad za blizinu su u A kolona levo ispod trake (levak: desno), u B red gore u sredini. Predmeti u prodavnici i torbi
+imaju **pixel ikonicu** (`content/icons/<id>.js`, redovi + paleta; učitava se kad zatreba i crta jednom; bez nje opšta
+kesa), **okvir u boji retkosti** i red „iz: Mač ✓, Čizme” (✓ = deo je već u torbi). Izgled: tamna fantastika
+(prigušene boje, okviri od stare bronze), tekst ostaje kontrastan.
+
+Napomena: `parsePhoneMsg` za `recall`, `choose`, `repair`, `upgrade` i `buy.shop` dodaje GAMEPLAY; dok toga nema,
+domaćin te poruke odbacuje (dev pad ih beleži kao „ODBIJENO”).
+
+## 8. Snimci za prikaz B i ograničenja (domaćin → telefon)
+
+Format je u `public/engine/net/snapshot.js` (čisto, `test/snapshot*.test.js`):
+
+```js
+{ k: 'snap', m: partija, t: ms domaćina, q: redni broj, me: id mog junaka, mp: mapa (indeks niske),
+  s0?, sd?: [nove niske],   // tabela niski po partiji: model, animacija, boja i mapa idu samo jednom
+  e: [id, vrsta, model, x·16, z·16, smer 0..255, animacija, animT·100, život 0..100, zastavice, dodatak] × N }
+```
+
+- Vrsta: 0 junak, 1 neprijatelj, 2 prizvani, 3 zgrada (i kapija `gate`), 4 projektil, 5 zona. Zastavice: 1 mrtav,
+  2 boss, 4 elitni, 8 leti, 16 preobražen, 32 moja meta, 64 ja, 128 neprijatelj. Dodatak: junak = boja (niska),
+  jedinica/zgrada = poluprečnik·100, zona = poluprečnik·10 (život zone = preostalo vreme).
+- Domaćin (`public/siege/snapshots.js`, `createSnapshotter({ content })`): samo okolina **mog** junaka (24 polja; zgrade
+  +6; moja meta i junaci do 36 polja), poređano po važnosti (ja, moja meta, junaci i bosovi, pa najbliži), najviše
+  **8 KB** (JSON) i **12 Hz** po telefonu. Izmereno (`phone-b-check`, prava simulacija): sam junak ~90 B, junak sa
+  ~20 neprijatelja ~0,8 KB, horda od 250 oko junaka: 7,99 KB (najviše 8,0 KB sa omotom servera), ~220 entiteta po
+  snimku. 8 telefona x 12 Hz x 8 KB ~ 770 KB/s po sobi.
+- Telefon: `decodeSnap` proverava sve (loš broj se ograniči, loša niska postaje prazna); kad fale niske (propušten
+  snimak sa tabelom) javlja `{ k: 'mode', v: 'B' }` (najviše 1/s) i domaćin šalje celu tabelu. `createInterp` crta
+  **100 ms iza** domaćina: glatko između dva snimka (najkraći put za ugao), nov entitet se pojavi na mestu, nestali
+  ostaje još jedan korak, kad snimci kasne predviđa do 200 ms pa stoji.
+- **Server** (`server.cjs`, `rooms.cjs` `byteBucket`): po sobi opseg domaćin → telefoni `ROOM_BW_KBPS` (podrazumevano
+  1500 KB/s, rafal isto toliko). Preko opsega se odbacuju **samo snimci**; pogled i ostalo prolaze (odbacuju se tek
+  kad je dug veći od rafala, tj. dugo duplo preko). Telefonu sa punim baferom (> 512 KB, spor wifi) snimci se ne
+  šalju. Domaćin ima 400 poruka/s (rafal 800) i **nikad se ne prekida** zbog brzine (višak se odbaci); telefon i dalje
+  20/s i prekid posle 400 odbačenih. Test: saobraćaj 8 telefona × 12 snimaka/s × 8 KB + pogledi prolazi ceo
+  (`test/server-snap.test.js`).
+
+### Vezivanje u `public/siege/main.js` (integrator)
+
+```js
+import { createSnapshotter } from './snapshots.js';
+const snaps = createSnapshotter({ content });
+const phoneMode = new Map(); // id igraca -> 'A' | 'B'
+
+// onMessage(id, raw), odmah posle `const m = parsePhoneMsg(...)`, PRE `route(m)`:
+if (m?.k === 'mode') {
+  phoneMode.set(id, m.v);
+  snaps.reset(id); // (ponovo) u B ili mu fale niske: sledeci snimak nosi celu tabelu
+  return;
+}
+
+// frame(ms), u grani `mode === 'game' && s`, posle sendViews(ms):
+for (const [id, v] of phoneMode) {
+  const p = players.get(id);
+  if (v !== 'B' || p?.pid === null || p?.pid === undefined) continue;
+  const snap = snaps.forPlayer(s, id, ms); // null kad nije vreme (12 Hz) ili junak ne postoji
+  if (snap) net.to(p.pid, snap);
+}
+
+// window.__siege: dodati `snapshotter: snaps` (tools/phone-b-check.cjs tada meri pravo vezivanje)
+```
+
+`onLeave` u lobiju može i `phoneMode.delete(id)`. Nova partija ne traži ništa: snapshotter vidi novo stanje simulacije
+kao novu partiju (nova tabela niski).
+
+### Provera
+
+- `node --test test/snapshot*.test.js test/phone*.test.js test/server-snap.test.js`
+- `node tools/phone-b-check.cjs` (headless Chrome, jedan): domaćin + telefon 844×390 sa dodirom, izbor junaka, prelazak
+  u B, palica pomera junaka, dodir na neprijatelja zaključava metu, merenje snimaka, podešavanja usred igre,
+  uspravno („Okreni telefon”), nazad u A; bez grešaka u konzoli. Slike: `docs/img/phone-b-*.png`,
+  `docs/img/phone-settings-*.png`. Dok main.js nije vezan, alat sam ubaci isto vezivanje u stranicu domaćina.
+- `/dev/pad.html?s=tower|choice&view=B&panel=shop&set=1`: telefon bez domaćina, lažni snimci (palica pomera junaka).

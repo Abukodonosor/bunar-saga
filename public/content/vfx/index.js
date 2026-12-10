@@ -54,6 +54,7 @@ export const STYLES = {
   water: { color: '#5cb8ff', color2: '#d8f6ff', mesh: 'ball', sfx: 'splash' },
   wind: { color: '#d8f4ec', color2: '#9fd8c8', mesh: 'box', sfx: 'whoosh' },
   earth: { color: '#b08a5a', color2: '#7c776e', mesh: 'box', sfx: 'slam', dust: true, spikes: '#8a7458' },
+  thread: { color: '#d8ccff', color2: '#ffffff', mesh: 'box', sfx: 'chime' },
 };
 // oznake sadrzaja -> stil (prva koja se poklopi)
 const TAG_STYLE = {
@@ -84,6 +85,8 @@ const TAG_STYLE = {
   stone: 'earth',
   heavy: 'physical',
   physical: 'physical',
+  thread: 'thread',
+  fate: 'thread',
 };
 
 export function styleOf(ab) {
@@ -105,7 +108,50 @@ export const PROJECTILES = {
   led: { color: '#cfefff', core: '#ffffff', size: 0.24, trail: 6, spark: 6, light: 1.0, mesh: 'oct' },
   kugla: { color: '#c060ff', core: '#f0d0ff', size: 0.24, trail: 6, spark: 4, light: 0.9, mesh: 'ball' },
 };
+Object.assign(PROJECTILES, {
+  stena: {
+    color: '#8a8478',
+    core: '#b8b0a0',
+    size: 0.42,
+    trail: 4,
+    spark: 3,
+    light: 0,
+    mesh: 'box',
+    spin: 5,
+    solid: true,
+  },
+  sunce: { color: '#ffb02a', core: '#fff4c0', size: 0.3, trail: 8, spark: 14, light: 2.4, mesh: 'ball' },
+  svetlost: { color: '#fff1a8', core: '#ffffff', size: 0.28, trail: 8, spark: 10, light: 2, mesh: 'star', spin: 8 },
+  vetar: { color: '#cfeee6', core: '#ffffff', size: 0.2, trail: 8, spark: 4, light: 0, mesh: 'box', streak: true },
+  nit: { color: '#d8ccff', core: '#ffffff', size: 0.14, trail: 9, spark: 3, light: 0.6, mesh: 'box', streak: true },
+  baklja: { color: '#ff7a1a', core: '#ffd24a', size: 0.3, trail: 8, spark: 18, light: 2.4, mesh: 'oct', spin: 10 },
+});
 export const PROJECTILE_DEFAULT = PROJECTILES.kugla;
+
+// Projektili magija (skillshot, efekat `missile`) bez zapisa: jezgro u boji stila, rep, svetlo.
+export function missileDefault(style) {
+  const st = STYLES[style] ?? STYLES.physical;
+  return {
+    color: st.color,
+    core: st.color2,
+    size: 0.4,
+    trail: 9,
+    spark: 16,
+    light: style === 'physical' || style === 'earth' ? 0.6 : 2.2,
+    mesh: st.mesh === 'box' ? 'oct' : st.mesh,
+    zig: style === 'lightning',
+  };
+}
+
+// Zidovi (efekat `wall`) bez zapisa: blokovi duz zida po stilu (kamen, trnje, svetlo, vetar...).
+export function wallDefault(style) {
+  const st = STYLES[style] ?? STYLES.physical;
+  if (style === 'nature') return { mesh: 'cone', color: ['#6b4528', '#4f7a2a', '#5a3a20'], h: 1.3, glow: 0 };
+  if (style === 'earth' || style === 'physical')
+    return { mesh: 'box', color: ['#6a6660', '#7c776e', '#5a564f'], h: 1.2, glow: 0 };
+  if (style === 'ice') return { mesh: 'oct', color: ['#bfefff', '#9fd8f0'], h: 1.5, glow: 0.4, alpha: 0.8 };
+  return { mesh: 'box', color: [st.color, st.color2], h: 1.6, glow: 1, alpha: 0.4, add: true };
+}
 
 // Zone bez zapisa: izgled po stilu magije koja ih je napravila.
 export function zoneDefault(style) {
@@ -134,11 +180,12 @@ export function abilityGeom(ab, level = 1, rmult = 1) {
   const range = ab?.aim?.range ?? ab?.range ?? 0;
   if (ab?.aim) {
     const a = ab.aim;
+    const wall = a.shape === 'wall';
     return {
       shape: a.shape,
-      r: (a.r ?? 2) * rmult,
-      len: (a.range ?? range) * rmult,
-      w: (a.width ?? 1.4) * rmult,
+      r: (n(a.r ?? 2, level) || 2) * rmult,
+      len: (wall ? n(a.length ?? 5, level) : (a.range ?? range)) * rmult,
+      w: n(a.width ?? 1.4, level) * rmult,
       angle: a.arc ?? 90,
       at: a.shape === 'self' ? 'self' : 'point',
       range,
@@ -185,10 +232,19 @@ export function abilityGeom(ab, level = 1, rmult = 1) {
 export function genericSteps(ab, ult = false) {
   const style = styleOf(ab),
     st = STYLES[style],
-    types = new Set((ab?.effects ?? []).map(e => e.type)),
+    types = new Set(),
+    top = new Set((ab?.effects ?? []).map(e => e.type)),
     g = abilityGeom(ab),
     big = ult ? 1.5 : 1,
     out = [];
+  // i ugnezdeni efekti (udar posle skoka, odlozen udar, pod-efekti aure) odredjuju izgled
+  const walk = list => {
+    for (const e of list ?? []) {
+      types.add(e.type);
+      walk(e.effects);
+    }
+  };
+  walk(ab?.effects);
   const at = g.at === 'self' ? 'caster' : 'point';
   if (ult) out.push({ fx: 'dim', to: 0.62, dur: 1.1 }, { fx: 'shake', amp: 0.45, dur: 0.5 }, { fx: 'flash', a: 0.22 });
   if (g.shape === 'line') {
@@ -200,7 +256,13 @@ export function genericSteps(ab, ult = false) {
   } else if (g.shape === 'cone') {
     out.push({ fx: 'decal', kind: 'cone', dur: 0.4, add: true }, { fx: 'burst', n: 24 * big, speed: 5, up: 1 });
   }
-  const hits = types.has('damage') || types.has('knock') || types.has('barrage') || types.has('execute');
+  // projektil magije nosi svoj izgled (fx crta let i pogodak); ovde samo blesak na izlazu
+  if (top.has('missile'))
+    out.push({ fx: 'burst', at: 'caster', n: 14, speed: 3, up: 1.5, size: 0.1, life: 0.4, add: true, y: 0.9 });
+  const hits =
+    !top.has('missile') &&
+    !top.has('wall') &&
+    (types.has('damage') || types.has('knock') || types.has('barrage') || types.has('execute'));
   if (hits && g.shape !== 'line') {
     if (st.bolt) out.push({ fx: 'bolt', at, w: 0.22 * big, h: 9, dur: 0.3, branches: 2, count: ult ? 3 : 1 });
     out.push(
@@ -238,9 +300,22 @@ export function genericSteps(ab, ult = false) {
   if (types.has('zone') && !hits) out.push({ fx: 'shock', at, rk: 1, w: 0.2, dur: 0.6 });
   if (types.has('pull'))
     out.push({ fx: 'burst', along: true, n: 20, speed: 0, up: 0.5, size: 0.12, life: 0.5, add: true, toCaster: 6 });
-  if (types.has('leap')) out.push({ fx: 'shock', at: 'point', rk: 1, w: 0.35, dur: 0.5, dust: true, delay: 0.35 });
-  if (types.has('wall')) out.push({ fx: 'spikes', at: 'point', r: 2, n: 14, h: 1.6, dur: 3, line: true });
-  if (types.has('aura')) out.push({ fx: 'decal', at: 'self', kind: 'dash', r: g.r, dur: 1.5, add: true });
+  if (top.has('leap')) out.push({ fx: 'crack', at: 'point', n: 7, rk: 1, dur: 1.4 });
+  if (top.has('wall'))
+    out.push({
+      fx: 'burst',
+      at: 'point',
+      n: 20,
+      speed: 2,
+      up: 2,
+      size: 0.3,
+      size1: 0.6,
+      life: 0.7,
+      alpha: 0.5,
+      mesh: 'ball',
+      color: '#9a8a78',
+    });
+  if (top.has('aura')) out.push({ fx: 'decal', at: 'self', kind: 'dash', r: g.r, dur: 1.5, add: true });
   if (!out.length || (out.length === 3 && ult)) out.push({ fx: 'halo', at: 'self', r: 1.2, h: 1.8, dur: 0.6 });
   out.push({ fx: 'sfx', name: ult ? 'ult' : st.sfx });
   return { style, steps: out };

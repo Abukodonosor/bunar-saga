@@ -73,7 +73,10 @@ test('vfx: opsti izgled postoji za svaku magiju svakog junaka i za nove vrste ef
       assert.ok(STYLES[g.style], `${ab.id}: stil`);
       checkSteps(g.steps, ab.id);
       const geom = abilityGeom(ab, 5, 1.2);
-      assert.ok(['circle', 'line', 'cone', 'point', 'self'].includes(geom.shape), `${ab.id}: oblik ${geom.shape}`);
+      assert.ok(
+        ['circle', 'line', 'cone', 'point', 'self', 'wall'].includes(geom.shape),
+        `${ab.id}: oblik ${geom.shape}`,
+      );
       assert.ok(geom.r > 0 && Number.isFinite(geom.r), `${ab.id}: poluprecnik`);
     }
   for (const type of ['leap', 'wall', 'aura'])
