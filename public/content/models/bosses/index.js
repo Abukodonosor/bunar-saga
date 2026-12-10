@@ -4,5 +4,6 @@ import humbaba from './humbaba.js';
 import babaroga from './babaroga.js';
 import morana from './morana.js';
 import zmaj from './zmaj.js';
+import bascelik from './bascelik.js';
 
-export default [musa, humbaba, babaroga, morana, zmaj];
+export default [musa, humbaba, babaroga, morana, zmaj, bascelik];
