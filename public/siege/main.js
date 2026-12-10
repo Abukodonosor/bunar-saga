@@ -21,6 +21,7 @@ import { createSiegeDraw } from './draw.js';
 import { toPhoneView } from './phone-view.js';
 import { route } from './route.js';
 import { createDirector } from './camera-director.js';
+import { createMinimap } from './minimap.js';
 import { createFx } from './fx.js';
 import { createHud } from './hud.js';
 
@@ -54,6 +55,7 @@ const audio = createAudio();
 const fx = createFx({ audio });
 const director = createDirector({ map }),
   cam = director.cam;
+const minimap = createMinimap({ map, content });
 
 // ---------------- igraci u sobi (pid telefona -> igrac); racunar je 'host' kad igra
 const players = new Map(); // id -> { id, pid, name, hero, ready, color }
@@ -277,6 +279,7 @@ function frame(ms) {
     sdraw.draw(s, s.t, nav);
     fx.draw(r, s);
     hud.update(s, ms, players);
+    minimap.draw(s, cam);
     sendViews(ms);
   } else {
     director.lobby(t, dt, aspect);
