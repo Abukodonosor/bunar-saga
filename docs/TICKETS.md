@@ -171,13 +171,13 @@ T26 (balans) posle T17-T19
 - **Gotovo kada:** 4 moći rade kroz `command(.., {k:'power'})`; hlađenje; telefon dobija stanje moći; testovi.
 - **Zavisi od:** T07
 
-### [ ] T20 Kampanja i napredak
+### [x] T20 Kampanja i napredak
 
 - **Problem:** zone se otključavaju redom, napredak se pamti.
 - **Gotovo kada:** `logic/campaign.js`: otključano/očišćeno, čisti zapis za `localStorage` (validiran); testovi.
 - **Zavisi od:** T17
 
-### [ ] T21 Hub logika
+### [x] T21 Hub logika
 
 - **Problem:** šetnja po livadi, postolja čuvara, kapije zona, odbrojavanje kad su svi na istoj kapiji.
 - **Gotovo kada:** `logic/hub.js` (čisto) sa testovima: kretanje, prepreke, promena čuvara, start samo za otključanu
