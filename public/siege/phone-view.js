@@ -6,6 +6,34 @@ const up = (q, size) => Math.round((q * Q) / Math.max(1, size - 1)); // mreza si
 const flat = (list, size) => list.flatMap(p => [up(p[0], size), up(p[1], size)]);
 const POTION = it => it && it.usable && it.kind === 'consumable';
 
+const pick = (list, f) => list.filter(f);
+const flatQ = (list, size, extra) =>
+  list.flatMap(p => (extra ? [up(p[0], size), up(p[1], size), extra(p)] : [up(p[0], size), up(p[1], size)]));
+function mapV2(mm, size) {
+  if (!mm.gates && !mm.barracks) return {};
+  const others = mm.heroes.filter(p => p[3] !== 1);
+  return {
+    ac: others.map(p => p[2]), // boje saveznika, istim redom kao `al`
+    bs: flatQ(mm.bosses || [], size),
+    br: flatQ(mm.barracks || [], size),
+    ic: flatQ(mm.ice || [], size),
+    rn: flatQ(mm.ruins || [], size), // srusene kasarne i ledene kule
+    tw: flatQ(mm.towers || [], size, p => p[2]), // [x, z, nivo]; nivo 0 = srusena
+    ga: flatQ(
+      pick(mm.gates || [], g => g[2] === 1),
+      size,
+    ),
+    gb: flatQ(
+      pick(mm.gates || [], g => g[2] !== 1),
+      size,
+    ),
+    sh: flatQ(mm.shops || [], size),
+    cs: mm.castle ? [mm.castle[0], mm.castle[1], mm.castle[2], mm.castle[3]].map(v => up(v, size)) : [],
+    rm: (mm.rooms || []).flatMap(r => r.map(v => up(v, size))),
+    ar: (mm.arenas || []).flatMap(r => r.map(v => up(v, size))),
+  };
+}
+
 // v: viewFor(s, pid); ctx: { content, phase ('play' | 'won' | 'lost'), slot, color, stageText, msgText }
 export function toPhoneView(v, ctx) {
   if (!v) return { k: 'view', phase: 'wait' };
@@ -70,6 +98,8 @@ export function toPhoneView(v, ctx) {
       well: mm.well ? [up(mm.well[0], size), up(mm.well[1], size)] : [],
       shop: mm.shop ? [up(mm.shop[0], size), up(mm.shop[1], size)] : [],
       tg: [],
+      // v2 (docs/ENGINE.md 7.8, 7.10): vrste oznaka da telefon crta razlicite oblike; parseView ih ogranicava
+      ...mapV2(mm, size),
     },
     target: v.target
       ? { id: v.target.id, name: lock?.name ?? v.target.kind, hp: v.target.hp, maxHp: v.target.maxHp }
