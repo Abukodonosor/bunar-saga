@@ -22,8 +22,8 @@ const FONT = {
   '!': ['00100', '00100', '00100', '00100', '00100', '00000', '00100'],
   '-': ['00000', '00000', '00000', '11111', '00000', '00000', '00000'],
 };
-const GW = 7, // celija cifre sa obrubom od 1 piksela
-  GH = 9,
+const GW = 12, // celija cifre: piksel znaka je 2x2, obrub 1 piksel (belo preteze, citljivo i sitno)
+  GH = 16,
   GY = SPRITE_H + 1;
 export const GLYPH_W = GW;
 export const GLYPH_H = GH;
@@ -46,18 +46,18 @@ export function paintPixels(ctx, pixels, ox = 0, oy = 0, scale = 1) {
   );
 }
 
-// Znak 5x7 u celiji 7x9: prvo crn obrub (svaki sused upaljenog piksela), pa beli znak preko.
+// Znak 5x7 (piksel 2x2) u celiji 12x16: prvo crn obrub (svaki sused upaljenog piksela), pa beli znak preko.
 function paintGlyph(ctx, rows, ox, oy) {
   ctx.fillStyle = '#000';
   rows.forEach((row, y) =>
     [...row].forEach((b, x) => {
-      if (b === '1') ctx.fillRect(ox + x, oy + y, 3, 3);
+      if (b === '1') ctx.fillRect(ox + x * 2, oy + y * 2, 4, 4);
     }),
   );
   ctx.fillStyle = '#fff';
   rows.forEach((row, y) =>
     [...row].forEach((b, x) => {
-      if (b === '1') ctx.fillRect(ox + x + 1, oy + y + 1, 1, 1);
+      if (b === '1') ctx.fillRect(ox + x * 2 + 1, oy + y * 2 + 1, 2, 2);
     }),
   );
 }

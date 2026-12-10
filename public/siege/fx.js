@@ -925,7 +925,7 @@ export function createFx({ audio, content = null } = {}) {
       }
       const st = NUM_STYLE[m.kind] ?? NUM_STYLE.dmg,
         pop = age < 0.12 ? 1 + (1 - age / 0.12) * 0.6 : 1,
-        h = st.s * zk * pop,
+        h = st.s * Math.min(zk, 1.7) * pop,
         w = (h * GLYPH_W) / GLYPH_H,
         y = m.y + age * 1.3 * zk,
         a = 1 - clamp01((age - life * 0.6) / (life * 0.4));
@@ -1699,7 +1699,7 @@ export function createFx({ audio, content = null } = {}) {
       feel.zk = cam?.viewW ? Math.max(1, Math.min(2.6, cam.viewW / 30)) : 1;
       hitBudget = feel.low ? 6 : 18;
       killBudget = feel.low ? 5 : 14;
-      numBudget = feel.low ? 4 : 10;
+      numBudget = feel.low ? 3 : 7;
       // odlozeni koraci kojima je doslo vreme
       if (pending.length) {
         const list = pending;

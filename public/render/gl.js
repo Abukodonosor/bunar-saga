@@ -262,7 +262,8 @@ function batch(stride) {
     },
     reset: () => (n = 0),
     push(...v) {
-      data.set(v, this.slot());
+      const i = this.slot(); // slot() moze da zameni niz: tek posle njega uzmi `data`
+      data.set(v, i);
     },
     // mesto za jos jednu instancu (pomeraj u data); bez pravljenja niza po pozivu (cestice, horde)
     slot() {
