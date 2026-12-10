@@ -139,3 +139,62 @@ Dopune v1.1 (iz izrade kontrola):
 - `view` je tačno opisan u `docs/KONTROLE.md` (odeljak 5): `phase` je `wait | pick | play | won | lost`, mini-mapa je
   kvantizovana na 0-255 (`map.me/al/en/bo/well/shop/tg`), `tg` je zaključana meta. Ključevi statistika koje telefon
   prevodi: `hp dmg armor speed atkSpd range regen heal str vit wis agi crit steal cdr`.
+
+## 7. Dopune v2 (talas rada: kamera, nivo, efekti, HUD, gameplay, telefon)
+
+Ovo su dogovori između delova koji se rade paralelno. Imena su konačna; ko ih menja, menja i ovaj odeljak.
+
+### 7.1 Prodavnice su kule na mapi
+
+- Mapa: `shops: [{ id, kind, x, z, r }]` (r = domet u kom se pojavljuje dugme „Prodavnica").
+- Sadržaj: `content/shops/<kind>.js` = `{ id: kind, name, model, items: [itemId...], far?: true }`.
+  Vrste: `oruzje`, `oklop`, `knjige`, `napici`, `retko` (retko je daleko od bunara). Modeli kula:
+  `kula-oruzje`, `kula-oklop`, `kula-knjige`, `kula-napici`, `kula-retko` (props).
+- Prodavnica se NE otvara sama: kad je junak u dometu, telefon/računar pokaže dugme „Prodavnica" (može i tap/klik na
+  kulu); zatvara se ručno ili kad se junak udalji. Otvaranje je samo stvar prikaza (bez poruke domaćinu).
+- Kupovina: telefon `{ k: 'buy', item, shop }` → simulacija `{ kind: 'buy', item, shop }`; domaćin proverava domet te
+  kule, da je predmet u njenoj ponudi i zlato.
+- Pogled (`viewFor`): `shops: [{ id, kind, name, near, items: [{ id, name, desc, stats, cost, canAfford, book }] }]`
+  samo za kule u dometu; mini-mapa dobija sve kule.
+
+### 7.2 Napici i brza upotreba
+
+- Napici: `napitak` (život), `eliksir-oporavka` (skraćuje hlađenja magija), `napitak-snage` (privremena šteta).
+- Pogled: `quick: [slot, ...]` mesta u torbi sa potrošnim predmetima za brza dugmad; upotreba je obična
+  `{ k: 'item', slot, act: 'use' }`.
+
+### 7.3 Povratak do bunara
+
+- Telefon `{ k: 'recall' }` → `{ kind: 'recall' }`: kanalisanje 3 s (prekida ga šteta ili kretanje), pa teleport kod
+  bunara; hlađenje 30 s. Događaji: `{ e: 'recall', id, phase: 'start' | 'done' | 'cancel', x, z }`.
+- Mapa može imati `teleports: [{ id, x, z }]` (kamene ploče): stajanje na ploči + povratak = odmah, bez kanalisanja.
+
+### 7.4 Izbor poboljšanja na nivou
+
+- Na određenim nivoima simulacija ponudi 3 poboljšanja (`content/upgrades/*.js`, opšti tipovi: stat, magija,
+  pasiv). Pogled: `choice: { level, options: [{ id, name, desc }] } | null`; telefon `{ k: 'choose', option }` →
+  `{ kind: 'choose', option }`. Bez izbora 20 s = prvo poboljšanje.
+
+### 7.5 Kombinovanje predmeta
+
+- Predmet može imati `recipe: [itemId, itemId, ...]` (+ opciono `cost` za doplatu): kad su delovi u torbi i
+  junak kupi recept (ili su delovi skupljeni), delovi se spajaju u taj predmet. Pogled ga prikazuje kao „iz: ...".
+
+### 7.6 Farme i događaji na mapi
+
+- Mapa: `farms: [{ id, x, z, r, tier }]` (logori neutralnih čudovišta koji se obnavljaju) i `landmarks: [...]` (samo
+  za crtanje i orijentaciju). Simulacija ih koristi; render ih crta.
+
+### 7.7 Događaji za efekte
+
+- Magija emituje `{ e: 'cast', id, hero, ability, slot, ult, x, z, tx, tz, dx, dz, r }` (polja koja postoje za taj
+  oblik). Efekti su podatak: `content/vfx/<heroId>.js` po magiji; bez zapisa se koristi opšti izgled po oznaci
+  (munja, priroda, vatra, fizički, mrak, svetlo, led).
+- Kamera: `director.shake(amp, dur)`; efekti traže drmanje preko `fx.takeShake()`, koje main.js prosleđuje kameri.
+  „Manje efekata" (`localStorage 'tda.fx' = 'low'`) gasi bljeskove i drmanje i smanjuje čestice.
+
+### 7.8 Telefon: dva prikaza
+
+- A = kontroler (sadašnji). B = igra na telefonu (položeno, 3D, kamera prati junaka). Telefon javlja
+  `{ k: 'mode', v: 'A' | 'B' }`. U B domaćin šalje i `{ k: 'snap', ... }` (samo okolina junaka, ~12 puta u sekundi,
+  ograničena veličina); format i interpolacija u `engine/net/snapshot.js`.
