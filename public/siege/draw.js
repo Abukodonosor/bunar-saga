@@ -1,38 +1,39 @@
-// Crtanje sveta hero siege-a iz stanja simulacije: junaci, neprijatelji, prizvani, zgrade, projektili, zone.
-// Samo CITA stanje. Modeli dolaze iz registra sadrzaja po id-u (u.model); kad model jos ne postoji, crta se
-// jednostavan oblik, da igra bude igriva i dok sadrzaj nije gotov.
+// Crtanje sveta hero siege-a iz stanja simulacije: junaci, neprijatelji, prizvani, zgrade. Samo CITA stanje.
+// Citljivost borbe: beli bljesak pogodjenih, boja statusa (omama, koren, usporenje...), vidljivo odbacivanje (skok
+// sa lukom), zamah oruzja junaka iz blizine, indikator nisanjenja na tlu i jasna oznaka zakljucane mete. Vazne
+// oznake rastu sa zumom kamere (feel.zk), pa se vide i kad je kamera daleko. Projektili, zone, cestice, svetla i
+// brojevi stete su u fx.js. Modeli dolaze iz registra po id-u (u.model); bez modela se crta jednostavan oblik.
 import { hex } from '../render/gl.js';
+import { feel, abilityGeom } from './fx.js';
+import { HERO_VFX } from '../content/vfx/index.js';
 
 const HORDE_LOD = 'horde';
 const FLY = 1.3; // visina letaca iznad tla
+const AIM_DEAD = 0.25; // isto kao u simulaciji: desna palica ispod ovoga = pustena
 // smer simulacije (face = atan2(z, x)) -> rotacija modela koji gleda ka +z
 const rotOf = face => Math.PI / 2 - (face ?? 0);
 const STRUCT_MODEL = { barracks: 'barracks', iceTower: 'icetower' };
-const ZONE_COLOR = {
-  oluja: '#7fd3ff',
-  munja: '#bfe9ff',
-  livada: '#8bd45c',
-  'magnetno-polje': '#9fb7ff',
-  mravinjak: '#b07a3a',
-  'biber-oblak': '#e0b050',
-  'biber-vihor': '#f2c14e',
-  kazan: '#7a5a8a',
-  mraz: '#cfefff',
-};
-const SHOT_COLOR = {
-  munja: '#bfe9ff',
-  latica: '#ffb3d1',
-  iskra: '#ffe08a',
-  strela: '#d9c28a',
-  kost: '#efe6d0',
-  kap: '#4aa3df',
-  kletva: '#9b5fd0',
-  led: '#cfefff',
-};
 const RED = hex('#e2453c'),
   GREEN = hex('#67d15a'),
   BOSS = hex('#b04ad8'),
-  DARK = [0.12, 0.08, 0.12, 1];
+  DARK = [0.12, 0.08, 0.12, 1],
+  WHITE = [1, 1, 1],
+  YELLOW = hex('#ffe066'),
+  LOCK = hex('#ff3b30'),
+  ICE = hex('#9fe3ff');
+// boja tela po statusu (mnozi boju modela): citljivo i u gomili od 300
+const STATUS_TINT = {
+  stun: [1.2, 1.12, 0.7],
+  root: [0.85, 1.05, 0.7],
+  slow: [0.78, 0.9, 1.25],
+  chill: [0.72, 0.92, 1.35],
+  charged: [0.85, 0.97, 1.4],
+  wet: [0.75, 0.86, 1.15],
+  burning: [1.35, 0.8, 0.55],
+  blind: [0.72, 0.72, 0.78],
+  marked: [1.3, 0.78, 0.78],
+};
+const KNOCK_T = 0.24; // trajanje leta posle odbacivanja
 
 export function createSiegeDraw(r, vox, content, sprite) {
   const warned = new Set();
@@ -45,85 +46,324 @@ export function createSiegeDraw(r, vox, content, sprite) {
     return md;
   };
   const colorOf = c => (typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c) ? hex(c) : [1, 1, 1]);
+  const colors = new Map();
+  const colorCached = c => {
+    let v = colors.get(c);
+    if (!v) colors.set(c, (v = colorOf(c)));
+    return v;
+  };
+  // po jedinici: prosli polozaj i let posle odbacivanja (WeakMap: nestaje sa jedinicom)
+  const motion = new WeakMap();
+  const tint = [1, 1, 1, 0];
+  let lastT = null,
+    dt = 0;
 
+  // boja trake sa alfom, jednom po boji (bez novog niza po traci u svakom frejmu)
+  const rgbaCache = new Map();
+  const rgba = c => {
+    let v = rgbaCache.get(c);
+    if (!v) rgbaCache.set(c, (v = [c[0], c[1], c[2], 1]));
+    return v;
+  };
   function bar(x, y, z, k, w, color, h = 0.1) {
     r.sprite(x, y, z, w + 0.06, h + 0.04, sprite.WHITE, DARK);
-    r.sprite(x - (w / 2) * (1 - k), y + 0.01, z, Math.max(0.001, w * k), h, sprite.WHITE, [...color, 1]);
+    r.sprite(x - (w / 2) * (1 - k), y + 0.01, z, Math.max(0.001, w * k), h, sprite.WHITE, rgba(color));
+  }
+  // svetla duz (zamah, oznake)
+  function seg(x0, y0, z0, x1, y1, z1, w, c, a) {
+    const dx = x1 - x0,
+      dy = y1 - y0,
+      dz = z1 - z0,
+      l = Math.hypot(dx, dy, dz);
+    if (l < 1e-4) return;
+    r.glow('box', x0, y0, z0, w, l, w, Math.atan2(dx, dz), c, a, Math.acos(Math.max(-1, Math.min(1, dy / l))), 0);
+  }
+  // zamah oruzja: luk koji prelazi preko mete, tri koncentricne linije koje blede ka repu
+  function slash(x, y, z, rad, th0, arc, k, c, a) {
+    const e = 1 - (1 - Math.min(1, k * 1.3)) ** 3,
+      head = th0 - arc / 2 + arc * e,
+      trail = Math.min(arc * 0.75, 2.2),
+      M = 9,
+      fade = a * (1 - k * k),
+      zk = feel.zk;
+    for (let ring = 0; ring < 3; ring++) {
+      const rr = rad * (1 - ring * 0.13);
+      for (let i = 0; i < M; i++) {
+        const t0 = head - (trail * i) / M,
+          t1 = head - (trail * (i + 1)) / M,
+          f = 1 - i / M;
+        seg(
+          x + Math.cos(t0) * rr,
+          y - ring * 0.05,
+          z + Math.sin(t0) * rr,
+          x + Math.cos(t1) * rr,
+          y - ring * 0.05,
+          z + Math.sin(t1) * rr,
+          0.13 * (0.35 + 0.65 * f) * zk,
+          ring ? c : WHITE,
+          fade * f * (1 - ring * 0.25),
+        );
+      }
+    }
   }
 
-  // Jedna jedinica: model (ili zamena), senka, traka zivota.
+  // Odbacivanje: sim pomera jedinicu odjednom; ovde se skok vidi kao kratak let u luku sa starog mesta.
+  function knock(u, t) {
+    let m = motion.get(u);
+    if (!m) {
+      motion.set(u, (m = { px: u.x, pz: u.z, ox: 0, oz: 0, kt: -9, hop: 0 }));
+      return m;
+    }
+    const d = Math.hypot(u.x - m.px, u.z - m.pz),
+      normal = (u.speed ?? 5) * dt * 1.6 + 0.12;
+    if (d > Math.max(0.45, normal) && d < 14 && dt > 0) {
+      // ako je jos u letu, nastavi od trenutne vidljive tacke
+      const e = Math.min(1, (t - m.kt) / KNOCK_T),
+        rest = 1 - (1 - (1 - e) ** 2);
+      m.ox = m.px - u.x + m.ox * rest;
+      m.oz = m.pz - u.z + m.oz * rest;
+      m.kt = t;
+      m.hop = u.type === 'hero' ? 0 : Math.min(0.9, d * 0.35);
+      if (u.type !== 'hero' && feel.knocks.length < 24) feel.knocks.push({ x: u.x, z: u.z });
+    }
+    m.px = u.x;
+    m.pz = u.z;
+    return m;
+  }
+
+  // Jedna jedinica: model (ili zamena), senka, traka zivota, bljesak pogotka, boja statusa, let posle udarca.
   function unit(u, t, nav, { lod = null, ring = null, barW = 0.8, showBar = true, scale = 1 } = {}) {
-    const ground = nav.height(u.x, u.z),
-      dying = u.dead,
-      sink = dying ? Math.min(1, u.animT ?? 0) : 0,
-      y = ground + (u.fly ? FLY : 0) - sink * 0.8,
-      s = scale * (dying ? 1 - sink * 0.6 : 1);
+    const dying = u.dead,
+      dieT = dying ? (u.deadT ?? u.animT ?? 0) : 0;
+    if (dying && dieT > 0.45 && u.type !== 'hero') return;
+    const m = knock(u, t),
+      kk = Math.min(1, (t - m.kt) / KNOCK_T),
+      left = kk < 1 ? (1 - kk) * (1 - kk) : 0,
+      x = u.x + m.ox * left,
+      z = u.z + m.oz * left,
+      hop = kk < 1 ? Math.sin(Math.PI * kk) * m.hop : 0;
+    if (kk >= 1) m.ox = m.oz = 0;
+    const ground = nav.height(x, z),
+      sink = dying ? Math.min(1, dieT / (u.type === 'hero' ? 1 : 0.45)) : 0,
+      y = ground + (u.fly ? FLY : 0) - (u.type === 'hero' ? sink * 0.8 : 0) + hop,
+      s = scale * (dying ? 1 - sink * (u.type === 'hero' ? 0.6 : 0.85) : 1);
+    // boja: beli bljesak kad je pogodjen, pa boja statusa
+    tint[0] = tint[1] = tint[2] = 1;
+    tint[3] = 0;
+    const ht = feel.hitT.get(u.id);
+    if (ht !== undefined) {
+      const f = 1 - (t - ht) / 0.14;
+      if (f > 0) tint[3] = (u.type === 'hero' ? 0.45 : 0.75) * f;
+      else if (t - ht > 1) feel.hitT.delete(u.id);
+    }
+    if (dying) tint[3] = Math.max(tint[3], 0.8 * (1 - sink));
+    let stunned = false,
+      marked = false,
+      rooted = false;
+    const sts = u.statuses;
+    if (sts && sts.length)
+      for (let i = 0; i < sts.length; i++) {
+        const id = sts[i].id,
+          c = STATUS_TINT[id];
+        if (c) ((tint[0] *= c[0]), (tint[1] *= c[1]), (tint[2] *= c[2]));
+        if (id === 'stun') stunned = true;
+        else if (id === 'marked') marked = true;
+        else if (id === 'root') rooted = true;
+      }
     const id = u.transformed ? (u.def?.transform?.model ?? `${u.model}-t`) : u.model;
     const md = model(id) ?? (u.transformed ? model(u.model) : null);
     let top;
     if (md) {
-      vox.add(md, u.x, y, u.z, rotOf(u.face), dying ? 'idle' : u.anim, u.animT ?? 0, { lod, scale: s });
+      vox.add(md, x, y, z, rotOf(u.face), dying ? 'idle' : u.anim, u.animT ?? 0, { lod, scale: s, tint });
       top = (md.meta?.height ?? 34) * md.voxel * s;
     } else {
       // zamena: stub u boji strane (junak zlatan, neprijatelj ljubicast), da se vidi gde je ko
       const c = u.type === 'hero' ? hex('#f2c14e') : u.boss ? BOSS : hex('#7a4a8a');
       const hgt = u.boss ? 3 : u.type === 'hero' ? 1.6 : 1;
-      r.shape('box', u.x, y, u.z, 0.6 * s * (u.boss ? 2 : 1), hgt * s, 0.6 * s * (u.boss ? 2 : 1), rotOf(u.face), c);
+      r.shape('box', x, y, z, 0.6 * s * (u.boss ? 2 : 1), hgt * s, 0.6 * s * (u.boss ? 2 : 1), rotOf(u.face), c);
       top = hgt * s;
     }
-    r.blob(u.x, u.z, (u.r ?? 0.4) * 1.2 * s, u.fly ? 0.18 : 0.35, ground + 0.03);
-    if (ring) r.ring(u.x, u.z, (u.r ?? 0.4) + 0.25, ring, 0.9, ground + 0.04);
-    if (showBar && !dying && u.maxHp > 0) {
-      const k = Math.max(0, Math.min(1, u.hp / u.maxHp));
-      if (u.boss) bar(u.x, y + top + 0.5, u.z, k, 2.4, BOSS, 0.18);
-      else if (u.type === 'hero' || k < 1) bar(u.x, y + top + 0.25, u.z, k, barW, k > 0.4 ? GREEN : RED);
+    r.blob(x, z, (u.r ?? 0.4) * 1.2 * s, u.fly ? 0.18 : 0.35, ground + 0.03);
+    if (ring) r.ring(x, z, (u.r ?? 0.4) + 0.25, ring, 0.9, ground + 0.04);
+    if (dying) return;
+    // omamljen: zvezdice kruze iznad glave; obelezen: crvena strelica; vezan: koren oko nogu
+    if (stunned)
+      for (let i = 0; i < 3; i++) {
+        const a = t * 6 + (i * Math.PI * 2) / 3,
+          sz = 0.16 * Math.min(1.6, feel.zk);
+        r.glow('star', x + Math.cos(a) * 0.35, y + top + 0.12, z + Math.sin(a) * 0.35, sz, sz * 0.5, sz, a, YELLOW, 1);
+      }
+    if (marked) {
+      const b = Math.sin(t * 6) * 0.08,
+        sz = 0.28 * Math.min(1.8, feel.zk);
+      r.glow('pyr', x, y + top + 0.75 + b + sz * 1.2, z, sz, sz * 1.2, sz, t * 2, RED, 0.95, Math.PI, 0);
     }
+    if (rooted) r.decal(x, ground + 0.05, z, (u.r ?? 0.4) + 0.3, (u.r ?? 0.4) + 0.3, 0, 1, 0.35, ROOT, 0.8, false);
+    if (showBar && u.maxHp > 0) {
+      const k = Math.max(0, Math.min(1, u.hp / u.maxHp));
+      if (u.boss) bar(x, y + top + 0.5, z, k, 2.4, BOSS, 0.18);
+      else if (u.type === 'hero' || k < 1) bar(x, y + top + 0.25, z, k, barW, k > 0.4 ? GREEN : RED);
+    }
+    return { x, z, y, top };
+  }
+  const ROOT = hex('#6b4528');
+
+  // Napad iz blizine: luk zamaha kroz metu (junaci, elitni i bosovi), boja po junaku iz VFX zapisa.
+  function swing(u, pos, color, range, arcDeg) {
+    if (u.anim !== 'attack' || !pos) return;
+    const k = (u.animT ?? 0) / 0.26;
+    if (k < 0 || k >= 1) return;
+    slash(pos.x, pos.y + 0.75, pos.z, range, u.face ?? 0, (arcDeg * Math.PI) / 180, k, color, 1);
+  }
+
+  // Indikator nisanjenja na tlu: smer osnovnog napada + oblik spremnih magija (linija, kupa, krug na tacki).
+  function aimIndicator(h, pos, nav, color) {
+    const inp = h.input;
+    if (!inp || inp.ax === undefined) return;
+    const al = Math.hypot(inp.ax, inp.ay);
+    if (al <= AIM_DEAD) return;
+    const dx = inp.ax / al,
+      dz = inp.ay / al,
+      rot = Math.atan2(dx, dz),
+      y = nav.height(pos.x, pos.z) + 0.09,
+      zk = feel.zk;
+    // napad: tanka linija do dometa i vrh strelice
+    const reach = Math.max(1.5, (h.range ?? 2) + 0.4);
+    r.decal(
+      pos.x + (dx * reach) / 2,
+      y,
+      pos.z + (dz * reach) / 2,
+      0.06 * zk,
+      reach / 2,
+      rot,
+      2,
+      0.6,
+      WHITE,
+      0.45,
+      true,
+    );
+    r.decal(pos.x + dx * (reach - 0.55), y, pos.z + dz * (reach - 0.55), 0.6, 0.6, rot, 3, 0.5, WHITE, 0.6, true);
+    const abs = h.def?.abilities ?? [];
+    const slot = Number.isInteger(inp.slot) ? inp.slot : Number.isInteger(h.aimSlot) ? h.aimSlot : -1;
+    let shown = 0;
+    for (let i = 0; i < abs.length && shown < 3; i++) {
+      const ab = abs[i];
+      if (slot >= 0 ? i !== slot : (h.cds?.[i] ?? 0) > 0) continue;
+      if (slot < 0 && ab.target !== 'aim' && ab.target !== 'point') continue;
+      const up = h.transformed ? h.def?.transform?.upgrades?.[ab.id] : null,
+        g = abilityGeom(ab, h.level ?? 1, up?.radius ?? 1),
+        a = slot >= 0 ? 0.75 : 0.4;
+      shown++;
+      if (g.shape === 'line') {
+        r.decal(
+          pos.x + (dx * g.len) / 2,
+          y,
+          pos.z + (dz * g.len) / 2,
+          g.w / 2,
+          g.len / 2,
+          rot,
+          2,
+          0.18,
+          color,
+          a,
+          true,
+        );
+      } else if (g.shape === 'cone') {
+        r.decal(pos.x, y, pos.z, g.r, g.r, rot, 3, ((g.angle ?? 90) * Math.PI) / 360, color, a, true);
+      } else if (g.shape === 'circle' || g.shape === 'point') {
+        // isto kao simulacija: nisanjena magija na tacku pada na 70% dometa u smeru nisana
+        const d = (g.range || 6) * 0.7,
+          px = pos.x + dx * d,
+          pz = pos.z + dz * d,
+          py = nav.height(px, pz) + 0.09;
+        r.decal(px, py, pz, g.r, g.r, 0, 1, 0.1, color, a, true);
+        r.decal(px, py, pz, 0.25 * zk, 0.25 * zk, 0, 0, 0, color, a, true);
+        r.decal(pos.x + (dx * d) / 2, y, pos.z + (dz * d) / 2, 0.04 * zk, d / 2, rot, 2, 0.5, color, a * 0.6, true);
+      } else if (slot >= 0) r.decal(pos.x, y, pos.z, g.r, g.r, 0, 1, 0.1, color, a, true);
+    }
+  }
+
+  // Zakljucana meta: crveni isprekidan prsten koji se okrece + strelica iznad glave; trenutna meta napada: tanak prsten.
+  function targetMarker(tg, nav, t, locked) {
+    const y = nav.height(tg.x, tg.z) + 0.07,
+      rr = (tg.r ?? 0.4) + 0.5,
+      zk = feel.zk;
+    if (!locked) {
+      r.decal(tg.x, y, tg.z, rr, rr, 0, 1, 0.12, WHITE, 0.45, true);
+      return;
+    }
+    r.decal(tg.x, y, tg.z, rr * 1.15, rr * 1.15, 0, 4, t * 0.8, LOCK, 1, true);
+    r.decal(tg.x, y, tg.z, rr, rr, 0, 1, 0.16, LOCK, 0.8, false);
+    const md = content.model(tg.model),
+      top = md ? (md.meta?.height ?? 30) * md.voxel : 1.2,
+      b = Math.sin(t * 5) * 0.1,
+      sz = 0.35 * Math.min(2.2, zk);
+    r.glow(
+      'pyr',
+      tg.x,
+      y + top + (tg.fly ? FLY : 0) + 0.9 + sz * 1.3 + b,
+      tg.z,
+      sz,
+      sz * 1.3,
+      sz,
+      t * 3,
+      LOCK,
+      1,
+      Math.PI,
+      0,
+    );
   }
 
   return {
     draw(s, t, nav) {
+      dt = lastT === null || t < lastT ? 0 : Math.min(0.1, t - lastT);
+      lastT = t;
       const here = e => (e.area ?? 'main') === s.area;
-      // zone ispod svega (prsten + meka mrlja u boji zone)
-      for (const z of s.zones ?? []) {
-        if (!here(z)) continue;
-        const c = colorOf(ZONE_COLOR[z.kind] ?? '#ffffff'),
-          y = nav.height(z.x, z.z) + 0.05,
-          k = z.dur > 0 ? Math.max(0, z.t / z.dur) : 1;
-        r.ring(z.x, z.z, z.r, c, 0.5 + 0.4 * k, y);
-        r.blob(z.x, z.z, z.r, 0.18 * k + 0.05, y - 0.01, c);
-      }
       for (const st of s.structures ?? []) {
         if (!here(st) || st.dead) continue;
         const md = model(STRUCT_MODEL[st.kind] ?? st.kind),
           y = nav.height(st.x, st.z);
-        if (md) vox.add(md, st.x, y, st.z, 0, st.anim ?? 'idle', st.animT ?? t);
+        const ht = feel.hitT.get(st.id),
+          f = ht !== undefined ? Math.max(0, 1 - (t - ht) / 0.12) : 0;
+        tint[0] = tint[1] = tint[2] = 1;
+        tint[3] = 0.5 * f;
+        if (md) vox.add(md, st.x, y, st.z, 0, st.anim ?? 'idle', st.animT ?? t, { tint });
         else r.shape('box', st.x, y, st.z, 2.4, 3, 2.4, 0, hex(st.kind === 'iceTower' ? '#9fe3ff' : '#5a3a2a'));
-        bar(
-          st.x,
-          y + 4.2,
-          st.z,
-          Math.max(0, st.hp / st.maxHp),
-          2.6,
-          st.kind === 'iceTower' ? hex('#9fe3ff') : RED,
-          0.16,
-        );
+        bar(st.x, y + 4.2, st.z, Math.max(0, st.hp / st.maxHp), 2.6, st.kind === 'iceTower' ? ICE : RED, 0.16);
       }
       // neprijatelji: horde u jednostavnijem LOD-u (300+ na ekranu), bosovi i elitni u punom
-      for (const e of s.enemies ?? [])
-        if (here(e)) unit(e, t, nav, { lod: e.boss || e.elite ? null : HORDE_LOD, barW: e.elite ? 1.4 : 0.8 });
+      for (const e of s.enemies ?? []) {
+        if (!here(e)) continue;
+        const pos = unit(e, t, nav, { lod: e.boss || e.elite ? null : HORDE_LOD, barW: e.elite ? 1.4 : 0.8 });
+        if ((e.boss || e.elite) && pos && e.range < 3) swing(e, pos, e.boss ? BOSS : RED, (e.range ?? 1.5) + 0.6, 120);
+      }
       for (const m of s.summons ?? []) if (here(m)) unit(m, t, nav, { lod: HORDE_LOD, barW: 0.5 });
       for (const h of s.heroes ?? []) {
         if (!here(h) || (h.dead && (h.animT ?? 0) > 1.2)) continue;
-        unit(h, t, nav, { ring: colorOf(h.color), barW: 1.1 });
-        // zakljucana meta: crven prsten oko nje, jasno vidljiv
+        const hc = colorCached(h.color);
+        const pos = unit(h, t, nav, { ring: hc, barW: 1.1 });
+        if (!pos) continue;
+        // svetionik u boji igraca: junak se nadje i kad je kamera daleko
+        const zk = feel.zk,
+          gy = nav.height(pos.x, pos.z) + 0.06;
+        r.decal(pos.x, gy, pos.z, 0.95 * zk, 0.95 * zk, 0, 0, 0, hc, 0.4, true);
+        if (zk > 1.3) r.decal(pos.x, gy, pos.z, 1.1 * zk, 1.1 * zk, 0, 1, 0.12, hc, 0.7, true);
+        const vfx = HERO_VFX[h.heroId],
+          melee = (h.def?.class ?? h.def?.attack?.kind) === 'melee';
+        if (melee) {
+          const cl = h.def?.attack?.cleave,
+            arcDeg = typeof cl === 'object' ? (cl.arc ?? 150) : 150,
+            rad = (typeof cl === 'object' ? cl.r : null) ?? Math.max(1.3, (h.range ?? 1.5) + 0.2);
+          swing(h, pos, colorCached(vfx?.slash ?? '#fff1c8'), rad, arcDeg);
+        }
+        aimIndicator(h, pos, nav, colorCached(vfx?.color ?? h.color));
+        // zakljucana meta: jasno vidljiva; inace tanka oznaka trenutne mete napada
         const tg = h.target ? s.byId?.get(h.target) : null;
-        if (tg && !tg.dead) r.ring(tg.x, tg.z, (tg.r ?? 0.4) + 0.45, RED, 0.95, nav.height(tg.x, tg.z) + 0.06);
-      }
-      for (const p of s.projectiles ?? []) {
-        if (!here(p)) continue;
-        const c = colorOf(SHOT_COLOR[p.kind] ?? '#ffffff'),
-          y = nav.height(p.x, p.z) + 0.9;
-        r.shape('oct', p.x, y, p.z, 0.22, 0.22, 0.22, t * 6, c, 1, 0, 0, 0.8);
+        if (tg && !tg.dead) targetMarker(tg, nav, t, true);
+        else if (h.atk) {
+          const at = s.byId?.get(h.atk);
+          if (at && !at.dead) targetMarker(at, nav, t, false);
+        }
       }
     },
   };
