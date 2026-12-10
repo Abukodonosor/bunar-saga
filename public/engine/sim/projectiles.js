@@ -18,6 +18,7 @@ export function fireProjectile(s, src, target, dmg, opts = {}) {
     speed: opts.speed ?? 14,
     dmg,
     onHit: opts.onHit || null,
+    hook: opts.hook || null, // (s, p, t, dealt) posle pogotka: rasprsak, pasiva junaka
     area: src.area,
   });
 }
@@ -27,6 +28,7 @@ function land(s, p, t) {
   const dealt = damage(s, p.src, t, p.dmg);
   if (p.onHit && !t.dead) addStatus(s, t, p.onHit.status, p.onHit.dur ?? 2, p.onHit.value ?? 0, p.src);
   if (p.src.lifesteal > 0 && dealt > 0 && !p.src.dead) heal(s, p.src, p.src, dealt * p.src.lifesteal);
+  if (p.hook && !p.src.dead) p.hook(s, p, t, dealt);
 }
 
 export function tickProjectiles(s, dt) {

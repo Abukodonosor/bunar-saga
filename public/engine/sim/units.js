@@ -160,6 +160,7 @@ export function damage(s, src, u, amount, opts = {}) {
   if (!opts.dot || amt >= 1)
     emit(s, { e: 'hit', id: u.id, x: u.x, z: u.z, n: Math.round(amt), src: src ? src.id : 0, combo: opts.combo || 0 });
   if (u.hp <= 0.001) kill(s, u, src);
+  else if (u.type === 'hero' && amt > 0 && !opts.dot && s.hooks.passive) s.hooks.passive(s, u, 'damaged', src);
   return amt;
 }
 
@@ -183,4 +184,6 @@ export function kill(s, u, src) {
   const killer = creditOf(src);
   emit(s, { e: 'kill', id: u.id, kind: u.kind, x: u.x, z: u.z, by: killer ? killer.id : 0, boss: !!u.boss });
   s.hooks.onKill(s, u, killer);
+  if (killer && killer.type === 'hero' && killer.side !== u.side && s.hooks.passive)
+    s.hooks.passive(s, killer, 'kill', u);
 }

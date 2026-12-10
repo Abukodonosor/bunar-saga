@@ -4,6 +4,7 @@ import { setAnim, emit, damage, dist2, buffSum, tickStatuses, heal, kill, addSta
 import { nearest } from './hash.js';
 import { fireProjectile } from './projectiles.js';
 import { cast } from './heroes.js';
+import { blockByWalls } from './walls.js';
 
 const inReach = (a, b, range) => {
   const r = range + (a.r || 0) + (b.r || 0);
@@ -21,11 +22,14 @@ function step(s, u, dx, dz, dt) {
     u.x += nx;
     u.z += nz;
   } else {
-    const p = s.nav.move(u.x, u.z, nx, nz, u.r);
-    nx = p.x - u.x;
-    nz = p.z - u.z;
+    const ox = u.x,
+      oz = u.z,
+      p = s.nav.move(u.x, u.z, nx, nz, u.r);
     u.x = p.x;
     u.z = p.z;
+    blockByWalls(s, u, ox, oz); // zid magije: ne prolazi se, klizi se duz njega
+    nx = u.x - ox;
+    nz = u.z - oz;
   }
   const ar = s.areaRect;
   if (ar) {
