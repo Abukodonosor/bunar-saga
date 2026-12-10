@@ -305,6 +305,7 @@ export function parseView(d) {
       bo: parsePoints(m.bo, 16), // bosovi i zgrade neprijatelja
       well: parsePoint(m.well),
       shop: parsePoint(m.shop),
+      tg: parsePoint(m.tg), // zakljucana meta (opciono)
     },
     target: tg
       ? {

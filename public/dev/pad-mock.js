@@ -119,6 +119,7 @@ function base() {
       bo: [20, 20, 235, 235],
       well: [128, 128],
       shop: [118, 140],
+      tg: null,
     },
     target: null,
     vote: null,
@@ -137,6 +138,7 @@ export function mockView(state = 'play') {
     case 'shop':
       v.shop.near = true;
       v.target = { id: 17, name: 'Vukodlak', hp: 140, maxHp: 400 };
+      v.map.tg = [v.map.en[30], v.map.en[31]];
       break;
     case 'full':
       v.shop.near = true;

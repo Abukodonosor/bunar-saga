@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="sr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+    <title>Dev: telefon hero siege (lazni view)</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="/phone/phone.css" />
+    <style>
+      /* alatna traka za proveru; ?bare=1 je skriva (za screenshot-ove) */
+      #dev {
+        position: fixed;
+        left: 50%;
+        bottom: 4px;
+        transform: translateX(-50%);
+        z-index: 100;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px;
+        max-width: 96vw;
+        padding: 4px;
+        background: #000c;
+        border: 2px solid #ffd23f;
+        border-radius: 8px;
+        font: 12px monospace;
+      }
+      #dev button {
+        min-height: 28px;
+        min-width: 0;
+        padding: 2px 6px;
+        font-size: 12px;
+        box-shadow: none;
+        border-width: 2px;
+      }
+      #dev button.sel {
+        background: #ffd23f;
+        color: #000;
+      }
+      #log {
+        position: fixed;
+        right: 4px;
+        bottom: 48px;
+        z-index: 100;
+        max-width: 50vw;
+        max-height: 30vh;
+        overflow: hidden;
+        margin: 0;
+        padding: 4px;
+        background: #000a;
+        color: #8ff0a4;
+        font: 11px monospace;
+        white-space: pre;
+        pointer-events: none;
+      }
+    </style>
+  </head>
+  <body>
+    <main id="app"></main>
+    <div id="dev"></div>
+    <pre id="log"></pre>
+    <script type="module" src="/dev/pad.js"></script>
+  </body>
+</html>
