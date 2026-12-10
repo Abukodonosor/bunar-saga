@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createNav, validateMap } from '../public/engine/world/nav.js';
+import { createNav, validateMap, gateCells, MASK_ENEMY, MASK_HERO } from '../public/engine/world/nav.js';
 import { decodeTerrain, encodeTerrain, mapToModule, HEIGHT_STEP } from '../public/engine/world/format.js';
 import { openLanes, minLaneGap } from '../public/engine/world/lanes.js';
 
@@ -212,4 +212,70 @@ test('openLanes: najmanje 2, najvise sve, redom po order', () => {
     ['a', 'b'],
   );
   assert.equal(minLaneGap(m, m.lanes) > 0, true);
+});
+
+test('setBlock / clearBlock: maska blokira samo svoju stranu, flow field ih ne gleda', () => {
+  const nav = createNav(small());
+  // blok preko prolaza (kolona 3) za neprijatelje
+  const cells = [1, 2, 3, 4, 5, 6].map(z => [3, z]);
+  nav.setBlock('kapija', cells, MASK_ENEMY);
+  const go = mask => {
+    let p = { x: 1.5, z: 3.5 };
+    for (let k = 0; k < 40; k++) p = nav.move(p.x, p.z, 0.1, 0, 0.3, mask);
+    return p.x;
+  };
+  assert.ok(go(MASK_ENEMY) < 3, 'neprijatelj stane pred blokom');
+  assert.ok(go(MASK_HERO) > 3.5, 'junak prolazi');
+  assert.ok(go() > 3.5, 'bez maske blok se ne gleda');
+  assert.equal(nav.blockedAt(3.5, 2.5, MASK_ENEMY), true);
+  assert.equal(nav.blockedAt(3.5, 2.5, MASK_HERO), false);
+  // flow field ignorise dinamicke blokove: put vodi kroz kapiju
+  assert.ok(Number.isFinite(nav.distTo(nav.flowTo(1.5, 3.5), 4.5, 3.5)));
+  nav.clearBlock('kapija');
+  assert.ok(go(MASK_ENEMY) > 3.5, 'srusena kapija pusta');
+  // dva bloka na istom polju: skidanje jednog ostavlja drugi
+  nav.setBlock('a', [[3, 3]], MASK_ENEMY);
+  nav.setBlock('b', [[3, 3]], MASK_ENEMY);
+  nav.clearBlock('a');
+  assert.equal(nav.blockedAt(3.5, 3.5), true);
+  nav.clearBlock('b');
+  assert.equal(nav.blockedAt(3.5, 3.5), false);
+});
+
+test('gateCells: kapija sirine w zatvara w x 2 polja popreko na smer', () => {
+  const key = cells => cells.map(([x, z]) => `${x},${z}`).sort();
+  assert.deepEqual(
+    key(gateCells({ id: 'k', x: 10, z: 5, w: 4, rot: Math.PI })),
+    ['10,4', '10,5', '11,4', '11,5', '8,4', '8,5', '9,4', '9,5'].sort(),
+  );
+  // okrenuta za 90 stepeni: popreko je z
+  assert.deepEqual(key(gateCells({ x: 5, z: 10, w: 2, rot: Math.PI / 2 })), ['4,10', '4,9', '5,10', '5,9'].sort());
+});
+
+test('validateMap: zamak mora biti zatvoren, svaka staza ima kapiju koja vodi do bunara', () => {
+  // zid u koloni 5 sa kapijom u (5, 3..4); bunar levo u zamku, staze desno
+  const ground = [
+    '##########',
+    '#....Z...#',
+    '#....Z...#',
+    '#....k...#',
+    '#....k...#',
+    '#....Z...#',
+    '#....Z...#',
+    '##########',
+  ];
+  const height = ['0000000000', ...Array(6).fill('0111111110'), '0000000000'];
+  const gate = { id: 'kap', x: 5.5, z: 4, w: 2, rot: Math.PI / 2, lane: 'a' };
+  const m = small({
+    terrain: { ground, height },
+    shop: { x: 2.5, z: 5.5, r: 1 },
+    castle: { rect: [1, 1, 5, 6], gates: [gate, { ...gate, id: 'kap2', lane: 'b' }] },
+  });
+  assert.deepEqual(validateMap(m), []);
+  // rupa u zidu: do bunara se stize mimo kapije
+  const holed = { ...m, terrain: { ground: ground.map((r, z) => (z === 1 ? '#........#' : r)), height } };
+  assert.ok(validateMap(holed).some(e => /mimo kapija/.test(e)));
+  // staza bez kapije
+  const lonely = { ...m, castle: { ...m.castle, gates: [gate] } };
+  assert.ok(validateMap(lonely).some(e => /nema kapiju/.test(e)));
 });

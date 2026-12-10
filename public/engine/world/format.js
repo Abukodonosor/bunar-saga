@@ -8,11 +8,13 @@ export const MAX_LEVEL = 4;
 export const MAX_STEP = 1;
 
 // Vrste tla: walk = hoda se, water = voda (crta se voda), solid = prepreka koja se crta kao blok/objekat.
+// cost = cena koraka za flow field (podrazumevano 1): putevi su jeftiniji od trave, pa cudovista drze stazu i ne
+// seku preko trga ka susednoj stazi. Novi znakovi se dodaju NA KRAJ (kodovi postojecih se ne menjaju).
 export const GROUND = {
-  '.': { name: 'trava', walk: true },
+  '.': { name: 'trava', walk: true, cost: 2.5 },
   ',': { name: 'staza', walk: true },
   '=': { name: 'kamen', walk: true },
-  s: { name: 'plicak', walk: true, water: true },
+  s: { name: 'plicak', walk: true, water: true, cost: 3 },
   b: { name: 'most', walk: true },
   '~': { name: 'voda', walk: false, water: true },
   T: { name: 'drvo', walk: false },
@@ -22,6 +24,11 @@ export const GROUND = {
   W: { name: 'bunar', walk: false },
   S: { name: 'prodavnica', walk: false },
   _: { name: 'praznina', walk: false, void: true },
+  c: { name: 'kaldrma', walk: true },
+  f: { name: 'njiva', walk: true, cost: 3 },
+  Z: { name: 'zid', walk: false },
+  X: { name: 'prepreka', walk: false },
+  k: { name: 'kapija', walk: true },
 };
 export const GROUND_CHARS = Object.keys(GROUND);
 
@@ -29,6 +36,7 @@ export const GROUND_CHARS = Object.keys(GROUND);
 export const CODE = Object.fromEntries(GROUND_CHARS.map((c, i) => [c, i]));
 export const WALK = Uint8Array.from(GROUND_CHARS, c => (GROUND[c].walk ? 1 : 0));
 export const WATER = Uint8Array.from(GROUND_CHARS, c => (GROUND[c].water ? 1 : 0));
+export const STEP_COST = Float32Array.from(GROUND_CHARS, c => GROUND[c].cost ?? 1);
 
 // Dekodira terrain u nizove: kind[i] (kod tla), level[i] (0..4). Nepoznat znak postaje praznina; validateMap to
 // prijavljuje, a ovde ne bacamo gresku da bi editor mogao da prikaze i pokvarenu mapu.
@@ -69,43 +77,32 @@ export function encodeTerrain(w, h, kind, level) {
   return { ground, height };
 }
 
-// Mapa kao tekst JS modula (izvoz iz editora i generatora). Kljucevi idu stalnim redom da diff bude citljiv.
+// Mapa kao tekst JS modula (izvoz iz editora i generatora). Kljucevi idu stalnim redom da diff bude citljiv;
+// nizovi objekata idu red po red, teren poslednji. Prettier posle sredi duge redove.
+const KEY_ORDER = ['id', 'name', 'layout', 'size', 'play', 'regions', 'well', 'shop', 'castle', 'plaza', 'shops'];
+KEY_ORDER.push('towers', 'lanes', 'teleports', 'farms', 'landmarks', 'arenas', 'rooms', 'props');
 export function mapToModule(map, comment = '') {
+  // JSON -> JS literal: kljucevi bez navodnika, stringovi u jednostrukim navodnicima
   const j = v =>
     JSON.stringify(v)
       .replace(/"([a-zA-Z_][a-zA-Z0-9_]*)":/g, '$1: ')
-      .replace(/,(?=[^\s])/g, ', ');
-  const q = s => `'${s}'`;
-  const pt = p => `{ x: ${p.x}, z: ${p.z} }`;
+      .replace(/"((?:[^"\\]|\\.)*)"/g, (_, t) => `'${t.replace(/\\"/g, '"').replace(/'/g, "\\'")}'`)
+      .replace(/,(?=[^\s])/g, ', ')
+      .replace(/^\{/, '{ ')
+      .replace(/\}$/, ' }');
   const L = [];
   if (comment) for (const line of comment.split('\n')) L.push(`// ${line}`);
   L.push('export default {');
-  L.push(`  id: ${q(map.id)},`);
-  L.push(`  name: ${q(map.name)},`);
-  L.push(`  size: [${map.size.join(', ')}],`);
-  if (map.play) L.push(`  play: [${map.play.join(', ')}],`);
-  L.push('  regions: [');
-  for (const r of map.regions) L.push(`    { id: ${q(r.id)}, theme: ${q(r.theme)}, rect: [${r.rect.join(', ')}] },`);
-  L.push('  ],');
-  L.push(`  well: ${pt(map.well)},`);
-  L.push(`  shop: { x: ${map.shop.x}, z: ${map.shop.z}, r: ${map.shop.r} },`);
-  L.push('  lanes: [');
-  for (const l of map.lanes)
-    L.push(
-      `    { id: ${q(l.id)}, order: ${l.order}, spawn: ${pt(l.spawn)}, barracks: ${pt(l.barracks)}, ` +
-        `iceTower: ${pt(l.iceTower)} },`,
-    );
-  L.push('  ],');
-  L.push('  arenas: [');
-  for (const a of map.arenas)
-    L.push(
-      `    { id: ${q(a.id)}, theme: ${q(a.theme ?? '')}, rect: [${a.rect.join(', ')}], entry: ${pt(a.entry)}, ` +
-        `bossSpawn: ${pt(a.bossSpawn)} },`,
-    );
-  L.push('  ],');
-  L.push('  props: [');
-  for (const p of map.props ?? []) L.push(`    ${j(p).replace(/^\{/, '{ ').replace(/\}$/, ' }')},`);
-  L.push('  ],');
+  const keys = [...KEY_ORDER.filter(k => k in map), ...Object.keys(map).filter(k => !KEY_ORDER.includes(k))];
+  for (const key of keys) {
+    const v = map[key];
+    if (key === 'terrain' || v === undefined) continue;
+    if (Array.isArray(v) && v.length && typeof v[0] === 'object') {
+      L.push(`  ${key}: [`);
+      for (const o of v) L.push(`    ${j(o)},`);
+      L.push('  ],');
+    } else L.push(`  ${key}: ${j(v)},`);
+  }
   L.push('  terrain: {');
   for (const key of ['ground', 'height']) {
     L.push(`    ${key}: [`);
