@@ -190,7 +190,7 @@ T26 (balans) posle T17-T19
 - **Gotovo kada:** smoke test prolazi lobby → hub → zona → kraj → hub; telefon pokazuje strelice i moć.
 - **Zavisi od:** T21, T19
 
-### [ ] T23 Zvuk (subagent)
+### [x] T23 Zvuk (subagent)
 
 - **Problem:** igra je nema.
 - **Gotovo kada:** `public/audio/` sa efektima i muzikom po zoni (WebAudio sinteza); čisti delovi (note, raspored)

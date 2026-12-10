@@ -83,5 +83,6 @@ export default {
   'boss.queen': 'Mud Queen',
   'boss.stump': 'Old Stump',
   'boss.eagle': 'Storm Eagle',
+  'lobby.mute': 'M: sound on/off',
   'lang.name': 'English',
 };

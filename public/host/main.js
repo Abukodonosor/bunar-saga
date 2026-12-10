@@ -20,6 +20,7 @@ import { hostRoom } from '../net/rooms.js';
 import { fetchJoinUrl } from '../net/qrlink.js';
 import { createEffects } from './effects.js';
 import { createHud } from './hud.js';
+import { createAudio } from '../audio/audio.js';
 import { charImg, seatName } from './ui.js';
 
 const STEP = 1 / 60;
@@ -35,7 +36,8 @@ try {
 r.setAtlas(sprite.buildAtlas());
 applyDom();
 
-const hud = createHud(),
+const audio = createAudio(),
+  hud = createHud(),
   lobby = L.createLobby(),
   lobbyMap = loadMap('dolina'),
   hubMapGrid = hubGrid(H.HUB_ROWS);
@@ -91,6 +93,7 @@ const net = hostRoom({
       addPlayer(game, { id: seat.id, name: seat.name, ch: seat.ch, color: freeColor() });
     greet(pid);
     lobbyChanged();
+    audio.sfx('join');
   },
   onAway: pid => (L.setAway(lobby, pid, true), lobbyChanged()),
   onLeave: pid => {
@@ -147,6 +150,7 @@ function act(id, m, pid = null) {
   if (mode === 'hub') {
     if (m.k !== 'move') return;
     const ev = H.hubMove(hub, id, m.dx, m.dy);
+    if (ev) audio.sfx(ev.e === 'char' ? 'select' : 'step');
     if (ev?.e === 'char') {
       if (pid === null) lobby.hostCh = ev.ch;
       else if (lobby.phones.has(pid)) lobby.phones.get(pid).ch = ev.ch;
@@ -222,6 +226,7 @@ function sendStates(ms) {
 
 // ---------------- prelazi izmedju rezima
 function showMode() {
+  audio.music(mode === 'game' ? game.zone : mode);
   $('lobby').hidden = mode !== 'lobby';
   $('hubbar').hidden = mode !== 'hub';
   hud.show(mode === 'game');
@@ -312,7 +317,10 @@ const KEYS = {
   KeyQ: { k: 'power' },
   Enter: { k: 'go' },
 };
+addEventListener('pointerdown', () => audio.unlock());
 addEventListener('keydown', e => {
+  audio.unlock(); // browser pusta zvuk tek posle prvog pritiska
+  if (e.code === 'KeyM') return audio.setMuted(!audio.muted);
   if (mode === 'lobby') {
     if (e.code === 'Enter') startHub();
     else if (e.code === 'KeyT') ((lobby.hostPlays = !lobby.hostPlays), lobbyChanged());
@@ -360,6 +368,7 @@ function lobbyView(sec) {
 function gameView(ms) {
   for (const ev of takeEvents(game)) {
     effects.add(ev, game.time);
+    audio.event(ev);
     if (ev.e === 'wave') hud.toast(t('msg.wave', { n: ev.wave }), ms / 1000);
     if (ev.e === 'cleared') hud.toast(t('msg.cleared', { bonus: ev.bonus }), ms / 1000);
     if (ev.e === 'boss') hud.toast(t('msg.boss', { name: t(`boss.${ev.type}`) }), ms / 1000, 3);
@@ -389,6 +398,7 @@ function frame(ms) {
   if (mode === 'lobby') g = lobbyView(ms / 1000);
   else if (mode === 'hub') {
     const ev = H.updateHub(hub, dt, progress);
+    if (ev?.e === 'count') audio.sfx('countdown');
     if (ev) {
       renderBars();
       for (const pid of lobby.phones.keys()) dirty.add(pid);

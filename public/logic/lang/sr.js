@@ -83,5 +83,6 @@ export default {
   'boss.queen': 'Kraljica Žabokrečina',
   'boss.stump': 'Stari Panj',
   'boss.eagle': 'Gromoorao',
+  'lobby.mute': 'M: zvuk uključen/isključen',
   'lang.name': 'Srpski',
 };
