@@ -47,6 +47,7 @@ public/logic/           čista logika: mreža i put, čudovišta, kule, talasi, 
 public/render/          vlastiti mali WebGL2 renderer: instancirani low-poly oblici, blob senke, pixel sprite-ovi
 public/net/             mrežni klijenti (domaćin, telefon) i QR adresa
 public/host/            veliki ekran: lobby, igra, HUD
+public/audio/           zvuk velikog ekrana: WebAudio efekti i generativna muzika po zoni, bez fajlova
 public/pad/             telefon kontroler
 test/                   node:test          tools/   dim-test u browseru
 docs/                   PLAN.md (dizajn, arhitektura, protokol), TICKETS.md (redosled rada)
