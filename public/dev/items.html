@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="sr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Galerija predmeta</title>
+    <link rel="icon" href="data:," />
+    <!-- isti izgled kao prodavnica na velikom ekranu (okviri retkosti, ikonice, stablo recepta) -->
+    <link rel="stylesheet" href="../siege/siege.css" />
+    <style>
+      :root {
+        font-size: 18px;
+      }
+      html,
+      body {
+        overflow: auto;
+        height: auto;
+        background: var(--grain), radial-gradient(120% 60% at 50% 0%, #2a2533, #0d0c11 70%);
+      }
+      main {
+        padding: 1rem 1.4rem 2rem;
+        text-shadow:
+          0.06rem 0 0 var(--ink),
+          -0.06rem 0 0 var(--ink),
+          0 0.06rem 0 var(--ink),
+          0 -0.06rem 0 var(--ink);
+      }
+      h1 {
+        margin: 0;
+        color: var(--gold);
+        font-size: 1.8rem;
+      }
+      h2 {
+        margin: 1.2rem 0 0.5rem;
+        color: var(--gold);
+        font-size: 1.2rem;
+        border-bottom: 0.08rem solid var(--gilt-lo);
+        padding-bottom: 0.2rem;
+      }
+      h2 small {
+        color: var(--silver);
+        font-family: system-ui, sans-serif;
+        font-size: 0.7rem;
+        margin-left: 0.6rem;
+      }
+      .lead {
+        margin: 0.2rem 0 0.6rem;
+        color: #d8d0bc;
+      }
+      .legend {
+        display: flex;
+        gap: 1rem;
+        align-items: center;
+        flex-wrap: wrap;
+      }
+      .legend span {
+        display: inline-flex;
+        gap: 0.3rem;
+        align-items: center;
+        color: var(--rc);
+        font-weight: 800;
+      }
+      .legend i {
+        width: 0.8rem;
+        height: 0.8rem;
+        border: 0.08rem solid var(--ink);
+        box-shadow: 0 0 0 0.08rem var(--rc);
+        background: color-mix(in srgb, var(--rc) 35%, #111);
+      }
+      /* provera citljivosti: svaka ikonica u 16, 32 i 48 px na tamnoj i svetloj podlozi */
+      .sizes {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
+        gap: 6px;
+        margin-top: 0.6rem;
+      }
+      .sizes div {
+        display: flex;
+        align-items: end;
+        gap: 4px;
+        padding: 4px;
+        background: #16141b;
+        border: 1px solid #000;
+      }
+      .sizes div.light {
+        background: #9c9486;
+      }
+      .sizes img {
+        image-rendering: pixelated;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 0.7rem;
+      }
+      .detail {
+        margin: 0;
+      }
+      .cost {
+        margin-left: auto;
+        font-weight: 900;
+        color: var(--gold);
+        white-space: nowrap;
+      }
+      .cost small {
+        display: block;
+        color: var(--silver);
+        font-weight: 400;
+        text-align: right;
+      }
+      .detail .desc {
+        font-size: 0.72rem;
+      }
+      .part {
+        font-size: 0.66rem;
+      }
+    </style>
+  </head>
+  <body>
+    <main id="root"></main>
+    <script type="module" src="items.js"></script>
+  </body>
+</html>

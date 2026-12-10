@@ -56,7 +56,7 @@ export function createHud({ content, hostId, map = null, send = null }) {
     difficulty = load('tda.diff', DIFFICULTIES, 'normal'),
     fx = load('tda.fx', ['low', 'high'], 'high');
   const flash = new Map(); // id igraca -> do kada kartica treperi (novi nivo)
-  const host = createHostPanels({ root: $('host-panels'), map, send: m => send?.(m) });
+  const host = createHostPanels({ root: $('host-panels'), map, content, send: m => send?.(m) });
 
   // ---------------- staticki tekstovi (data-t) i podesavanja
   function relabel() {
