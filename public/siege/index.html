@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="sr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Junaci Bunara</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="siege.css" />
+  </head>
+  <body>
+    <canvas id="view"></canvas>
+    <div id="lobby" class="lobby">
+      <div class="card">
+        <h1 id="t-title"></h1>
+        <p id="t-join"></p>
+        <img id="qr" alt="QR" />
+        <p id="join-url" class="url"></p>
+        <p><span id="t-code"></span>: <b id="room-code">····</b></p>
+      </div>
+      <div class="card">
+        <h2 id="t-players"></h2>
+        <div id="lobby-list"></div>
+        <p id="lobby-hint" class="hint"></p>
+        <p id="t-host" class="hint"></p>
+      </div>
+    </div>
+    <div id="hud" hidden>
+      <div class="top">
+        <div class="pill well">
+          <span id="h-well-label"></span>
+          <div class="meter"><div id="h-well"></div></div>
+        </div>
+        <div class="pill" id="h-phase"></div>
+        <div class="pill gold" id="h-stats"></div>
+      </div>
+      <div id="h-players" class="players"></div>
+      <div id="banner" class="banner" hidden></div>
+      <div id="h-room" class="room"></div>
+    </div>
+    <div id="end" class="panel" hidden>
+      <h1 id="end-title"></h1>
+      <p id="end-stats"></p>
+      <p class="hint" id="t-again"></p>
+    </div>
+    <div id="error" hidden></div>
+    <script type="module" src="main.js"></script>
+  </body>
+</html>

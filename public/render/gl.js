@@ -494,6 +494,10 @@ export function createRenderer(canvas) {
     get look() {
       return look;
     },
+    // granice mape [cx, cz, pola sirine, pola dubine] za izmaglicu: dodatni prolazi je racunaju isto kao teren
+    get mapRect() {
+      return map;
+    },
     // Naknadni prolaz: { outline: 0-1 } ukljucuje konture; null iskljucuje.
     setPost(p) {
       post = p;

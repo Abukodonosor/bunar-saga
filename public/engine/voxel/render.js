@@ -45,6 +45,7 @@ uniform vec3 u_ambGround;
 uniform vec3 u_fog;
 uniform vec2 u_fogRange;
 uniform vec3 u_eye;
+uniform vec4 u_map;
 out vec4 o;
 void main() {
   vec3 n = normalize(v_nrm);
@@ -57,8 +58,9 @@ void main() {
   c += rim * u_sun;
   c = mix(c, v_col * v_tint.rgb * 1.15 + 0.06, v_glow); // svetli sam: bez senke
   c = mix(c, vec3(1.0), v_tint.a);
-  float dist = length(u_eye - v_world);
-  c = mix(c, u_fog, smoothstep(u_fogRange.x, u_fogRange.y, dist) * 0.85);
+  // izmaglica kao kod terena: samo van mape, pa su junaci na igralistu uvek ostri
+  vec2 out_ = max(abs(v_world.xz - u_map.xy) - u_map.zw, 0.0);
+  c = mix(c, u_fog, smoothstep(u_fogRange.x, u_fogRange.y, length(out_)) * 0.85);
   o = vec4(c, 1.0);
 }`;
 
@@ -261,6 +263,7 @@ export function createVoxelRenderer(r) {
     gl.uniform3fv(prog.u.u_fog, look.fog);
     gl.uniform2f(prog.u.u_fogRange, look.fogNear, look.fogFar);
     gl.uniform3fv(prog.u.u_eye, cam.eye ?? [0, 10, 10]);
+    gl.uniform4fv(prog.u.u_map, r.mapRect ?? [0, 0, 1e4, 1e4]);
     gl.enable(gl.CULL_FACE);
     for (const m of lists) {
       gl.bindBuffer(gl.ARRAY_BUFFER, m.buf);
