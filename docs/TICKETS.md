@@ -125,7 +125,7 @@ potpuno nezavisni do T15.
   kreni; prikaz želja/čistoće/talasa; povratak posle zaključanog ekrana.
 - **Zavisi od:** T12, T13
 
-### [ ] T15 Lobby na velikom ekranu + spajanje
+### [x] T15 Lobby na velikom ekranu + spajanje
 
 - **Problem:** domaćin prikazuje QR, igrače i čuvare oko bunara, pokreće partiju sa svima.
 - **Gotovo kada:** QR vodi na `/pad/?room=KOD`; telefoni se vide u lobiju; start pravi partiju sa svim igračima;

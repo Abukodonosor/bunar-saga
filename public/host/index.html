@@ -23,6 +23,22 @@
       <div id="toast" class="toast" hidden></div>
       <div id="hud-keys" class="bar bottom"></div>
     </div>
+    <div id="lobby" class="lobby" hidden>
+      <div class="card join">
+        <h1 data-i18n="title"></h1>
+        <p data-i18n="lobby.join"></p>
+        <img id="qr" alt="QR" />
+        <p id="join-url" class="url"></p>
+        <p><span data-i18n="lobby.code"></span>: <b id="room-code">····</b></p>
+        <p id="net-status" class="hint"></p>
+      </div>
+      <div class="card who">
+        <h2 data-i18n="lobby.players"></h2>
+        <div id="lobby-list"></div>
+        <p id="lobby-hint" class="hint"></p>
+        <p class="hint" data-i18n="lobby.hostPlays"></p>
+      </div>
+    </div>
     <div id="end" class="panel" hidden>
       <h1 id="end-title"></h1>
       <p id="end-stats"></p>

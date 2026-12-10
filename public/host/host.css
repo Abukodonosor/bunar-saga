@@ -128,3 +128,73 @@ body {
 .hint {
   opacity: 0.8;
 }
+.lobby {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  padding: 24px;
+  pointer-events: none;
+}
+.card {
+  background: #2b2233e8;
+  border-radius: 18px;
+  padding: 20px 26px;
+  box-shadow: 0 6px 0 #0005;
+  width: 320px;
+}
+.card h1 {
+  margin: 0 0 6px;
+  font-size: 28px;
+  color: #ffe08a;
+}
+.card h2 {
+  margin: 0 0 10px;
+}
+#qr {
+  width: 220px;
+  height: 220px;
+  background: #fff;
+  border-radius: 10px;
+  padding: 6px;
+  display: block;
+  margin: 8px auto;
+}
+.url {
+  font-size: 14px;
+  word-break: break-all;
+  opacity: 0.8;
+}
+#room-code {
+  font-size: 30px;
+  letter-spacing: 6px;
+  color: #ffe08a;
+}
+.seat {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 8px;
+  border-radius: 10px;
+  background: #ffffff12;
+  margin-bottom: 6px;
+  border-left: 6px solid;
+}
+.seat canvas {
+  width: 32px;
+  height: 40px;
+  image-rendering: pixelated;
+}
+.seat .st {
+  margin-left: auto;
+  font-size: 14px;
+  opacity: 0.85;
+}
+.seat .st.ok {
+  color: #8bd45c;
+  opacity: 1;
+}
+[hidden] {
+  display: none !important;
+}
