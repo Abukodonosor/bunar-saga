@@ -198,3 +198,18 @@ Ovo su dogovori između delova koji se rade paralelno. Imena su konačna; ko ih 
 - A = kontroler (sadašnji). B = igra na telefonu (položeno, 3D, kamera prati junaka). Telefon javlja
   `{ k: 'mode', v: 'A' | 'B' }`. U B domaćin šalje i `{ k: 'snap', ... }` (samo okolina junaka, ~12 puta u sekundi,
   ograničena veličina); format i interpolacija u `engine/net/snapshot.js`.
+
+### 7.9 Melee i range, bogatije magije
+
+- Junak: `class: 'melee' | 'ranged'`. Melee: više života i oklopa, zamah pogađa više njih (`attack.cleave: { arc, r }`);
+  range: manje života, brži, projektili (`attack.projectile`). Oznaka se prikazuje na izboru junaka.
+  Melee: Marko, Gilgameš, Herkules, Kamenko, Patuljak, Biberče, Azazel, Čovek mravojed, Veles, Svetovid.
+  Range: Perun, Tesla, Kiklop, Dažbog, Vila Ravijojla, Walter Russell, Vesna, Stribog, Mokoš, Jarilo.
+- Magija: `aim: { shape: 'circle' | 'line' | 'cone' | 'point' | 'self', range, r?, width?, arc? }` opisuje indikator
+  (desna palica / miš nišani, indikator se vidi na tlu); `ranks: [{ level, ...izmene }]` = unapređenja po nivoima
+  junaka (npr. nivo 1, 4, 7, 10 sa većim brojkama ili dodatnim efektom).
+- Novi opšti efekti: `leap` (skok u luku na tačku, udar pri doskoku), `wall` (privremeni zid koji neprijatelji ne mogu
+  da prođu), `aura` (stalni ili vremenski krug oko junaka koji deluje na saveznike ili neprijatelje svaki tik).
+  Pasiva: `passive: { id, name, desc, on: 'hit' | 'kill' | 'tick' | 'damaged', effects }` na junaku (peti, nevidljivi
+  slot). Postojeći: `dash`, `pull`, `summon`, `knock`, `chain`, `zone`, `barrage`, `drain`...
+- Svaki junak meša vrste (ne samo „šteta u krugu"); ultimate menja tok borbe.
