@@ -132,7 +132,7 @@ potpuno nezavisni do T15.
   stanje ide telefonima; kraj partije vraća u lobby.
 - **Zavisi od:** T09, T10, T12, T13, T14
 
-### [ ] T16 Provera prve igrive verzije
+### [x] T16 Provera prve igrive verzije
 
 - **Problem:** dokaz da sve radi zajedno.
 - **Gotovo kada:** `npm run check` prolazi; headless Chrome otvori host bez grešaka; simulirani telefon (ws) uđe,
