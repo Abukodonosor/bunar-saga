@@ -143,7 +143,7 @@ export function command(state, id, cmd) {
     const r = place(state.grid, p.x, p.y, { occupied: occupiedCells(state.mobs) });
     if (!r.ok) return r;
     const t = createTower(cmd.tower, p.x, p.y, state.nextId++);
-    t.builtWave = state.wave;
+    t.builtWave = state.phase === 'build' ? state.wave : -1; // puna cena nazad samo u istoj fazi gradnje
     t.owner = id;
     state.towers.push(t);
     state.wishes -= type.cost;

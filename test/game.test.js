@@ -48,6 +48,19 @@ test('build/sell: trosi zelje, menja put, prodaja u istoj fazi vraca sve, kasnij
   assert.equal(cursorInfo(s, 'a').sell, Math.floor(TOWER_TYPES.catapult.cost * RULES.sellRate));
 });
 
+test('kula sagradjena tokom talasa ne vraca 100% u sledecoj fazi gradnje (regresija)', () => {
+  const s = solo();
+  command(s, 'a', { k: 'go' });
+  goTo(s, 'a', 4, 6);
+  assert.equal(command(s, 'a', { k: 'build', tower: 'catapult' }).ok, true);
+  for (let k = 0; k < 60 * 120 && s.phase === 'wave'; k++) {
+    tick(s, 1 / 60);
+    for (const m of s.mobs) m.hp = 0;
+  }
+  assert.equal(s.phase, 'build');
+  assert.equal(cursorInfo(s, 'a').sell, Math.floor(TOWER_TYPES.catapult.cost * RULES.sellRate));
+});
+
 test('build: nema dovoljno zelja; zauzeto; kapija; zatvaranje puta', () => {
   const s = solo();
   s.wishes = 5;
