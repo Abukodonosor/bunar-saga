@@ -11,7 +11,7 @@ export default {
   speed: 2.8,
   range: 5,
   atkCd: 1.6,
-  gold: 10,
+  gold: 15,
   xp: 13,
   tags: ['ranged'],
   projectile: 'kost',

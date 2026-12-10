@@ -11,7 +11,7 @@ export default {
   speed: 3.2,
   range: 1.2,
   atkCd: 1.1,
-  gold: 11,
+  gold: 16,
   xp: 14,
   tags: ['flyer'],
   fly: true,

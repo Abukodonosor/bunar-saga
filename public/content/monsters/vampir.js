@@ -11,7 +11,7 @@ export default {
   speed: 3.0,
   range: 1.0,
   atkCd: 1.0,
-  gold: 12,
+  gold: 18,
   xp: 16,
   tags: ['drain'],
   lifesteal: 0.6,

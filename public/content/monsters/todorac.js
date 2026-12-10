@@ -11,7 +11,7 @@ export default {
   speed: 4.2,
   range: 1.1,
   atkCd: 1.3,
-  gold: 14,
+  gold: 20,
   xp: 18,
   tags: ['charger'],
   abilities: [

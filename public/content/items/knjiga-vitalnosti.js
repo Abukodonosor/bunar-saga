@@ -4,8 +4,8 @@ export default {
   name: 'Knjiga vitalnosti',
   kind: 'book',
   permanent: true,
-  cost: 250,
+  cost: 200,
   costGrowth: 0.1,
-  stats: { hp: 90, regen: 0.5 },
-  desc: 'Trajno +90 života i +0,5 obnove. Svaka sledeća je 10% skuplja.',
+  stats: { hp: 120, regen: 0.5 },
+  desc: 'Trajno +120 života i +0,5 obnove. Svaka sledeća je 10% skuplja.',
 };

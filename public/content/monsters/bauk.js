@@ -11,7 +11,7 @@ export default {
   speed: 2.2,
   range: 1.1,
   atkCd: 1.4,
-  gold: 14,
+  gold: 22,
   xp: 20,
   tags: ['tank'],
   radius: 0.55,

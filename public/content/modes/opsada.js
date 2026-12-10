@@ -9,7 +9,7 @@ export default {
   desc: 'Branite Bunar dobrih želja, srušite kasarne i ledene kule, pa pobedite bosove u arenama.',
   statuses,
   combos,
-  well: { hp: 6000, r: 1.6, regen: 0, dmg: 45, range: 6, atkCd: 0.5 }, // bunar gadja sam, steta ne raste
+  well: { hp: 12000, armor: 10, r: 1.6, regen: 8, dmg: 60, range: 7, atkCd: 0.4, bossMult: 1.5 }, // bunar gadja sam, steta ne raste
   lanes: { min: 2, max: 8 },
   economy: {
     startGold: 200,
@@ -39,7 +39,8 @@ export default {
     sell: 0.5,
     inArena: true, // u areni se kupuje bilo gde (nema puta do bunara)
   },
-  playerScale: { bossHp: 0.4, structureHp: 0.15 },
+  playerScale: { bossHp: 0.8, structureHp: 0.1, laneShare: 1.5 },
+  bossGrowth: 0.5, // bosovi rastu upola sporije od talasa
   phases: [
     {
       id: 'staze',
@@ -50,7 +51,7 @@ export default {
         first: 10,
         interval: 20,
         spread: 1.5,
-        growth: { hp: 0.1, dmg: 0.06, count: 0.035, gold: 0.03, xp: 0.04 },
+        growth: { hp: 0.08, dmg: 0.05, count: 0.035, gold: 0.03, xp: 0.04 },
         superEvery: 4,
         super: 'oklopni-div',
         tiers: [
@@ -106,7 +107,7 @@ export default {
           },
         ],
       },
-      barracks: { hp: 9000, armor: 6, radius: 1.2, reward: { gold: 400, xp: 800 } },
+      barracks: { hp: 45000, armor: 12, radius: 1.2, reward: { gold: 600, xp: 1500 } },
     },
     {
       id: 'kule',
@@ -114,10 +115,10 @@ export default {
       text: 'phase.towers',
       objective: 'obj.towers',
       tower: {
-        hp: 6000,
-        armor: 8,
+        hp: 30000,
+        armor: 12,
         radius: 1,
-        dmg: 60,
+        dmg: 120,
         range: 7,
         atkCd: 1.2,
         status: { status: 'chill', dur: 1.5, value: 0.35 },
@@ -130,12 +131,12 @@ export default {
       text: 'phase.final',
       objective: 'obj.final',
       batches: 3,
-      every: 12,
+      every: 20,
       units: [
-        ['vukodlak', 4],
+        ['vukodlak', 3],
         ['bauk', 2],
-        ['psoglav', 3],
-        ['ala', 2],
+        ['psoglav', 2],
+        ['ala', 1],
         ['vampir', 2],
       ],
       boss: 'musa',
@@ -150,6 +151,7 @@ export default {
     },
   ],
   eventPhases: ['lanes', 'towers'],
+  eventGap: 90, // s glavnog bojista izmedju dva dogadjaja
   events: [
     {
       id: 'farma-1',

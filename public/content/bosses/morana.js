@@ -7,7 +7,7 @@ export default {
   invulnerable: true,
   desc: 'Boginja zime. Ne može se pobediti, samo preživeti.',
   hp: 50000,
-  dmg: 70,
+  dmg: 150,
   armor: 20,
   speed: 2.4,
   range: 2.0,

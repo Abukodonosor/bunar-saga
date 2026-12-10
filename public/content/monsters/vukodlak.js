@@ -11,7 +11,7 @@ export default {
   speed: 3.9,
   range: 1.0,
   atkCd: 1.0,
-  gold: 10,
+  gold: 15,
   xp: 14,
   tags: ['fast', 'bruiser'],
   aggro: 6,

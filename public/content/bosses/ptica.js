@@ -6,7 +6,7 @@ export default {
   boss: false,
   elite: true,
   desc: 'U njoj je snaga Baš Čelika. Beži po areni; nađi je i obori.',
-  hp: 2600,
+  hp: 12000,
   dmg: 0,
   armor: 4,
   speed: 4.0,

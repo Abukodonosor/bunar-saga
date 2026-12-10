@@ -11,7 +11,7 @@ export default {
   speed: 3.6,
   range: 0.9,
   atkCd: 0.9,
-  gold: 5,
+  gold: 8,
   xp: 7,
   tags: ['swarm', 'fast'],
 };

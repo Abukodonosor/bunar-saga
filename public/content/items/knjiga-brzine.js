@@ -4,8 +4,8 @@ export default {
   name: 'Knjiga brzine',
   kind: 'book',
   permanent: true,
-  cost: 250,
+  cost: 200,
   costGrowth: 0.1,
-  stats: { atkSpeed: 0.05, speed: 0.05 },
-  desc: 'Trajno +5% brzine napada i malo brže kretanje. Svaka sledeća je 10% skuplja.',
+  stats: { atkSpeed: 0.06, speed: 0.05 },
+  desc: 'Trajno +6% brzine napada i malo brže kretanje. Svaka sledeća je 10% skuplja.',
 };

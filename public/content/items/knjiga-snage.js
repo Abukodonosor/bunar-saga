@@ -4,8 +4,8 @@ export default {
   name: 'Knjiga snage',
   kind: 'book',
   permanent: true,
-  cost: 250,
+  cost: 200,
   costGrowth: 0.1,
-  stats: { dmg: 10 },
-  desc: 'Trajno +10 štete. Svaka sledeća je 10% skuplja.',
+  stats: { dmg: 15 },
+  desc: 'Trajno +15 štete. Svaka sledeća je 10% skuplja.',
 };

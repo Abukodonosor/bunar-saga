@@ -11,7 +11,7 @@ export default {
   speed: 2.6,
   range: 4.5,
   atkCd: 1.5,
-  gold: 12,
+  gold: 18,
   xp: 15,
   tags: ['healer', 'ranged'],
   projectile: 'kap',

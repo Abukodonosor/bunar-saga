@@ -11,7 +11,7 @@ export default {
   speed: 2.0,
   range: 1.4,
   atkCd: 1.5,
-  gold: 70,
+  gold: 110,
   xp: 90,
   tags: ['super'],
   elite: true,

@@ -4,8 +4,8 @@ export default {
   name: 'Knjiga mudrosti',
   kind: 'book',
   permanent: true,
-  cost: 250,
+  cost: 200,
   costGrowth: 0.1,
-  stats: { power: 0.06 },
-  desc: 'Trajno +6% snage magija. Svaka sledeća je 10% skuplja.',
+  stats: { power: 0.08 },
+  desc: 'Trajno +8% snage magija. Svaka sledeća je 10% skuplja.',
 };
