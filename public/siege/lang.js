@@ -1,4 +1,5 @@
-// Tekstovi velikog ekrana hero siege-a (sr latinica / en). Kljucevi faza i ciljeva dolaze iz sadrzaja moda.
+// Tekstovi velikog ekrana hero siege-a (sr latinica sa dijakritikom / en). Kljucevi faza i ciljeva dolaze iz
+// sadrzaja moda. Srpski je podrazumevan; izbor se pamti u localStorage 'tda.lang' (prekidac u lobiju, taster L).
 export const TEXT = {
   sr: {
     'obj.siege': 'Odbranite Bunar dobrih želja',
@@ -13,10 +14,32 @@ export const TEXT = {
     'event.farm': 'Farma: skupljajte zlato!',
     'event.survive': 'Nepobedivi boss: preživite!',
     'event.rare': 'Arena retkog predmeta',
+    'role.borac': 'borac',
+    'role.tenk': 'tenk',
+    'role.lukavac': 'lukavac',
+    'role.čarobnjak': 'čarobnjak',
+    'role.strelac': 'strelac',
+    'role.podrška': 'podrška',
+    'class.melee': 'BLIZU',
+    'class.ranged': 'DALEKO',
+    'diff.easy': 'Lako',
+    'diff.normal': 'Normalno',
+    'diff.hard': 'Teško',
+    'diff.extreme': 'Ekstrem',
+    'lang.name': 'Srpski',
     title: 'Junaci Bunara',
     join: 'Skeniraj telefonom ili otvori',
     code: 'Kod sobe',
     players: 'Junaci',
+    pickHint: 'Vodi svog duha levom palicom (ili WASD) i stani pored junaka',
+    keysLobby: 'L jezik · G težina · F efekti',
+    soon: 'uskoro',
+    settings: 'Podešavanja',
+    language: 'Jezik',
+    effects: 'Efekti',
+    fxHigh: 'puni',
+    fxLow: 'manje',
+    difficulty: 'Težina',
     empty: 'Čekamo igrače...',
     start: 'Enter: počni',
     waitReady: 'Kreće kad su svi spremni (ili Enter)',
@@ -25,19 +48,47 @@ export const TEXT = {
     ready: 'spreman',
     well: 'Bunar',
     kills: 'ubistava',
-    wave: 'talas',
+    wave: 'Talas',
+    time: 'Vreme',
     won: 'Bunar je spasen!',
     lost: 'Bunar je zatrpan...',
     again: 'Enter: nova partija',
     vote: 'Bunar nudi želju: glasajte na telefonu!',
     wish: 'Želja ispunjena',
     destroyed: 'srušeno',
+    barracks: 'Kasarna',
     boss: 'Boss',
+    bossDown: 'Boss je pao!',
     teleport: 'Teleport u arenu!',
     back: 'Povratak na bojište',
-    levelup: 'nivo',
+    level: 'nivo',
+    levelShort: 'N',
+    levelUp: '{name}: nivo {n}!',
     transform: 'preobražaj!',
+    transformed: 'PREOBRAŽEN',
     keyboard: 'Računar',
+    playerN: 'Igrač {n}',
+    respawn: 'ustaje za {s}s',
+    dead: 'pao',
+    gold: 'zlato',
+    damage: 'šteta',
+    statKills: 'ubistva',
+    statDamage: 'šteta',
+    statGold: 'zlato',
+    statLevel: 'nivo',
+    shop: 'Prodavnica',
+    shopFar: 'Priđi kuli prodavnice',
+    buy: 'Kupi',
+    owned: 'imaš',
+    inventory: 'Torba',
+    sell: 'prodaj',
+    emptySlot: 'prazno',
+    quick: 'Brzo',
+    choose: 'Izaberi poboljšanje',
+    chooseHint: 'klik ili 7 / 8 / 9',
+    close: 'Esc: zatvori',
+    panelKeys: 'B: prodavnica · I: torba',
+    eventLeft: '{s}s',
   },
   en: {
     'obj.siege': 'Defend the Well of Good Wishes',
@@ -52,10 +103,32 @@ export const TEXT = {
     'event.farm': 'Farm: gather gold!',
     'event.survive': 'Invulnerable boss: survive!',
     'event.rare': 'Rare item arena',
+    'role.borac': 'fighter',
+    'role.tenk': 'tank',
+    'role.lukavac': 'trickster',
+    'role.čarobnjak': 'mage',
+    'role.strelac': 'archer',
+    'role.podrška': 'support',
+    'class.melee': 'MELEE',
+    'class.ranged': 'RANGE',
+    'diff.easy': 'Easy',
+    'diff.normal': 'Normal',
+    'diff.hard': 'Hard',
+    'diff.extreme': 'Extreme',
+    'lang.name': 'English',
     title: 'Heroes of the Well',
     join: 'Scan with your phone or open',
     code: 'Room code',
     players: 'Heroes',
+    pickHint: 'Move your spirit with the left stick (or WASD) and stand next to a hero',
+    keysLobby: 'L language · G difficulty · F effects',
+    soon: 'soon',
+    settings: 'Settings',
+    language: 'Language',
+    effects: 'Effects',
+    fxHigh: 'full',
+    fxLow: 'reduced',
+    difficulty: 'Difficulty',
     empty: 'Waiting for players...',
     start: 'Enter: start',
     waitReady: 'Starts when everyone is ready (or Enter)',
@@ -64,21 +137,81 @@ export const TEXT = {
     ready: 'ready',
     well: 'Well',
     kills: 'kills',
-    wave: 'wave',
+    wave: 'Wave',
+    time: 'Time',
     won: 'The well is saved!',
     lost: 'The well is buried...',
     again: 'Enter: new match',
     vote: 'The well offers a wish: vote on your phone!',
     wish: 'Wish granted',
     destroyed: 'destroyed',
+    barracks: 'Barracks',
     boss: 'Boss',
+    bossDown: 'The boss is down!',
     teleport: 'Teleport to the arena!',
     back: 'Back to the battlefield',
-    levelup: 'level',
+    level: 'level',
+    levelShort: 'L',
+    levelUp: '{name}: level {n}!',
     transform: 'transformation!',
+    transformed: 'TRANSFORMED',
     keyboard: 'Computer',
+    playerN: 'Player {n}',
+    respawn: 'back in {s}s',
+    dead: 'down',
+    gold: 'gold',
+    damage: 'damage',
+    statKills: 'kills',
+    statDamage: 'damage',
+    statGold: 'gold',
+    statLevel: 'level',
+    shop: 'Shop',
+    shopFar: 'Walk up to a shop tower',
+    buy: 'Buy',
+    owned: 'owned',
+    inventory: 'Bag',
+    sell: 'sell',
+    emptySlot: 'empty',
+    quick: 'Quick',
+    choose: 'Choose an upgrade',
+    chooseHint: 'click or 7 / 8 / 9',
+    close: 'Esc: close',
+    panelKeys: 'B: shop · I: bag',
+    eventLeft: '{s}s',
   },
 };
-const lang = /^(sr|hr|bs|sh|me)/i.test(globalThis.navigator?.language ?? '') ? 'sr' : 'en';
+
+export const LANGS = Object.keys(TEXT);
+const KEY = 'tda.lang';
+const store = () => {
+  try {
+    return globalThis.window?.localStorage ?? null; // u node-u nema prozora (i bez upozorenja)
+  } catch {
+    return null; // npr. zabranjen pristup u privatnom prozoru
+  }
+};
+
+let lang = LANGS.includes(store()?.getItem(KEY)) ? store().getItem(KEY) : 'sr';
+const listeners = new Set();
+
+export const getLang = () => lang;
+export function setLang(l) {
+  if (!LANGS.includes(l) || l === lang) return lang;
+  lang = l;
+  try {
+    store()?.setItem(KEY, l);
+  } catch {
+    // pamcenje nije obavezno
+  }
+  for (const fn of listeners) fn(lang);
+  return lang;
+}
+export const nextLang = () => setLang(LANGS[(LANGS.indexOf(lang) + 1) % LANGS.length]);
+// fn(lang) posle svake promene jezika; vraca funkciju za odjavu
+export function onLang(fn) {
+  listeners.add(fn);
+  return () => listeners.delete(fn);
+}
+
 export const tx = (key, p = {}) =>
   String(TEXT[lang][key] ?? TEXT.sr[key] ?? key).replace(/\{(\w+)\}/g, (m, k) => p[k] ?? m);
