@@ -145,3 +145,41 @@ Uputstvo za novi sadržaj: [KAKO-DODATI.md](KAKO-DODATI.md). Mapa: [MAPA.md](MAP
 - Ostali junaci (posle prvih 6): Gilgameš, Herkules, Kamenko, Kiklop, Patuljak, Dažbog, Vila Ravijojla, Walter Russell,
   Azazel, pa Veles, Svetovid, Stribog, Mokoš, Jarilo. Modeli za sve se prave odmah; magije redom.
 - Bosovi za arene i događaje: Morana, ala, troglavi zmaj.
+
+## 12. Raspored mape v3 (po uzoru na žanr, naša šira verzija)
+
+Inspiracija je raspored klasične hero siege mape (izdužena mapa, baza dole, hodnici gore, arene), ali je naša verzija
+šira, sa 8 staza za do 8 igrača, našim imenima i izgledom; ne kopira se 1:1. Bez slobodne gradnje lavirinta.
+
+```
+                 ┌──────────── VELIKA ARENA BOSOVA (pravougaona, 4 stuba) ────────────┐
+                 │   ▓▓                                                    ▓▓         │
+                 │   ▓▓                                                    ▓▓         │
+                 └──────────────────────────────┬─────────────────────────────────────┘
+                                              teleport
+   [K1]   [K2]   [K3]   [K4]   [K5]   [K6]   [K7]   [K8]   ← 8 neprijateljskih kasarni (grupa), uz svaku ledena kula
+    ║      ║      ║      ║      ║      ║      ║      ║     ← 8 paralelnih hodnika sa zidinama (staze 1-8)
+    ╚══════╩══════╩══════╩══╦═══╩══════╩══════╩══════╝
+                 CENTRALNI TRG (orijentiri, retka prodavnica, farme sa strane)
+    ╔══════╦══════╦══════╦══╩═══╦══════╦══════╦══════╗
+    ║      ║      ║      ║      ║      ║      ║      ║     ← 8 staza ka zamku (tematske oblasti levo/desno)
+  ┌─────────────────────────── Z A M A K ───────────────────────────┐
+  │ zidine sa odbrambenim kulama, kapije prema stazama (sa života)  │
+  │      [kula-prodavnica]   [kula-prodavnica]                      │
+  │                    ( B U N A R )  dvorište za borbu             │
+  │      [kula-prodavnica]   [kula-prodavnica]                      │
+  └──────────────────────────────────────────────────────────────────┘
+     ▢ ▢ ▢ ▢ ▢ ▢ ▢ ▢   ← mreža malih soba ispod baze: arene događaja (farma, preživljavanje,
+     ▢ ▢ ▢ ▢ ▢ ▢ ▢ ▢      retki predmet, dvoboji); ulaz samo teleportom
+```
+
+- **Kule (tri vrste):** (a) NAŠE odbrambene kule na kapijama i zidinama: same pucaju, imaju život, mogu da se poprave
+  i unaprede zlatom (nivoi 1-3: domet, šteta, brzina; izgled se menja); (b) kule-prodavnice (4 oko bunara u dvorištu
+  - retke dalje, npr. na centralnom trgu); (c) neprijateljske kasarne (faza 1) i ledene kule (faza 2) koje se ruše.
+- **Tok:** neprijatelji izlaze iz kasarni na vrhu, idu hodnicima naniže preko centralnog trga do kapija zamka, ruše
+  kapije pa napadaju bunar. Staze se otvaraju po broju igrača (2-8), ravnomerno raspoređene.
+- **Izbor junaka (lobby):** junaci stoje u krugu oko fontane; igrač telefonom (palica) vodi svoj „duh" i priđe junaku
+  kog hoće; kratko stajanje pored junaka ga bira (kao hub u TD verziji, ali u 3D).
+- **Podaci:** `map.layout = 'siege-v3'`; `castle` (7.10), `towers: [{ id, x, z, kind: 'odbrana', wall?: gateId }]`,
+  `shops` (7.1), `rooms: [{ id, rect, kind }]` (mreža soba = arene događaja), `arenas` (velika arena bosova sa
+  `pillars`), `plaza`, `lanes[].corridor` (zidovi hodnika).
