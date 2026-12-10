@@ -61,3 +61,14 @@ test('oblici: celi trouglovi, jedinicne normale okrenute napolje, u jedinicnoj k
     }
   }
 });
+
+test('novi oblici (lopta, kupola, klin, zvezda): dno na tlu, vrh na 1, dovoljno trouglova', () => {
+  for (const name of ['ball', 'dome', 'wedge', 'star']) {
+    const m = MESHES[name];
+    assert.ok(m && m.length >= 18 * 8, name);
+    let lo = Infinity,
+      hi = -Infinity;
+    for (let i = 1; i < m.length; i += 6) ((lo = Math.min(lo, m[i])), (hi = Math.max(hi, m[i])));
+    assert.ok(near(lo, 0) && near(hi, 1), `${name}: y od ${lo} do ${hi}`);
+  }
+});

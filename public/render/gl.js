@@ -1,39 +1,70 @@
-// Mali WebGL2 renderer bez biblioteka. Tri programa, sve instancirano (jedan draw poziv po obliku):
-// 1) osvetljeni low-poly oblici (jedno usmereno svetlo + ambijent nebo/tlo, flat shading),
+// Mali WebGL2 renderer bez biblioteka. Sve instancirano (najvise dva draw poziva po obliku):
+// 1) osvetljeni low-poly oblici (jedno usmereno svetlo + ambijent nebo/tlo, flat shading), neprovidni pa providni
+//    prolaz (cestice, voda, stit); izmaglica van mape i laznji AO pri tlu,
 // 2) blob senke (krug sa mekom ivicom racunat u shaderu, bez teksture),
-// 3) billboard sprite-ovi iz pixel atlasa (likovi, trake zivota), okrenuti ka kameri.
-// Upotreba po frejmu: begin() -> shape()/blob()/sprite() -> draw(camera).
+// 3) billboard sprite-ovi iz pixel atlasa (likovi, trake zivota), okrenuti ka kameri,
+// 4) vinjeta preko celog ekrana (samo blend, bez render target-a).
+// Upotreba po frejmu: begin() -> setLook()? -> shape()/blob()/sprite() -> draw(camera). Izgled (tema) ostaje do
+// sledeceg setLook-a; drawTerrain ga postavlja sam.
 import { MESHES } from './meshes.js';
 
+// Po instanci: pozicija + rotacija oko Y, velicina, boja, pa nagib (oko X, oko Z, pre rotacije oko Y) i sjaj.
+// Nagib je oko osnove dela, pa krila, ruke i tockovi mogu da se okrecu oko svog zgloba.
 const LIT_VS = `#version 300 es
 layout(location=0) in vec3 a_pos;
 layout(location=1) in vec3 a_nrm;
 layout(location=2) in vec4 i_posRot;
 layout(location=3) in vec3 i_scale;
 layout(location=4) in vec4 i_color;
+layout(location=5) in vec3 i_extra; // nagib x, nagib z, sjaj
 uniform mat4 u_vp;
 out vec3 v_nrm;
 out vec4 v_col;
+out vec3 v_wp;
+out float v_glow;
+vec3 tilt(vec3 p, float ax, float az) {
+  float c = cos(az), s = sin(az);
+  p = vec3(c * p.x - s * p.y, s * p.x + c * p.y, p.z);
+  c = cos(ax);
+  s = sin(ax);
+  return vec3(p.x, c * p.y - s * p.z, s * p.y + c * p.z);
+}
 void main() {
   float c = cos(i_posRot.w), s = sin(i_posRot.w);
-  vec3 p = a_pos * i_scale;
+  vec3 p = tilt(a_pos * i_scale, i_extra.x, i_extra.y);
   p = vec3(c * p.x + s * p.z, p.y, -s * p.x + c * p.z);
-  vec3 n = a_nrm / i_scale;
+  vec3 n = tilt(a_nrm / i_scale, i_extra.x, i_extra.y);
   v_nrm = vec3(c * n.x + s * n.z, n.y, -s * n.x + c * n.z);
   v_col = i_color;
-  gl_Position = u_vp * vec4(p + i_posRot.xyz, 1.0);
+  v_glow = i_extra.z;
+  v_wp = p + i_posRot.xyz;
+  gl_Position = u_vp * vec4(v_wp, 1.0);
 }`;
 const LIT_FS = `#version 300 es
 precision mediump float;
 in vec3 v_nrm;
 in vec4 v_col;
+in vec3 v_wp;
+in float v_glow;
 uniform vec3 u_light;
+uniform vec3 u_sun;
+uniform vec3 u_ambSky;
+uniform vec3 u_ambGround;
+uniform vec3 u_fog;
+uniform vec4 u_map; // centar mape xz, pola sirine/dubine
+uniform vec2 u_fogRange;
 out vec4 o;
 void main() {
   vec3 n = normalize(v_nrm);
   float sun = max(dot(n, -u_light), 0.0);
-  vec3 amb = mix(vec3(0.42, 0.38, 0.45), vec3(0.62, 0.68, 0.78), n.y * 0.5 + 0.5);
-  o = vec4(v_col.rgb * (amb + vec3(1.0, 0.95, 0.85) * sun * 0.75), v_col.a);
+  vec3 amb = mix(u_ambGround, u_ambSky, n.y * 0.5 + 0.5);
+  // laznji AO: bocne strane blizu tla su tamnije (zljebovi izmedju polja, kontakt modela sa tlom)
+  float ao = mix(1.0, clamp(0.55 + v_wp.y * 1.1, 0.55, 1.0), 1.0 - abs(n.y));
+  vec3 c = mix(v_col.rgb * (amb + u_sun * sun) * ao, v_col.rgb, v_glow);
+  // izmaglica samo van mape: dekor u daljini se stapa sa nebom, igraliste ostaje ostro
+  vec2 d = max(abs(v_wp.xz - u_map.xy) - u_map.zw, 0.0);
+  c = mix(c, u_fog, smoothstep(u_fogRange.x, u_fogRange.y, length(d)) * 0.85);
+  o = vec4(c, v_col.a);
 }`;
 
 const BLOB_VS = `#version 300 es
@@ -89,6 +120,25 @@ void main() {
   vec4 c = texture(u_tex, v_uv) * v_tint;
   if (c.a < 0.5) discard;
   o = c;
+}`;
+
+// Vinjeta: jedan trougao preko celog ekrana, bez render target-a (samo blend preko gotove slike).
+const VIG_VS = `#version 300 es
+const vec2 P[3] = vec2[3](vec2(-1.0, -1.0), vec2(3.0, -1.0), vec2(-1.0, 3.0));
+out vec2 v_p;
+void main() {
+  v_p = P[gl_VertexID];
+  gl_Position = vec4(v_p, 0.0, 1.0);
+}`;
+const VIG_FS = `#version 300 es
+precision mediump float;
+in vec2 v_p;
+uniform float u_vig;
+uniform vec3 u_vigColor;
+out vec4 o;
+void main() {
+  float d = length(v_p * vec2(0.85, 1.0));
+  o = vec4(u_vigColor, u_vig * smoothstep(0.55, 1.45, d));
 }`;
 
 function program(gl, vs, fs) {
@@ -158,6 +208,20 @@ function instanceVao(gl, base, attrs) {
 
 const SHADOW = [0.05, 0.08, 0.1];
 
+// Podrazumevani izgled (svetlo, nebo, izmaglica); teme ga menjaju preko setLook.
+export const DEFAULT_LOOK = {
+  sky: [0.53, 0.72, 0.86],
+  light: [-0.45, -0.8, -0.35],
+  sun: [0.75, 0.71, 0.64],
+  ambSky: [0.62, 0.68, 0.78],
+  ambGround: [0.42, 0.38, 0.45],
+  fog: [0.62, 0.78, 0.9],
+  fogNear: 3,
+  fogFar: 14,
+  vignette: 0.25,
+  vignetteColor: [0.05, 0.07, 0.12],
+};
+
 export const hex = s => {
   const v = parseInt(s.slice(1), 16);
   return [((v >> 16) & 255) / 255, ((v >> 8) & 255) / 255, (v & 255) / 255];
@@ -168,7 +232,12 @@ export function createRenderer(canvas) {
   if (!gl) throw new Error('WebGL2 nije dostupan u ovom browseru.');
   const lit = program(gl, LIT_VS, LIT_FS),
     blobP = program(gl, BLOB_VS, BLOB_FS),
-    spriteP = program(gl, SPRITE_VS, SPRITE_FS);
+    spriteP = program(gl, SPRITE_VS, SPRITE_FS),
+    vigP = program(gl, VIG_VS, VIG_FS),
+    vigVao = gl.createVertexArray();
+  let look = DEFAULT_LOOK,
+    lookSrc = null;
+  const map = [0, 0, 1e4, 1e4];
 
   const staticBuffer = data => {
     const b = gl.createBuffer();
@@ -177,23 +246,36 @@ export function createRenderer(canvas) {
     return b;
   };
 
-  // Oblici: jedan VAO po obliku, isti raspored instanci (pozicija+rotacija, velicina, boja).
+  // Oblici: po obliku dva VAO-a (neprovidni i providni prolaz), isti raspored instanci.
   const shapes = {};
   for (const [name, mesh] of Object.entries(MESHES)) {
     const vb = staticBuffer(mesh);
-    const { vao, buf } = instanceVao(gl, () => {
-      gl.bindBuffer(gl.ARRAY_BUFFER, vb);
-      gl.enableVertexAttribArray(0);
-      gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 24, 0);
-      gl.enableVertexAttribArray(1);
-      gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 24, 12);
-    }, [
-      [2, 4],
-      [3, 3],
-      [4, 4],
-    ]);
-    shapes[name] = { vao, buf, count: mesh.length / 6, batch: batch(11) };
+    const layer = () => ({
+      ...instanceVao(gl, () => {
+        gl.bindBuffer(gl.ARRAY_BUFFER, vb);
+        gl.enableVertexAttribArray(0);
+        gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 24, 0);
+        gl.enableVertexAttribArray(1);
+        gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 24, 12);
+      }, [
+        [2, 4],
+        [3, 3],
+        [4, 4],
+        [5, 3],
+      ]),
+      batch: batch(14),
+    });
+    shapes[name] = { count: mesh.length / 6, solid: layer(), glass: layer() };
   }
+  const drawShapes = key => {
+    for (const s of Object.values(shapes)) {
+      const l = s[key];
+      if (!l.batch.n) continue;
+      upload(l.batch, l.buf);
+      gl.bindVertexArray(l.vao);
+      gl.drawArraysInstanced(gl.TRIANGLES, 0, s.count, l.batch.n);
+    }
+  };
 
   const quadCorners = (xs, ys) =>
     staticBuffer(
@@ -251,14 +333,36 @@ export function createRenderer(canvas) {
       atlasSize = [img.width, img.height];
     },
     begin() {
-      for (const s of Object.values(shapes)) s.batch.reset();
+      for (const s of Object.values(shapes)) (s.solid.batch.reset(), s.glass.batch.reset());
       blobs.batch.reset();
       rings.batch.reset();
       sprites.batch.reset();
     },
+    // Izgled scene (tema): delovi koji nedostaju ostaju podrazumevani. `size` je {w, h} mape (za izmaglicu).
+    setLook(l = {}, size = null) {
+      // zove se svaki frejm sa istom temom: novi objekat samo kad se tema promeni
+      if (l !== lookSrc) ((look = { ...DEFAULT_LOOK, ...l }), (lookSrc = l));
+      if (size) ((map[0] = map[2] = size.w / 2), (map[1] = map[3] = size.h / 2));
+    },
     // Oblik: ime iz MESHES, pozicija osnove, velicina, rotacija oko Y, boja [r,g,b] (0-1).
-    shape(name, x, y, z, sx, sy, sz, rot, c, a = 1) {
-      shapes[name].batch.push(x, y, z, rot, sx, sy, sz, c[0], c[1], c[2], a);
+    // a < 1 ide u providni prolaz; rx/rz nagib oko osnove (rad); glow 0-1 = koliko ne zavisi od svetla.
+    shape(name, x, y, z, sx, sy, sz, rot, c, a = 1, rx = 0, rz = 0, glow = 0) {
+      shapes[name][a < 0.999 ? 'glass' : 'solid'].batch.push(
+        x,
+        y,
+        z,
+        rot,
+        sx,
+        sy,
+        sz,
+        c[0],
+        c[1],
+        c[2],
+        a,
+        rx,
+        rz,
+        glow,
+      );
     },
     // Mrlja na tlu (senka ili efekat), boja [r,g,b] (0-1).
     blob(x, z, r, alpha = 0.35, y = 0.02, c = SHADOW) {
@@ -284,7 +388,7 @@ export function createRenderer(canvas) {
         ...tint,
       );
     },
-    draw(cam, clear = [0.53, 0.72, 0.86]) {
+    draw(cam, clear = look.sky) {
       gl.viewport(0, 0, canvas.width, canvas.height);
       gl.clearColor(clear[0], clear[1], clear[2], 1);
       gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
@@ -293,13 +397,14 @@ export function createRenderer(canvas) {
 
       gl.useProgram(lit.p);
       gl.uniformMatrix4fv(lit.u.u_vp, false, cam.vp);
-      gl.uniform3f(lit.u.u_light, -0.45, -0.8, -0.35);
-      for (const s of Object.values(shapes)) {
-        if (!s.batch.n) continue;
-        upload(s.batch, s.buf);
-        gl.bindVertexArray(s.vao);
-        gl.drawArraysInstanced(gl.TRIANGLES, 0, s.count, s.batch.n);
-      }
+      gl.uniform3fv(lit.u.u_light, look.light);
+      gl.uniform3fv(lit.u.u_sun, look.sun);
+      gl.uniform3fv(lit.u.u_ambSky, look.ambSky);
+      gl.uniform3fv(lit.u.u_ambGround, look.ambGround);
+      gl.uniform3fv(lit.u.u_fog, look.fog);
+      gl.uniform4fv(lit.u.u_map, map);
+      gl.uniform2f(lit.u.u_fogRange, look.fogNear, look.fogFar);
+      drawShapes('solid');
 
       if (sprites.batch.n && atlas) {
         gl.useProgram(spriteP.p);
@@ -330,7 +435,20 @@ export function createRenderer(canvas) {
         gl.bindVertexArray(b.vao);
         gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, b.batch.n);
       }
+      // providni oblici (cestice, voda, stit) posle senki, da senke ne padaju preko njih; zadnja lica se ne crtaju
+      gl.useProgram(lit.p);
+      gl.enable(gl.CULL_FACE);
+      drawShapes('glass');
+      gl.disable(gl.CULL_FACE);
       gl.depthMask(true);
+      if (look.vignette > 0) {
+        gl.disable(gl.DEPTH_TEST);
+        gl.useProgram(vigP.p);
+        gl.uniform1f(vigP.u.u_vig, look.vignette);
+        gl.uniform3fv(vigP.u.u_vigColor, look.vignetteColor);
+        gl.bindVertexArray(vigVao);
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+      }
       gl.disable(gl.BLEND);
       gl.bindVertexArray(null);
     },
