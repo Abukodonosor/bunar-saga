@@ -1144,12 +1144,13 @@ button.sell {
   background: #c0306a;
   line-height: 1.1;
 }
+/* ikonica + broj su dovoljni u borbi; ime (skraceno bi bilo necitljivo) ostaje samo za citace ekrana */
 .qb b {
-  font-size: 12px;
+  position: absolute;
+  width: 1px;
+  height: 1px;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  max-width: 100%;
+  clip-path: inset(50%);
 }
 .qb small {
   font-size: 12px;
@@ -1357,8 +1358,17 @@ button.sell {
   width: 210px;
   min-height: 42px;
 }
+/* stari domacin (jedno dugme napitka): u istom redu kao povratak; prazno se ne vidi da ne pokriva mapu */
 .scr-play.vb .potion {
-  bottom: 262px;
+  right: 84px;
+  width: 136px;
+  z-index: 1;
+}
+.scr-play.vb .potion:disabled {
+  display: none;
+}
+.scr-play.vb.swap .potion {
+  left: 84px;
 }
 .scr-play.vb .qrow button {
   min-height: 42px;

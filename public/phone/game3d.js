@@ -65,6 +65,17 @@ export function createGame3D(parent, opts = {}) {
     cam.started = false;
   }
   const heightAt = (x, z) => terrain?.heightAt(x, z) ?? 0;
+  // tacka sveta (lift = visina iznad tla) -> CSS pikseli prozora
+  function toScreen(x, z, lift = 0.5) {
+    const v = cam.vp;
+    if (!v) return null;
+    const y = heightAt(x, z) + lift;
+    const w = v[3] * x + v[7] * y + v[11] * z + v[15];
+    const nx = (v[0] * x + v[4] * y + v[8] * z + v[12]) / w,
+      ny = (v[1] * x + v[5] * y + v[9] * z + v[13]) / w;
+    const b = canvas.getBoundingClientRect();
+    return { x: b.left + ((nx + 1) / 2) * b.width, y: b.top + ((1 - ny) / 2) * b.height };
+  }
 
   function frame(ms) {
     if (!running) return;
@@ -145,7 +156,17 @@ export function createGame3D(parent, opts = {}) {
         ny = 1 - ((py - b.top) / b.height) * 2;
       const g = pickGround(cam, nx, ny, heightAt);
       if (!g) return null;
-      const foe = lastFrame ? nearestFoe(lastFrame.ents, g.x, g.z) : null;
+      // prst pada na TELO modela (iznad tla): prvo najblizi neprijatelj na ekranu (do 40 px od sredine tela),
+      // pa tek onda najblizi tacki na tlu
+      let best = null,
+        bd = 40 * 40;
+      for (const e of lastFrame?.ents ?? []) {
+        if (!(e.flags & 128) || e.flags & 1 || e.type === 'projectile' || e.type === 'zone') continue;
+        const p = toScreen(e.x, e.z, e.type === 'structure' ? 1.5 : 0.6);
+        const d = p ? (p.x - px) ** 2 + (p.y - py) ** 2 : Infinity;
+        if (d < bd) ((bd = d), (best = e));
+      }
+      const foe = best ?? (lastFrame ? nearestFoe(lastFrame.ents, g.x, g.z) : null);
       return foe ? { id: foe.id, x: g.x, z: g.z } : { tap: { x: g.x, z: g.z } };
     },
     // za proveru (tools/phone-b-check.cjs)
@@ -166,15 +187,6 @@ export function createGame3D(parent, opts = {}) {
     },
     entities: () => lastFrame?.ents ?? [],
     // tacka sveta -> CSS pikseli prozora (za proveru: gde je neprijatelj na ekranu)
-    toScreen(x, z) {
-      const v = cam.vp;
-      if (!v) return null;
-      const y = heightAt(x, z) + 0.5;
-      const w = v[3] * x + v[7] * y + v[11] * z + v[15];
-      const nx = (v[0] * x + v[4] * y + v[8] * z + v[12]) / w,
-        ny = (v[1] * x + v[5] * y + v[9] * z + v[13]) / w;
-      const b = canvas.getBoundingClientRect();
-      return { x: b.left + ((nx + 1) / 2) * b.width, y: b.top + ((1 - ny) / 2) * b.height };
-    },
+    toScreen: (x, z) => toScreen(x, z),
   };
 }
