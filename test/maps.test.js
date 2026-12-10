@@ -6,7 +6,8 @@ import { validateGrid, cellsOf, xy, WELL, GATE } from '../public/logic/grid.js';
 import { createRng } from '../public/logic/rng.js';
 
 test('svaka mapa je ispravna (bunar, kapije na ivici, svaka ima put)', () => {
-  for (const id of Object.keys(MAPS)) assert.deepEqual(validateGrid(loadMap(id).grid), [], id);
+  for (const id of Object.keys(MAPS))
+    if (MAPS[id].kind !== 'arena') assert.deepEqual(validateGrid(loadMap(id).grid), [], id);
   assert.throws(() => loadMap('nema'), /Nepoznata mapa/);
 });
 

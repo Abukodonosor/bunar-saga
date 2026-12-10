@@ -148,13 +148,13 @@ export function remove(g, x, y) {
   return true;
 }
 
-// Greske mape (prazno = ispravna): bar jedno polje bunara, 1-4 kapije na ivici, svaka kapija ima put.
+// Greske mape (prazno = ispravna): bar jedno polje bunara, 1-8 kapija na ivici (hero siege ima 8 staza), svaka ima put.
 export function validateGrid(g) {
   const errors = [],
     wells = cellsOf(g, WELL),
     gates = cellsOf(g, GATE);
   if (wells.length === 0) errors.push('Mapa nema bunar.');
-  if (gates.length < 1 || gates.length > 4) errors.push(`Mapa ima ${gates.length} kapija (dozvoljeno 1-4).`);
+  if (gates.length < 1 || gates.length > 8) errors.push(`Mapa ima ${gates.length} kapija (dozvoljeno 1-8).`);
   const { dist } = flowField(g);
   for (const i of gates) {
     const { x, y } = xy(g, i);
