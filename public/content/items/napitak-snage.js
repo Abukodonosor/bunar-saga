@@ -3,6 +3,8 @@ export default {
   id: 'napitak-snage',
   name: 'Napitak snage',
   kind: 'consumable',
+  rarity: 'obican',
+  icon: 'napitak-snage',
   cost: 110,
   stack: 3,
   use: {

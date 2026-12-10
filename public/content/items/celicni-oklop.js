@@ -3,6 +3,8 @@ export default {
   id: 'celicni-oklop',
   name: 'Čelični oklop',
   kind: 'item',
+  rarity: 'epski',
+  icon: 'celicni-oklop',
   recipe: ['oklop', 'srce'],
   cost: 300,
   stats: { armor: 10, hp: 550, regen: 4 },

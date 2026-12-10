@@ -3,6 +3,8 @@ export default {
   id: 'eliksir-oporavka',
   name: 'Eliksir oporavka',
   kind: 'consumable',
+  rarity: 'redak',
+  icon: 'eliksir-oporavka',
   cost: 140,
   stack: 3,
   use: { cd: 25, consume: true, refresh: 0.5 },

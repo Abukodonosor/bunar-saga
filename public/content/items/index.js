@@ -26,6 +26,21 @@ import vilinske_cizme from './vilinske-cizme.js';
 import zmajeva_krljust from './zmajeva-krljust.js';
 import sokolovo_oko from './sokolovo-oko.js';
 import vilin_venac from './vilin-venac.js';
+import hajducki_noz from './hajducki-noz.js';
+import hrastov_stit from './hrastov-stit.js';
+import sarceva_potkovica from './sarceva-potkovica.js';
+import prsten_vile from './prsten-vile.js';
+import vesnin_melem from './vesnin-melem.js';
+import napitak_gvozda from './napitak-gvozda.js';
+import stribogov_plast from './stribogov-plast.js';
+import kosa_morane from './kosa-morane.js';
+import pero_ptice from './pero-ptice.js';
+import perunov_klin from './perunov-klin.js';
+import sarcev_trk from './sarcev-trk.js';
+import vesnin_venac from './vesnin-venac.js';
+import perunova_sekira from './perunova-sekira.js';
+import svetovidov_stit from './svetovidov-stit.js';
+import markov_buzdovan from './markov-buzdovan.js';
 
 export default [
   cizme,
@@ -55,4 +70,19 @@ export default [
   zmajeva_krljust,
   sokolovo_oko,
   vilin_venac,
+  hajducki_noz,
+  hrastov_stit,
+  sarceva_potkovica,
+  prsten_vile,
+  vesnin_melem,
+  napitak_gvozda,
+  stribogov_plast,
+  kosa_morane,
+  pero_ptice,
+  perunov_klin,
+  sarcev_trk,
+  vesnin_venac,
+  perunova_sekira,
+  svetovidov_stit,
+  markov_buzdovan,
 ];

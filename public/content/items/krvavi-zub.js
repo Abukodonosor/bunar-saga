@@ -3,6 +3,8 @@ export default {
   id: 'krvavi-zub',
   name: 'Krvavi zub',
   kind: 'item',
+  rarity: 'epski',
+  icon: 'krvavi-zub',
   recipe: ['zub-vampira', 'mac'],
   cost: 400,
   stats: { dmg: 40, lifesteal: 0.22 },

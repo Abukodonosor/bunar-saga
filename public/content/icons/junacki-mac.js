@@ -1,0 +1,33 @@
+// Ikonica: junacki-mac (greatsword). Pixel 16x16, '.' = providno; paleta je tamna dark fantasy, kontura se dodaje pri crtanju.
+export default {
+  id: 'junacki-mac',
+  rows: [
+    '................',
+    '............ws..',
+    '...........wwd..',
+    '..........wwsd..',
+    '.........wwdsd..',
+    '........wwdsd...',
+    '..y....wwdsd....',
+    '.yGy..wwdsd.....',
+    '..yyyswdsd......',
+    '...yyydsd.......',
+    '....yyys........',
+    '...pryyy........',
+    '..rpR.yyy.......',
+    '.Gyr...yyy......',
+    '.yb.....y.......',
+    '................',
+  ],
+  palette: {
+    G: '#f3d27c',
+    R: '#6c1d24',
+    b: '#6f4a1f',
+    d: '#535a66',
+    p: '#ee8a78',
+    r: '#c03e3e',
+    s: '#9aa1ad',
+    w: '#dfe3e8',
+    y: '#c4913e',
+  },
+};

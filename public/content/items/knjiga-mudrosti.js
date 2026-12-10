@@ -3,6 +3,8 @@ export default {
   id: 'knjiga-mudrosti',
   name: 'Knjiga mudrosti',
   kind: 'book',
+  rarity: 'obican',
+  icon: 'knjiga-mudrosti',
   permanent: true,
   cost: 200,
   costGrowth: 0.1,

@@ -1,0 +1,32 @@
+// Ikonica: krilo-rode (wing). Pixel 16x16, '.' = providno; paleta je tamna dark fantasy, kontura se dodaje pri crtanju.
+export default {
+  id: 'krilo-rode',
+  rows: [
+    '................',
+    '.........xh.xxh.',
+    '.........xhxzzH.',
+    '........xxhhhH..',
+    '.......xxhhhH...',
+    '.......xhhhHwws.',
+    '......xxhHHwwzz.',
+    '.....xxHHwwwdd..',
+    '.....xHwwsdd....',
+    '....xxHsdxxxzz..',
+    '...xxHHhhxhhHH..',
+    '..aaHwwwshHH....',
+    '..aaawssswws....',
+    '...assdddzzd....',
+    '................',
+    '................',
+  ],
+  palette: {
+    H: '#8c7e5e',
+    a: '#d8792f',
+    d: '#535a66',
+    h: '#d3c6a3',
+    s: '#9aa1ad',
+    w: '#dfe3e8',
+    x: '#f5f1e6',
+    z: '#2a2633',
+  },
+};

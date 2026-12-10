@@ -366,8 +366,36 @@ Boss se koristi iz moda: finalni talas (`final.boss`), arene (`arenas.bosses`) i
 | `rare`       | `{ value: 700, stats: {...} }` — sa bosa ili iz događaja; ne prodaje se u prodavnici      |
 
 Statovi: `hp`, `dmg`, `armor`, `speed`, `atkSpeed`, `power` (Mudrost), `regen`, `range`, `cdr`, `lifesteal`.
-Prodaja vraća pola cene (`mode.shop.sell`), retki predmet vraća `value`. Da bi se prodavao, dodaj id u
-`mode.shop.items`.
+Prodaja vraća pola cene (`mode.shop.sell`), retki predmet vraća `value`. Da bi se prodavao, dodaj id u ponudu
+kule (`content/shops/<vrsta>.js`, `items`) i, za staru mapu sa jednom prodavnicom, u `mode.shop.items`.
+
+Svaki predmet ima i (validator i `test/items.test.js` to proveravaju):
+
+- `rarity`: `'obican' | 'redak' | 'epski' | 'legendarni'` — boja okvira (sivo, plavo, ljubičasto, zlatno);
+- `icon`: id pixel ikonice iz `content/icons/` (obično isti kao id predmeta);
+- `desc` sa tačnim brojkama ("+18 štete napada"), jer se čita sa kauca i na telefonu.
+
+Recept treba da daje bar zbir statova delova i da bude dostižan: delovi se prodaju (ili padaju sa bosa), a sam
+recept je u ponudi neke kule (ili ima `cost: 0` pa se spaja sam). Galerija svih predmeta: `public/dev/items.html`.
+
+### Pixel ikonica
+
+`public/content/icons/<id>.js` + red u `icons/index.js`:
+
+```js
+export default {
+  id: 'mac',
+  rows: [/* tačno 16 redova po 16 znakova; '.' = providno */],
+  palette: { w: '#dfe3e8', s: '#9aa1ad', d: '#535a66' /* jedan znak -> boja */ },
+};
+```
+
+- Crta se unutar 14x14 (red/kolona 1-14): renderer dodaje tamnu konturu od 1 piksela oko silueta.
+- Svetlo odozgo-levo: svetla ivica gore-levo, tamna dole-desno; tri tona po materijalu. Prigušene, mat boje
+  (dark fantasy), ali silueta mora da se prepozna na 32 px (proveri u galeriji).
+- Crtanje: `engine/ui/icons.js` — `iconPixels(icon)` (čisto, RGBA), `iconUrl(icon, scale)` i `iconHtml(icon, px)`
+  (kesiran canvas -> dataURL, za HUD i telefon). Prikaz predmeta: `engine/ui/items.js` (`itemCard`, `recipeTree`,
+  `usedIn`, `soldAt`).
 
 ## Mod
 

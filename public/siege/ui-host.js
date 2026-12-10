@@ -1,14 +1,33 @@
 // Paneli za igraca na racunaru (tastatura + mis): prodavnica, torba sa 6 mesta i brzim napicima, izbor poboljsanja
 // na nivou. Crtaju se samo kad racunar igra; podaci dolaze iz viewFor(s, 'host'), a akcije idu istim porukama kao
 // sa telefona (send -> parsePhoneMsg -> simulacija), pa domacin ostaje jedini autoritet.
+// Ime, opis, retkost, ikonica i recept predmeta dolaze iz sadrzaja (pogled salje samo id, cenu i stanje).
 import { tx } from './lang.js';
 import { el, esc, setHtml, setHidden, setClass } from './ui-dom.js';
 import { shopsOf, quickSlots, compact } from './ui-format.js';
+import { iconHtml } from '../engine/ui/icons.js';
+import { itemCard, recipeTree, ownedCounts, usedIn } from '../engine/ui/items.js';
 
 const QUICK_KEYS = ['Digit5', 'Digit6'],
   CHOICE_KEYS = ['Digit7', 'Digit8', 'Digit9'];
 
-export function createHostPanels({ root, map = null, send = () => {} }) {
+// Stablo recepta kao ugnjezdena lista: deo koji junak ima je oznacen i ne siri se dalje.
+function treeHtml(n) {
+  const kids = n.parts.length ? `<ul>${n.parts.map(treeHtml).join('')}</ul>` : '';
+  return (
+    `<li class="${n.have ? 'have' : 'miss'}"><span class="part r-${esc(n.rarity)}">${iconHtml(n.icon, 32)}` +
+    `<b>${esc(n.name)}</b>${n.have ? '<i class="ok">✓</i>' : ''}</span>${kids}</li>`
+  );
+}
+
+// Kartica predmeta u ponudi (sadrzaj + stanje iz pogleda); bez sadrzaja ostaje ono sto je pogled poslao.
+const offerCard = (content, it) => ({
+  ...(itemCard(content, it.id) ?? {}),
+  ...it,
+  name: it.name ?? itemCard(content, it.id)?.name ?? it.id,
+});
+
+export function createHostPanels({ root, map = null, content = null, send = () => {} }) {
   const shopEl = el('div', 'hp-shop panel-box'),
     invEl = el('div', 'hp-inv panel-box'),
     choiceEl = el('div', 'hp-choice panel-box');
@@ -16,42 +35,135 @@ export function createHostPanels({ root, map = null, send = () => {} }) {
   root.append(shopEl, invEl, choiceEl);
   let view = null,
     shopOpen = false,
-    shopId = undefined, // id kule koja je otvorena klikom (undefined = prva u dometu)
-    invOpen = false;
+    shopId = undefined, // id kule koja je otvorena klikom ili karticom (undefined = prva u dometu)
+    sel = null, // izabrani predmet u prodavnici (opis i recept desno)
+    invOpen = false,
+    wasNear = false; // junak je u proslom pogledu bio kod kule (zatvaranje tek kad se udalji)
 
+  const buy = (item, shop) => send({ k: 'buy', item, ...(shop ? { shop } : {}) });
   const act = e => {
     const b = e.target.closest('[data-act]');
     if (!b || !view) return;
     e.stopPropagation();
     const a = b.dataset.act;
-    if (a === 'buy') send({ k: 'buy', item: b.dataset.item, ...(b.dataset.shop ? { shop: b.dataset.shop } : {}) });
+    if (a === 'buy' && !b.disabled) buy(b.dataset.item, b.dataset.shop);
+    if (a === 'sel') sel = b.dataset.item;
+    if (a === 'tab') ((shopId = b.dataset.shop), (sel = null));
     if (a === 'use' || a === 'sell') send({ k: 'item', slot: +b.dataset.slot, act: a });
     if (a === 'choose') send({ k: 'choose', option: b.dataset.option });
     if (a === 'close') shopOpen = false;
+    if (a === 'sel' || a === 'tab' || a === 'close') api.update(view);
   };
   for (const e of [shopEl, invEl, choiceEl]) e.addEventListener('click', act);
+  // dvoklik na predmet = kupi; prelaz misem = pokazi opis (bez klika, citljivo sa kauca)
+  shopEl.addEventListener('dblclick', e => {
+    const b = e.target.closest('[data-act="sel"]');
+    if (b && view && b.dataset.ok === '1') buy(b.dataset.item, b.dataset.shop);
+  });
+  shopEl.addEventListener('mouseover', e => {
+    const b = e.target.closest('[data-act="sel"]');
+    if (b && view && sel !== b.dataset.item) ((sel = b.dataset.item), drawShop());
+  });
+
+  // kula sa mape koja nije u dometu: ponuda iz sadrzaja samo za pregled (kupovina tek kad se pridje)
+  function previewShop(id) {
+    const m = (map?.shops ?? []).find(s => s.id === id),
+      d = m && content?.shop?.(m.kind);
+    if (!d) return null;
+    return {
+      id,
+      kind: m.kind,
+      name: d.name,
+      near: false,
+      items: d.items.map(i => ({ id: i, cost: content.item(i)?.cost ?? 0 })),
+    };
+  }
 
   function drawShop() {
-    const shops = shopsOf(view),
-      shop = shops.find(s => s.id === shopId && shopId !== undefined) ?? shops.find(s => s.near) ?? shops[0];
+    const shops = shopsOf(view);
+    let shop = shopId !== undefined ? shops.find(s => s.id === shopId) : null;
+    if (!shop && shopId !== undefined) shop = previewShop(shopId);
+    shop ??= shops.find(s => s.near) ?? shops[0];
     setHidden(shopEl, !shopOpen || !shop);
     if (!shopOpen || !shop) return;
-    const gold = view.hero.gold,
-      near = shop.near;
-    const items = shop.items
-      .map(
-        it =>
-          `<button class="shop-item ${it.canAfford && near ? 'ok' : 'no'}" data-act="buy" data-item="${esc(it.id)}"${shop.id ? ` data-shop="${esc(shop.id)}"` : ''}${near ? '' : ' disabled'}>` +
-          `<b>${esc(it.name)}</b><span class="cost">${compact(it.cost)}</span>` +
-          `<small>${esc(it.desc ?? '')}</small>${it.owned ? `<em>${esc(tx('owned'))} ${it.owned}</em>` : ''}</button>`,
-      )
+    const gold = view.hero?.gold ?? 0,
+      near = shop.near,
+      sid = shop.id ? ` data-shop="${esc(shop.id)}"` : '';
+    const owned = ownedCounts(view.inventory);
+    const cards = shop.items.map(it => {
+      const c = offerCard(content, it);
+      // stari oblik pogleda nema `ready`: recept je spreman kad su svi delovi u torbi
+      if (c.recipe && c.ready === undefined)
+        c.ready = !!recipeTree(content, c.id, new Map(owned))?.parts.every(x => x.have);
+      return c;
+    });
+    const cur = cards.find(c => c.id === sel) ?? cards[0];
+    const ok = c => near && c.canAfford !== false && gold >= (c.cost ?? 0) && (!c.recipe || c.ready !== false);
+    const tiles = cards
+      .map(c => {
+        const extra = c.recipe ? `<i class="tag ${c.ready ? 'ready' : ''}">${c.ready ? '✓' : '⚒'}</i>` : '';
+        const own = c.owned ? `<i class="tag own">${c.owned}</i>` : '';
+        return (
+          `<button class="shop-tile r-${esc(c.rarity ?? 'obican')} ${ok(c) ? 'ok' : 'no'} ${c.id === cur?.id ? 'sel' : ''}"` +
+          ` data-act="sel" data-item="${esc(c.id)}"${sid} data-ok="${ok(c) ? 1 : 0}">` +
+          `<span class="ic">${iconHtml(c.icon, 48)}${extra}${own}</span>` +
+          `<b>${esc(c.name)}</b><span class="cost">${compact(c.cost)}</span></button>`
+        );
+      })
       .join('');
+    const tabs =
+      shops.length > 1
+        ? `<div class="tabs">${shops
+            .map(
+              s =>
+                `<button class="tab ${s.id === shop.id ? 'on' : ''}" data-act="tab" data-shop="${esc(s.id)}">${esc(s.name || tx('shop'))}</button>`,
+            )
+            .join('')}</div>`
+        : '';
     setHtml(
       shopEl,
       `<div class="ph"><b>${esc(shop.name || tx('shop'))}</b><span class="gold-chip">${compact(gold)}</span>` +
-        `<button class="x" data-act="close">✕</button></div>` +
+        `<button class="x" data-act="close">✕</button></div>${tabs}` +
         (near ? '' : `<p class="far">${esc(tx('shopFar'))}</p>`) +
-        `<div class="shop-grid">${items}</div><p class="keys">${esc(tx('close'))}</p>`,
+        `<div class="shop-grid" title="${esc(tx('shopKeys'))}">${tiles}</div>` +
+        (cur ? detailHtml(cur, ok(cur), near, gold, sid) : ''),
+    );
+  }
+
+  function detailHtml(c, can, near, gold, sid) {
+    const rar = c.rarity ?? 'obican';
+    let tree = '';
+    if (c.recipe) {
+      const t = recipeTree(content, c.id, ownedCounts(view.inventory));
+      tree =
+        `<div class="recipe"><small>${esc(tx('recipe'))}${c.cost ? ` · +${compact(c.cost)}` : ''}</small>` +
+        `<ul class="tree">${(t?.parts ?? []).map(treeHtml).join('')}</ul></div>`;
+    }
+    const into = content
+      ? usedIn(content, c.id)
+          .map(id => itemCard(content, id))
+          .filter(Boolean)
+      : [];
+    const partOf = into.length
+      ? `<p class="part-of"><small>${esc(tx('partOf'))}:</small> ${into
+          .map(x => `<span class="part r-${esc(x.rarity)}">${iconHtml(x.icon, 32)}<b>${esc(x.name)}</b></span>`)
+          .join(' ')}</p>`
+      : '';
+    const why = !near
+      ? tx('shopFar')
+      : c.recipe && c.ready === false
+        ? tx('missingParts')
+        : gold < (c.cost ?? 0)
+          ? tx('noGold')
+          : '';
+    const label = `${esc(c.recipe ? tx('combine') : tx('buy'))} · ${compact(c.cost)}`;
+    return (
+      `<div class="detail r-${esc(rar)}"><div class="d-head"><span class="ic big">${iconHtml(c.icon, 64)}</span>` +
+      `<div class="d-title"><b class="nm">${esc(c.name)}</b><small class="rar">${esc(tx(`rarity.${rar}`))}` +
+      `${c.book ? ` · ${esc(tx('bookTag'))}` : ''}${c.owned ? ` · ${esc(tx('owned'))} ${c.owned}` : ''}</small></div>` +
+      `<button class="buy ${can ? 'ok' : 'no'}" data-act="buy" data-item="${esc(c.id)}"${sid}${can ? '' : ' disabled'}>` +
+      `${can ? label : esc(why)}</button></div>` +
+      `<p class="desc">${esc(c.desc ?? '')}</p>${tree}${partOf}</div>`
     );
   }
 
@@ -65,11 +177,13 @@ export function createHostPanels({ root, map = null, send = () => {} }) {
         const q = quick.indexOf(i),
           key = q >= 0 ? `<kbd>${q + 5}</kbd>` : '';
         if (!it) return `<div class="slot empty">${key}</div>`;
+        const c = { ...(itemCard(content, it.id) ?? {}), ...it };
         const cd = it.cd > 0 ? `<i class="slot-cd">${Math.ceil(it.cd)}</i>` : '';
         const sell = invOpen ? `<button class="sell" data-act="sell" data-slot="${i}">${esc(tx('sell'))}</button>` : '';
+        const icon = c.icon ? iconHtml(c.icon, 48) : `<b>${esc(c.name)}</b>`;
         return (
-          `<div class="slot ${it.usable ? 'usable' : ''} kind-${esc(it.kind)}" data-act="${it.usable ? 'use' : ''}" data-slot="${i}" title="${esc(it.desc ?? '')}">` +
-          `<b>${esc(it.name)}</b>${it.n > 1 ? `<span class="n">${it.n}</span>` : ''}${cd}${key}${sell}</div>`
+          `<div class="slot r-${esc(c.rarity ?? 'obican')} ${it.usable ? 'usable' : ''} kind-${esc(it.kind)}" data-act="${it.usable ? 'use' : ''}" data-slot="${i}" title="${esc(`${c.name}: ${c.desc ?? ''}`)}">` +
+          `${icon}${it.n > 1 ? `<span class="n">${it.n}</span>` : ''}${cd}${key}${sell}</div>`
         );
       })
       .join('');
@@ -105,8 +219,11 @@ export function createHostPanels({ root, map = null, send = () => {} }) {
         for (const e of [shopEl, invEl, choiceEl]) setHidden(e, true);
         return;
       }
-      // prodavnica se zatvara sama kad se junak udalji (ENGINE.md 7.1), osim kad je otvorena klikom radi pregleda
-      if (shopOpen && shopId === undefined && !shopsOf(v).some(s => s.near)) shopOpen = false;
+      // prodavnica se zatvara sama kad se junak udalji (ENGINE.md 7.1), osim kad je otvorena klikom radi pregleda.
+      // Samo na prelazu blizu -> daleko: B pritisnut pre nego sto stigne svez pogled ne zatvara je odmah.
+      const near = shopsOf(v).some(s => s.near);
+      if (shopOpen && shopId === undefined && wasNear && !near) shopOpen = false;
+      wasNear = near;
       drawShop();
       drawInv();
       drawChoice();
@@ -129,6 +246,7 @@ export function createHostPanels({ root, map = null, send = () => {} }) {
       if (!hit) return false;
       shopOpen = true;
       shopId = hit.id ?? undefined;
+      sel = null;
       if (view) api.update(view);
       return true;
     },
@@ -153,6 +271,7 @@ export function createHostPanels({ root, map = null, send = () => {} }) {
     reset() {
       shopOpen = invOpen = false;
       view = null;
+      sel = null;
       for (const e of [shopEl, invEl, choiceEl]) setHidden(e, true);
     },
     // posle promene jezika (tekstovi su u nizovima koji se porede, pa se sve prepise samo)

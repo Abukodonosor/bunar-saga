@@ -18,6 +18,7 @@ import {
   cycle,
 } from './ui-format.js';
 import { createHostPanels } from './ui-host.js';
+import { minimapLayout } from './minimap.js';
 import { xpToNext } from '../engine/sim/heroes.js';
 import { phaseOf } from '../engine/sim/director.js';
 import { viewFor } from '../engine/sim/view.js';
@@ -53,10 +54,11 @@ export function createHud({ content, hostId, map = null, send = null }) {
     endShown = false,
     hostView = null,
     hostViewAt = -1e9,
+    mmKey = '',
     difficulty = load('tda.diff', DIFFICULTIES, 'normal'),
     fx = load('tda.fx', ['low', 'high'], 'high');
   const flash = new Map(); // id igraca -> do kada kartica treperi (novi nivo)
-  const host = createHostPanels({ root: $('host-panels'), map, send: m => send?.(m) });
+  const host = createHostPanels({ root: $('host-panels'), map, content, send: m => send?.(m) });
 
   // ---------------- staticki tekstovi (data-t) i podesavanja
   function relabel() {
@@ -350,6 +352,14 @@ export function createHud({ content, hostId, map = null, send = null }) {
       const list = [...players.values()].filter(p => s.players[p.id]);
       updateCards(list, s, ms);
       updateBoss(s);
+      // mini-mapa menja velicinu sa mapom i prozorom: paneli racunara stoje levo od nje (CSS --mm-w, --mm-h).
+      // Racuna se istim pravilom kao minimap.js (ne meri DOM: platno je skriveno dok se prvi put ne nacrta).
+      if (map?.size && mmKey !== `${innerWidth}x${innerHeight}`) {
+        mmKey = `${innerWidth}x${innerHeight}`;
+        const L = minimapLayout(map, innerWidth, innerHeight);
+        setStyle(document.documentElement, '--mm-w', `${L.w + L.margin}px`);
+        setStyle(document.documentElement, '--mm-h', `${L.h + L.margin}px`);
+      }
       // paneli racunara kao igraca: pogled 10x u sekundi (isti kao telefonu)
       const me = s.players[hostId] && players.has(hostId);
       if (!me) host.update(null);

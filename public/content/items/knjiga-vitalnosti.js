@@ -3,6 +3,8 @@ export default {
   id: 'knjiga-vitalnosti',
   name: 'Knjiga vitalnosti',
   kind: 'book',
+  rarity: 'obican',
+  icon: 'knjiga-vitalnosti',
   permanent: true,
   cost: 200,
   costGrowth: 0.1,

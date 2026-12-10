@@ -3,6 +3,8 @@ export default {
   id: 'vilinske-cizme',
   name: 'Vilinske čizme',
   kind: 'item',
+  rarity: 'epski',
+  icon: 'vilinske-cizme',
   recipe: ['cizme', 'amajlija'],
   cost: 0,
   stats: { speed: 1.2, power: 0.25, cdr: 0.12 },

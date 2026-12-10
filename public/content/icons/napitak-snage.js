@@ -1,0 +1,33 @@
+// Ikonica: napitak-snage (potion). Pixel 16x16, '.' = providno; paleta je tamna dark fantasy, kontura se dodaje pri crtanju.
+export default {
+  id: 'napitak-snage',
+  rows: [
+    '................',
+    '......kkkk......',
+    '......kkkk......',
+    '......tttc......',
+    '......tccu......',
+    '......tccu......',
+    '.....ttuuuc.....',
+    '....ttOOOacc....',
+    '....tOOaaaau....',
+    '...ttOxaaaAcc...',
+    '...caxaaaaaau...',
+    '....tOaaaYAu....',
+    '....caaaaaYu....',
+    '.....caAYAu.....',
+    '......cuuu......',
+    '................',
+  ],
+  palette: {
+    A: '#7c3a16',
+    O: '#f7bb63',
+    Y: '#fff0a0',
+    a: '#d8792f',
+    c: '#a8e2f6',
+    k: '#74482a',
+    t: '#e6ecf2',
+    u: '#4f8ccc',
+    x: '#f5f1e6',
+  },
+};

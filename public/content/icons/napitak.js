@@ -1,0 +1,32 @@
+// Ikonica: napitak (potion). Pixel 16x16, '.' = providno; paleta je tamna dark fantasy, kontura se dodaje pri crtanju.
+export default {
+  id: 'napitak',
+  rows: [
+    '................',
+    '......kkkk......',
+    '......kkkk......',
+    '......tttc......',
+    '......tccu......',
+    '......tccu......',
+    '.....ttuuuc.....',
+    '....ttppprcc....',
+    '....tpprrrru....',
+    '...ttpxrrrRcc...',
+    '...crxrrrrrru...',
+    '....tprrrrRu....',
+    '....crrrrrRu....',
+    '.....crRRRu.....',
+    '......cuuu......',
+    '................',
+  ],
+  palette: {
+    R: '#6c1d24',
+    c: '#a8e2f6',
+    k: '#74482a',
+    p: '#ee8a78',
+    r: '#c03e3e',
+    t: '#e6ecf2',
+    u: '#4f8ccc',
+    x: '#f5f1e6',
+  },
+};
