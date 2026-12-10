@@ -34,4 +34,25 @@ export const combos = [
   { status: 'blind', tag: 'trick', bonus: { mult: 1.5 } },
   // vatra na promrzlom (Dazbog posle Morane) gori jace
   { status: 'chill', tag: 'fire', bonus: { mult: 1.3, consume: true } },
+
+  // --- JUNACI-2: Dazbog, Ravijojla, Russell, Svetovid, Stribog, Mokos, Jarilo ---
+  // Stribogov vetar raspiruje vatru (Dazbogova zega, Jarilova baklja): jace i plamen prelazi na okolne
+  {
+    status: 'burning',
+    tag: 'wind',
+    bonus: {
+      mult: 1.3,
+      effect: { type: 'status', status: 'burning', shape: 'circle', radius: 2.5, dur: 2, value: 15 },
+    },
+  },
+  // vetar na mokrom (Vesnina livada) ledi: meta promrzne (a vatra na promrzlom gori jace)
+  {
+    status: 'wet',
+    tag: 'wind',
+    bonus: { mult: 1.2, effect: { type: 'status', status: 'chill', shape: 'target', dur: 2 } },
+  },
+  // Russellova svetlost na zaslepljenom (Dazbogov blesak, Bibercetov biber): jaca
+  { status: 'blind', tag: 'light', bonus: { mult: 1.35 } },
+  // Mokosina sudbina se ispuni teskim udarcem (Svetovid, Marko): +40% stete, obelezje se trosi
+  { status: 'marked', tag: 'heavy', bonus: { mult: 1.4, consume: true } },
 ];
