@@ -51,7 +51,7 @@ potpuno nezavisni do T15.
   seed; testovi.
 - **Zavisi od:** T01
 
-### [ ] T04 Čudovišta i kretanje (`logic/mobs.js`)
+### [x] T04 Čudovišta i kretanje (`logic/mobs.js`)
 
 - **Problem:** zemaljska čudovišta prate flow field polje po polje; leteća idu pravo.
 - **Gotovo kada:** 4 tipa; zemaljsko stiže do bunara po najkraćem putu; posle postavljanja kule bira novi put;
