@@ -78,7 +78,7 @@ potpuno nezavisni do T15.
   posle poslednjeg talasa, poraz na čistoći 0; test: cela partija sa „bot" kulama do kraja bez izuzetaka.
 - **Zavisi od:** T04, T05, T06
 
-### [ ] T08 Render igre
+### [x] T08 Render igre
 
 - **Problem:** prikaz kula, čudovišta, projektila, kursora, putanje, traka života, blob senki, sprite-ova čuvara.
 - **Gotovo kada:** sve iz stanja partije se vidi i animira glatko; pixel atlas čuvara; bez grešaka.

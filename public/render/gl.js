@@ -39,23 +39,27 @@ void main() {
 const BLOB_VS = `#version 300 es
 layout(location=0) in vec2 a_corner;
 layout(location=1) in vec4 i_blob; // x, y, z, poluprecnik
-layout(location=2) in float i_alpha;
+layout(location=2) in vec4 i_color;
 uniform mat4 u_vp;
 out vec2 v_uv;
-out float v_a;
+out vec4 v_c;
 void main() {
   v_uv = a_corner;
-  v_a = i_alpha;
+  v_c = i_color;
   gl_Position = u_vp * vec4(i_blob.x + a_corner.x * i_blob.w, i_blob.y, i_blob.z + a_corner.y * i_blob.w, 1.0);
 }`;
 const BLOB_FS = `#version 300 es
 precision mediump float;
 in vec2 v_uv;
-in float v_a;
+in vec4 v_c;
+uniform float u_ring;
 out vec4 o;
 void main() {
-  float a = v_a * (1.0 - smoothstep(0.35, 1.0, length(v_uv)));
-  o = vec4(0.05, 0.08, 0.1, a);
+  float d = length(v_uv);
+  // u_ring = 0: meka mrlja (senka); u_ring = 1: prsten (domet, talas leda, eksplozija)
+  float blob = 1.0 - smoothstep(0.35, 1.0, d);
+  float ring = smoothstep(0.78, 0.9, d) * (1.0 - smoothstep(0.94, 1.0, d)) + 0.25 * (1.0 - smoothstep(0.9, 1.0, d));
+  o = vec4(v_c.rgb, v_c.a * mix(blob, ring, u_ring));
 }`;
 
 const SPRITE_VS = `#version 300 es
@@ -152,6 +156,8 @@ function instanceVao(gl, base, attrs) {
   return { vao, buf };
 }
 
+const SHADOW = [0.05, 0.08, 0.1];
+
 export const hex = s => {
   const v = parseInt(s.slice(1), 16);
   return [((v >> 16) & 255) / 255, ((v >> 8) & 255) / 255, (v & 255) / 255];
@@ -198,13 +204,12 @@ export function createRenderer(canvas) {
     gl.enableVertexAttribArray(0);
     gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 8, 0);
   };
-  const blobs = {
-    ...instanceVao(gl, cornerAttr(quadCorners([-1, 1], [-1, 1])), [
-      [1, 4],
-      [2, 1],
-    ]),
-    batch: batch(5),
-  };
+  const blobAttrs = [
+    [1, 4],
+    [2, 4],
+  ];
+  const blobs = { ...instanceVao(gl, cornerAttr(quadCorners([-1, 1], [-1, 1])), blobAttrs), batch: batch(8) };
+  const rings = { ...instanceVao(gl, cornerAttr(quadCorners([-1, 1], [-1, 1])), blobAttrs), batch: batch(8) };
   const sprites = {
     ...instanceVao(gl, cornerAttr(quadCorners([-0.5, 0.5], [0, 1])), [
       [1, 3],
@@ -248,14 +253,20 @@ export function createRenderer(canvas) {
     begin() {
       for (const s of Object.values(shapes)) s.batch.reset();
       blobs.batch.reset();
+      rings.batch.reset();
       sprites.batch.reset();
     },
     // Oblik: ime iz MESHES, pozicija osnove, velicina, rotacija oko Y, boja [r,g,b] (0-1).
     shape(name, x, y, z, sx, sy, sz, rot, c, a = 1) {
       shapes[name].batch.push(x, y, z, rot, sx, sy, sz, c[0], c[1], c[2], a);
     },
-    blob(x, z, r, alpha = 0.35, y = 0.02) {
-      blobs.batch.push(x, y, z, r, alpha);
+    // Mrlja na tlu (senka ili efekat), boja [r,g,b] (0-1).
+    blob(x, z, r, alpha = 0.35, y = 0.02, c = SHADOW) {
+      blobs.batch.push(x, y, z, r, c[0], c[1], c[2], alpha);
+    },
+    // Prsten na tlu (domet kule, talas leda).
+    ring(x, z, r, c, alpha = 0.8, y = 0.03) {
+      rings.batch.push(x, y, z, r, c[0], c[1], c[2], alpha);
     },
     // Sprite: osnova na (x,y,z), velicina u svetu, pravougaonik u atlasu [sx, sy, sw, sh], boja [r,g,b,a].
     sprite(x, y, z, w, h, rect, tint = [1, 1, 1, 1]) {
@@ -304,17 +315,23 @@ export function createRenderer(canvas) {
       }
 
       // senke posle svega neprovidnog: ne pisu dubinu, pa se ne seku medjusobno
-      if (blobs.batch.n) {
-        gl.enable(gl.BLEND);
-        gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
-        gl.depthMask(false);
-        gl.useProgram(blobP.p);
-        gl.uniformMatrix4fv(blobP.u.u_vp, false, cam.vp);
-        upload(blobs.batch, blobs.buf);
-        gl.bindVertexArray(blobs.vao);
-        gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, blobs.batch.n);
-        gl.depthMask(true);
+      gl.enable(gl.BLEND);
+      gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+      gl.depthMask(false);
+      gl.useProgram(blobP.p);
+      gl.uniformMatrix4fv(blobP.u.u_vp, false, cam.vp);
+      for (const [b, ring] of [
+        [blobs, 0],
+        [rings, 1],
+      ]) {
+        if (!b.batch.n) continue;
+        gl.uniform1f(blobP.u.u_ring, ring);
+        upload(b.batch, b.buf);
+        gl.bindVertexArray(b.vao);
+        gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, b.batch.n);
       }
+      gl.depthMask(true);
+      gl.disable(gl.BLEND);
       gl.bindVertexArray(null);
     },
   };
