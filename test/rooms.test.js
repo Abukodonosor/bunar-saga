@@ -85,3 +85,10 @@ test('limit poruka: rafal do kapaciteta, pa se puni u vremenu', () => {
   t += 300;
   assert.equal([...Array(5)].filter(() => L.allow()).length, 3);
 });
+
+test('ukupna granica soba: open vraca null kad je server pun', () => {
+  const { R } = setup({ maxRooms: 2 });
+  assert.ok(R.open('a'));
+  assert.ok(R.open('b'));
+  assert.equal(R.open('c'), null);
+});

@@ -25,31 +25,36 @@ function createRooms({
   hostGraceMs = 120_000,
   phoneGraceMs = 120_000,
   phoneGameGraceMs = 300_000,
+  maxRooms = 2000, // gornja granica memorije servera
 } = {}) {
   const rooms = new Map();
   const newCode = () => {
     let c;
-    do c = Array.from({ length: 4 }, () => LETTERS[Math.floor(random() * LETTERS.length)]).join('');
-    while (rooms.has(c));
-    return c;
+    // ograniceno: kad je skoro sve zauzeto, bolje greska nego beskonacna petlja
+    for (let i = 0; i < 1000; i++) {
+      c = Array.from({ length: 4 }, () => LETTERS[Math.floor(random() * LETTERS.length)]).join('');
+      if (!rooms.has(c)) return c;
+    }
+    return null;
   };
   const get = code => rooms.get(String(code ?? '').toUpperCase());
 
   return {
     rooms,
     get,
-    // Novi host: nova soba.
+    // Novi host: nova soba, ili null kad je server pun.
     open(host) {
-      const code = newCode(),
-        room = {
-          code,
-          hostToken: token(),
-          host,
-          hostAway: null,
-          phones: new Map(),
-          kicked: new Set(),
-          meta: { ...META },
-        };
+      const code = rooms.size < maxRooms ? newCode() : null;
+      if (!code) return null;
+      const room = {
+        code,
+        hostToken: token(),
+        host,
+        hostAway: null,
+        phones: new Map(),
+        kicked: new Set(),
+        meta: { ...META },
+      };
       rooms.set(code, room);
       return room;
     },

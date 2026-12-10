@@ -53,7 +53,14 @@ const lanIp = () =>
     .find(i => i.family === 'IPv4' && !i.internal)?.address ?? 'localhost';
 
 function start(port = PORT) {
-  const server = http.createServer(async (req, res) => {
+  const server = http.createServer((req, res) =>
+    handle(req, res).catch(() => {
+      // nijedan zahtev ne sme da obori server (sobe su samo u memoriji)
+      if (!res.headersSent) res.statusCode = 500;
+      res.end();
+    }),
+  );
+  async function handle(req, res) {
     const url = new URL(req.url, 'http://x');
     res.setHeader('Cache-Control', 'no-store');
     let pathname;
@@ -74,7 +81,7 @@ function start(port = PORT) {
     }
     if (url.pathname === '/qr') {
       const u = url.searchParams.get('u') ?? '';
-      if (u.length > 300) {
+      if (!u || u.length > 300) {
         res.statusCode = 400;
         return res.end();
       }
@@ -86,7 +93,12 @@ function start(port = PORT) {
     const inside = target.startsWith(ROOT + path.sep);
     if (inside && !pathname.endsWith('/') && fs.existsSync(target) && fs.statSync(target).isDirectory()) {
       res.statusCode = 301; // /host -> /host/
-      res.setHeader('Location', pathname + '/' + url.search);
+      // sirova putanja (jos enkodirana): bez CR/LF u zaglavlju i bez '//' (otvoren redirect na drugi sajt)
+      if (!/^\/(?!\/)[\x21-\x7e]*$/.test(url.pathname)) {
+        res.statusCode = 404;
+        return res.end('404');
+      }
+      res.setHeader('Location', url.pathname + '/' + url.search);
       return res.end();
     }
     const file = pathname.endsWith('/') ? path.join(target, 'index.html') : target;
@@ -96,7 +108,7 @@ function start(port = PORT) {
     }
     res.setHeader('Content-Type', TYPES[path.extname(file)] ?? 'application/octet-stream');
     fs.createReadStream(file).pipe(res);
-  });
+  }
 
   // ---- sobe: host (ekran) + do 8 telefona. Server samo prosledjuje poruke; pravila igre su u browseru.
   // Pravila soba (povratak posle prekida, izbacivanje, istek) su u rooms.cjs; ovde su samo veze.
@@ -116,7 +128,18 @@ function start(port = PORT) {
     send(ws, { t: 'error', reason });
     ws?.close();
   };
+  // ogranicenja po adresi (vidi wss 'connection'); mape se prazne u sweep-u da ne rastu bez kraja
+  const MAX_HOSTS_PER_IP = 8;
+  const hostConns = new Map(),
+    roomLimits = new Map(),
+    joinLimits = new Map();
+  const limit = (map, ip, opts) => {
+    if (!map.has(ip)) map.set(ip, rateLimiter(opts));
+    return map.get(ip).allow();
+  };
   const sweep = setInterval(() => {
+    for (const m of [roomLimits, joinLimits]) if (m.size > 5000) m.clear();
+    for (const [ip, n] of hostConns) if (!n) hostConns.delete(ip);
     const { closed, left } = R.sweep();
     for (const room of closed) room.phones.forEach(p => bye(p.conn, 'Host je zatvorio sobu.'));
     for (const { room, pid } of left) send(room.host, { t: 'leave', pid });
@@ -142,8 +165,11 @@ function start(port = PORT) {
   wss.on('connection', (ws, req) => {
     ws.on('error', () => ws.terminate()); // npr. prevelika poruka: prekini vezu, ne obaraj server
     const q = new URL(req.url, 'http://x').searchParams,
-      role = q.get('role');
+      role = q.get('role'),
+      ip = clientIp(req);
     if (role === 'host') {
+      hostConns.set(ip, (hostConns.get(ip) ?? 0) + 1);
+      ws.on('close', () => hostConns.set(ip, hostConns.get(ip) - 1 || 0));
       let room;
       if (q.get('room')) {
         // povratak hosta (osvezena stranica) ili preuzimanje sobe sa drugog ekrana
@@ -157,7 +183,11 @@ function start(port = PORT) {
           send(p.conn, { t: 'resync' }); // telefon ponovo javi lika/ime/spremnost
         });
       } else {
+        // nova soba: ograniceno po adresi (otvorene veze domacina i brzina pravljenja soba) i ukupno
+        if (hostConns.get(ip) > MAX_HOSTS_PER_IP || !limit(roomLimits, ip, { rate: 0.1, burst: 6 }))
+          return bye(ws, 'Previse soba sa ove adrese. Sacekaj malo.');
         room = R.open(ws);
+        if (!room) return bye(ws, 'Server je pun. Probaj za minut.');
         send(ws, { t: 'room', code: room.code, token: room.hostToken });
       }
       limited(ws, m => {
@@ -185,6 +215,8 @@ function start(port = PORT) {
           room.phones.forEach(p => send(p.conn, { t: 'wait', reason: 'Ekran se ponovo povezuje...' }));
       });
     } else if (role === 'phone') {
+      // pogadjanje kodova soba: ograniceno po adresi
+      if (!limit(joinLimits, ip, { rate: 1, burst: 20 })) return bye(ws, 'Previse pokusaja. Sacekaj malo.');
       const r = R.join(q.get('room'), q.get('token'), ws);
       if (r.error) return bye(ws, r.error);
       const { room, pid } = r;

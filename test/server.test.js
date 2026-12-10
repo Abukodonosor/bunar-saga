@@ -63,3 +63,39 @@ test('server: staticki fajlovi, 404 van public/, /qr svg, relej poruka', async (
     await stop(200);
   }
 });
+
+test('server: losi zahtevi ne obaraju server (regresija iz review-a)', async () => {
+  const { port, stop } = await start(0);
+  const base = `http://127.0.0.1:${port}`;
+  try {
+    assert.equal((await fetch(`${base}/qr`)).status, 400, 'prazan /qr');
+    assert.equal((await fetch(`${base}/qr?u=`)).status, 400);
+    // CR/LF u putanji direktorijuma: ranije pad zbog nevalidnog Location zaglavlja
+    const crlf = await fetch(`${base}/x%0d%0aSet-Cookie:%20a=b/..%2Fhost`, { redirect: 'manual' });
+    assert.notEqual(crlf.headers.get('set-cookie'), 'a=b');
+    // '//evil' bi bio redirect na drugi sajt
+    const open = await fetch(`${base}/%2Fevil.example/..%2Fhost`, { redirect: 'manual' });
+    assert.ok(!String(open.headers.get('location') ?? '').startsWith('//'));
+    assert.equal((await fetch(`${base}/health`)).status, 200, 'server je i dalje ziv');
+  } finally {
+    await stop(200);
+  }
+});
+
+test('server: jedna adresa ne moze da otvori neograniceno soba', async () => {
+  const { port, stop } = await start(0);
+  const socks = [];
+  try {
+    const results = [];
+    for (let i = 0; i < 12; i++) {
+      const ws = await open(`ws://127.0.0.1:${port}/ws?role=host`);
+      socks.push(ws);
+      results.push((await ws.next(m => m.t === 'room' || m.t === 'error')).t);
+    }
+    assert.ok(results.filter(t => t === 'room').length <= 8, results.join(','));
+    assert.equal(results.at(-1), 'error');
+  } finally {
+    socks.forEach(ws => ws.close());
+    await stop(200);
+  }
+});
