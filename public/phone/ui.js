@@ -1,12 +1,19 @@
 // Telefon kontroler za hero siege: svi ekrani (ulaz, cekanje, izbor junaka, igra, kraj) i paneli (torba, radnja,
-// glasanje, smrt). Ne zna za mrezu: dobija send(msg) i view sa domacina (ili lazni view u public/dev/pad.html).
-// Sve sto se prikazuje prolazi kroz parseView i ide u DOM kao textContent.
+// glasanje, smrt, izbor poboljsanja, podesavanja). Ne zna za mrezu: dobija send(msg) i view sa domacina (ili lazni
+// view u public/dev/pad.html). Sve sto se prikazuje prolazi kroz parseView/parseViewExt i ide u DOM kao textContent.
+// Dva prikaza igre (jedno dugme ih menja): A = kontroler (gleda se veliki ekran), B = igra na telefonu (game3d.js,
+// polozeno, 3D iz snimaka domacina). Isti HUD i iste palice; B samo menja raspored (klasa .vb) i dodaje svet ispod.
 import { parseView, QMAX } from '../engine/net/protocol.js';
-import { bindSticks } from '../engine/input/sticks.js';
+import { bindSticks, defaultAnchors } from '../engine/input/sticks.js';
 import { timedSender } from '../engine/input/sender.js';
 import { parseRoomCode } from '../logic/net.js';
 import { tr, toggleLang, onLang } from './i18n.js';
 import { statLines, shopBlock, cdFrac, fmtSec, mapRect, qToPx, tapToWorld, nearestIndex } from './logic.js';
+import { parseViewExt, shopInReach, contextActions, quickSlots } from './view-ext.js';
+import { loadStickPrefs, saveStickPrefs, STICK_SIZES, loadView, saveView, loadGfx, saveGfx, GFX } from './prefs.js';
+
+const TAP_MS = 250, // kratak dodir u B (bez pomeranja) = izbor mete u svetu
+  TAP_PX = 14;
 
 const SCREENS = ['join', 'wait', 'pick', 'play', 'end'];
 
@@ -49,7 +56,17 @@ export function createPhoneUI(root, opts = {}) {
     tapMark = null, // { qx, qz, t } trenutni odziv na tap mini-mape
     lastLvl = 0,
     wasDead = false,
-    toastTimer = null;
+    toastTimer = null,
+    ext = parseViewExt(null), // dopune v2 (prodavnice-kule, brzi napici, povratak, izbor, kapije, kule)
+    shopSel = null, // id kule cija je prodavnica otvorena
+    choiceSent = null, // izbor poslat za ovaj nivo (popup se skriva dok domacin ne javi novi)
+    viewMode = opts.viewMode ?? loadView(), // 'A' | 'B'
+    stickPrefs = loadStickPrefs(),
+    gfxLevel = loadGfx(),
+    g3d = null, // prikaz B (ucitava se tek kad zatreba)
+    g3dLoading = null,
+    lastGapAsk = 0,
+    shopTitle = null;
 
   // ---------------- kostur
   const scr = Object.fromEntries(SCREENS.map(s => [s, h('section', { class: `scr scr-${s}`, hidden: '' })]));
@@ -100,10 +117,23 @@ export function createPhoneUI(root, opts = {}) {
     buzz(15);
   });
   const pickCount = h('p', { class: 'dim' });
+  // izbor hodanjem: duh igraca hoda do junaka oko fontane na velikom ekranu (leva palica, ista kao u igri);
+  // spisak junaka ostaje kao dodir za izbor
+  const pickLayer = h(
+    'div',
+    { class: 'sticks pick-sticks' },
+    h('div', { class: 'hint hint-walk' }, h('b', { 'data-t': 'pick.walk' })),
+  );
   scr.pick.append(
-    h('div', { class: 'pick-top' }, h('h1', { class: 'logo', 'data-t': 'pick.title' }), langBtn()),
-    heroGrid,
-    h('div', { class: 'pick-bottom' }, pickCount, readyBtn),
+    pickLayer,
+    h(
+      'div',
+      { class: 'pick-side' },
+      h('div', { class: 'pick-top' }, h('h1', { class: 'logo', 'data-t': 'pick.title' }), langBtn(), gearBtn()),
+      h('p', { class: 'dim or-tap', 'data-t': 'pick.orTap' }),
+      heroGrid,
+      h('div', { class: 'pick-bottom' }, pickCount, readyBtn),
+    ),
   );
 
   // ---------------- igra
@@ -127,6 +157,8 @@ export function createPhoneUI(root, opts = {}) {
   const goldEl = h('span', { class: 'gold' });
   const invBtn = press(h('button', { class: 'tb inv-btn', 'data-t': 'hud.inv' }), () => openPanel('inv'));
   const shopBtn = press(h('button', { class: 'tb shop-btn', 'data-t': 'hud.shop' }), () => openPanel('shop'));
+  // jedno dugme menja prikaz A <-> B (domacin saznaje preko { k: 'mode' })
+  const modeBtn = press(h('button', { class: 'tb mode-btn' }), () => setMode(viewMode === 'B' ? 'A' : 'B'));
   const top = h(
     'div',
     { class: 'top' },
@@ -135,8 +167,13 @@ export function createPhoneUI(root, opts = {}) {
     goldEl,
     invBtn,
     shopBtn,
+    modeBtn,
+    gearBtn(),
     langBtn(),
   );
+
+  // stvari u blizini: prodavnica-kula (ne otvara se sama), popravka kapije, popravka/unapredjenje kule
+  const acts = h('div', { class: 'acts' });
 
   // zakljucana meta
   const tgName = h('span', { class: 'tg-name' });
@@ -173,7 +210,21 @@ export function createPhoneUI(root, opts = {}) {
     send({ k: 'item', slot: view.potion, act: 'use' });
     buzz(20);
   });
-  const mid = h('div', { class: 'mid' }, tgBox, h('div', { class: 'map-wrap' }, mapCv, mapHint), wellBar.el, potionBtn);
+  // brzi napici (view.quick, 7.2) i povratak do bunara (7.3): rade i usred borbe
+  const quick = h('div', { class: 'quick' });
+  const recallBtn = press(h('button', { class: 'recall' }, h('i', { class: 'sweep' }), h('span')), () => {
+    send({ k: 'recall' });
+    buzz(20);
+  });
+  const mid = h(
+    'div',
+    { class: 'mid' },
+    tgBox,
+    h('div', { class: 'map-wrap' }, mapCv, mapHint),
+    wellBar.el,
+    potionBtn,
+    h('div', { class: 'qrow' }, quick, recallBtn),
+  );
 
   // magije
   const abilBtns = [0, 1, 2, 3].map(i => {
@@ -203,7 +254,7 @@ export function createPhoneUI(root, opts = {}) {
   });
   const abil = h('div', { class: 'abils' }, ...abilBtns.map(a => a.b));
 
-  const hud = h('div', { class: 'hud' }, top, mid, abil);
+  const hud = h('div', { class: 'hud' }, top, acts, mid, abil);
 
   // torba
   const invGrid = h('div', { class: 'inv-grid' });
@@ -220,7 +271,13 @@ export function createPhoneUI(root, opts = {}) {
   const shopPanel = h(
     'div',
     { class: 'panel shop', hidden: '' },
-    h('div', { class: 'ph' }, h('h2', { 'data-t': 'shop.title' }), h('span', { class: 'gold pgold' }), closeBtn()),
+    h(
+      'div',
+      { class: 'ph' },
+      (shopTitle = h('h2', { 'data-t': 'shop.title' })),
+      h('span', { class: 'gold pgold' }),
+      closeBtn(),
+    ),
     shopFar,
     shopList,
   );
@@ -237,7 +294,39 @@ export function createPhoneUI(root, opts = {}) {
   const deadText = h('p');
   const deadOv = h('div', { class: 'ov dead', hidden: '' }, h('h2', { 'data-t': 'dead.title' }), deadText);
 
-  scr.play.append(layer, hud, deadOv, invPanel, shopPanel, voteOv);
+  // izbor poboljsanja na nivou (7.4): tri kartice, ne pokriva palice
+  const choiceTitle = h('h2');
+  const choiceOpts = h('div', { class: 'choice-opts' });
+  const choiceOv = h(
+    'div',
+    { class: 'ov choice', hidden: '' },
+    choiceTitle,
+    choiceOpts,
+    h('small', { class: 'dim', 'data-t': 'choice.auto' }),
+  );
+
+  // podesavanja: mali panel, igra tece i palice rade dok je otvoren
+  const setBody = h('div', { class: 'set-body' });
+  const setPanel = h(
+    'div',
+    { class: 'panel settings', hidden: '' },
+    h('div', { class: 'ph' }, h('h2', { 'data-t': 'set.title' }), closeSet()),
+    setBody,
+    h('small', { class: 'dim', 'data-t': 'set.note' }),
+  );
+  // prikaz B uspravno: zamoli da se telefon okrene (iOS Safari ne da zakljucavanje, pa samo ovo)
+  const rotateOv = h(
+    'div',
+    { class: 'ov rotate' },
+    h('div', { class: 'phone-icon' }),
+    h('h2', { 'data-t': 'view.rotate' }),
+    h('p', { 'data-t': 'view.rotateHint' }),
+    press(h('button', { class: 'small', 'data-t': 'view.toA' }), () => setMode('A')),
+  );
+  const loadingOv = h('div', { class: 'ov loading3d', hidden: '' }, h('div', { class: 'spinner' }), h('p'));
+
+  scr.play.append(layer, hud, deadOv, invPanel, shopPanel, voteOv, choiceOv, loadingOv, rotateOv);
+  root.append(setPanel);
 
   // kraj
   const endTitle = h('h1', { class: 'logo' });
@@ -246,32 +335,232 @@ export function createPhoneUI(root, opts = {}) {
   function closeBtn() {
     return press(h('button', { class: 'close', text: '✕', 'aria-label': 'close' }), () => openPanel(null));
   }
+  function gearBtn() {
+    return press(h('button', { class: 'tb gear', text: '⚙', 'aria-label': 'settings' }), () => toggleSettings());
+  }
+  function closeSet() {
+    return press(h('button', { class: 'close', text: '✕', 'aria-label': 'close' }), () => toggleSettings(false));
+  }
 
-  // ---------------- palice
+  // ---------------- palice (iste u igri i na izboru junaka; podesavanja vaze za obe)
   const input = timedSender(m => send(m));
-  let sticksApi = null;
-  const ensureSticks = () => {
-    if (sticksApi || scr.play.hidden) return;
-    sticksApi = bindSticks(layer, {
-      onInput: out => {
-        input.update(out);
-        const s = sticksApi?.sticks.snapshot();
-        hintL.hidden = !!s?.left.on;
-        hintR.hidden = !!s?.right.on;
-      },
-    });
+  let sticksApi = null,
+    pickSticks = null;
+  // centri nepokretnih palica: u B nisan je levo od luka magija, da palac ne pritiska dugmad
+  const anchorsFor = (w, hgt, R, swap) => {
+    const a = defaultAnchors(w, hgt, R, swap);
+    if (viewMode === 'B' && stickPrefs.aim) {
+      const x = Math.round(w * 0.6),
+        y = hgt - Math.round(R * 1.2 + 70);
+      a.right = swap ? [w - x, y] : [x, y];
+    }
+    return a;
   };
+  const stickOpts = () => ({
+    mode: stickPrefs.mode,
+    swap: stickPrefs.swap,
+    aim: stickPrefs.aim,
+    size: STICK_SIZES[stickPrefs.size],
+    anchors: anchorsFor,
+  });
+  const ensureSticks = () => {
+    if (!sticksApi && !scr.play.hidden)
+      sticksApi = bindSticks(layer, {
+        ...stickOpts(),
+        onInput: out => {
+          input.update(out);
+          const s = sticksApi?.sticks.snapshot();
+          hintL.hidden = !!s?.left.on || viewMode === 'B';
+          hintR.hidden = !!s?.right.on || viewMode === 'B' || !stickPrefs.aim;
+        },
+      });
+    // na izboru junaka nema nisana: samo hodanje duha (ceo ekran ispod spiska)
+    if (!pickSticks && !scr.pick.hidden)
+      pickSticks = bindSticks(pickLayer, {
+        ...stickOpts(),
+        aim: false,
+        onInput: out => {
+          input.update(out);
+          pickLayer.classList.toggle('walking', !!pickSticks?.sticks.snapshot().left.on);
+        },
+      });
+  };
+  const applySticks = () => {
+    sticksApi?.setOptions(stickOpts());
+    pickSticks?.setOptions({ ...stickOpts(), aim: false });
+    for (const el of [scr.play, scr.pick]) {
+      el.classList.toggle('swap', stickPrefs.swap);
+      el.classList.toggle('no-aim', !stickPrefs.aim);
+      el.classList.toggle('fixed-sticks', stickPrefs.mode === 'fixed');
+    }
+  };
+
+  // kratak dodir u B (palica se nije pomerila): izbor mete u 3D svetu
+  const taps = new Map();
+  layer.addEventListener('pointerdown', e => {
+    if (viewMode === 'B' && e.target === layer) taps.set(e.pointerId, { x: e.clientX, y: e.clientY, t: e.timeStamp });
+  });
+  layer.addEventListener('pointerup', e => {
+    const t0 = taps.get(e.pointerId);
+    taps.delete(e.pointerId);
+    if (!t0 || viewMode !== 'B' || !g3d) return;
+    if (e.timeStamp - t0.t > TAP_MS || Math.hypot(e.clientX - t0.x, e.clientY - t0.y) > TAP_PX) return;
+    tapWorld(e.clientX, e.clientY);
+  });
+  function tapWorld(x, y) {
+    const p = g3d?.pick(x, y);
+    if (!p) return null;
+    if (p.id !== undefined) send({ k: 'target', id: p.id });
+    else send({ k: 'target', tap: { x: Math.round(p.tap.x * 100) / 100, z: Math.round(p.tap.z * 100) / 100 } });
+    buzz(10);
+    return p;
+  }
+
+  // ---------------- prikaz A/B
+  function setMode(m, { tell = true } = {}) {
+    viewMode = m === 'B' ? 'B' : 'A';
+    saveView(viewMode);
+    if (tell) send({ k: 'mode', v: viewMode });
+    if (viewMode === 'B') {
+      // ceo ekran i polozeno gde browser dozvoljava (Android Chrome); iOS Safari dobija samo natpis "Okreni telefon"
+      document.documentElement
+        .requestFullscreen?.()
+        .then(() => screen.orientation?.lock?.('landscape'))
+        .catch(() => {});
+      ensure3d();
+    } else g3d?.stop();
+    render();
+    requestAnimationFrame(() => (sticksApi?.relayout(), drawMap()));
+  }
+  function ensure3d() {
+    if (g3d) {
+      g3d.reset();
+      if (screen === 'play') g3d.start();
+      return Promise.resolve(g3d);
+    }
+    g3dLoading ??= (opts.load3d ?? (() => import('./game3d.js')))()
+      .then(mod => {
+        g3d = mod.createGame3D(scr.play, {
+          gfx: gfxLevel,
+          onGap: () => {
+            // fale niske tabele (propusten snimak sa tabelom): zamoli domacina da posalje celu, najvise 1/s
+            const now = performance.now();
+            if (now - lastGapAsk > 1000) ((lastGapAsk = now), send({ k: 'mode', v: 'B' }));
+          },
+        });
+        if (viewMode === 'B' && screen === 'play') g3d.start();
+        render();
+        return g3d;
+      })
+      .catch(err => {
+        g3dLoading = null;
+        showToast(String(err?.message ?? err).slice(0, 80));
+        setMode('A');
+      });
+    render();
+    return g3dLoading;
+  }
+
+  // ---------------- podesavanja (palice, prikaz, grafika): menjaju se odmah, bez prekida igre
+  const choiceRow = (label, items, cur, pick) =>
+    h(
+      'div',
+      { class: 'set-row' },
+      h('span', { text: tr(label) }),
+      h(
+        'div',
+        { class: 'seg' },
+        ...items.map(([v, key]) =>
+          press(h('button', { class: v === cur ? 'on' : '', text: tr(key), 'data-v': String(v) }), () => pick(v)),
+        ),
+      ),
+    );
+  function renderSettings() {
+    const p = stickPrefs;
+    const setStick = patch => {
+      stickPrefs = { ...stickPrefs, ...patch };
+      saveStickPrefs(stickPrefs);
+      applySticks();
+      renderSettings();
+    };
+    setBody.replaceChildren(
+      choiceRow(
+        'set.stick',
+        [
+          ['floating', 'set.floating'],
+          ['fixed', 'set.fixed'],
+        ],
+        p.mode,
+        v => setStick({ mode: v }),
+      ),
+      choiceRow(
+        'set.size',
+        [
+          ['s', 'set.sizeS'],
+          ['m', 'set.sizeM'],
+          ['l', 'set.sizeL'],
+        ],
+        p.size,
+        v => setStick({ size: v }),
+      ),
+      choiceRow(
+        'set.hands',
+        [
+          [false, 'set.right'],
+          [true, 'set.left'],
+        ],
+        p.swap,
+        v => setStick({ swap: v }),
+      ),
+      choiceRow(
+        'set.aim',
+        [
+          [true, 'set.aimOn'],
+          [false, 'set.aimOff'],
+        ],
+        p.aim,
+        v => setStick({ aim: v }),
+      ),
+      choiceRow(
+        'set.view',
+        [
+          ['A', 'view.toA'],
+          ['B', 'view.toB'],
+        ],
+        viewMode,
+        v => (setMode(v), renderSettings()),
+      ),
+      choiceRow(
+        'set.gfx',
+        GFX.map(g => [g, `set.gfx${g[0].toUpperCase()}${g.slice(1)}`]),
+        gfxLevel,
+        v => {
+          gfxLevel = v;
+          saveGfx(v);
+          g3d?.setGfx(v);
+          renderSettings();
+        },
+      ),
+    );
+  }
+  function toggleSettings(on = setPanel.hidden) {
+    setPanel.hidden = !on;
+    if (on) renderSettings();
+  }
 
   // ---------------- prikaz
   function show(s) {
     if (screen === s) return;
     screen = s;
     for (const [k, el] of Object.entries(scr)) el.hidden = k !== s;
-    if (s === 'play') requestAnimationFrame(() => (ensureSticks(), drawMap()));
-    else if (sticksApi) {
-      sticksApi.sticks.cancelAll();
-      input.update({ mx: 0, my: 0 });
-    }
+    for (const api of [sticksApi, pickSticks]) api?.sticks.cancelAll();
+    input.update({ mx: 0, my: 0 });
+    if (s === 'play' || s === 'pick')
+      requestAnimationFrame(
+        () => (ensureSticks(), applySticks(), sticksApi?.relayout(), pickSticks?.relayout(), drawMap()),
+      );
+    if (s === 'play' && viewMode === 'B') ensure3d();
+    else g3d?.stop();
   }
   function applyText() {
     root.querySelectorAll('[data-t]').forEach(el => (el.textContent = tr(el.dataset.t)));
@@ -292,6 +581,99 @@ export function createPhoneUI(root, opts = {}) {
     panel = panel === p ? null : p;
     if (panel !== 'inv') invSel = null;
     render();
+  }
+
+  // brza dugmad za potrosne predmete (7.2) i povratak (7.3)
+  function renderQuick() {
+    const slots = quickSlots(ext, view);
+    const hasQuick = ext.quick.length > 0;
+    potionBtn.hidden = hasQuick; // stari domacin: jedno dugme napitka; novi: brza dugmad
+    quick.replaceChildren(
+      ...(hasQuick ? slots : []).map(i => {
+        const it = view.inv[i];
+        return press(
+          h(
+            'button',
+            { class: `qb q-${it.id}`, 'data-slot': String(i) },
+            h('b', { text: it.name.slice(0, 10) }),
+            h('small', { text: tr('inv.count', { n: it.n }) }),
+          ),
+          () => {
+            send({ k: 'item', slot: i, act: 'use' });
+            buzz(20);
+          },
+        );
+      }),
+    );
+    const rc = ext.recall;
+    const f = rc && rc.cdMax > 0 ? Math.min(1, rc.cd / rc.cdMax) : 0;
+    recallBtn.style.setProperty('--p', f);
+    recallBtn.classList.toggle('cooling', f > 0);
+    recallBtn.classList.toggle('chan', !!rc?.chan);
+    recallBtn.disabled = !!rc && (!rc.on || f > 0) && !rc.chan;
+    recallBtn.lastChild.textContent = rc?.chan
+      ? tr('hud.recalling', { s: Math.ceil(rc.chan) })
+      : f > 0
+        ? `${tr('hud.recall')} ${fmtSec(rc.cd)}`
+        : tr('hud.recall');
+  }
+
+  // dugmad za ono sto je blizu: prodavnica (kula u dometu), kapija, kula zamka
+  function renderActs() {
+    const towerShops = ext.shops.length > 0;
+    shopBtn.hidden = towerShops; // novi domacin: prodavnice su kule na mapi, dugme se pojavi samo kod njih
+    const near = shopInReach(ext, shopSel);
+    // otvorena prodavnica se zatvara sama kad se junak udalji od kule
+    if (towerShops && panel === 'shop' && !near) {
+      panel = null;
+      shopSel = null;
+      showToast(tr('shop.towerFar'));
+    }
+    const btns = [];
+    if (near)
+      btns.push(
+        press(
+          h('button', {
+            class: `act act-shop${panel === 'shop' ? ' on' : ''}`,
+            text: `${tr('shop.tower')}: ${near.name}`,
+          }),
+          () => {
+            shopSel = near.id;
+            openPanel('shop');
+            buzz(10);
+          },
+        ),
+      );
+    for (const a of contextActions(ext, view.hero.gold))
+      btns.push(
+        press(
+          h('button', { class: `act act-${a.msg.k}`, text: tr(a.key, a.params), ...(a.off ? { disabled: '' } : {}) }),
+          () => {
+            send(a.msg);
+            buzz(20);
+          },
+        ),
+      );
+    acts.replaceChildren(...btns);
+  }
+
+  // izbor poboljsanja: popup dok domacin nudi izbor; posle dodira ceka sledeci nivo
+  function renderChoice() {
+    const c = ext.choice;
+    const key = c ? `${c.level}:${c.options.map(o => o.id).join(',')}` : null;
+    choiceOv.hidden = !c || choiceSent === key;
+    if (!c || choiceSent === key) return;
+    choiceTitle.textContent = tr('choice.title', { n: c.level });
+    choiceOpts.replaceChildren(
+      ...c.options.map(o =>
+        press(h('button', { class: 'choice-opt' }, h('b', { text: o.name }), h('span', { text: o.desc })), () => {
+          send({ k: 'choose', option: o.id });
+          choiceSent = key;
+          buzz([20, 20, 20]);
+          renderChoice();
+        }),
+      ),
+    );
   }
 
   function renderPick() {
@@ -348,6 +730,9 @@ export function createPhoneUI(root, opts = {}) {
     const pot = view.potion === null ? null : view.inv[view.potion];
     potionBtn.disabled = !pot;
     potionBtn.textContent = pot ? `${tr('hud.potion')} ${tr('inv.count', { n: pot.n })}` : tr('hud.potion');
+    renderQuick();
+    renderActs();
+    renderChoice();
     // magije
     view.abil.forEach((a, i) => {
       const u = abilBtns[i];
@@ -422,9 +807,13 @@ export function createPhoneUI(root, opts = {}) {
   }
 
   function renderShop() {
-    shopFar.hidden = view.shop.near;
+    // novi domacin: ponuda kule u dometu (7.1); stari: jedna radnja kod bunara (view.shop)
+    const tower = ext.shops.length ? shopInReach(ext, shopSel) : null;
+    const shop = tower ? { near: true, items: tower.items } : view.shop;
+    if (tower) shopTitle.textContent = tower.name;
+    shopFar.hidden = shop.near;
     const row = it => {
-      const block = shopBlock(it, view);
+      const block = shopBlock(it, { ...view, shop });
       const why = block && block !== 'far' ? tr(`shop.${block}`) : '';
       return h(
         'div',
@@ -438,7 +827,7 @@ export function createPhoneUI(root, opts = {}) {
           why ? h('em', { text: why }) : null,
         ),
         press(h('button', { class: 'buy', text: `● ${it.cost}`, ...(block ? { disabled: '' } : {}) }), () => {
-          send({ k: 'buy', item: it.id });
+          send(tower ? { k: 'buy', item: it.id, shop: tower.id } : { k: 'buy', item: it.id });
           buzz(20);
         }),
       );
@@ -450,11 +839,11 @@ export function createPhoneUI(root, opts = {}) {
       ...[
         col(
           'shop.items',
-          view.shop.items.filter(i => !i.book),
+          shop.items.filter(i => !i.book),
         ),
         col(
           'shop.books',
-          view.shop.items.filter(i => i.book),
+          shop.items.filter(i => i.book),
         ),
       ].filter(Boolean),
     );
@@ -551,8 +940,12 @@ export function createPhoneUI(root, opts = {}) {
 
   function render() {
     applyText();
+    modeBtn.textContent = tr(viewMode === 'B' ? 'view.toA' : 'view.toB');
     if (screen === 'pick') renderPick();
     if (screen !== 'play') return;
+    scr.play.classList.toggle('vb', viewMode === 'B');
+    loadingOv.hidden = viewMode !== 'B' || !!g3d?.ready;
+    loadingOv.lastChild.textContent = tr(g3d ? 'view.noSnap' : 'view.loading');
     renderHud();
     invPanel.hidden = panel !== 'inv';
     shopPanel.hidden = panel !== 'shop';
@@ -567,6 +960,8 @@ export function createPhoneUI(root, opts = {}) {
     if (!v) return false;
     const prevMsg = view.msg;
     view = v;
+    ext = parseViewExt(raw);
+    if (!ext.choice) choiceSent = null;
     if (v.msg && v.msg !== prevMsg) showToast(v.msg);
     show(
       v.phase === 'pick'
@@ -589,6 +984,11 @@ export function createPhoneUI(root, opts = {}) {
   });
   addEventListener('resize', () => drawMap());
   applyText();
+  applySticks();
+  // dok snimci tek stizu, natpis "cekam sliku" nestaje sam (bez novog pogleda)
+  setInterval(() => {
+    if (screen === 'play' && viewMode === 'B' && !loadingOv.hidden && g3d?.ready) loadingOv.hidden = true;
+  }, 250);
 
   return {
     setView,
@@ -606,6 +1006,24 @@ export function createPhoneUI(root, opts = {}) {
     openPanel: p => ((panel = null), openPanel(p)),
     selectItem: i => ((invSel = i), render()),
     resendInput: () => input.resend(),
+    // posle (ponovnog) ulaska: domacin mora znati prikaz (B = salje snimke, celu tabelu niski iznova)
+    resendMode: () => send({ k: 'mode', v: viewMode }),
+    // { k: 'snap' } sa domacina (prikaz B); size = bajtova poruke (za merenje)
+    setSnap(d, size = 0) {
+      if (viewMode === 'B') g3d?.push(d, size);
+    },
+    setMode: (m, o) => setMode(m, o),
+    get mode() {
+      return viewMode;
+    },
+    get g3d() {
+      return g3d;
+    },
+    toggleSettings: on => toggleSettings(on),
+    tapWorld: (x, y) => tapWorld(x, y),
+    get stickPrefs() {
+      return { ...stickPrefs };
+    },
     get view() {
       return view;
     },

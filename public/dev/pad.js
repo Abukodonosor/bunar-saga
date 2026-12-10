@@ -1,7 +1,8 @@
 // Dev stranica telefona: isti UI kao /phone/, ali bez domacina - lazni view (pad-mock.js) i send koji samo belezi.
-// Adresa: /dev/pad.html?s=play|pick|shop|full|vote|dead|won|empty|join  &panel=inv|shop  &item=0..5  &bare=1  &lang=sr|en
+// Adresa: /dev/pad.html?s=play|pick|shop|full|vote|dead|won|empty|tower|choice|join  &panel=inv|shop  &item=0..5
+//   &bare=1  &lang=sr|en  &view=A|B (B = 3D iz laznih snimaka, palica pomera junaka)  &set=1 (otvori podesavanja)
 import { createPhoneUI } from '../phone/ui.js';
-import { mockView, MOCK_STATES } from './pad-mock.js';
+import { mockView, mockWorld, MOCK_STATES } from './pad-mock.js';
 import { parsePhoneMsg } from '../engine/net/protocol.js';
 import { setLang } from '../logic/i18n.js';
 
@@ -9,11 +10,16 @@ const q = new URLSearchParams(location.search);
 if (q.get('lang')) setLang(q.getAll('lang').at(-1)); // poslednji pobedjuje (test dodaje svoj)
 const sent = (window.__sent = []);
 const log = document.getElementById('log');
+const world = mockWorld();
 const ui = createPhoneUI(document.getElementById('app'), {
+  viewMode: q.get('view') === 'B' ? 'B' : q.get('view') === 'A' ? 'A' : undefined,
   send: m => {
-    // isti parser kao domacin: ono sto telefon salje mora da prodje
+    // isti parser kao domacin: ono sto telefon salje mora da prodje (recall/choose/repair dodaje GAMEPLAY)
     const ok = parsePhoneMsg(m, { bounds: { w: 96, h: 96 } });
     sent.push(m);
+    if (m.k === 'in') world.input(m);
+    if (m.k === 'target') world.target(m.id ?? null);
+    if (m.k === 'mode') world.reset();
     log.textContent = [`${ok ? 'OK ' : 'ODBIJENO '}${JSON.stringify(m)}`, ...log.textContent.split('\n')]
       .slice(0, 12)
       .join('\n');
@@ -21,6 +27,13 @@ const ui = createPhoneUI(document.getElementById('app'), {
   onJoin: room => (ui.showWait('wait.connecting'), console.log('join', room)),
 });
 window.__ui = ui;
+// lazni domacin za prikaz B: snimak 12 puta u sekundi
+setInterval(() => {
+  if (ui.mode === 'B') {
+    const m = world.snap(performance.now());
+    ui.setSnap(m, JSON.stringify(m).length);
+  }
+}, 1000 / 12);
 
 function go(state) {
   if (state === 'join') ui.showJoin();
@@ -36,17 +49,21 @@ for (const s of ['join', ...MOCK_STATES]) {
   b.onclick = () => go(s);
   dev.append(b);
 }
-for (const [label, p] of [
-  ['torba', 'inv'],
-  ['radnja', 'shop'],
+for (const [label, f] of [
+  ['torba', () => ui.openPanel('inv')],
+  ['radnja', () => ui.openPanel('shop')],
+  ['A/B', () => ui.setMode(ui.mode === 'B' ? 'A' : 'B')],
+  ['⚙', () => ui.toggleSettings()],
 ]) {
   const b = document.createElement('button');
   b.textContent = label;
-  b.onclick = () => ui.openPanel(p);
+  b.onclick = f;
   dev.append(b);
 }
 if (q.get('bare')) dev.hidden = log.hidden = true;
 
 go(q.get('s') ?? 'play');
+if (q.get('view') === 'B') ui.setMode('B', { tell: false });
 if (q.get('panel')) ui.openPanel(q.get('panel'));
 if (q.get('item')) ui.selectItem(Number(q.get('item')));
+if (q.get('set')) ui.toggleSettings(true);

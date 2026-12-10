@@ -10,9 +10,10 @@ const ui = createPhoneUI(document.getElementById('app'), {
   onJoin: room => connect(room),
 });
 
-// posle (ponovnog) ulaska: javi se i posalji trenutno stanje palica, domacin odgovara view-om
+// posle (ponovnog) ulaska: javi se, posalji prikaz (A/B) i trenutno stanje palica, domacin odgovara view-om
 const hello = () => {
   conn?.send({ k: 'hello' });
+  ui.resendMode();
   ui.resendInput();
 };
 
@@ -23,7 +24,8 @@ function connect(room) {
   conn = joinRoom(room, {
     onHello: hello,
     onResync: hello,
-    onData: d => ui.setView(d),
+    // snimak sveta (prikaz B) ide u 3D; sve ostalo je pogled
+    onData: d => (d?.k === 'snap' ? ui.setSnap(d, JSON.stringify(d).length) : ui.setView(d)),
     onWait: () => ui.showWait('wait.reconnecting'),
     onLost: () => ui.showWait('wait.lost'),
     onError: reason => {
@@ -33,6 +35,8 @@ function connect(room) {
     },
   });
 }
+
+window.__ui = ui; // za proveru (tools/phone-b-check.cjs)
 
 // prvi dodir: ceo ekran i (gde moze) landscape, jer se u igri drzi sa dva palca
 addEventListener(
