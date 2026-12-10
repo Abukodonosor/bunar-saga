@@ -5,5 +5,6 @@ import icetower from './icetower.js';
 import well from './well.js';
 import shop from './shop.js';
 import portal from './portal.js';
+import fenjer from './fenjer.js';
 
-export default [barracks, icetower, well, shop, portal];
+export default [barracks, icetower, well, shop, portal, fenjer];

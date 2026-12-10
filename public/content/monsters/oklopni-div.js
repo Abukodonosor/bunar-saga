@@ -2,7 +2,7 @@
 export default {
   id: 'oklopni-div',
   name: 'Oklopni div',
-  model: 'oklopni-div',
+  model: 'div',
   role: 'super',
   desc: 'Svaki četvrti talas: ogroman, oklopljen, gazi junake.',
   hp: 1700,

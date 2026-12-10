@@ -32,7 +32,7 @@ test('registri: svi modeli su tu, jedinstveni id-jevi, ime i grupa', () => {
       id,
     );
   assert.deepEqual(summons.map(md => md.id).sort(), ['ant', 'coil', 'decoy']);
-  assert.deepEqual(props.map(md => md.id).sort(), ['barracks', 'icetower', 'portal', 'shop', 'well']);
+  assert.deepEqual(props.map(md => md.id).sort(), ['barracks', 'fenjer', 'icetower', 'portal', 'shop', 'well']);
   for (const md of monsters) assert.ok(md.meta.name && md.meta.group === 'monsters', md.id);
   for (const md of props) assert.ok(md.meta.name && md.meta.group === 'props', md.id);
   assert.equal(props.find(md => md.id === 'well').meta.name, 'Bunar dobrih želja');

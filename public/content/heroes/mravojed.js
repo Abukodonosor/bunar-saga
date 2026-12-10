@@ -34,7 +34,7 @@ export default {
           type: 'summon',
           count: { base: 3, perLevel: 0.1 },
           unit: {
-            model: 'mrav',
+            model: 'ant',
             hp: { base: 90, perLevel: 18 },
             dmg: { base: 14, perLevel: 3.5 },
             range: 1,
@@ -78,7 +78,7 @@ export default {
             {
               type: 'summon',
               unit: {
-                model: 'mrav',
+                model: 'ant',
                 hp: { base: 90, perLevel: 18 },
                 dmg: { base: 14, perLevel: 3.5 },
                 range: 1,

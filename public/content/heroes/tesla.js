@@ -43,7 +43,7 @@ export default {
           type: 'summon',
           at: 'point',
           unit: {
-            model: 'tesla-kalem',
+            model: 'coil',
             hp: { base: 300, perLevel: 40 },
             dmg: { base: 30, perLevel: 7 },
             range: 5.5,
@@ -115,7 +115,7 @@ export default {
             type: 'summon',
             at: 'point',
             unit: {
-              model: 'tesla-kalem',
+              model: 'coil',
               hp: { base: 300, perLevel: 40 },
               dmg: { base: 30, perLevel: 7 },
               range: 5.5,
