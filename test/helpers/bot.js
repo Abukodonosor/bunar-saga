@@ -39,6 +39,17 @@ function shopping(s, pid, h) {
   }
 }
 
+// najbliza kula-prodavnica koja nije daleka (stara mapa: jedina prodavnica)
+function shopGoal(s, h) {
+  let best = null,
+    bd = Infinity;
+  for (const sh of s.shops) {
+    const d = (sh.x - h.x) ** 2 + (sh.z - h.z) ** 2;
+    if (!sh.far && d < bd) ((bd = d), (best = sh));
+  }
+  return best || s.map.shop;
+}
+
 const costOf = (s, h, id) => {
   const it = s.content.item(id);
   return Math.round(it.cost * (1 + (it.costGrowth ?? 0.1) * (h.books[id] || 0)));
@@ -71,6 +82,7 @@ export function botsThink(s, bots) {
   const open = s.dir.lanes;
   for (const b of bots) {
     const h = s.players[b.pid];
+    if (h.choices?.length) siegeCommand(s, b.pid, { kind: 'choose', option: 0 }); // bot uzima prvo poboljsanje
     if (h.dead) {
       shopping(s, b.pid, h);
       siegeInput(s, b.pid, { mx: 0, my: 0 });
@@ -93,10 +105,10 @@ export function botsThink(s, bots) {
     if (near && near.d < 8)
       for (let slot = 0; slot < 4; slot++) if (h.cds[slot] <= 0) siegeCommand(s, b.pid, { kind: 'cast', slot });
     let goal;
-    if (b.mode === 'shop' && s.area === 'main') goal = s.map.shop;
+    if (b.mode === 'shop' && s.area === 'main') goal = shopGoal(s, h);
     else if (s.area !== 'main') {
       // arena: bori se sa najblizim (ptica bezi, pa je jurimo i zakljucavamo)
-      const key = foes.find(e => e.behavior === 'flee');
+      const key = foes.find(e => e.behavior === 'flee' || e.def.perch);
       if (key) {
         siegeCommand(s, b.pid, { kind: 'target', id: key.id });
         goal = key;
