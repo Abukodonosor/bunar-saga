@@ -1,0 +1,192 @@
+// Prikaz B: igra na telefonu. Ceo ekran je 3D svet iz snimaka domacina (engine/net/snapshot.js), kamera prati MOG
+// junaka, crta se ~100 ms iza domacina (glatko). Telefon nista ne odlucuje: dodir na neprijatelja samo javlja metu.
+// Ucitava se tek kad igrac ukljuci B (dinamicki import iz ui.js), pa kontroler A ostaje lak.
+import contentIndex from '../content/index.js';
+import { createRegistry } from '../engine/content/registry.js';
+import { createRenderer } from '../render/gl.js';
+import * as sprite from '../render/sprites.js';
+import { createVoxelRenderer } from '../engine/voxel/render.js';
+import { createTerrain } from '../engine/render/terrain.js';
+import { createCamera, updateCamera, pickGround } from '../engine/render/camera.js';
+import { createClientTable, decodeSnap, createInterp } from '../engine/net/snapshot.js';
+import { createSnapDraw } from './draw-snap.js';
+import { gfxSettings, weakDevice } from './prefs.js';
+import { nearestFoe } from './logic.js';
+
+// parent: element u koji ide platno (ispod palica i HUD-a). opts: { gfx: 'low'|'high', onGap() }
+export function createGame3D(parent, opts = {}) {
+  const content = createRegistry(contentIndex);
+  const canvas = document.createElement('canvas');
+  canvas.className = 'g3d';
+  parent.prepend(canvas);
+  const r = createRenderer(canvas);
+  r.setAtlas(sprite.buildAtlas());
+  const vox = createVoxelRenderer(r);
+  const sdraw = createSnapDraw(r, vox, content, sprite);
+  const table = createClientTable();
+  const interp = createInterp({ delay: 100 });
+  const cam = createCamera({ minView: [19, 9], maxView: [19, 9], margin: 1, smooth: 6 });
+  let terrain = null,
+    mapId = null,
+    level = opts.gfx ?? 'low',
+    gfx = null,
+    running = false,
+    raf = 0,
+    last = performance.now(),
+    lastFrame = null;
+  const st = { snaps: 0, bytes: 0, first: 0, last: 0, gaps: 0, frames: 0, fpsT: performance.now(), fps: 0 };
+
+  // Rezolucija: renderer racuna platno kao clientWidth x min(dpr, 2); da bi telefon crtao sa `scale` piksela po CSS
+  // pikselu, platno se pravi manje i rasiri CSS transformacijom (bez izmene renderera).
+  function applyGfx() {
+    const dpr = devicePixelRatio || 1;
+    gfx = gfxSettings(level, dpr, weakDevice());
+    const k = gfx.scale / Math.min(dpr, 2);
+    canvas.style.width = `${100 * k}%`;
+    canvas.style.height = `${100 * k}%`;
+    canvas.style.transform = k === 1 ? '' : `scale(${1 / k})`;
+    r.setPost(gfx.outline ? { outline: 1 } : null);
+  }
+  applyGfx();
+
+  function ensureMap(id) {
+    if (!id || id === mapId) return;
+    const map = content.map(id);
+    if (!map) return;
+    terrain?.dispose();
+    mapId = id;
+    terrain = createTerrain(r, map, {
+      drawProp: (rr, p, y, t) => {
+        const md = content.model(p.model);
+        if (md) vox.add(md, p.x, y, p.z, p.rot ?? 0, 'idle', t);
+      },
+    });
+    cam.bounds = map.play ?? null;
+    cam.started = false;
+  }
+  const heightAt = (x, z) => terrain?.heightAt(x, z) ?? 0;
+  // tacka sveta (lift = visina iznad tla) -> CSS pikseli prozora
+  function toScreen(x, z, lift = 0.5) {
+    const v = cam.vp;
+    if (!v) return null;
+    const y = heightAt(x, z) + lift;
+    const w = v[3] * x + v[7] * y + v[11] * z + v[15];
+    const nx = (v[0] * x + v[4] * y + v[8] * z + v[12]) / w,
+      ny = (v[1] * x + v[5] * y + v[9] * z + v[13]) / w;
+    const b = canvas.getBoundingClientRect();
+    return { x: b.left + ((nx + 1) / 2) * b.width, y: b.top + ((1 - ny) / 2) * b.height };
+  }
+
+  function frame(ms) {
+    if (!running) return;
+    raf = requestAnimationFrame(frame);
+    const dt = Math.min(0.25, (ms - last) / 1000);
+    last = ms;
+    const f = interp.sample(performance.now());
+    lastFrame = f;
+    const aspect = r.resize();
+    r.begin();
+    if (f) {
+      ensureMap(f.map);
+      const me = f.ents.find(e => e.id === f.me);
+      if (me) updateCamera(cam, { points: [{ x: me.x, z: me.z }], aspect, dt });
+      else updateCamera(cam, { points: [{ x: cam.cx, z: cam.cz }], aspect, dt });
+      terrain?.draw(cam, ms / 1000, 1);
+      sdraw.draw(f, heightAt, gfx, ms / 1000);
+    } else updateCamera(cam, { points: [{ x: cam.cx, z: cam.cz }], aspect, dt });
+    r.draw(cam);
+    st.frames++;
+    if (ms - st.fpsT > 1000) {
+      st.fps = Math.round((st.frames * 1000) / (ms - st.fpsT));
+      st.frames = 0;
+      st.fpsT = ms;
+    }
+  }
+
+  return {
+    canvas,
+    // poruka { k: 'snap' } sa domacina; vraca false kad fale niske (ui javlja domacinu da posalje ponovo)
+    push(d, size = 0) {
+      const res = decodeSnap(d, table);
+      if (!res) return true;
+      if (res.gap) {
+        st.gaps++;
+        opts.onGap?.();
+        return false;
+      }
+      const now = performance.now();
+      interp.push(res.frame, now);
+      st.snaps++;
+      st.bytes += size;
+      st.first ||= now;
+      st.last = now;
+      return true;
+    },
+    start() {
+      if (running) return;
+      running = true;
+      last = performance.now();
+      raf = requestAnimationFrame(frame);
+    },
+    stop() {
+      running = false;
+      cancelAnimationFrame(raf);
+    },
+    // posle povratka u B: stari snimci ne vaze (domacin salje celu tabelu ponovo)
+    reset() {
+      interp.clear();
+      table.match = null;
+      table.list = [''];
+    },
+    setGfx(l) {
+      level = l;
+      applyGfx();
+    },
+    get gfx() {
+      return { level, ...gfx };
+    },
+    get ready() {
+      return interp.size > 0; // stigao bar jedan snimak (crtanje moze da kasni dok je tab u pozadini)
+    },
+    // dodir na ekranu (CSS pikseli u odnosu na prozor) -> { id } najblizeg neprijatelja ili { tap: { x, z } } ili null
+    pick(px, py) {
+      if (!cam.inv) return null;
+      const b = canvas.getBoundingClientRect(); // posle transformacije: stvarna velicina na ekranu
+      const nx = ((px - b.left) / b.width) * 2 - 1,
+        ny = 1 - ((py - b.top) / b.height) * 2;
+      const g = pickGround(cam, nx, ny, heightAt);
+      if (!g) return null;
+      // prst pada na TELO modela (iznad tla): prvo najblizi neprijatelj na ekranu (do 40 px od sredine tela),
+      // pa tek onda najblizi tacki na tlu
+      let best = null,
+        bd = 40 * 40;
+      for (const e of lastFrame?.ents ?? []) {
+        if (!(e.flags & 128) || e.flags & 1 || e.type === 'projectile' || e.type === 'zone') continue;
+        const p = toScreen(e.x, e.z, e.type === 'structure' ? 1.5 : 0.6);
+        const d = p ? (p.x - px) ** 2 + (p.y - py) ** 2 : Infinity;
+        if (d < bd) ((bd = d), (best = e));
+      }
+      const foe = best ?? (lastFrame ? nearestFoe(lastFrame.ents, g.x, g.z) : null);
+      return foe ? { id: foe.id, x: g.x, z: g.z } : { tap: { x: g.x, z: g.z } };
+    },
+    // za proveru (tools/phone-b-check.cjs)
+    stats() {
+      const secs = Math.max(0.001, (st.last - st.first) / 1000);
+      return {
+        snaps: st.snaps,
+        avgBytes: st.snaps ? Math.round(st.bytes / st.snaps) : 0,
+        rate: st.snaps > 1 ? +((st.snaps - 1) / secs).toFixed(1) : 0,
+        gaps: st.gaps,
+        fps: st.fps,
+        ents: lastFrame?.ents.length ?? 0,
+        me: lastFrame?.ents.find(e => e.id === lastFrame.me) ?? null,
+        missing: [...sdraw.missing].filter(Boolean),
+        canvas: [canvas.width, canvas.height],
+        gfx: level,
+      };
+    },
+    entities: () => lastFrame?.ents ?? [],
+    // tacka sveta -> CSS pikseli prozora (za proveru: gde je neprijatelj na ekranu)
+    toScreen: (x, z) => toScreen(x, z),
+  };
+}

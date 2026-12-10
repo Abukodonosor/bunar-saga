@@ -181,4 +181,37 @@ function rateLimiter({ rate = 20, burst = 40, now = Date.now } = {}) {
   };
 }
 
-module.exports = { createRooms, rateLimiter, LETTERS, cleanMeta, META };
+// Propusni opseg sobe (domacin -> telefoni) u bajtovima: kapacitet `burst`, puni se `rate` bajtova u sekundi.
+// Snimci (droppable) se odbacuju cim nema mesta: telefon interpolira, pa propusten snimak ne smeta. Pogled i ostale
+// poruke prolaze i u dug, a odbacuju se tek kad je dug veci od `burst` (domacin dugo salje duplo vise od dozvoljenog).
+function byteBucket({ rate = 1.5e6, burst = rate, now = Date.now } = {}) {
+  let tokens = burst,
+    last = now(),
+    dropped = 0,
+    droppedBytes = 0;
+  return {
+    take(bytes, droppable = false) {
+      const t = now();
+      tokens = Math.min(burst, tokens + ((t - last) / 1000) * rate);
+      last = t;
+      if ((droppable && tokens < bytes) || tokens < -burst) {
+        dropped++;
+        droppedBytes += bytes;
+        return false;
+      }
+      tokens -= bytes;
+      return true;
+    },
+    get dropped() {
+      return dropped;
+    },
+    get droppedBytes() {
+      return droppedBytes;
+    },
+    get tokens() {
+      return tokens;
+    },
+  };
+}
+
+module.exports = { createRooms, rateLimiter, byteBucket, LETTERS, cleanMeta, META };

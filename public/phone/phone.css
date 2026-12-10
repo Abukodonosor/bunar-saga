@@ -1,19 +1,21 @@
-/* Telefon za hero siege. Stil kao Adventure Pack kontroler: tamna podloga, jarke boje, debele tamne konture,
-   podebljan monospace, dugmad koja "propadnu" na dodir. Landscape je glavni raspored u igri, portrait radi isto. */
+/* Telefon za hero siege. Tamna fantastika (ENGINE.md 7.11): tamni kamen, stara bronza i prigusene boje, ukrasni
+   okviri (dvostruka ivica), debele tamne konture, podebljan monospace, dugmad koja "propadnu" na dodir; kontrast
+   teksta ostaje visok. Landscape je glavni raspored u igri, portrait radi isto. */
 :root {
-  --bg: #0b0e1c;
-  --panel: #141830;
-  --panel2: #1e2444;
-  --line: #2c3358;
-  --ink: #05060c;
-  --text: #f2f5ff;
-  --dim: #b4c2dc;
-  --gold: #ffd23f;
-  --green: #2a9d5c;
-  --blue: #3a6fd8;
-  --red: #e0533d;
-  --hp: #4cd964;
-  --xp: #b07cff;
+  --bg: #0d0b10;
+  --panel: #18141d;
+  --panel2: #262029;
+  --line: #3b3140;
+  --ink: #040306;
+  --text: #ece4d6;
+  --dim: #b0a596;
+  --gold: #d9a441;
+  --bronze: #7a5a32;
+  --green: #3f7a4e;
+  --blue: #3c5a8c;
+  --red: #a8402f;
+  --hp: #5fb05a;
+  --xp: #8a68c8;
   --tap: 48px;
 }
 * {
@@ -1004,4 +1006,769 @@ button.sell {
   .ov.dead {
     top: 60%;
   }
+}
+
+/* =====================================================================================================
+   v2: hodanje na izboru junaka, podesavanja palica, stvari u blizini, brza dugmad, izbor, prikaz B (3D)
+   ===================================================================================================== */
+
+/* ---------- izbor junaka: leva strana je palica za duha, spisak junaka desno (levak: obrnuto) */
+.scr-pick {
+  padding: 0;
+}
+.pick-sticks .hint-walk {
+  left: 25%;
+  bottom: 40%;
+  transform: translateX(-50%);
+}
+.pick-sticks.walking .hint-walk {
+  display: none;
+}
+.pick-side {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 56%;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px;
+  background: #141830ee;
+  border-left: 3px solid var(--ink);
+  pointer-events: none;
+}
+.pick-side > * {
+  pointer-events: auto;
+}
+.scr-pick.swap .pick-side {
+  right: auto;
+  left: 0;
+  border-left: 0;
+  border-right: 3px solid var(--ink);
+}
+.scr-pick.swap .pick-sticks .hint-walk {
+  left: 75%;
+}
+.pick-side .heroes {
+  grid-template-columns: repeat(2, 1fr);
+  gap: 6px;
+}
+.pick-side .hero {
+  min-height: 48px;
+  padding: 4px 8px;
+}
+.pick-side .pick-bottom .big {
+  min-width: 160px;
+}
+.or-tap {
+  margin: 0;
+  font-size: 13px;
+}
+
+/* ---------- palice: nepokretna se vidi i kad miruje */
+.stick-ring.idle {
+  display: block;
+  opacity: 0.45;
+}
+.no-aim .hint-r {
+  display: none;
+}
+.swap .hint-l {
+  left: 64%;
+}
+.swap .hint-r {
+  left: 22%;
+}
+
+/* ---------- dugmad gore */
+.tb.gear {
+  min-width: 44px;
+  padding: 4px 6px;
+  font-size: 20px;
+}
+.mode-btn {
+  background: #2a6f8f;
+}
+
+/* ---------- stvari u blizini (prodavnica-kula, kapija, kula zamka): gore u sredini, ne otvaraju se same */
+/* A: kolona levo ispod trake (sredina je mapa i meta); levak: desno */
+.acts {
+  position: absolute;
+  top: 64px;
+  left: 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  pointer-events: none;
+  z-index: 3;
+}
+.act {
+  pointer-events: auto;
+  white-space: nowrap;
+  font-size: 14px;
+  background: var(--gold);
+  color: var(--ink);
+}
+.act-shop {
+  animation: pulse 1s steps(2) infinite;
+}
+.act-repair {
+  background: #8fd16a;
+}
+.act-upgrade {
+  background: #5ac8ff;
+}
+
+/* ---------- brzi napici i povratak */
+.qrow {
+  display: flex;
+  gap: 6px;
+  flex: none;
+}
+.quick {
+  display: flex;
+  gap: 6px;
+  flex: 1;
+  min-width: 0;
+}
+.qb {
+  flex: 1;
+  min-width: 0;
+  padding: 2px 4px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: #c0306a;
+  line-height: 1.1;
+}
+/* ikonica + broj su dovoljni u borbi; ime (skraceno bi bilo necitljivo) ostaje samo za citace ekrana */
+.qb b {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.qb small {
+  font-size: 12px;
+}
+.recall {
+  position: relative;
+  overflow: hidden;
+  flex: none;
+  padding: 2px 8px;
+  background: #3a8f6a;
+  font-size: 13px;
+}
+.recall span {
+  position: relative;
+}
+.recall.chan {
+  background: #5ac8ff;
+  color: var(--ink);
+}
+
+/* ---------- izbor poboljsanja: tri kartice u sredini, palice ostaju slobodne */
+.ov.choice {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: min(560px, 66vw);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  background: var(--panel);
+  border: 3px solid var(--gold);
+  border-radius: 14px;
+  box-shadow: 0 6px 0 var(--ink);
+  z-index: 6;
+  text-align: center;
+}
+.ov.choice h2 {
+  color: var(--gold);
+  font-size: 18px;
+  text-shadow: 2px 2px 0 var(--ink);
+}
+.choice-opts {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+.choice-opt {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 6px;
+  text-align: center;
+  background: #3a4a8a;
+}
+.choice-opt span {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--dim);
+}
+
+/* ---------- podesavanja: mali panel desno gore; igra i palice rade dok je otvoren */
+.panel.settings {
+  position: fixed;
+  inset: auto;
+  top: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(440px, 52vw);
+  max-height: calc(100% - 16px);
+  overflow-y: auto;
+  touch-action: pan-y;
+  z-index: 20;
+  gap: 6px;
+}
+.set-body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.set-row {
+  display: grid;
+  grid-template-columns: 7.5em 1fr;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+}
+.seg {
+  display: flex;
+  gap: 4px;
+}
+.seg button {
+  flex: 1;
+  min-height: 40px;
+  min-width: 0;
+  padding: 2px 4px;
+  font-size: 13px;
+  box-shadow: 0 3px 0 var(--ink);
+}
+.seg button.on {
+  background: var(--gold);
+  color: var(--ink);
+}
+
+/* ---------- prikaz B: igra na telefonu (polozeno, 3D preko celog ekrana) */
+.g3d {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+  display: none;
+}
+.scr-play.vb {
+  background: #0b0e1c;
+}
+.scr-play.vb .g3d {
+  display: block;
+}
+.scr-play.vb .hint {
+  display: none;
+}
+.scr-play.vb .stick-ring {
+  background: #1a225055;
+}
+.scr-play.vb .hud {
+  display: block;
+  padding: 0;
+}
+/* traka gore: providna, samo zivot, iskustvo, zlato i dugmad */
+.scr-play.vb .top {
+  position: absolute;
+  top: 4px;
+  left: 6px;
+  right: 168px;
+  padding: 2px 4px;
+  gap: 6px;
+  background: #14183099;
+  box-shadow: none;
+}
+.scr-play.vb .top .tb,
+.scr-play.vb .top .lang {
+  min-height: 36px;
+  min-width: 36px;
+  padding: 2px 6px;
+  box-shadow: 0 2px 0 var(--ink);
+}
+.scr-play.vb .bars {
+  min-width: 90px;
+}
+.scr-play.vb .bar {
+  height: 15px;
+}
+.scr-play.vb .bar span {
+  font-size: 11px;
+  line-height: 11px;
+}
+.scr-play.swap .acts {
+  left: auto;
+  right: 8px;
+  align-items: flex-end;
+}
+/* B: red gore u sredini (junak je u sredini ekrana, palci dole) */
+.scr-play.vb .acts {
+  top: 48px;
+  left: 50%;
+  right: auto;
+  transform: translateX(-50%);
+  flex-direction: row;
+}
+/* mini-mapa i meta: desno gore */
+.scr-play.vb .mid {
+  position: absolute;
+  top: 4px;
+  right: 6px;
+  width: 156px;
+  gap: 3px;
+}
+.scr-play.vb .map-wrap {
+  flex: none;
+  height: 104px;
+}
+.scr-play.vb .map-hint,
+.scr-play.vb .bar.well span {
+  display: none;
+}
+.scr-play.vb .bar.well {
+  height: 8px;
+}
+.scr-play.vb .tgt {
+  min-height: 34px;
+  font-size: 11px;
+  padding: 0 2px 0 6px;
+}
+.scr-play.vb .tg-off {
+  min-height: 30px;
+  min-width: 30px;
+}
+/* napitak i povratak: red iznad luka magija (desni palac) */
+.scr-play.vb .potion,
+.scr-play.vb .qrow {
+  position: fixed;
+  right: 10px;
+  bottom: 214px;
+  width: 210px;
+  min-height: 42px;
+}
+/* stari domacin (jedno dugme napitka): u istom redu kao povratak; prazno se ne vidi da ne pokriva mapu */
+.scr-play.vb .potion {
+  right: 84px;
+  width: 136px;
+  z-index: 1;
+}
+.scr-play.vb .potion:disabled {
+  display: none;
+}
+.scr-play.vb.swap .potion {
+  left: 84px;
+}
+.scr-play.vb .qrow button {
+  min-height: 42px;
+}
+/* magije: luk u donjem desnom uglu, ultimate u samom uglu */
+.scr-play.vb .abils {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 212px;
+  height: 212px;
+  display: block;
+}
+.scr-play.vb .abil {
+  position: absolute;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  padding: 2px;
+}
+.scr-play.vb .abil.ult {
+  width: 84px;
+  height: 84px;
+  right: 10px;
+  bottom: 10px;
+}
+.scr-play.vb .abil.a0 {
+  right: 120px;
+  bottom: 18px;
+}
+.scr-play.vb .abil.a1 {
+  right: 100px;
+  bottom: 100px;
+}
+.scr-play.vb .abil.a2 {
+  right: 18px;
+  bottom: 120px;
+}
+.scr-play.vb .aname {
+  font-size: 10px;
+}
+.scr-play.vb .acd {
+  font-size: 20px;
+}
+.scr-play.vb .badge {
+  display: none;
+}
+/* prodavnica u B: bocni panel u sredini, palice levo i desno ostaju slobodne */
+.scr-play.vb .panel.shop,
+.scr-play.vb .panel.inv {
+  inset: 46px auto 6px 50%;
+  transform: translateX(-50%);
+  width: min(460px, 50vw);
+}
+.scr-play.vb .panel.shop .shop-list,
+.scr-play.vb .panel.inv .pbody {
+  grid-template-columns: 1fr;
+}
+.scr-play.vb .ov.vote {
+  inset: 46px 22% 6px;
+}
+.scr-play.vb .ov.dead {
+  left: 30%;
+  right: 30%;
+  top: 30%;
+}
+
+/* levak u B: sve sto je desno ide levo */
+.scr-play.vb.swap .top {
+  left: 168px;
+  right: 6px;
+}
+.scr-play.vb.swap .mid {
+  right: auto;
+  left: 6px;
+}
+.scr-play.vb.swap .potion,
+.scr-play.vb.swap .qrow {
+  right: auto;
+  left: 10px;
+}
+.scr-play.vb.swap .abils {
+  right: auto;
+  left: 0;
+}
+.scr-play.vb.swap .abil.ult {
+  right: auto;
+  left: 10px;
+}
+.scr-play.vb.swap .abil.a0 {
+  right: auto;
+  left: 120px;
+}
+.scr-play.vb.swap .abil.a1 {
+  right: auto;
+  left: 100px;
+}
+.scr-play.vb.swap .abil.a2 {
+  right: auto;
+  left: 18px;
+}
+/* levak u A: magije levo */
+.scr-play.swap:not(.vb) .hud {
+  grid-template-columns: auto 1fr auto 1fr;
+  grid-template-areas:
+    'top top top top'
+    'abil . mid .';
+}
+
+.ov.loading3d {
+  position: absolute;
+  left: 50%;
+  top: 45%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 16px;
+  background: #000000aa;
+  border-radius: 12px;
+  pointer-events: none;
+  z-index: 4;
+}
+.ov.loading3d p {
+  margin: 0;
+}
+
+/* B uspravno: zamoli da se telefon okrene */
+.ov.rotate {
+  display: none;
+}
+@media (orientation: portrait) {
+  .scr-play.vb .ov.rotate {
+    position: absolute;
+    inset: 0;
+    z-index: 30;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    padding: 24px;
+    text-align: center;
+    background: var(--bg);
+  }
+  .ov.rotate h2 {
+    color: var(--gold);
+    font-size: 26px;
+    text-shadow: 3px 3px 0 var(--ink);
+  }
+  .phone-icon {
+    width: 56px;
+    height: 96px;
+    border: 5px solid var(--text);
+    border-radius: 10px;
+    animation: turn 1.6s ease-in-out infinite;
+  }
+  .mid {
+    grid-template-areas: 'tgt tgt' 'map pot' 'well well' 'q q';
+  }
+  .qrow {
+    grid-area: q;
+  }
+  .pick-side,
+  .scr-pick.swap .pick-side {
+    left: 0;
+    right: 0;
+    width: auto;
+    bottom: 42%;
+    border: 0;
+    border-bottom: 3px solid var(--ink);
+  }
+  .pick-sticks .hint-walk,
+  .scr-pick.swap .pick-sticks .hint-walk {
+    left: 50%;
+    bottom: 18%;
+  }
+  .panel.settings {
+    width: auto;
+    left: 8px;
+    right: 8px;
+    transform: none;
+  }
+}
+@keyframes turn {
+  0%,
+  20% {
+    transform: rotate(0);
+  }
+  60%,
+  100% {
+    transform: rotate(-90deg);
+  }
+}
+
+/* =====================================================================================================
+   tamna fantastika: ukrasni okviri, prigusena dugmad, ikonice predmeta i boje retkosti
+   ===================================================================================================== */
+.card,
+.panel,
+.ov.vote,
+.ov.choice,
+.top,
+.tgt,
+.pick-side {
+  box-shadow:
+    inset 0 0 0 2px var(--bronze),
+    inset 0 0 0 4px var(--ink),
+    0 5px 0 var(--ink);
+}
+.scr-play.vb .top {
+  box-shadow: inset 0 0 0 1px #7a5a3277;
+}
+.panel::before,
+.ov.choice::before {
+  /* ukras: tanka zlatna linija ispod naslova okvira */
+  content: '';
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  top: 4px;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--gold), transparent);
+  opacity: 0.6;
+  pointer-events: none;
+}
+.panel,
+.ov.choice {
+  position: absolute;
+}
+.panel.settings {
+  position: fixed;
+}
+.logo,
+.ph h2,
+.ov.choice h2 {
+  color: var(--gold);
+  letter-spacing: 1px;
+}
+.scr {
+  background:
+    radial-gradient(ellipse at 50% 0%, #2a1f2e 0%, transparent 60%),
+    linear-gradient(#ffffff04 2px, transparent 2px) 0 0 / 24px 24px,
+    var(--bg);
+}
+.scr-play {
+  background:
+    radial-gradient(circle at 22% 72%, #3c5a8c1c 0 18%, transparent 19%),
+    radial-gradient(circle at 70% 72%, #a8402f1c 0 18%, transparent 19%), var(--bg);
+}
+.abil {
+  background: #2e4a78;
+}
+.abil.a1 {
+  background: #2c6a62;
+}
+.abil.a2 {
+  background: #5a3e86;
+}
+.abil.ult {
+  background: #8a3a1c;
+}
+.potion,
+.qb {
+  background: #7a2244;
+}
+.recall {
+  background: #2f5e48;
+}
+.mode-btn {
+  background: #2c4c5e;
+}
+.act {
+  background: var(--gold);
+}
+.act-repair {
+  background: #6a9a50;
+}
+.act-upgrade {
+  background: #5a8ab0;
+}
+.stick-ring {
+  border-color: #b0a59677;
+  background: #26202955;
+}
+.stick-right {
+  border-color: #c0705a88;
+  background: #3a181455;
+}
+.stick-knob {
+  background: #5a6e96;
+}
+.stick-right .stick-knob {
+  background: var(--red);
+}
+.seg button.on,
+.hero.sel {
+  outline-color: var(--gold);
+}
+
+/* ikonice predmeta i retkost (obican, redak, epski, legendarni) */
+:root {
+  --rar-obican: #8c867c;
+  --rar-redak: #4f86c6;
+  --rar-epski: #9a5cd0;
+  --rar-legendarni: #e0a030;
+}
+.icon {
+  flex: none;
+  image-rendering: pixelated;
+  background: #0006;
+  border: 2px solid var(--rar-obican);
+  border-radius: 6px;
+}
+.icon.rar-redak {
+  border-color: var(--rar-redak);
+}
+.icon.rar-epski {
+  border-color: var(--rar-epski);
+  box-shadow: 0 0 6px #9a5cd088;
+}
+.icon.rar-legendarni {
+  border-color: var(--rar-legendarni);
+  box-shadow: 0 0 8px #e0a030aa;
+}
+.shop-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border-left: 4px solid var(--rar-obican);
+}
+.shop-row .si {
+  flex: 1;
+  min-width: 0;
+}
+.shop-row.rar-redak {
+  border-left-color: var(--rar-redak);
+}
+.shop-row.rar-epski {
+  border-left-color: var(--rar-epski);
+}
+.shop-row.rar-legendarni {
+  border-left-color: var(--rar-legendarni);
+}
+.shop-row.rar-redak .si b {
+  color: #8db8ea;
+}
+.shop-row.rar-epski .si b {
+  color: #c8a0ee;
+}
+.shop-row.rar-legendarni .si b {
+  color: #f0c060;
+}
+.slot-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+.slot-btn.rar-redak {
+  border-color: var(--rar-redak);
+}
+.slot-btn.rar-epski {
+  border-color: var(--rar-epski);
+}
+.slot-btn.rar-legendarni {
+  border-color: var(--rar-legendarni);
+}
+.ic-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.ic-head .rar {
+  color: var(--rar-obican);
+  font-size: 12px;
+  text-transform: uppercase;
+}
+.ic-head.rar-redak .rar {
+  color: var(--rar-redak);
+}
+.ic-head.rar-epski .rar {
+  color: var(--rar-epski);
+}
+.ic-head.rar-legendarni .rar {
+  color: var(--rar-legendarni);
+}
+.recipe {
+  margin: 2px 0 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--dim);
+}
+.recipe .own {
+  color: var(--hp);
+}
+.qb {
+  flex-direction: row;
+  gap: 4px;
+}
+.qb .icon {
+  border-width: 1px;
 }

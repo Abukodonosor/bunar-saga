@@ -7,7 +7,7 @@ const http = require('http'),
   os = require('os');
 const crypto = require('crypto');
 const { WebSocketServer } = require('ws');
-const { createRooms, rateLimiter } = require('./rooms.cjs');
+const { createRooms, rateLimiter, byteBucket } = require('./rooms.cjs');
 const { isValidName } = require('./public/logic/names.js'); // ista pravila kao telefon i domacin
 const QRCode = require('qrcode');
 
@@ -15,7 +15,11 @@ const PORT = +process.env.PORT || 8080,
   ROOT = path.join(__dirname, 'public'),
   MAX_PHONES = 8,
   MAX_MSG = 2048, // telefon: male poruke (palice, komande)
-  MAX_HOST_MSG = 64 * 1024; // domacin: pogled za telefon (inventar, prodavnica, mini-mapa) je veci od 2 KB
+  MAX_HOST_MSG = 64 * 1024, // domacin: pogled za telefon (inventar, prodavnica, mini-mapa) je veci od 2 KB
+  // Propusni opseg sobe domacin -> telefoni (B/s). Zakonito najvise: 8 telefona x (12 snimaka x 8 KB + 10 pogleda
+  // x ~4 KB) ~ 1,1 MB/s; preko toga se prvo odbacuju snimci (telefon interpolira), pogledi nikad pri zakonitom saobracaju.
+  ROOM_BW = Number(process.env.ROOM_BW_KBPS) > 0 ? Number(process.env.ROOM_BW_KBPS) * 1000 : 1.5e6,
+  PHONE_BUFFER = 512 * 1024; // spor telefon (los wifi): dok mu ovoliko ceka u baferu, snimci mu se ne salju
 const TYPES = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
@@ -53,7 +57,9 @@ const lanIp = () =>
     .flat()
     .find(i => i.family === 'IPv4' && !i.internal)?.address ?? 'localhost';
 
-function start(port = PORT) {
+// opts: { roomBandwidth (B/s) } za testove
+function start(port = PORT, opts = {}) {
+  const roomBw = opts.roomBandwidth ?? ROOM_BW;
   const server = http.createServer((req, res) =>
     handle(req, res).catch(() => {
       // nijedan zahtev ne sme da obori server (sobe su samo u memoriji)
@@ -149,20 +155,21 @@ function start(port = PORT) {
   }, 5000);
   sweep.unref();
   server.on('close', () => clearInterval(sweep));
-  // Svaka veza ima limit poruka; ko stalno preteruje, prekida se. Telefon: male poruke, 20/s. Domacin salje pogled
-  // svakom telefonu ~10/s (8 telefona = 80/s), pa ima vise prostora i vece poruke.
-  const limited = (ws, handle, { max = MAX_MSG, rate = 20, burst = 40 } = {}) => {
+  // Svaka veza ima limit poruka. Telefon: male poruke, 20/s; ko stalno preteruje, prekida se. Domacin salje pogled
+  // (~10/s) i snimak (do 12/s) svakom telefonu: 8 telefona = 176/s, pa ima 400/s i NIKAD se ne prekida zbog brzine
+  // (visak se samo odbacuje), jer bi pad domacina prekinuo igru svima.
+  const limited = (ws, handle, { max = MAX_MSG, rate = 20, burst = 40, closeAfter = 400 } = {}) => {
     const L = rateLimiter({ rate, burst });
     ws.on('message', raw => {
       if (raw.length > max) return ws.close(); // prevelika poruka: kao ranije maxPayload, ali po ulozi
-      if (!L.allow()) return L.dropped > 400 && ws.close();
+      if (!L.allow()) return L.dropped > closeAfter && ws.close();
       let m;
       try {
         m = JSON.parse(raw);
       } catch {
         return;
       }
-      if (m && typeof m === 'object') handle(m);
+      if (m && typeof m === 'object') handle(m, raw.length);
     });
   };
 
@@ -195,13 +202,21 @@ function start(port = PORT) {
         if (!room) return bye(ws, 'Server je pun. Probaj za minut.');
         send(ws, { t: 'room', code: room.code, token: room.hostToken });
       }
+      room.bw ??= byteBucket({ rate: roomBw, burst: roomBw });
+      // snimak (k: 'snap') sme da se odbaci: kad soba prelazi opseg ili telefonu kasni bafer
+      const relay = (conn, data, size) => {
+        if (!conn) return;
+        const snap = data?.k === 'snap';
+        if (snap && conn.bufferedAmount > PHONE_BUFFER) return;
+        if (room.bw.take(size, snap)) send(conn, { t: 'data', data });
+      };
       limited(
         ws,
-        m => {
+        (m, size) => {
           if (room.host !== ws) return;
           const pid = Number.isInteger(m.pid) ? m.pid : -1;
-          if (m.t === 'to') send(room.phones.get(pid)?.conn, { t: 'data', data: m.data });
-          else if (m.t === 'all') room.phones.forEach(p => send(p.conn, { t: 'data', data: m.data }));
+          if (m.t === 'to') relay(room.phones.get(pid)?.conn, m.data, size);
+          else if (m.t === 'all') room.phones.forEach(p => relay(p.conn, m.data, size));
           else if (m.t === 'meta')
             R.setMeta(room.code, ws, m.meta); // max, status (igra traje: duzi rok za povratak telefona)
           else if (m.t === 'close') {
@@ -216,7 +231,7 @@ function start(port = PORT) {
             }
           }
         },
-        { max: MAX_HOST_MSG, rate: 200, burst: 400 },
+        { max: MAX_HOST_MSG, rate: 400, burst: 800, closeAfter: Infinity },
       );
       ws.on('close', () => {
         R.hostGone(room.code, ws);
@@ -262,8 +277,13 @@ function start(port = PORT) {
       server.closeIdleConnections();
     });
 
+  // za testove i nadzor: koliko je soba odbacila (snimci preko opsega)
+  const roomStats = code => {
+    const b = R.get(code)?.bw;
+    return b ? { dropped: b.dropped, droppedBytes: b.droppedBytes } : null;
+  };
   return new Promise(resolve =>
-    server.listen(port, '0.0.0.0', () => resolve({ server, wss, stop, port: server.address().port })),
+    server.listen(port, '0.0.0.0', () => resolve({ server, wss, stop, roomStats, port: server.address().port })),
   );
 }
 

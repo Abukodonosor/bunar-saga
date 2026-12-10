@@ -1,6 +1,57 @@
 // Lazni `view` za proveru telefona bez domacina (public/dev/pad.html) i za testove. CISTO.
 // Oblik je onaj koji ocekuje parseView (public/engine/net/protocol.js); integrator mapira viewFor(sim) na njega.
-export const MOCK_STATES = ['pick', 'play', 'shop', 'full', 'vote', 'dead', 'won', 'empty'];
+// mockWorld pravi lazne snimke (prikaz B) oko bunara, da se 3D na telefonu vidi bez domacina.
+import { encodeSnap, createStringTable, FLAG } from '../engine/net/snapshot.js';
+export const MOCK_STATES = ['pick', 'play', 'shop', 'full', 'vote', 'dead', 'won', 'empty', 'tower', 'choice'];
+
+// Dopune v2 (docs/ENGINE.md 7.1-7.4, 7.10; polja koja pravi GAMEPLAY): kula-prodavnica u dometu, brzi napici,
+// povratak, izbor poboljsanja, kapija i kula zamka. UI mora da radi i kad ih nema (stari domacin).
+function v2(v, { choice = false } = {}) {
+  v.shops = [
+    {
+      id: 'kula-1',
+      kind: 'napici',
+      name: 'Kula napitaka',
+      near: true,
+      items: [
+        ...SHOP.slice(0, 3).map((it, i) => ({
+          ...it,
+          rarity: ['obican', 'redak', 'obican'][i],
+          canAfford: v.hero.gold >= it.cost,
+        })),
+        {
+          id: 'mac-munje',
+          name: 'Mač munje',
+          desc: 'Svaki treći udarac baca munju.',
+          stats: { dmg: 30, agi: 5 },
+          cost: 120,
+          rarity: 'epski',
+          recipe: [
+            { id: 'mac', name: 'Mač' },
+            { id: 'cizme', name: 'Čizme' },
+          ],
+          canAfford: true,
+        },
+        { id: 'kruna', name: 'Kruna Dušana', desc: 'Legendarna.', stats: { hp: 400 }, cost: 900, rarity: 'legendarni' },
+      ],
+    },
+  ];
+  v.inv = [{ ...ITEMS.napitak, n: 3 }, ITEMS.mac, { ...ITEMS.krilo, n: 1 }, null, null, null];
+  v.quick = [0, 2];
+  v.recall = { cd: 0, cdMax: 30, chan: 0, on: true };
+  v.gates = [{ id: 'kapija-sever', hp: 320, maxHp: 800, near: true, cost: 40 }];
+  v.towers = [{ id: 'kula-zid-1', hp: 400, maxHp: 400, level: 2, near: true, upgradeCost: 180, repairCost: 30 }];
+  if (choice)
+    v.choice = {
+      level: 4,
+      options: [
+        { id: 'jaci-udarac', name: 'Jači udarac', desc: '+15% štete osnovnim napadom.' },
+        { id: 'brza-munja', name: 'Brža munja', desc: 'Lančana munja se hladi 2 s brže.' },
+        { id: 'debela-koza', name: 'Debela koža', desc: '+120 života i +3 oklopa.' },
+      ],
+    };
+  return v;
+}
 
 const HEROES = [
   { id: 'marko', name: 'Marko Kraljević', role: 'tenk', color: '#e0533d' },
@@ -165,6 +216,10 @@ export function mockView(state = 'play') {
       v.hero.hp = 0;
       v.hero.respawn = 6.5;
       break;
+    case 'tower':
+      return v2(v);
+    case 'choice':
+      return v2(v, { choice: true });
     case 'won':
       v.phase = 'won';
       break;
@@ -172,4 +227,94 @@ export function mockView(state = 'play') {
       return { k: 'view', phase: 'play' }; // domacin bez opcionih polja: UI ne sme da pukne
   }
   return v;
+}
+
+// Lazni svet za prikaz B: moj junak (palica ga pomera), saveznik, horda koja kruzi, boss, kapija, zona, projektil.
+// input({ mx, my }) kao `in` poruka; snap(now) vraca { k: 'snap' } kao domacin (12 Hz bira pozivalac).
+export function mockWorld({ heroModel = 'tesla', color = '#5ac8ff', map = 'dolina-osam' } = {}) {
+  const table = createStringTable();
+  let known = 0,
+    seq = 0,
+    last = null,
+    target = null;
+  const me = { id: 1, x: 48, z: 54, face: 0, mx: 0, my: 0, animT: 0 };
+  const foes = Array.from({ length: 40 }, (_, i) => ({
+    id: 100 + i,
+    model: ['drekavac', 'bauk', 'vukodlak', 'psoglav'][i % 4],
+    a: (i / 40) * Math.PI * 2,
+    d: 6 + (i % 5) * 1.6,
+  }));
+  return {
+    input(m) {
+      me.mx = m.mx ?? 0;
+      me.my = m.my ?? 0;
+    },
+    target(id) {
+      target = id;
+    },
+    reset() {
+      known = 0;
+    },
+    snap(now) {
+      const dt = last === null ? 0 : Math.min(0.25, (now - last) / 1000);
+      last = now;
+      const moving = Math.hypot(me.mx, me.my) > 0.05;
+      me.x = Math.max(2, Math.min(94, me.x + me.mx * 5 * dt));
+      me.z = Math.max(2, Math.min(94, me.z + me.my * 5 * dt));
+      if (moving) me.face = Math.atan2(me.my, me.mx);
+      me.animT += dt;
+      const t = now / 1000;
+      const ents = [
+        {
+          id: me.id,
+          type: 'hero',
+          model: heroModel,
+          x: me.x,
+          z: me.z,
+          face: me.face,
+          anim: moving ? 'walk' : 'idle',
+          animT: me.animT,
+          hp: 0.68,
+          flags: FLAG.me,
+          ex: color,
+        },
+        { id: 2, type: 'hero', model: 'marko', x: 50, z: 50, face: t, anim: 'idle', animT: t, hp: 0.9, ex: '#e0533d' },
+        { id: 50, type: 'zone', model: 'oluja', x: 44, z: 50, ex: 30, hp: 0.6 },
+        { id: 60, type: 'structure', model: 'gate', x: 48, z: 41, face: 0, hp: 0.4, ex: 150 },
+        { id: 61, type: 'projectile', model: 'munja', x: 48 + Math.cos(t * 3) * 3, z: 52, face: 0 },
+        {
+          id: 70,
+          type: 'enemy',
+          model: 'ala',
+          x: 56,
+          z: 44,
+          face: Math.PI,
+          anim: 'walk',
+          animT: t,
+          hp: 0.8,
+          flags: FLAG.boss | FLAG.foe | (target === 70 ? FLAG.target : 0),
+          ex: 90,
+        },
+        ...foes.map(f => {
+          const a = f.a + t * 0.15;
+          return {
+            id: f.id,
+            type: 'enemy',
+            model: f.model,
+            x: 48 + Math.cos(a) * f.d * 1.4,
+            z: 48 + Math.sin(a) * f.d,
+            face: a + Math.PI / 2,
+            anim: 'walk',
+            animT: t + f.id * 0.1,
+            hp: (f.id % 7) / 7 + 0.15,
+            flags: FLAG.foe | (target === f.id ? FLAG.target : 0),
+            ex: 40,
+          };
+        }),
+      ].sort((a, b) => (a.id === 1 ? -1 : b.id === 1 ? 1 : 0));
+      const r = encodeSnap({ match: 1, t: now, seq: ++seq, me: 1, map, ents, table, known });
+      known = r.known;
+      return r.msg;
+    },
+  };
 }

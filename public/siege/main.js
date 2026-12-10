@@ -20,6 +20,7 @@ import { PLAYER_COLORS } from '../logic/chars.js';
 import { createSiegeDraw } from './draw.js';
 import { toPhoneView } from './phone-view.js';
 import { route } from './route.js';
+import { createSnapshotter } from './snapshots.js';
 import { createDirector } from './camera-director.js';
 import { createMinimap } from './minimap.js';
 import { createFx } from './fx.js';
@@ -32,6 +33,9 @@ const map = content.map('dolina-osam');
 const nav = createNav(map);
 const HEROES = content.heroes.filter(h => !h.draft);
 const HOST = 'host';
+// prikaz B na telefonu: domacin salje sazete snimke okoline junaka (vidi docs/KONTROLE.md, odeljak 8)
+const snaps = createSnapshotter({ content });
+const phoneMode = new Map();
 const hud = createHud({ content, hostId: HOST, map, send: m => onMessage(HOST, m) });
 
 let r;
@@ -114,6 +118,11 @@ function onMessage(id, raw) {
   const p = players.get(id);
   if (!p) return;
   const m = parsePhoneMsg(raw, { bounds: { w: map.size[0], h: map.size[1] } });
+  if (m?.k === 'mode') {
+    phoneMode.set(id, m.v);
+    snaps.reset(id);
+    return;
+  }
   const rt = route(m);
   if (!rt) return;
   if (rt.lobby) {
@@ -289,6 +298,12 @@ function frame(ms) {
     hud.update(s, ms, players);
     minimap.draw(s, cam);
     sendViews(ms);
+    for (const [id, v] of phoneMode) {
+      const p = players.get(id);
+      if (v !== 'B' || p?.pid === null || p?.pid === undefined) continue;
+      const snap = snaps.forPlayer(s, id, ms);
+      if (snap) net.to(p.pid, snap);
+    }
   } else {
     view = lobbyScene.draw(t, players, aspect);
     for (const { id, hero } of lobbyScene.step(dt, players)) {
@@ -321,6 +336,7 @@ window.__siege = {
   start: startGame,
   stats: () => vox.stats(),
   view: id => viewOf(id),
+  snapshotter: snaps,
   // kuke za proveru (screenshotovi borbe, merenja): agenti i alati ih koriste umesto menjanja main.js
   get director() {
     return director;
