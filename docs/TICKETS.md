@@ -58,7 +58,7 @@ potpuno nezavisni do T15.
   usporavanje radi; leteće ignoriše kule; testovi.
 - **Zavisi od:** T01
 
-### [ ] T05 Kule i projektili (`logic/towers.js`)
+### [x] T05 Kule i projektili (`logic/towers.js`)
 
 - **Problem:** 3 kule koje same gađaju.
 - **Gotovo kada:** Praćka (jedna meta, zemlja+vazduh), Kamenomet (splash, samo zemlja), Ledeni izvor (puls +
