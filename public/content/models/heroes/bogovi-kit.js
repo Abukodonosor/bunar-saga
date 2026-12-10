@@ -39,6 +39,62 @@ export function bolt(p, x, y, z, n, c, cl = c) {
   return p;
 }
 
+// Zvono (suknja, haljina, ogrtac): preseci su pravougaonici sa odsecenim uglovima, od y0 (dole, polusirine
+// rx0/rz0) do y1 (gore, rx1/rz1). Ravne strane daju cistu A-siluetu; elipse bi dale nazubljen "zbun".
+export function bell(p, cx, cz, y0, y1, rx0, rz0, rx1, rz1, c) {
+  const [w, , d] = p.size;
+  for (let y = y0; y <= y1; y++) {
+    const k = y1 === y0 ? 0 : (y - y0) / (y1 - y0),
+      hw = rx0 + (rx1 - rx0) * k,
+      hd = rz0 + (rz1 - rz0) * k;
+    for (let z = 0; z < d; z++)
+      for (let x = 0; x < w; x++) {
+        const dx = Math.abs(x + 0.5 - cx),
+          dz = Math.abs(z + 0.5 - cz);
+        if (dx <= hw && dz <= hd && !(dx > hw - 1 && dz > hd - 1)) p.set(x, y, z, c);
+      }
+  }
+  return p;
+}
+
+// Sare po spoljnoj kozi dela (cvetici, vez, mrlje krzna): fn(x, y, z, boja) vraca novu boju ili null.
+export function surface(p, fn) {
+  const [w, h, d] = p.size,
+    hits = [];
+  for (let z = 0; z < d; z++)
+    for (let y = 0; y < h; y++)
+      for (let x = 0; x < w; x++) {
+        if (!p.get(x, y, z)) continue;
+        const open =
+          !p.get(x + 1, y, z) ||
+          !p.get(x - 1, y, z) ||
+          !p.get(x, y + 1, z) ||
+          !p.get(x, y - 1, z) ||
+          !p.get(x, y, z + 1) ||
+          !p.get(x, y, z - 1);
+        if (open) hits.push([x, y, z]);
+      }
+  for (const [x, y, z] of hits) {
+    const c = fn(x, y, z);
+    if (c) p.set(x, y, z, c);
+  }
+  return p;
+}
+
+// Mali cvet (krst od pet voxela, srediste druge boje) okrenut ka +z, -z, +x ili -x.
+export function flower(p, x, y, z, petal, heart, dir = 'z') {
+  const offs = [
+    [0, 1],
+    [0, -1],
+    [1, 0],
+    [-1, 0],
+  ];
+  for (const [a, b] of offs)
+    if (dir === 'z') p.set(x + a, y + b, z, petal);
+    else p.set(x, y + b, z + a, petal);
+  return p.set(x, y, z, heart);
+}
+
 // ---- kostur
 
 // Dimenzije (u voxelima). Visina bez kose/krune: 9 (noge) + 2 + trup + 10 (glava) = ~31.5 za trup od 11.
@@ -128,6 +184,7 @@ export function face(
     nose = 'skinD',
     lashes = false,
     smile = true,
+    bigNose = true,
   } = {},
 ) {
   const { cx, fz } = HEAD;
@@ -147,13 +204,11 @@ export function face(
     if (lashes) h.set(outer, y + 1, fz, eye);
     if (blush) h.set(s < 0 ? x0 - 1 : x0 + 2, y - 1, fz, blush).set(s < 0 ? x0 : x0 + 1, y - 1, fz, blush);
   }
-  h.box(cx, y - 1, fz + 1, cx, y, fz + 1, nose); // nos viri napred
+  // nos viri napred (krupan za bogove, jedan voxel za vile i boginje)
+  h.box(cx, y - 1, fz + 1, cx, bigNose ? y : y - 1, fz + 1, nose);
   if (mouth) {
     h.box(cx - 1, y - 3, fz, cx + 1, y - 3, fz, mouth);
-    if (smile)
-      h.set(cx - 2, y - 2, fz, mouth)
-        .set(cx + 2, y - 2, fz, mouth)
-        .box(cx - 1, y - 3, fz, cx + 1, y - 3, fz, mouth);
+    if (smile) h.set(cx - 2, y - 2, fz, mouth).set(cx + 2, y - 2, fz, mouth);
   }
   return h;
 }
