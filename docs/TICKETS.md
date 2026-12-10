@@ -184,7 +184,7 @@ T26 (balans) posle T17-T19
   zonu i kad su svi na kapiji, prekid odbrojavanja.
 - **Zavisi od:** T20
 
-### [ ] T22 Hub na velikom ekranu i telefonu
+### [x] T22 Hub na velikom ekranu i telefonu
 
 - **Problem:** prikaz huba (3D), prelazi lobby → hub → zona → hub, telefon u režimu huba.
 - **Gotovo kada:** smoke test prolazi lobby → hub → zona → kraj → hub; telefon pokazuje strelice i moć.
@@ -204,7 +204,7 @@ T26 (balans) posle T17-T19
   smoke test bez grešaka.
 - **Zavisi od:** T16
 
-### [ ] T25 Review koda (subagent)
+### [x] T25 Review koda (subagent)
 
 - **Problem:** nezavisan pogled na prvu verziju pre nadogradnje.
 - **Gotovo kada:** spisak nalaza; potvrđeni ispravljeni uz regresioni test.

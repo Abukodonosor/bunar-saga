@@ -45,6 +45,7 @@ export function createHud() {
             ),
             `<span class="${info?.sell ? '' : 'off'}"><span class="key">X</span> ${esc(t('hud.sell'))}${info?.sell ? ` +${info.sell}` : ''}</span>`,
             `<span class="${game.phase === 'build' ? '' : 'off'}"><span class="key">Enter</span> ${esc(t('hud.go'))}</span>`,
+            `<span class="${info?.power?.ready ? '' : 'off'}"><span class="key">Q</span> ${esc(t(`power.${info?.power?.id}`))}${info?.power?.ready ? '' : ` ${info?.power?.cd ?? ''}s`}</span>`,
           ]
         : [];
       setHtml($('hud-keys'), keys.map(s => `<div class="pill">${s}</div>`).join(''));

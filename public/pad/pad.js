@@ -101,12 +101,30 @@ Object.values(TOWER_TYPES).forEach(tw => {
 });
 $('sell').onclick = () => send({ k: 'sell' });
 $('go').onclick = () => send({ k: 'go' });
+$('power').onclick = () => (send({ k: 'power' }), navigator.vibrate?.(30));
+$('back').onclick = () => send({ k: 'go' }); // posle kraja partije: nazad na livadu
 
 function render() {
   for (const [i, b] of [...$('chars').children].entries()) b.classList.toggle('sel', i === me.ch);
   $('ready').textContent = me.ready ? `✓ ${t('pad.ready')}` : t('pad.ready');
   $('ready').classList.toggle('on', me.ready);
   if (!state) return;
+  const inHub = state.phase === 'hub';
+  $('s-game').classList.toggle('hub', inHub);
+  if (inHub) {
+    $('g-phase').textContent = state.zone
+      ? state.locked
+        ? t('hub.locked', { zone: t(`zone.${state.zone}`) })
+        : state.count
+          ? t('hub.count', { zone: t(`zone.${state.zone}`), n: state.count })
+          : t(`zone.${state.zone}`)
+      : t('pad.hub');
+    $('g-msg').textContent = '';
+    return;
+  }
+  const pw = state.power;
+  $('power').textContent = pw.id ? `${t('pad.power')}: ${t(`power.${pw.id}`)}${pw.ready ? '' : ` (${pw.cd} s)`}` : '';
+  $('power').disabled = !pw.ready;
   $('g-wave').textContent = t('hud.wave', { n: Math.max(1, state.wave), total: state.waves });
   $('g-wishes').textContent = `✦ ${state.wishes}`;
   $('g-clean').style.width = `${state.clean}%`;
@@ -138,10 +156,10 @@ function onData(raw) {
     $('slot').style.background = PLAYER_COLORS[m.color];
   } else if (m.k === 'lobby') {
     me = { ...me, ch: m.ch, ready: m.ready };
-    if (!m.name && $('name').value) send({ k: 'name', v: cleanName($('name').value) });
     if (screen !== 's-lobby') go('s-lobby');
   } else if (m.k === 'state') {
     state = m;
+    me.ch = m.ch;
     if (m.phase === 'lobby') {
       if (screen !== 's-lobby') go('s-lobby');
     } else if (m.phase === 'won' || m.phase === 'lost') go('s-end');
@@ -150,14 +168,24 @@ function onData(raw) {
   render();
 }
 
+function introduce() {
+  const name = cleanName($('name').value);
+  if (name) send({ k: 'name', v: name });
+  if (state || me.ch) send({ k: 'char', i: me.ch });
+  if (me.ready) send({ k: 'ready', v: true });
+  send({ k: 'hello' });
+}
+
 function connect(room) {
   conn?.leave();
   history.replaceState(null, '', `/pad/?room=${room}`);
   $('wait-text').textContent = t('lobby.connecting');
   go('s-wait');
   conn = joinRoom(room, {
-    onHello: () => send({ k: 'hello' }),
-    onResync: () => send({ k: 'hello' }),
+    // posle (ponovnog) ulaska prvo javimo ime i cuvara, pa domacin odgovori stanjem (nista se ne gubi posle
+    // osvezavanja stranice domacina)
+    onHello: () => introduce(),
+    onResync: () => introduce(),
     onData,
     onWait: () => {
       $('wait-text').textContent = t('lobby.reconnecting');

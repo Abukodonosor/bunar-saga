@@ -198,3 +198,22 @@ body {
 [hidden] {
   display: none !important;
 }
+.corner-qr {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  width: 120px;
+  height: 120px;
+  background: #fff;
+  border-radius: 10px;
+  padding: 4px;
+}
+.room-tag {
+  position: fixed;
+  right: 14px;
+  top: 70px;
+  background: #2b2233c0;
+  border-radius: 8px;
+  padding: 4px 10px;
+  font-size: 15px;
+}

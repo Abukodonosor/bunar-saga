@@ -32,7 +32,7 @@
     </section>
 
     <section id="s-game" hidden>
-      <div class="status">
+      <div class="status game-only">
         <span id="g-wave"></span>
         <span id="g-wishes" class="wishes"></span>
         <div class="meter"><div id="g-clean"></div></div>
@@ -45,16 +45,17 @@
         <button class="dir" data-dx="1" data-dy="0" style="grid-area: right">▶</button>
         <button class="dir" data-dx="0" data-dy="1" style="grid-area: down">▼</button>
       </div>
-      <div id="towers" class="towers"></div>
-      <div class="row">
+      <div id="towers" class="towers game-only"></div>
+      <div class="row game-only">
         <button id="sell"></button>
         <button id="go"></button>
       </div>
+      <button id="power" class="big power game-only"></button>
     </section>
 
     <section id="s-end" hidden>
       <h1 id="end-title"></h1>
-      <p data-i18n="pad.waiting"></p>
+      <button id="back" class="big" data-i18n="pad.back"></button>
     </section>
 
     <section id="s-wait" hidden>

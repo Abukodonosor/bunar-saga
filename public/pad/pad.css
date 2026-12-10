@@ -172,3 +172,9 @@ button.on {
 [hidden] {
   display: none !important;
 }
+.hub .game-only {
+  display: none !important;
+}
+.power {
+  background: #c08cf0;
+}

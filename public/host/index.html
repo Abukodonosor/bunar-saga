@@ -20,6 +20,7 @@
         <div id="hud-phase" class="pill"></div>
       </div>
       <div id="hud-players" class="players"></div>
+      <div id="hud-room" class="room-tag"></div>
       <div id="toast" class="toast" hidden></div>
       <div id="hud-keys" class="bar bottom"></div>
     </div>
@@ -39,10 +40,17 @@
         <p class="hint" data-i18n="lobby.hostPlays"></p>
       </div>
     </div>
+    <div id="hubbar" hidden>
+      <div class="bar top">
+        <div id="hub-room" class="pill"></div>
+        <div id="hub-hint" class="pill wishes"></div>
+      </div>
+      <img id="hub-qr" class="corner-qr" alt="QR" />
+    </div>
     <div id="end" class="panel" hidden>
       <h1 id="end-title"></h1>
       <p id="end-stats"></p>
-      <p class="hint" data-i18n="end.again"></p>
+      <p class="hint" data-i18n="end.backHub"></p>
     </div>
     <div id="error" hidden></div>
     <script type="module" src="main.js"></script>

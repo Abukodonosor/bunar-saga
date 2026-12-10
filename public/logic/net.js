@@ -3,6 +3,7 @@
 import { cleanName } from './names.js';
 import { TOWER_IDS } from './towers.js';
 import { CHARS } from './chars.js';
+import { ZONES } from './zones.js';
 
 // Kod sobe iz teksta: sam kod ("abcd") ili ceo link sa QR koda (".../pad/?room=ABCD"). Inace null.
 export function parseRoomCode(text) {
@@ -33,6 +34,7 @@ export function parsePhoneMsg(d) {
       return TOWER_IDS.includes(d.tower) ? { k: 'build', tower: d.tower } : null;
     case 'sell':
     case 'go':
+    case 'power':
     case 'hello':
       return { k: d.k };
     default:
@@ -41,7 +43,8 @@ export function parsePhoneMsg(d) {
 }
 
 const int = (v, lo, hi, dflt = lo) => (Number.isInteger(v) && v >= lo && v <= hi ? v : dflt);
-const PHASES = ['lobby', 'build', 'wave', 'won', 'lost'];
+const PHASES = ['lobby', 'hub', 'build', 'wave', 'won', 'lost'];
+const POWER_IDS = CHARS.map(c => c.id);
 
 // Domacin -> telefon. Telefon veruje domacinu, ali i dalje ne pusta cudne vrednosti u DOM.
 export function parseHostMsg(d) {
@@ -70,6 +73,15 @@ export function parseHostMsg(d) {
       sell: int(d.sell, 0, 1e4),
       tower: TOWER_IDS.includes(d.tower) ? d.tower : null,
       msg: typeof d.msg === 'string' ? d.msg.slice(0, 40) : '',
+      ch: int(d.ch, 0, CHARS.length - 1),
+      zone: ZONES[d.zone] ? d.zone : null,
+      locked: d.locked === true,
+      count: int(d.count, 0, 9),
+      power: {
+        id: POWER_IDS.includes(d.power?.id) ? d.power.id : null,
+        ready: d.power?.ready === true,
+        cd: int(d.power?.cd, 0, 999),
+      },
     };
   }
   return null;

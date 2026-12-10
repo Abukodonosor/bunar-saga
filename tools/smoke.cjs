@@ -115,7 +115,24 @@ async function main() {
       `window.__td.lobby.phones.get(0)?.ready === true && window.__td.lobby.phones.get(0)?.name === 'Ana'`,
     );
     await host.shot('1-host-lobby');
-    await host.until(`window.__td.mode === 'game'`, 6000); // auto-start 3 s posle "svi spremni"
+    await host.until(`window.__td.mode === 'hub'`, 6000); // auto-start 3 s posle "svi spremni"
+    await pad.front();
+    await pad.until(
+      `!document.getElementById('s-game').hidden && document.getElementById('s-game').classList.contains('hub')`,
+    );
+    // hodanje telefonom po livadi
+    const before = await host.ev(`JSON.stringify(window.__td.hub.players.get('p0'))`);
+    await pad.ev(
+      `(()=>{const b=document.querySelector('.dir[data-dx="-1"]'); b.dispatchEvent(new PointerEvent('pointerdown')); b.dispatchEvent(new PointerEvent('pointerup')); return 1})()`,
+    );
+    await host.until(`JSON.stringify(window.__td.hub.players.get('p0')) !== ${JSON.stringify(before)}`);
+    await host.shot('1b-host-hub');
+    // precica samo za test: svi na kapiju Doline (hodanje do nje pokrivaju testovi huba)
+    await host.ev(
+      `(()=>{const h=window.__td.hub; const y=h.rows.findIndex(r=>r.includes('D')); const x=h.rows[y].indexOf('D'); for (const p of h.players.values()) Object.assign(p,{x,y}); return 1})()`,
+    );
+    await host.front();
+    await host.until(`window.__td.mode === 'game'`, 8000);
     await pad.front();
     await pad.until(`!document.getElementById('s-game').hidden`);
     const press = sel =>
@@ -146,11 +163,13 @@ async function main() {
     await host.shot('4-host-end');
     await pad.front();
     await pad.until(`!document.getElementById('s-end').hidden`);
+    await pad.ev(`document.getElementById('back').click()`); // telefon vraca sve na livadu
     await host.front();
-    await host.ev(`(dispatchEvent(new KeyboardEvent('keydown', { code: 'Enter' })), 1)`);
-    await host.until(`window.__td.mode === 'lobby' && !document.getElementById('lobby').hidden`);
+    await host.until(`window.__td.mode === 'hub' && !document.getElementById('hubbar').hidden`);
     await pad.front();
-    await pad.until(`!document.getElementById('s-lobby').hidden`);
+    await pad.until(
+      `document.getElementById('s-game').classList.contains('hub') && !document.getElementById('s-game').hidden`,
+    );
   } finally {
     chrome.kill();
     await stop(200);
@@ -158,7 +177,7 @@ async function main() {
   }
   console.log(`screenshot-ovi: ${OUT}`);
   if (problems.length) throw new Error(`greske u browseru:\n${problems.join('\n')}`);
-  console.log('OK: lobby -> igra -> gradnja sa telefona -> kraj -> lobby, bez gresaka u konzoli');
+  console.log('OK: lobby -> hub -> zona -> gradnja sa telefona -> kraj -> hub, bez gresaka u konzoli');
 }
 
 main().then(
