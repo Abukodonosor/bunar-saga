@@ -2,8 +2,21 @@
 // ctx: { caster, side, level, power, mult, rmult, tags, origin, dir, point, target, area }
 // - origin: odakle magija krece (junak), point: tacka cilja, dir: jedinicni smer, target: izabrana jedinica
 // - power: Mudrost (snaga magija), mult/rmult: pojacanja preobrazaja (snaga / poluprecnik)
-import { addStatus, hasStatus, removeStatus, damage, heal, kill, emit, dist2, rebuild } from './units.js';
+import {
+  addStatus,
+  hasStatus,
+  removeStatus,
+  damage,
+  heal,
+  kill,
+  emit,
+  dist2,
+  rebuild,
+  refreshFlags,
+  setAnim,
+} from './units.js';
 import { spawnSummon, spawnEnemy } from './spawn.js';
+import { wallGeom, blockByWalls } from './walls.js';
 
 export const EFFECT_TYPES = [
   'damage',
@@ -21,7 +34,15 @@ export const EFFECT_TYPES = [
   'barrage',
   'execute',
   'drain',
+  'leap',
+  'wall',
+  'aura',
+  'missile',
+  'delay',
+  'revive',
 ];
+// efekti koji nose svoje pod-efekte (`effects`): validator ih proverava rekurzivno
+export const NESTED = ['zone', 'barrage', 'aura', 'missile', 'delay', 'leap', 'dash', 'wall'];
 export const SHAPES = ['circle', 'line', 'cone', 'self', 'allies', 'target'];
 
 // Broj iz podataka: obican broj ili { base, perLevel } po nivou junaka.
@@ -128,10 +149,37 @@ function moveUnit(s, u, dx, dz) {
     u.z = Math.min(s.h - 0.5, Math.max(0.5, u.z + dz));
     return;
   }
-  const p = s.nav.move(u.x, u.z, dx, dz, u.r || 0.4);
+  const ox = u.x,
+    oz = u.z,
+    p = s.nav.move(u.x, u.z, dx, dz, u.r || 0.4);
   u.x = p.x;
   u.z = p.z;
+  blockByWalls(s, u, ox, oz);
 }
+
+// Prva prohodna tacka na duzi od cilja nazad ka (sx, sz) (cilj u steni => sleti malo blize). Trazi i prostor za
+// telo jedinice (r): tacka tik uz stenu bi je zaglavila, jer kretanje sa poluprecnikom ne bi moglo nikud.
+function landSpot(s, sx, sz, tx, tz, r = 0.5) {
+  const free = (x, z) =>
+    x > r &&
+    z > r &&
+    x < s.w - r &&
+    z < s.h - r &&
+    s.nav.walkable(x, z) &&
+    s.nav.walkable(x + r, z) &&
+    s.nav.walkable(x - r, z) &&
+    s.nav.walkable(x, z + r) &&
+    s.nav.walkable(x, z - r);
+  for (let k = 0; k <= 10; k++) {
+    const x = tx + (sx - tx) * (k / 10),
+      z = tz + (sz - tz) * (k / 10);
+    if (free(x, z)) return { x, z };
+  }
+  return { x: sx, z: sz };
+}
+
+// Pod-efekti bez oblika dobijaju podrazumevani oblik roditelja (krug doskoka, putanja jurisa, duz zida...).
+const shaped = (list, def) => (list || []).map(e => (e.shape ? e : { ...e, ...def }));
 
 const immovable = u => u.boss || u.type === 'structure' || u.heavy;
 
@@ -191,6 +239,12 @@ const RUN = {
     ctx.point = ctx.origin;
     s.dirty = true;
     emit(s, { e: 'pulse', kind: 'dash', id: u.id, x: from.x, z: from.z, tx: u.x, tz: u.z });
+    // juris: pod-efekti pogadjaju sve na predjenom putu (zid ili stena skracuju put, pa i pogodak)
+    if (eff.effects) {
+      const len = Math.hypot(u.x - from.x, u.z - from.z) + 0.6;
+      const w = num(eff.width ?? 1.6, ctx.level) * ctx.rmult;
+      runEffects(s, { ...ctx, origin: from, rmult: 1 }, shaped(eff.effects, { shape: 'line', length: len, width: w }));
+    }
   },
   blink(s, ctx, eff) {
     const u = ctx.caster;
@@ -210,16 +264,10 @@ const RUN = {
     }
     // ako je cilj u steni, vrati se ka bacacu dok ne nadje zemlju
     const sx = u.x,
-      sz = u.z;
-    for (let k = 0; k <= 10; k++) {
-      const x = tx + (sx - tx) * (k / 10),
-        z = tz + (sz - tz) * (k / 10);
-      if (x > 0 && z > 0 && x < s.w && z < s.h && s.nav.walkable(x, z)) {
-        u.x = x;
-        u.z = z;
-        break;
-      }
-    }
+      sz = u.z,
+      p = landSpot(s, sx, sz, tx, tz);
+    u.x = p.x;
+    u.z = p.z;
     ctx.origin = { x: u.x, z: u.z };
     ctx.point = ctx.origin;
     s.dirty = true;
@@ -332,7 +380,224 @@ const RUN = {
     emit(s, { e: 'pulse', kind: 'drain', id: u.id, x: u.x, z: u.z, n: Math.round(cost) });
     for (const t of select(s, ctx, eff, true)) hit(s, ctx, t, a);
   },
+  // skok u luku: junak je `air` s u vazduhu (ne hoda, ne napada), pa pri doskoku pod-efekti deluju oko tacke
+  leap(s, ctx, eff) {
+    const u = ctx.caster;
+    if (u.root || u.stun || u.leap) return;
+    const max = num(eff.dist ?? 6, ctx.level) * ctx.rmult;
+    const p = ctx.point && ctx.point !== ctx.origin ? ctx.point : null;
+    const l = p ? Math.min(max, Math.hypot(p.x - u.x, p.z - u.z)) : max;
+    const to = landSpot(s, u.x, u.z, u.x + ctx.dir.x * l, u.z + ctx.dir.z * l);
+    const r = num(eff.radius ?? 2.5, ctx.level) * ctx.rmult;
+    const air = eff.air ?? 0.45;
+    emit(s, {
+      e: 'leap',
+      phase: 'start',
+      id: u.id,
+      x: round1(u.x),
+      z: round1(u.z),
+      tx: round1(to.x),
+      tz: round1(to.z),
+      t: air,
+      r: round1(r),
+    });
+    u.face = Math.atan2(to.z - u.z, to.x - u.x);
+    u.leap = {
+      fx: u.x,
+      fz: u.z,
+      tx: to.x,
+      tz: to.z,
+      t: 0,
+      dur: air,
+      r,
+      effects: shaped(eff.effects, { shape: 'circle', radius: r }),
+      ctx: { ...ctx, rmult: 1, target: null },
+    };
+    if (u.type !== 'hero' || air <= 0) landLeap(s, u); // samo junak ima tik leta; ostali doskacu odmah
+  },
+  // zid: duz poprecno na smer magije (orient: 'along' = u smeru), centar u tacki magije; dok traje ne prolazi
+  // niko sa suprotne strane; pod-efekti deluju na neprijatelje uz zid svakih `tick` s (trnje, led...)
+  wall(s, ctx, eff) {
+    const L = ctx.level,
+      c = eff.at === 'self' ? ctx.origin : ctx.point || ctx.origin,
+      d = ctx.dir;
+    const len = num(eff.length ?? 5, L) * ctx.rmult,
+      width = num(eff.width ?? 0.8, L),
+      dur = num(eff.dur ?? 4, L);
+    const g =
+      eff.orient === 'along' ? wallGeom(c.x, c.z, d.x, d.z, len, width) : wallGeom(c.x, c.z, -d.z, d.x, len, width);
+    const w = {
+      id: s.nextId++,
+      kind: eff.model || ctx.ability || 'wall',
+      side: ctx.side,
+      area: ctx.area,
+      ...g,
+      t: dur,
+      dur,
+      tick: eff.tick ?? 0.5,
+      tickT: 0,
+      effects: shaped(eff.effects, { shape: 'line', length: len, width: width + 0.8 }),
+      ctx: { ...ctx, rmult: 1, target: null, origin: { x: g.ax, z: g.az }, dir: { x: g.ux, z: g.uz }, point: c },
+    };
+    (s.walls ||= []).push(w);
+    emit(s, {
+      e: 'wall',
+      phase: 'up',
+      id: w.id,
+      kind: w.kind,
+      side: w.side,
+      x: round1(g.x),
+      z: round1(g.z),
+      ax: round1(g.ax),
+      az: round1(g.az),
+      bx: round1(g.bx),
+      bz: round1(g.bz),
+      w: width,
+      t: dur,
+    });
+  },
+  // aura: krug koji prati bacaca `dur` s; pod-efekti svakih `tick` s (lecenje/buff/stit deluju na saveznike u
+  // krugu, steta/status na neprijatelje). Ista aura istog bacaca se ne sabira, nego obnavlja.
+  aura(s, ctx, eff) {
+    const kind = eff.model || ctx.ability || 'aura';
+    for (let i = s.zones.length - 1; i >= 0; i--) {
+      const z = s.zones[i];
+      if (z.aura && z.kind === kind && z.ctx.caster === ctx.caster) s.zones.splice(i, 1);
+    }
+    const zn = addZone(s, ctx, { ...eff, follow: true }, ctx.origin, {
+      r: num(eff.radius ?? 4, ctx.level) * ctx.rmult,
+      t: num(eff.dur ?? 6, ctx.level),
+      tick: eff.tick ?? 0.5,
+      aura: true,
+    });
+    emit(s, {
+      e: 'aura',
+      phase: 'start',
+      id: zn.id,
+      hero: ctx.caster.id,
+      kind: zn.kind,
+      x: round1(zn.x),
+      z: round1(zn.z),
+      r: round1(zn.r),
+      t: zn.t,
+    });
+  },
+  // projektil magije (skillshot): leti u smeru nisana `speed` j/s do `range`, pogadja prvog (ili jos `pierce`);
+  // pod-efekti bez oblika deluju na pogodjenog (`target`); origin je bacac, pa pull vuce ka njemu
+  missile(s, ctx, eff) {
+    const L = ctx.level,
+      o = ctx.origin;
+    const zn = {
+      id: s.nextId++,
+      kind: eff.model || ctx.ability || 'missile',
+      side: ctx.side,
+      missile: true,
+      x: o.x,
+      z: o.z,
+      dx: ctx.dir.x,
+      dz: ctx.dir.z,
+      r: (num(eff.width ?? 1, L) * ctx.rmult) / 2,
+      speed: eff.speed ?? 18,
+      left: num(eff.range ?? 8, L) * ctx.rmult,
+      pierce: eff.pierce === true ? Infinity : num(eff.pierce ?? 0, L),
+      hits: 0,
+      hit: new Set(),
+      t: 1,
+      area: ctx.area,
+      effects: shaped(eff.effects, { shape: 'target' }),
+      ctx: { ...ctx, point: null, target: null },
+    };
+    s.zones.push(zn);
+    emit(s, {
+      e: 'missile',
+      phase: 'fire',
+      id: zn.id,
+      src: ctx.caster.id,
+      kind: zn.kind,
+      x: round1(o.x),
+      z: round1(o.z),
+      dx: zn.dx,
+      dz: zn.dz,
+      speed: zn.speed,
+      range: round1(zn.left),
+      w: round1(zn.r * 2),
+    });
+  },
+  // odlozen udar: na tacki se odmah vidi upozorenje (telegraph), pod-efekti deluju posle `t` s
+  delay(s, ctx, eff) {
+    const c = eff.at === 'self' ? ctx.origin : ctx.point || ctx.origin,
+      t = num(eff.t ?? 0.6, ctx.level);
+    const r = num(eff.radius ?? 2, ctx.level) * ctx.rmult;
+    const zn = addZone(s, ctx, eff, c, { r, t: t + 0.1, tick: t, first: t });
+    emit(s, {
+      e: 'telegraph',
+      id: zn.id,
+      hero: ctx.caster.id,
+      kind: zn.kind,
+      x: round1(c.x),
+      z: round1(c.z),
+      r: round1(r),
+      t,
+    });
+  },
+  // vraca pale saveznike (junake) pored bacaca sa `pct` zivota; `radius` = samo oni koji su pali u blizini
+  revive(s, ctx, eff) {
+    const r = eff.radius === undefined ? Infinity : num(eff.radius, ctx.level) * ctx.rmult,
+      o = ctx.origin;
+    let k = 0;
+    for (const h of s.heroes) {
+      if (!h.dead || h.side !== ctx.side || h.area !== ctx.area || dist2(h, o) > r * r) continue;
+      const a = k++ * 2.4 + 0.3,
+        p = landSpot(s, o.x, o.z, o.x + Math.cos(a) * 1.2, o.z + Math.sin(a) * 1.2);
+      h.dead = false;
+      h.hp = Math.max(1, h.maxHp * (eff.pct ?? 0.5));
+      h.respawnT = 0;
+      h.x = p.x;
+      h.z = p.z;
+      h.leap = null;
+      h.statuses.length = 0;
+      h.buffs.length = 0;
+      refreshFlags(s, h);
+      setAnim(h, 'idle');
+      s.dirty = true;
+      emit(s, { e: 'respawn', id: h.id, x: h.x, z: h.z, revive: true, by: ctx.caster.id });
+    }
+  },
 };
+
+// Doskok skoka (iz tika junaka ili odmah za ostale): polozaj, dogadjaj, pod-efekti oko tacke.
+function landLeap(s, u) {
+  const L = u.leap;
+  u.leap = null;
+  u.air = 0;
+  u.x = L.tx;
+  u.z = L.tz;
+  s.dirty = true;
+  const c = { x: L.tx, z: L.tz };
+  emit(s, { e: 'leap', phase: 'land', id: u.id, x: round1(c.x), z: round1(c.z), r: round1(L.r) });
+  if (L.effects.length) runEffects(s, { ...L.ctx, origin: c, point: c }, L.effects);
+}
+
+// Let junaka: vraca true dok je u vazduhu (tik junaka tada ne hoda i ne napada). u.air = visina luka 0..1.
+export function tickLeap(s, u, dt) {
+  const L = u.leap;
+  if (!L) return false;
+  // neko drugi ga je pomerio usred skoka (teleport u arenu i nazad, povratak do bunara): skok se prekida
+  if (u.area !== L.ctx.area || (L.lx !== undefined && (u.x !== L.lx || u.z !== L.lz))) {
+    u.leap = null;
+    u.air = 0;
+    emit(s, { e: 'leap', phase: 'cancel', id: u.id, x: round1(u.x), z: round1(u.z) });
+    return false;
+  }
+  L.t += dt;
+  const k = Math.min(1, L.t / L.dur);
+  u.x = L.lx = L.fx + (L.tx - L.fx) * k;
+  u.z = L.lz = L.fz + (L.tz - L.fz) * k;
+  u.air = Math.sin(k * Math.PI);
+  s.dirty = true;
+  if (k >= 1) landLeap(s, u);
+  return true;
+}
 
 const round1 = v => Math.round(v * 10) / 10;
 
@@ -351,8 +616,8 @@ function nearestIn(hash, x, z, r, skip) {
 function addZone(s, ctx, eff, c, o) {
   // pod-efekti bez oblika pokrivaju ceo krug zone
   const r = o.strikes ? o.strikeR : o.r;
-  const effects = (eff.effects || []).map(e => (e.shape ? e : { ...e, shape: 'circle', radius: r }));
-  s.zones.push({
+  const effects = shaped(eff.effects, { shape: 'circle', radius: r });
+  const zn = {
     id: s.nextId++,
     kind: eff.model || (ctx.ability ? ctx.ability : 'zone'),
     side: ctx.side,
@@ -362,14 +627,76 @@ function addZone(s, ctx, eff, c, o) {
     t: o.t,
     dur: o.t,
     tick: o.tick,
-    tickT: o.strikes ? 0 : Math.min(0.1, o.tick),
+    tickT: o.first ?? (o.strikes ? 0 : Math.min(0.1, o.tick)),
     strikes: o.strikes || 0,
     barrage: !!o.strikes,
     follow: !!eff.follow,
+    aura: !!o.aura,
     area: ctx.area,
     effects,
     ctx: { ...ctx, rmult: 1, point: null, target: null },
-  });
+  };
+  s.zones.push(zn);
+  return zn;
+}
+
+// Projektil magije: pomeraj u koracima od najvise pola jedinice (da ne preskoci metu), pogoci redom po blizini.
+function tickMissile(s, zn, dt) {
+  let left = zn.speed * dt;
+  while (left > 1e-6 && zn.left > 0 && zn.t > 0) {
+    const st = Math.min(0.5, left, zn.left);
+    left -= st;
+    zn.left -= st;
+    zn.x += zn.dx * st;
+    zn.z += zn.dz * st;
+    if (s.dirty) rebuild(s);
+    const got = [];
+    s.hash[1 - zn.side].query(zn.x, zn.z, zn.r, (e, d2) => {
+      if (!e.dead && !zn.hit.has(e.id)) got.push({ e, d2 });
+    });
+    got.sort((a, b) => a.d2 - b.d2 || a.e.id - b.e.id);
+    for (const { e } of got) {
+      if (e.dead) continue;
+      zn.hit.add(e.id);
+      const c = zn.ctx.caster,
+        ctx = zn.ctx;
+      ctx.origin = c.dead ? { x: zn.x, z: zn.z } : { x: c.x, z: c.z };
+      ctx.point = { x: e.x, z: e.z };
+      ctx.target = e;
+      emit(s, { e: 'missile', phase: 'hit', id: zn.id, x: round1(e.x), z: round1(e.z), target: e.id });
+      for (const eff of zn.effects) run(s, ctx, eff);
+      if (++zn.hits > zn.pierce) {
+        zn.t = 0;
+        break;
+      }
+    }
+  }
+  if (zn.left <= 0 || zn.t <= 0) {
+    zn.t = 0;
+    emit(s, { e: 'missile', phase: 'end', id: zn.id, x: round1(zn.x), z: round1(zn.z) });
+  }
+}
+
+// Zidovi: istek i pod-efekti uz zid. Zid u drugoj oblasti (arena) miruje kao i zone.
+function tickWalls(s, dt) {
+  const ws = s.walls;
+  if (!ws || !ws.length) return;
+  for (let i = ws.length - 1; i >= 0; i--) {
+    const w = ws[i];
+    if (w.area !== s.area) continue;
+    if (w.effects.length) {
+      w.tickT -= dt;
+      while (w.tickT <= 0 && w.t > 0) {
+        w.tickT += w.tick;
+        for (const eff of w.effects) run(s, w.ctx, eff);
+      }
+    }
+    w.t -= dt;
+    if (w.t <= 0) {
+      ws.splice(ws.indexOf(w), 1);
+      emit(s, { e: 'wall', phase: 'down', id: w.id });
+    }
+  }
 }
 
 // Jedan efekat (koristi se i za kombinacije i predmete).
@@ -378,18 +705,35 @@ export function run(s, ctx, eff) {
   if (fn) fn(s, ctx, eff);
 }
 
+// posle smrti bacaca ostaju samo efekti koji zive sami (zona, kisa, zid, projektil, odlozen udar)
+const AFTERLIFE = new Set(['zone', 'barrage', 'wall', 'missile', 'delay']);
+
 export function runEffects(s, ctx, effects) {
   for (const eff of effects) {
-    if (ctx.caster.dead && eff.type !== 'zone' && eff.type !== 'barrage') break;
+    if (ctx.caster.dead && !AFTERLIFE.has(eff.type)) break;
     run(s, ctx, eff);
   }
 }
 
 export function tickZones(s, dt) {
+  tickWalls(s, dt);
   const zs = s.zones;
   for (let i = zs.length - 1; i >= 0; i--) {
     const zn = zs[i];
-    if (zn.area !== s.area) continue;
+    if (!zn || zn.area !== s.area) continue;
+    if (zn.missile) {
+      tickMissile(s, zn, dt);
+      if (zn.t <= 0) {
+        const k = zs.indexOf(zn);
+        if (k >= 0) zs.splice(k, 1);
+      }
+      continue;
+    }
+    if (zn.aura && zn.ctx.caster.dead) {
+      zs.splice(i, 1);
+      emit(s, { e: 'aura', phase: 'end', id: zn.id, hero: zn.ctx.caster.id });
+      continue;
+    }
     if (zn.follow && !zn.ctx.caster.dead) {
       zn.x = zn.ctx.caster.x;
       zn.z = zn.ctx.caster.z;
@@ -408,10 +752,16 @@ export function tickZones(s, dt) {
       const ctx = zn.ctx;
       ctx.origin = c;
       ctx.point = c;
+      if (zn.aura)
+        emit(s, { e: 'aura', phase: 'pulse', id: zn.id, hero: ctx.caster.id, x: round1(c.x), z: round1(c.z) });
       for (const eff of zn.effects) run(s, ctx, eff);
     }
     zn.t -= dt;
-    if (zn.t <= 0) zs.splice(i, 1);
+    if (zn.t <= 0) {
+      const k = zs.indexOf(zn); // pod-efekti (prizivanje, nova aura) su mogli da pomere niz
+      if (k >= 0) zs.splice(k, 1);
+      if (zn.aura) emit(s, { e: 'aura', phase: 'end', id: zn.id, hero: zn.ctx.caster.id });
+    }
   }
 }
 

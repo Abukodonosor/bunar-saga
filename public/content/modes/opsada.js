@@ -161,7 +161,7 @@ export default {
           },
         ],
       },
-      barracks: { hp: 45000, armor: 12, radius: 1.2, reward: { gold: 600, xp: 1500 } },
+      barracks: { hp: 68000, armor: 12, radius: 1.2, reward: { gold: 600, xp: 1500 } },
     },
     {
       id: 'kule',
@@ -169,7 +169,7 @@ export default {
       text: 'phase.towers',
       objective: 'obj.towers',
       tower: {
-        hp: 30000,
+        hp: 46000,
         armor: 12,
         radius: 1,
         dmg: 120,

@@ -1,9 +1,13 @@
 // Junaci: statovi iz podataka (nivo, knjige, predmeti, preobrazaj, timske zelje), kretanje, ciljanje, napad.
 // Pravila ciljanja: desna palica (aim) > zakljucana meta > najblizi neprijatelj u dometu.
 import { setAnim, emit, damage, dist2, buffSum, tickStatuses, heal } from './units.js';
-import { num, runEffects } from './effects.js';
+import { num, runEffects, tickLeap } from './effects.js';
 import { nearest } from './hash.js';
 import { fireProjectile } from './projectiles.js';
+import { abilityFor, defaultShape, bestCluster } from './abilities.js';
+import { cleaveOf, classOf, PROJECTILE_DEFAULT } from './classes.js';
+import { passiveTrigger, tickPassive } from './passives.js';
+import { blockByWalls } from './walls.js';
 
 const SLOTS = 6;
 export const AIM_DEAD = 0.25; // desna palica ispod ovoga = pustena
@@ -16,6 +20,7 @@ export function createHero(s, p, def, x, z) {
     pid: p.id,
     heroId: def.id,
     def,
+    cls: classOf(def), // 'melee' | 'ranged' (oznaka na izboru junaka i u pogledu)
     name: def.name,
     model: def.model,
     color: p.color || '#ffffff',
@@ -56,7 +61,10 @@ export function createHero(s, p, def, x, z) {
     dmgDone: 0,
     kills: 0,
     area: 'main',
+    leap: null, // skok u toku (efekat leap)
+    air: 0,
   };
+  s.hooks.passive ||= passiveTrigger; // units.js okida 'damaged' i 'kill' bez uvoza (nema kruznog uvoza)
   recalc(s, h);
   h.hp = h.maxHp;
   return h;
@@ -158,6 +166,12 @@ export function tickHero(s, h, dt) {
   for (const it of h.inv) if (it && it.cd > 0) it.cd = Math.max(0, it.cd - dt);
   if (h.regen > 0 && h.hp < h.maxHp) h.hp = Math.min(h.maxHp, h.hp + h.regen * dt * (s.mods.heal ?? 1));
   if (h.atkT > 0) h.atkT -= dt;
+  tickPassive(s, h, dt);
+  if (h.dead) return;
+  if (h.leap) {
+    tickLeap(s, h, dt); // u vazduhu: ne hoda i ne napada
+    return;
+  }
 
   // meta: zakljucana dok ne padne, pa automatski
   const inp = h.input,
@@ -189,9 +203,12 @@ export function tickHero(s, h, dt) {
   if (ml > 0.15 && !h.stun && !h.root) {
     const sp = h.speed * (1 + buffSum(h, 'speed')) * (1 - h.slow) * Math.min(1, ml);
     const p = s.nav.move(h.x, h.z, (mx / ml) * sp * dt, (mz / ml) * sp * dt, h.r);
-    walked = p.x !== h.x || p.z !== h.z;
+    const ox = h.x,
+      oz = h.z;
     h.x = p.x;
     h.z = p.z;
+    blockByWalls(s, h, ox, oz);
+    walked = h.x !== ox || h.z !== oz;
     h.face = Math.atan2(mz, mx);
   }
   if (aiming) h.face = Math.atan2(inp.ay, inp.ax);
@@ -203,10 +220,9 @@ export function tickHero(s, h, dt) {
       // nema nikog u smeru: strela ipak leti pravo (vestina igraca)
       const l = Math.hypot(inp.ax, inp.ay);
       fireProjectile(s, h, null, h.dmg * (1 + buffSum(h, 'dmg')), {
+        ...shotOpts(h),
         dir: { x: inp.ax / l, z: inp.ay / l },
         range: h.range + 1,
-        speed: h.def.attack.speed || 14,
-        kind: h.def.attack.projectile || 'strela',
       });
       h.atkT = h.atkCd / (1 + buffSum(h, 'atkSpeed'));
       setAnim(h, 'attack', 0.3);
@@ -239,18 +255,56 @@ function attack(s, h, t) {
   setAnim(h, 'attack', Math.min(0.4, h.atkT));
   const amt = h.dmg * (1 + buffSum(h, 'dmg'));
   if (h.miss && s.rng.next() < h.miss) return;
-  if (h.def.attack.kind === 'ranged')
-    fireProjectile(s, h, t, amt, { speed: h.def.attack.speed || 14, kind: h.def.attack.projectile || 'strela' });
+  if (h.def.attack.kind === 'ranged') fireProjectile(s, h, t, amt, shotOpts(h));
   else {
     const dealt = damage(s, h, t, amt);
     if (h.lifesteal > 0 && dealt > 0) heal(s, h, h, dealt * h.lifesteal);
-    // udarac junaka u blizini pogadja i nekoliko suseda (horde se brisu, kao u zanru)
-    const cleave = h.def.attack.cleave || 0;
-    if (cleave > 0)
-      s.hash[1].query(t.x, t.z, cleave, e => {
-        if (e !== t) damage(s, h, e, amt * 0.5);
-      });
+    swing(s, h, t, amt);
+    passiveTrigger(s, h, 'hit', t);
   }
+}
+
+// Zamah melee junaka: svi neprijatelji u luku `arc` (stepeni) ispred njega do `r` dobijaju `pct` stete.
+// Stari zapis (broj) = krug oko mete. Mete se skupe pre stete (steta moze da pokrene pasivu koja gradi hes).
+function swing(s, h, t, amt) {
+  const cl = cleaveOf(h.def, h.range);
+  if (!cl) return;
+  const hits = [];
+  if (cl.legacy)
+    s.hash[1].query(t.x, t.z, cl.legacy, e => {
+      if (e !== t) hits.push(e);
+    });
+  else {
+    const fx = Math.cos(h.face),
+      fz = Math.sin(h.face),
+      cos = Math.cos(((cl.arc / 2) * Math.PI) / 180);
+    s.hash[1].query(h.x, h.z, cl.r, (e, d2) => {
+      if (e === t) return;
+      const len = Math.sqrt(d2);
+      if (len < 0.3 || ((e.x - h.x) * fx + (e.z - h.z) * fz) / len >= cos) hits.push(e);
+    });
+    emit(s, { e: 'swing', id: h.id, x: h.x, z: h.z, dx: fx, dz: fz, arc: cl.arc, r: cl.r, n: hits.length + 1 });
+  }
+  for (const e of hits) damage(s, h, e, amt * cl.pct);
+}
+
+// Projektil osnovnog napada iz podataka: brzina, izgled i opcioni rasprsak (`attack.splash: { r, pct }`).
+function shotOpts(h) {
+  const a = h.def.attack;
+  return { speed: a.speed || PROJECTILE_DEFAULT.speed, kind: a.projectile || PROJECTILE_DEFAULT.kind, hook: shotHit };
+}
+
+function shotHit(s, p, t) {
+  const h = p.src,
+    sp = h.def?.attack?.splash;
+  if (sp) {
+    const hits = [];
+    s.hash[1 - h.side].query(t.x, t.z, sp.r, e => {
+      if (e !== t) hits.push(e);
+    });
+    for (const e of hits) damage(s, h, e, p.dmg * (sp.pct ?? 0.5));
+  }
+  passiveTrigger(s, h, 'hit', t);
 }
 
 export function respawn(s, h) {
@@ -265,6 +319,8 @@ export function respawn(s, h) {
   h.stun = h.root = h.silence = false;
   h.slow = h.miss = h.vuln = h.armorMod = 0;
   h.target = null;
+  h.leap = null;
+  h.air = 0;
   setAnim(h, 'idle');
   emit(s, { e: 'respawn', id: h.id, x: h.x, z: h.z });
 }
@@ -277,23 +333,36 @@ export function heroDied(s, h) {
 
 // --- magije ------------------------------------------------------------------------------------------
 
+// Hladjenje magije za junaka: rang (cd na tom nivou), preobrazaj (mnozilac) i skracenje iz predmeta.
 export function abilityCd(h, ab) {
-  const up = h.transformed && h.def.transform?.upgrades?.[ab.id];
-  return ab.cd * (up?.cd || 1) * (1 - (h.cdr || 0));
+  return abilityFor(h, ab).cd * (1 - (h.cdr || 0));
 }
 
-// Izbor smera/tacke/mete za magiju. Vraca ctx ili { reason }.
-export function castCtx(s, u, ab, aim) {
-  const range = ab.range ?? 8;
-  const up = u.type === 'hero' && u.transformed ? u.def.transform?.upgrades?.[ab.id] : null;
+const AIM_CONE = Math.cos((25 * Math.PI) / 180); // nisanjena tacka se lepi za gomilu u ovoj kupi
+
+// Izbor smera/tacke/mete za magiju. Vraca ctx ili { reason }. Cisto: ne menja stanje (koristi se i za indikator).
+// - enemy: zakljucana meta > meta u kupi nisana > najbliza
+// - tacka (circle/point/wall): nisan = smer, tacka na najgusoj gomili u kupi nisana (inace pun domet);
+//   bez nisana: zakljucana meta, inace najgusca gomila u dometu (auto)
+// - smer (line/cone): nisan > zakljucana meta > najblizi neprijatelj > pogled junaka
+export function castCtx(s, u, ab0, aim) {
+  const ab = abilityFor(u, ab0);
+  const shape = defaultShape(ab);
+  const range = ab.range ?? ab.aim?.range ?? 8;
+  const rmult = ab.radius ?? 1;
+  const aimR = ab.aim?.r !== undefined ? num(ab.aim.r, u.level || 1) * rmult : undefined;
+  const placed = ab.target === 'point';
+  if (u.leap) return { reason: 'airborne' };
+  const foes = s.hash[1 - u.side];
   let target = null;
   if (u.type === 'hero') {
     const lock = foeById(s, u.target);
     if (lock && dist2(u, lock) <= (range + lock.r) ** 2) target = lock;
   } else if (u.aggro) target = s.byId.get(u.aggro) || null;
   const aimOn = aim && aim.ax !== undefined && Math.hypot(aim.ax, aim.ay) > AIM_DEAD;
-  if (!target && !aimOn) target = nearest(s.hash[1 - u.side], u.x, u.z, range, null);
+  if (!target && !aimOn && !placed) target = nearest(foes, u.x, u.z, range, null);
   if (aimOn && !target && ab.target === 'enemy') target = coneTargetFor(s, u, aim, range);
+  if (ab.target === 'enemy' && !target) return { reason: 'noTarget' };
   let dir;
   if (aimOn) {
     const l = Math.hypot(aim.ax, aim.ay);
@@ -302,21 +371,30 @@ export function castCtx(s, u, ab, aim) {
     const l = Math.hypot(target.x - u.x, target.z - u.z) || 1;
     dir = { x: (target.x - u.x) / l, z: (target.z - u.z) / l };
   } else dir = { x: Math.cos(u.face), z: Math.sin(u.face) };
-  if (ab.target === 'enemy' && !target) return { reason: 'noTarget' };
   const origin = { x: u.x, z: u.z };
   let point = origin;
   if (ab.target === 'enemy') point = { x: target.x, z: target.z };
-  else if (ab.target === 'point') {
-    if (target && !aimOn) point = { x: target.x, z: target.z };
-    else point = { x: u.x + dir.x * range * 0.7, z: u.z + dir.z * range * 0.7 };
+  else if (placed) {
+    const r = aimR ?? 2;
+    if (aimOn) {
+      const c = bestCluster(foes, u.x, u.z, range, r, { x: dir.x, z: dir.z, cos: AIM_CONE });
+      point = c ? { x: c.x, z: c.z } : { x: u.x + dir.x * range, z: u.z + dir.z * range };
+    } else {
+      const c = target || bestCluster(foes, u.x, u.z, range, r);
+      if (c) {
+        point = { x: c.x, z: c.z };
+        const l = Math.hypot(c.x - u.x, c.z - u.z);
+        if (l > 1e-3) dir = { x: (c.x - u.x) / l, z: (c.z - u.z) / l };
+      } else point = { x: u.x + dir.x * range * 0.7, z: u.z + dir.z * range * 0.7 };
+    }
   }
   return {
     caster: u,
     side: u.side,
     level: u.level || 1,
     power: u.power || 1,
-    mult: up?.mult || 1,
-    rmult: up?.radius || 1,
+    mult: ab.mult ?? 1,
+    rmult,
     tags: ab.tags || [],
     ability: ab.id,
     origin,
@@ -324,7 +402,11 @@ export function castCtx(s, u, ab, aim) {
     dir,
     target,
     area: u.area,
-    effects: up?.effects ? [...ab.effects, ...up.effects] : ab.effects,
+    effects: ab.effects,
+    rank: ab.rank || 0,
+    shape,
+    range,
+    aimR,
   };
 }
 
@@ -333,22 +415,56 @@ function coneTargetFor(s, u, aim, range) {
   return coneTarget(s, h, aim.ax, aim.ay);
 }
 
+// Indikator nisana za render: oblik i tacka kakvi bi bili da se magija baci sada (ista logika kao cast).
+// Vraca null za praznu magiju; { ok: false, reason } kad nema mete; inace oblik iz `aim` + izracunate tacke.
+export function aimPreview(s, h, slot) {
+  const ab0 = h.def.abilities[slot];
+  if (!ab0) return null;
+  const ctx = castCtx(s, h, ab0, h.input);
+  const ab = abilityFor(h, ab0);
+  const aim = ab.aim || {};
+  const base = { slot, shape: defaultShape(ab), range: ab.range ?? aim.range ?? 8, rank: ab.rank || 0 };
+  for (const k of ['width', 'length', 'arc'])
+    if (aim[k] !== undefined) base[k] = num(aim[k], h.level) * (ab.radius ?? 1);
+  if (ctx.reason) return { ...base, ok: false, reason: ctx.reason };
+  return {
+    ...base,
+    ok: true,
+    r: ctx.aimR,
+    x: ctx.origin.x,
+    z: ctx.origin.z,
+    tx: ctx.point.x,
+    tz: ctx.point.z,
+    dx: ctx.dir.x,
+    dz: ctx.dir.z,
+    target: ctx.target ? ctx.target.id : 0,
+  };
+}
+
 export function cast(s, u, ab, aim) {
   const ctx = castCtx(s, u, ab, aim);
   if (ctx.reason) return ctx;
   u.face = Math.atan2(ctx.dir.z, ctx.dir.x);
   setAnim(u, 'cast', 0.45);
-  emit(s, {
+  const slot = u.type === 'hero' ? u.def.abilities.indexOf(ab) : -1;
+  const ev = {
     e: 'cast',
     id: u.id,
+    hero: u.type === 'hero' ? u.heroId : u.kind,
     ability: ab.id,
+    slot,
+    ult: slot === 3,
+    rank: ctx.rank,
+    shape: ctx.shape,
     x: u.x,
     z: u.z,
     tx: ctx.point.x,
     tz: ctx.point.z,
     dx: ctx.dir.x,
     dz: ctx.dir.z,
-  });
+  };
+  if (ctx.aimR !== undefined) ev.r = ctx.aimR;
+  emit(s, ev);
   runEffects(s, ctx, ctx.effects);
   return { ok: true };
 }
