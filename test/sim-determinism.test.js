@@ -80,7 +80,8 @@ test('pogled za telefon: sve potrebno, mini-mapa kvantizovana, mali JSON', () =>
   assert.equal(typeof v.shop.inReach, 'boolean');
   for (const p of v.minimap.enemies)
     assert.ok(Number.isInteger(p[0]) && p[0] >= 0 && p[0] < 64 && Number.isInteger(p[1]));
-  assert.equal(v.minimap.heroes.filter(p => p[3] === 1).length, 1, 'moj junak je oznacen');
+  // mrtav junak nema tacku na mini-mapi (partija od 90 s bez botova: neko je mozda bas tada pao)
+  assert.equal(v.minimap.heroes.filter(p => p[3] === 1).length, v.hero.dead ? 0 : 1, 'moj junak je oznacen');
   assert.equal(v.phase.text, 'phase.lanes');
   assert.ok(JSON.stringify(v).length < 8000, `${JSON.stringify(v).length} bajtova`);
   assert.equal(viewFor(s, 'niko'), null);

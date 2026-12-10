@@ -35,9 +35,63 @@ export default {
       'prsten-brzine',
       'amajlija',
       'zub-vampira',
+      'eliksir-oporavka',
+      'napitak-snage',
+      'junacki-mac',
+      'celicni-oklop',
+      'krvavi-zub',
     ],
+    name: 'Prodavnica', // stara mapa sa jednom prodavnicom; kule-prodavnice imaju ime iz content/shops
     sell: 0.5,
     inArena: true, // u areni se kupuje bilo gde (nema puta do bunara)
+  },
+  // povratak do bunara (ENGINE 7.3): kanalisanje, hladjenje, poluprecnik kamene ploce
+  recall: { channel: 3, cd: 30, padR: 1.5 },
+  // izbor poboljsanja na ovim nivoima (ENGINE 7.4); bez izbora `auto` s = prvo ponudjeno
+  upgrades: { levels: [2, 4, 6, 8, 11, 14, 17, 20, 24, 28], offer: 3, auto: 20 },
+  // farme (ENGINE 7.6): logori po tier-u sa mape; brojke rastu sa talasima, `mult` je bonus za rizik
+  farms: {
+    first: 20,
+    leash: 8,
+    tiers: [
+      { tier: 1, respawn: 40, aggro: 5, units: [['drekavac', 4]], mult: { gold: 1.4, xp: 1.4 } },
+      {
+        tier: 2,
+        respawn: 60,
+        aggro: 5,
+        units: [
+          ['vukodlak', 3],
+          ['psoglav', 1],
+        ],
+        mult: { hp: 1.3, gold: 1.7, xp: 1.7 },
+      },
+      {
+        tier: 3,
+        respawn: 90,
+        aggro: 6,
+        units: [
+          ['oklopni-div', 1],
+          ['vampir', 2],
+        ],
+        mult: { hp: 1.5, dmg: 1.2, gold: 2.2, xp: 2.2 },
+      },
+    ],
+  },
+  // zamak (ENGINE 7.10): kapije i nase kule; mnozioci tezine `gateHp` i `repairCost`
+  castle: {
+    reach: 3.5,
+    gate: { hp: 6000, armor: 10, model: 'kapija' },
+    tower: {
+      model: 'kula-odbrana',
+      projectile: 'strela',
+      levels: [
+        { hp: 2500, armor: 6, dmg: 45, range: 7, atkCd: 1 },
+        { hp: 3500, armor: 8, dmg: 85, range: 8, atkCd: 0.85, cost: 400 },
+        { hp: 5000, armor: 10, dmg: 140, range: 9, atkCd: 0.7, cost: 900 },
+      ],
+    },
+    repair: { cost: 120, dur: 4, pct: 0.6 },
+    rebuild: { cost: 300, dur: 6, pct: 0.5, safeR: 7 },
   },
   playerScale: { bossHp: 0.8, structureHp: 0.1, laneShare: 1.5 },
   bossGrowth: 0.5, // bosovi rastu upola sporije od talasa
@@ -162,7 +216,10 @@ export default {
       batch: 3,
       units: ['drekavac', 'vukodlak'],
       mult: { gold: 1.5, xp: 1.5 },
+      goal: 60, // ubistava tima za nagradu
+      reward: { gold: 150 },
       text: 'event.farm',
+      objective: 'obj.farm',
     },
     {
       id: 'nepobedivi',
@@ -172,6 +229,7 @@ export default {
       boss: 'morana',
       reward: { alive: 500, dead: 150 },
       text: 'event.survive',
+      objective: 'obj.survive',
     },
     {
       id: 'retki-1',
@@ -180,6 +238,7 @@ export default {
       boss: 'zmaj',
       reward: { item: 'krilo-rode', gold: 250 },
       text: 'event.rare',
+      objective: 'obj.rare',
     },
     {
       id: 'retki-2',
@@ -189,6 +248,7 @@ export default {
       hp: 1.5,
       reward: { item: 'medeno-srce', gold: 350 },
       text: 'event.rare',
+      objective: 'obj.rare',
     },
     {
       id: 'farma-2',
@@ -199,7 +259,21 @@ export default {
       batch: 4,
       units: ['vukodlak', 'bauk', 'drekavac'],
       mult: { gold: 1.5, xp: 1.5 },
+      goal: 80,
+      reward: { gold: 250 },
       text: 'event.farm',
+      objective: 'obj.farm',
+    },
+    {
+      id: 'lov',
+      kind: 'hunt',
+      at: 660,
+      dur: 40,
+      unit: 'zlatna-ptica',
+      count: 3,
+      reward: { gold: 200, item: 'napitak-snage' }, // zlato svima ako su sve uhvacene; napitak onom ko uhvati poslednju
+      text: 'event.hunt',
+      objective: 'obj.hunt',
     },
   ],
   arenaWipe: { wellDamage: 0.25, retry: 15 },
@@ -229,10 +303,20 @@ export default {
     ],
   },
   difficulty: {
-    easy: { hp: 0.75, dmg: 0.75, gold: 1.15, well: 1.3 },
+    easy: { hp: 0.75, dmg: 0.75, gold: 1.15, well: 1.3, respawn: 0.7, gateHp: 1.3, repairCost: 0.8 },
     normal: {},
-    hard: { hp: 1.3, dmg: 1.25, gold: 0.95, well: 0.85 },
-    extreme: { hp: 1.7, dmg: 1.5, count: 1.2, gold: 0.9, well: 0.7, bossHp: 1.3 },
+    hard: { hp: 1.3, dmg: 1.25, gold: 0.95, well: 0.85, respawn: 1.2, gateHp: 0.9, repairCost: 1.2 },
+    extreme: {
+      hp: 1.7,
+      dmg: 1.5,
+      count: 1.2,
+      gold: 0.9,
+      well: 0.7,
+      bossHp: 1.3,
+      respawn: 1.5,
+      gateHp: 0.75,
+      repairCost: 1.5,
+    },
   },
   modifiers: [
     { id: 'brze-horde', name: 'Brze horde', desc: 'Čudovišta su 30% brža.', mult: { speed: 1.3 } },

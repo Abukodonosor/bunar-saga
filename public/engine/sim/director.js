@@ -5,9 +5,10 @@ import { emit, setAnim } from './units.js';
 import { spawnEnemy, spawnStructure } from './spawn.js';
 import { giveXp, giveGold, heroDied, recalc } from './heroes.js';
 import { giveItem } from './shop.js';
+import { onHeroKill } from './upgrades.js';
 
 export const PHASE_KINDS = ['lanes', 'towers', 'final', 'arenas'];
-export const EVENT_KINDS = ['survive', 'farm', 'guardian'];
+export const EVENT_KINDS = ['survive', 'farm', 'guardian', 'hunt'];
 
 export function createDirector(s) {
   const n = s.heroes.length,
@@ -117,7 +118,8 @@ function spawnWave(s, ph) {
 }
 
 const allDead = list => list.every(u => !u || u.dead);
-const mainEnemiesLeft = s => s.enemies.some(e => !e.dead && e.area === 'main');
+// logori farme ne cuvaju fazu (stoje kod kuce i obnavljaju se), pa se ne racunaju
+const mainEnemiesLeft = s => s.enemies.some(e => !e.dead && e.area === 'main' && !e.camp);
 
 function tickPhase(s, dt) {
   const d = s.dir,
@@ -160,9 +162,28 @@ function arenaFor(s, id, idx) {
   return (id && as.find(a => a.id === id)) || as[idx % as.length];
 }
 
+// Soba za dogadjaj (map.rooms, mreza malih arena ispod baze): po id-u, pa po vrsti dogadjaja, pa bilo koja slobodna;
+// mapa bez soba koristi arene. Soba bez entry/bossSpawn dobija ih iz pravougaonika (ulaz levo, boss desno).
+export function roomFor(s, ev) {
+  const rooms = s.map.rooms || [];
+  const r =
+    (ev.arena && rooms.find(x => x.id === ev.arena)) ||
+    rooms.find(x => x.kind === ev.kind) ||
+    rooms.find(x => !x.kind || x.kind === 'any') ||
+    rooms[0];
+  if (!r) return arenaFor(s, ev.arena, 0);
+  const [x, z, w, h] = r.rect;
+  return {
+    ...r,
+    entry: r.entry || { x: x + Math.min(2.5, w / 4), z: z + h / 2 },
+    bossSpawn: r.bossSpawn || { x: x + w - Math.min(3, w / 4), z: z + h / 2 },
+  };
+}
+
 export function teleport(s, arena) {
   s.area = arena.id;
   s.areaRect = arena.rect;
+  s.areaDef = arena;
   s.areaEntry = arena.entry;
   s.heroes.forEach((h, i) => {
     const p = ring(arena.entry, i, s.heroes.length);
@@ -183,6 +204,7 @@ export function returnMain(s) {
   s.area = 'main';
   s.areaRect = null;
   s.areaEntry = null;
+  s.areaDef = null;
   s.heroes.forEach((h, i) => {
     const p = ring(s.well, i, s.heroes.length, (s.well.r || 1.5) + 1.2);
     h.x = p.x;
@@ -293,6 +315,9 @@ function tickEvents(s, dt) {
   } else if (ev.kind === 'guardian') {
     if (allDead(E.boss)) endEvent(s, true);
     else if (allHeroesDead(s)) endEvent(s, false);
+  } else if (ev.kind === 'hunt') {
+    if (allDead(E.boss)) endEvent(s, true);
+    else if (E.t >= ev.dur || allHeroesDead(s)) endEvent(s, false);
   }
 }
 
@@ -305,13 +330,22 @@ function farmScale(s, ev) {
 function startEvent(s, ev) {
   const d = s.dir;
   d.done.push(ev.id);
-  const arena = arenaFor(s, ev.arena, 0);
+  const arena = roomFor(s, ev);
   teleport(s, arena);
-  const E = { def: ev, arena, t: 0, spawnT: 0.5, boss: [] };
+  const E = { def: ev, arena, t: 0, spawnT: 0.5, boss: [], kills: 0, last: null };
   d.event = E;
   if (ev.kind === 'survive' || ev.kind === 'guardian') {
     const sc = bossScale(s);
     E.boss = spawnBosses(s, ev.boss, arena, { event: ev.id, scale: { hp: sc.hp * (ev.hp || 1), dmg: sc.dmg } });
+  }
+  if (ev.kind === 'hunt') {
+    // lov: jedinice koje beze (behavior iz podataka), razbacane po sobi
+    const r = arena.rect;
+    for (let i = 0; i < (ev.count ?? 1); i++) {
+      const p = spotNear(s, { x: r[0] + r[2] / 2, z: r[1] + r[3] / 2 }, Math.min(r[2], r[3]) / 2 - 1);
+      const u = spawnEnemy(s, ev.unit, p.x, p.z, { area: arena.id, aggroR: 40, event: ev.id, scale: waveScale(s) });
+      if (u) E.boss.push(u);
+    }
   }
   if (ev.kind === 'survive') s.noRespawn = true;
   emit(s, { e: 'event', kind: ev.kind, id: ev.id, start: true, dur: ev.dur || 0, text: ev.text });
@@ -327,12 +361,19 @@ function endEvent(s, success) {
     for (const h of s.heroes) if (h !== best) giveGold(s, h, rw.gold || 0);
     if (best && rw.item) giveItem(s, best, rw.item);
   }
+  // farma: cilj u ubistvima tima donosi nagradu svima; lov: nagrada svima, predmet onom ko je uhvatio poslednjeg
+  if (ev.kind === 'farm' && ev.goal && E.kills >= ev.goal) for (const h of s.heroes) giveGold(s, h, rw.gold || 0);
+  if (ev.kind === 'hunt' && success) {
+    for (const h of s.heroes) giveGold(s, h, rw.gold || 0);
+    const by = E.last && s.heroes.find(h => h.id === E.last);
+    if (by && rw.item) giveItem(s, by, rw.item);
+  }
   s.noRespawn = false;
   for (const h of s.heroes) if (h.dead) h.respawnT = Math.min(h.respawnT, 1);
   s.dir.event = null;
   s.dir.calmT = 0;
   returnMain(s);
-  emit(s, { e: 'event', kind: ev.kind, id: ev.id, end: true, success });
+  emit(s, { e: 'event', kind: ev.kind, id: ev.id, end: true, success, kills: E.kills });
 }
 
 function topDamage(s, bosses) {
@@ -392,7 +433,12 @@ export function applyWish(s, id) {
 
 export function onKill(s, u, killer) {
   const eco = s.mode.economy;
-  if (u.type === 'hero') return heroDied(s, u);
+  if (u.type === 'hero') {
+    heroDied(s, u);
+    u.respawnT *= s.mods.respawn ?? 1; // tezina: duze cekanje
+    u.recall = null;
+    return;
+  }
   if (u.type === 'summon') return;
   if (u.type === 'structure') {
     const rw = u.reward || {};
@@ -404,8 +450,17 @@ export function onKill(s, u, killer) {
     return;
   }
   s.kills++;
-  if (killer && killer.type === 'hero') killer.kills++;
-  if (u.boss) {
+  if (killer && killer.type === 'hero') {
+    killer.kills++;
+    onHeroKill(s, killer);
+  }
+  const E = s.dir.event;
+  if (E && u.event === E.def.id) {
+    E.kills++;
+    if (killer && killer.type === 'hero') E.last = killer.id;
+  }
+  // `share: 'team'` (npr. ptica bosa): cela nagrada svakom junaku, kao za bosa
+  if (u.boss || u.def.share === 'team') {
     for (const h of s.heroes) {
       giveGold(s, h, u.gold);
       giveXp(s, h, u.xp);

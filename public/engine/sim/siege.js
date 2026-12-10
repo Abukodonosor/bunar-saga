@@ -8,8 +8,13 @@ import { tickEnemy, tickSummon, tickStructure, tickWell } from './ai.js';
 import { tickProjectiles } from './projectiles.js';
 import { tickZones } from './effects.js';
 import { createDirector, tickDirector, onKill } from './director.js';
-import { buy, itemCommand, fail } from './shop.js';
+import { buy, itemCommand, fail, buildShops } from './shop.js';
 import { rebuild } from './units.js';
+import { startRecall, cancelRecall, tickRecall } from './recall.js';
+import { initUpgrades, tickUpgrades, choose } from './upgrades.js';
+import { initCamps, tickCamps, afterCampMove } from './camps.js';
+import { tickPerch } from './perch.js';
+import { initCastle, tickCastle, afterEnemyMove, tickJob, repair, upgradeTower } from './castle.js';
 
 export const DT = 1 / 30;
 const MAX_STEPS = 8; // zastoj domacina se ne nadoknadjuje beskonacno
@@ -28,6 +33,9 @@ const MOD_KEYS = [
   'interval',
   'structureHp',
   'dmgTaken',
+  'respawn',
+  'gateHp',
+  'repairCost',
 ];
 
 // Tezina i modifikatori se mnoze u jedan skup mnozilaca (s.mods).
@@ -147,7 +155,11 @@ export function createSiege({
     s.heroes.push(hero);
     s.players[p.id] = hero;
   });
+  s.shops = buildShops(s);
+  initUpgrades(s, seed);
+  initCastle(s);
   createDirector(s);
+  initCamps(s, seed);
   rebuild(s);
   return s;
 }
@@ -188,9 +200,15 @@ export function siegeCommand(s, pid, cmd) {
       if (h.stun) return fail('stunned');
       if (h.silence) return fail('silenced');
       if (h.cds[slot] > 0) return fail('cooldown');
+      // poboljsanje mesta magije (upgrades.js): jaca magija za ovo bacanje, krace hladjenje
+      const up = h.slotUp?.[slot] || { power: 1, cd: 1 },
+        pw = h.power;
+      h.power = pw * up.power;
       const r = cast(s, h, ab, h.input);
+      h.power = pw;
       if (!r.ok) return r;
-      h.cds[slot] = abilityCd(h, ab);
+      h.cds[slot] = abilityCd(h, ab) * up.cd;
+      cancelRecall(s, h);
       return { ok: true };
     }
     case 'target': {
@@ -211,7 +229,15 @@ export function siegeCommand(s, pid, cmd) {
       return { ok: true, id: e.id };
     }
     case 'buy':
-      return buy(s, h, cmd.item);
+      return buy(s, h, cmd.item, cmd.shop);
+    case 'recall':
+      return startRecall(s, h);
+    case 'choose':
+      return choose(s, h, cmd.option);
+    case 'repair':
+      return repair(s, h, cmd);
+    case 'upgrade':
+      return upgradeTower(s, h, cmd);
     case 'item':
       return itemCommand(s, h, cmd.slot, cmd.act);
     case 'vote': {
@@ -241,12 +267,28 @@ export function step(s) {
   s.t += DT;
   s.tick++;
   rebuild(s);
-  for (const h of s.heroes) tickHero(s, h, DT);
+  for (const h of s.heroes) {
+    tickHero(s, h, DT);
+    tickRecall(s, h, DT);
+    tickJob(s, h, DT);
+    tickUpgrades(s, h, DT);
+  }
   for (const m of s.summons) if (m.area === s.area) tickSummon(s, m, DT);
   for (let i = 0; i < s.enemies.length; i++) {
     const e = s.enemies[i];
-    if (e.area === s.area) tickEnemy(s, e, DT);
+    if (e.area !== s.area) continue;
+    if (e.def.perch) {
+      tickPerch(s, e, DT);
+      continue;
+    }
+    const px = e.x,
+      pz = e.z;
+    tickEnemy(s, e, DT);
+    if (e.camp) afterCampMove(s, e, px, pz, DT);
+    else if (s.area === 'main') afterEnemyMove(s, e, px, pz);
   }
+  tickCastle(s, DT);
+  tickCamps(s, DT);
   if (s.area === 'main') for (const st of s.structures) tickStructure(s, st, DT);
   tickWell(s, DT);
   tickProjectiles(s, DT);

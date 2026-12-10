@@ -74,6 +74,7 @@ export function recalc(s, h) {
   };
   for (const it of h.inv) if (it) take(s.content.item(it.id)?.stats, 1);
   for (const id in h.books) take(s.content.item(id)?.stats, h.books[id]);
+  for (const st of h.bonus || []) take(st); // trajna poboljsanja izabrana na nivou (upgrades.js)
   const T = h.transformed && d.transform ? d.transform.mult || {} : {};
   const tm = s.team;
   const frac = h.maxHp > 0 ? h.hp / h.maxHp : 1;
