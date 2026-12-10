@@ -99,3 +99,26 @@ test('server: jedna adresa ne moze da otvori neograniceno soba', async () => {
     await stop(200);
   }
 });
+
+test('server: domacin koji se vrati u sobu dobija spisak telefona koji su jos tu (regresija)', async () => {
+  const { port, stop } = await start(0);
+  try {
+    const h = await open(`ws://127.0.0.1:${port}/ws?role=host`);
+    const { code, token } = await h.next(m => m.t === 'room');
+    const a = await open(`ws://127.0.0.1:${port}/ws?role=phone&room=${code}`);
+    const b = await open(`ws://127.0.0.1:${port}/ws?role=phone&room=${code}`);
+    await a.next(m => m.t === 'hello');
+    await b.next(m => m.t === 'hello');
+    h.close();
+    await a.next(m => m.t === 'wait');
+    b.send2({ t: 'leave' }); // otisao dok domacina nema
+    await new Promise(r => setTimeout(r, 100));
+    const h2 = await open(`ws://127.0.0.1:${port}/ws?role=host&room=${code}&token=${token}`);
+    const back = await h2.next(m => m.t === 'room');
+    assert.equal(back.resumed, true);
+    assert.deepEqual(back.pids, [0]);
+    for (const ws of [h2, a]) ws.close();
+  } finally {
+    await stop(200);
+  }
+});

@@ -70,12 +70,20 @@ const zoneName = id => t(`zone.${id}`);
 
 // ---------------- mreza
 const net = hostRoom({
-  onRoom: async (code, resumed) => {
+  onRoom: async (code, resumed, pids) => {
     // soba je istekla (ili ju je preuzeo drugi ekran) i server je dao NOVU: stari telefoni vise nisu tu
     if (roomCode && !resumed) {
       lobby.phones.clear();
       if (mode !== 'lobby') backToLobby();
+      else lobbyChanged();
     }
+    // povratak u istu sobu: telefoni koji su otisli dok domacina nije bilo vise ne postoje (inace bi blokirali start)
+    if (resumed && pids)
+      for (const pid of [...lobby.phones.keys()])
+        if (!pids.includes(pid)) {
+          L.leavePhone(lobby, pid);
+          if (mode === 'hub') H.removeHubPlayer(hub, L.phoneId(pid));
+        }
     roomCode = code;
     $('room-code').textContent = code;
     $('net-status').textContent = '';
@@ -88,14 +96,18 @@ const net = hostRoom({
   onJoin: pid => {
     L.joinPhone(lobby, pid);
     const seat = seatOf(pid);
-    if (mode === 'hub') H.addHubPlayer(hub, { id: seat.id, name: seat.name, ch: seat.ch, color: seat.color });
+    if (mode === 'hub') H.addHubPlayer(hub, { id: seat.id, name: seat.name, ch: seat.ch });
     if (mode === 'game' && !game.players.has(seat.id))
       addPlayer(game, { id: seat.id, name: seat.name, ch: seat.ch, color: freeColor() });
     greet(pid);
     lobbyChanged();
     audio.sfx('join');
   },
-  onAway: pid => (L.setAway(lobby, pid, true), lobbyChanged()),
+  onAway: pid => {
+    L.setAway(lobby, pid, true);
+    if (mode === 'hub') H.setHubAway(hub, L.phoneId(pid), true); // ugasen ekran ne blokira kapiju
+    lobbyChanged();
+  },
   onLeave: pid => {
     L.leavePhone(lobby, pid);
     if (mode === 'hub') H.removeHubPlayer(hub, L.phoneId(pid)); // u partiji kursor ostaje do kraja
@@ -104,7 +116,12 @@ const net = hostRoom({
   onMessage: (pid, raw) => {
     const m = parsePhoneMsg(raw);
     if (!m || !lobby.phones.has(pid)) return;
-    if (m.k === 'hello') return (L.setAway(lobby, pid, false), greet(pid), lobbyChanged());
+    if (m.k === 'hello') {
+      L.setAway(lobby, pid, false);
+      if (mode === 'hub') H.setHubAway(hub, L.phoneId(pid), false);
+      greet(pid);
+      return lobbyChanged();
+    }
     if (m.k === 'name' || m.k === 'char' || m.k === 'ready') {
       if (L.applyLobbyMsg(lobby, pid, m)) {
         const p = (hub ?? game)?.players.get(L.phoneId(pid));
@@ -237,7 +254,9 @@ function startHub() {
   clearTimeout(autoStart);
   autoStart = null;
   hub = H.createHub();
-  for (const s of L.seats(lobby)) H.addHubPlayer(hub, { id: s.id, name: s.name, ch: s.ch, color: s.color });
+  // tastatura se ne ceka na kapiji dok se domacin ne pomeri (grupa samo sa telefonima moze sama da krene)
+  for (const s of L.seats(lobby))
+    H.addHubPlayer(hub, { id: s.id, name: s.name, ch: s.ch, away: s.pid === null || s.away });
   mode = 'hub';
   game = null;
   net.meta({ status: 'playing' });
@@ -255,15 +274,20 @@ function startZone(zone) {
   for (const pid of lobby.phones.keys()) greet(pid);
 }
 function backToHub() {
-  if (game?.phase === 'won' && ZONES[game.zone]?.boss) {
-    progress = markCleared(progress, game.zone);
-    saveProgress();
-  }
   const keep = hub;
+  if (!L.canStart(lobby)) return backToLobby(); // niko vise ne igra
   startHub();
-  // isti igraci stoje tamo gde su bili (osim novih)
+  // isti igraci stoje tamo gde su bili (osim novih), ali jedno polje ispod kapije, da zona ne krene sama
   if (keep)
-    for (const [id, p] of keep.players) if (hub.players.has(id)) Object.assign(hub.players.get(id), { x: p.x, y: p.y });
+    for (const [id, p] of keep.players)
+      if (hub.players.has(id)) Object.assign(hub.players.get(id), { x: p.x, y: p.y, color: p.color, away: p.away });
+  H.stepOffGates(hub);
+}
+// Pobeda se pamti odmah (ne tek na povratku): zatvoren tab ili istekla soba ne smeju da izbrisu napredak.
+function zoneWon(zone) {
+  if (!ZONES[zone]?.boss) return;
+  progress = markCleared(progress, zone);
+  saveProgress();
 }
 function backToLobby() {
   mode = 'lobby';
@@ -369,6 +393,7 @@ function gameView(ms) {
   for (const ev of takeEvents(game)) {
     effects.add(ev, game.time);
     audio.event(ev);
+    if (ev.e === 'won') zoneWon(game.zone);
     if (ev.e === 'wave') hud.toast(t('msg.wave', { n: ev.wave }), ms / 1000);
     if (ev.e === 'cleared') hud.toast(t('msg.cleared', { bonus: ev.bonus }), ms / 1000);
     if (ev.e === 'boss') hud.toast(t('msg.boss', { name: t(`boss.${ev.type}`) }), ms / 1000, 3);

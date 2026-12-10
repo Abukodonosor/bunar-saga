@@ -48,7 +48,7 @@ export function hostRoom({ onRoom, onJoin, onLeave, onAway, onMessage, onReconne
         ({ code, token } = m);
         store.set(HOST_KEY, { code, token });
         if (meta) send({ t: 'meta', meta });
-        onRoom?.(m.code, !!m.resumed);
+        onRoom?.(m.code, !!m.resumed, Array.isArray(m.pids) ? m.pids.filter(Number.isInteger) : null);
       } else if (m.t === 'join') onJoin?.(m.pid, !!m.resumed);
       else if (m.t === 'away') onAway?.(m.pid);
       else if (m.t === 'leave') onLeave?.(m.pid);

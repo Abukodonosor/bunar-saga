@@ -107,7 +107,9 @@ function start(port = PORT) {
       return res.end('404');
     }
     res.setHeader('Content-Type', TYPES[path.extname(file)] ?? 'application/octet-stream');
-    fs.createReadStream(file).pipe(res);
+    fs.createReadStream(file)
+      .on('error', () => res.destroy()) // fajl nestao izmedju provere i citanja: prekini zahtev, ne server
+      .pipe(res);
   }
 
   // ---- sobe: host (ekran) + do 8 telefona. Server samo prosledjuje poruke; pravila igre su u browseru.
@@ -177,7 +179,7 @@ function start(port = PORT) {
         if (r.error) return bye(ws, r.error);
         room = r.room;
         if (r.old && r.old !== ws) bye(r.old, 'Drugi ekran je preuzeo sobu.');
-        send(ws, { t: 'room', code: room.code, token: room.hostToken, resumed: true });
+        send(ws, { t: 'room', code: room.code, token: room.hostToken, resumed: true, pids: [...room.phones.keys()] });
         room.phones.forEach((p, pid) => {
           send(ws, p.conn ? { t: 'join', pid, resumed: true } : { t: 'away', pid });
           send(p.conn, { t: 'resync' }); // telefon ponovo javi lika/ime/spremnost
