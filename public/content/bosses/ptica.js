@@ -1,0 +1,21 @@
+// Ptica Bas Celika: bezi od junaka (behavior: flee); dok je ziva, Bas Celik je neranjiv.
+export default {
+  id: 'ptica',
+  name: 'Ptica Baš Čelika',
+  model: 'ptica',
+  boss: false,
+  elite: true,
+  desc: 'U njoj je snaga Baš Čelika. Beži po areni; nađi je i obori.',
+  hp: 2600,
+  dmg: 0,
+  armor: 4,
+  speed: 4.0,
+  range: 1,
+  atkCd: 1,
+  gold: 150,
+  xp: 400,
+  tags: ['flyer', 'key'],
+  fly: true,
+  behavior: 'flee',
+  radius: 0.5,
+};

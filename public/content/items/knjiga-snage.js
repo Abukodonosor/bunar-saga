@@ -1,0 +1,11 @@
+// Knjiga snage: trajno, bez granice.
+export default {
+  id: 'knjiga-snage',
+  name: 'Knjiga snage',
+  kind: 'book',
+  permanent: true,
+  cost: 250,
+  costGrowth: 0.1,
+  stats: { dmg: 10 },
+  desc: 'Trajno +10 štete. Svaka sledeća je 10% skuplja.',
+};

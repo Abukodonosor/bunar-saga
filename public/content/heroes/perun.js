@@ -1,0 +1,95 @@
+// Perun: gromovnik, carobnjak na daljinu. Oluja naelektrise hordu, a grom i kisa munja je onda brisu.
+export default {
+  id: 'perun',
+  name: 'Perun',
+  group: 'bogovi',
+  role: 'čarobnjak',
+  model: 'perun',
+  desc: 'Bog groma. Udara munjama izdaleka; najjači je kad je horda naelektrisana.',
+  base: { hp: 480, dmg: 36, armor: 2, speed: 4.0, range: 6.5, atkCd: 1.1, regen: 1.5 },
+  grow: { hp: 52, dmg: 4.6, armor: 0.25, regen: 0.2 },
+  attack: { kind: 'ranged', projectile: 'munja', speed: 18 },
+  abilities: [
+    {
+      id: 'perun-udar',
+      name: 'Udar groma',
+      desc: 'Grom pada na tačku: šteta u krugu i kratka omama.',
+      cd: 6,
+      target: 'point',
+      range: 8,
+      tags: ['thunder', 'lightning', 'aoe'],
+      effects: [
+        { type: 'damage', shape: 'circle', radius: 2.2, amount: { base: 110, perLevel: 26 } },
+        { type: 'status', status: 'stun', shape: 'circle', radius: 2.2, dur: 0.5 },
+      ],
+    },
+    {
+      id: 'perun-strela',
+      name: 'Gromovna strela',
+      desc: 'Strela munje probija sve u liniji i usporava ih.',
+      cd: 8,
+      target: 'aim',
+      range: 10,
+      tags: ['lightning'],
+      effects: [
+        { type: 'damage', shape: 'line', length: 10, width: 1.4, amount: { base: 90, perLevel: 22 } },
+        { type: 'status', status: 'slow', shape: 'line', length: 10, width: 1.4, dur: 1.5 },
+      ],
+    },
+    {
+      id: 'perun-oluja',
+      name: 'Oluja',
+      desc: 'Olujni oblak nad tačkom: peče i naelektriše sve ispod sebe (munje na njih skaču dalje).',
+      cd: 14,
+      target: 'point',
+      range: 8,
+      tags: ['lightning', 'aoe'],
+      effects: [
+        {
+          type: 'zone',
+          radius: 3.2,
+          dur: 5,
+          tick: 0.5,
+          model: 'oluja',
+          effects: [
+            { type: 'damage', amount: { base: 20, perLevel: 6 } },
+            { type: 'status', status: 'charged', dur: 2 },
+          ],
+        },
+      ],
+    },
+    {
+      id: 'perun-kisa',
+      name: 'Kiša munja',
+      desc: 'Nebo se otvori: desetine munja padaju po širokom krugu, svaka omamljuje.',
+      cd: 55,
+      target: 'point',
+      range: 8,
+      tags: ['thunder', 'lightning', 'aoe'],
+      effects: [
+        {
+          type: 'barrage',
+          count: { base: 14, perLevel: 0.4 },
+          interval: 0.15,
+          spread: 5,
+          radius: 1.8,
+          model: 'munja',
+          effects: [
+            { type: 'damage', amount: { base: 120, perLevel: 22 } },
+            { type: 'status', status: 'stun', dur: 0.3 },
+          ],
+        },
+      ],
+    },
+  ],
+  transform: {
+    level: 10,
+    name: 'Gromovnik',
+    model: 'perun-t',
+    mult: { hp: 1.2, dmg: 1.35, power: 1.25 },
+    upgrades: {
+      'perun-udar': { cd: 0.7 },
+      'perun-kisa': { mult: 1.3, radius: 1.2 },
+    },
+  },
+};

@@ -1,0 +1,122 @@
+// Biberce: sicusan, brz i lukav. Skace iza mete, zaslepljuje biberom, pravi mamce koji privlace hordu.
+export default {
+  id: 'biberce',
+  name: 'Biberče',
+  group: 'predanja',
+  role: 'lukavac',
+  model: 'biberce',
+  desc: 'Sićušan i brz kao zrno bibera. Napada brzo, vara neprijatelje mamcima i biberom.',
+  base: { hp: 440, dmg: 30, armor: 2, speed: 5.2, range: 1.4, atkCd: 0.6, regen: 1.5 },
+  grow: { hp: 48, dmg: 4.2, armor: 0.25, atkSpeed: 0.02, regen: 0.2 },
+  attack: { kind: 'melee', cleave: 0.9 },
+  abilities: [
+    {
+      id: 'biberce-iza',
+      name: 'Iza leđa',
+      desc: 'Biberče se stvori iza mete i ubode je; meta je obeležena i prima više štete.',
+      cd: 6,
+      target: 'enemy',
+      range: 8,
+      tags: ['trick'],
+      effects: [
+        { type: 'blink', behind: true, dist: 8 },
+        { type: 'damage', shape: 'target', amount: { base: 60, perLevel: 16 }, atk: 1.5 },
+        { type: 'status', status: 'marked', shape: 'target', dur: 3 },
+      ],
+    },
+    {
+      id: 'biberce-biber',
+      name: 'Oblak bibera',
+      desc: 'Baci šaku bibera: oblak zaslepljuje neprijatelje (promašuju) i peče ih.',
+      cd: 12,
+      target: 'point',
+      range: 6,
+      tags: ['aoe'],
+      effects: [
+        { type: 'status', status: 'blind', shape: 'circle', radius: 2.6, dur: 2 },
+        {
+          type: 'zone',
+          radius: 2.6,
+          dur: 4,
+          tick: 0.5,
+          model: 'biber-oblak',
+          effects: [
+            { type: 'status', status: 'blind', dur: 1.2 },
+            { type: 'damage', amount: { base: 12, perLevel: 4 } },
+          ],
+        },
+      ],
+    },
+    {
+      id: 'biberce-klonovi',
+      name: 'Lažni Biberčići',
+      desc: 'Stvori mamce koji liče na njega; neprijatelji jure mamce dok Biberče beži ili napada.',
+      cd: 18,
+      target: 'self',
+      tags: ['trick'],
+      effects: [
+        {
+          type: 'summon',
+          count: { base: 2, perLevel: 0.1 },
+          unit: {
+            model: 'biberce',
+            hp: { base: 150, perLevel: 30 },
+            dmg: { base: 10, perLevel: 3 },
+            range: 1.2,
+            atkCd: 0.7,
+            speed: 5,
+            dur: 7,
+            taunt: true,
+          },
+        },
+        { type: 'buff', shape: 'self', stat: 'speed', value: 0.3, dur: 3 },
+      ],
+    },
+    {
+      id: 'biberce-vihor',
+      name: 'Paprena vrteška',
+      desc: 'Biberče se vrti kao čigra: 5 sekundi seče sve oko sebe i brže trči.',
+      cd: 50,
+      target: 'self',
+      tags: ['aoe', 'trick'],
+      effects: [
+        {
+          type: 'zone',
+          at: 'self',
+          follow: true,
+          radius: 3,
+          dur: 5,
+          tick: 0.25,
+          model: 'biber-vihor',
+          effects: [{ type: 'damage', amount: { base: 40, perLevel: 9 }, atk: 0.5 }],
+        },
+        { type: 'buff', shape: 'self', stat: 'speed', value: 0.4, dur: 5 },
+      ],
+    },
+  ],
+  transform: {
+    level: 10,
+    name: 'Biberče Mudrić',
+    model: 'biberce-t',
+    mult: { hp: 1.2, dmg: 1.35, atkSpeed: 0.3, speed: 1.1 },
+    upgrades: {
+      'biberce-iza': { cd: 0.6 },
+      'biberce-klonovi': {
+        mult: 1.5,
+        effects: [
+          {
+            type: 'summon',
+            count: 1,
+            unit: {
+              model: 'biberce',
+              hp: { base: 150, perLevel: 30 },
+              dmg: { base: 10, perLevel: 3 },
+              dur: 7,
+              taunt: true,
+            },
+          },
+        ],
+      },
+    },
+  },
+};

@@ -1,0 +1,82 @@
+// Vesna: boginja proleca, podrska. Korenje vezuje (kombinacija sa Perunom i Markom), leci tim i bunar.
+export default {
+  id: 'vesna',
+  name: 'Vesna',
+  group: 'bogovi',
+  role: 'podrška',
+  model: 'vesna',
+  desc: 'Boginja proleća. Vezuje neprijatelje korenjem, leči tim i Bunar dobrih želja.',
+  base: { hp: 470, dmg: 28, armor: 2, speed: 4.1, range: 6, atkCd: 1.0, regen: 2.5 },
+  grow: { hp: 50, dmg: 3.6, armor: 0.25, regen: 0.35 },
+  attack: { kind: 'ranged', projectile: 'latica', speed: 15 },
+  abilities: [
+    {
+      id: 'vesna-korenje',
+      name: 'Korenje',
+      desc: 'Iz zemlje niče korenje i vezuje sve u krugu (ne mogu da hodaju).',
+      cd: 9,
+      target: 'point',
+      range: 8,
+      tags: ['nature'],
+      effects: [
+        { type: 'status', status: 'root', shape: 'circle', radius: 2.4, dur: { base: 1.6, perLevel: 0.03 } },
+        { type: 'damage', shape: 'circle', radius: 2.4, amount: { base: 50, perLevel: 12 } },
+      ],
+    },
+    {
+      id: 'vesna-lek',
+      name: 'Prolećni dah',
+      desc: 'Leči sve junake u blizini i vraća snagu bunaru.',
+      cd: 10,
+      target: 'self',
+      tags: ['nature'],
+      effects: [{ type: 'heal', shape: 'allies', radius: 9, amount: { base: 110, perLevel: 26 }, well: 1.5 }],
+    },
+    {
+      id: 'vesna-cvet',
+      name: 'Cvetni štit',
+      desc: 'Latice okruže junake u blizini: štit koji upija štetu i malo oklopa.',
+      cd: 14,
+      target: 'self',
+      tags: ['nature'],
+      effects: [
+        { type: 'shield', shape: 'allies', radius: 8, amount: { base: 120, perLevel: 30 }, dur: 5 },
+        { type: 'buff', shape: 'allies', radius: 8, stat: 'armor', value: 3, dur: 5 },
+      ],
+    },
+    {
+      id: 'vesna-budjenje',
+      name: 'Buđenje proleća',
+      desc: 'Livada procveta: neprijatelji su vezani i mokri (munje na njih jače), a junaci se leče.',
+      cd: 55,
+      target: 'point',
+      range: 7,
+      tags: ['nature', 'aoe'],
+      effects: [
+        { type: 'status', status: 'root', shape: 'circle', radius: 4.5, dur: 1 },
+        {
+          type: 'zone',
+          radius: 4.5,
+          dur: 7,
+          tick: 0.5,
+          model: 'livada',
+          effects: [
+            { type: 'damage', amount: { base: 35, perLevel: 8 } },
+            { type: 'status', status: 'wet', dur: 2 },
+            { type: 'heal', amount: { base: 30, perLevel: 7 } },
+          ],
+        },
+      ],
+    },
+  ],
+  transform: {
+    level: 10,
+    name: 'Vesna u cvetu',
+    model: 'vesna-t',
+    mult: { hp: 1.25, dmg: 1.2, power: 1.3 },
+    upgrades: {
+      'vesna-lek': { mult: 1.5 },
+      'vesna-korenje': { radius: 1.3 },
+    },
+  },
+};

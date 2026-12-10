@@ -1,0 +1,37 @@
+// Zajednicka pravila za modove: statusi i kombinacije magija medju junacima. Mod ih uvozi i moze da menja.
+// Status je skup opstih zastavica (stun, root, slow, dot, miss, vuln, armor, silence) koje engine razume.
+export const statuses = [
+  { id: 'stun', name: 'Omamljen', stun: true },
+  { id: 'root', name: 'Vezan korenjem', root: true },
+  { id: 'slow', name: 'Usporen', slow: 0.35 },
+  { id: 'chill', name: 'Promrzao', slow: 0.3 },
+  { id: 'charged', name: 'Naelektrisan', vuln: 0.05 },
+  { id: 'wet', name: 'Mokar' },
+  { id: 'burning', name: 'Gori', dot: true },
+  { id: 'blind', name: 'Zaslepljen', miss: 0.5 },
+  { id: 'marked', name: 'Obelezen', vuln: 0.25 },
+  { id: 'gathered', name: 'Skupljen' },
+  { id: 'silence', name: 'Bez glasa', silence: true },
+];
+
+// Kombinacija: kad magija sa oznakom `tag` pogodi metu sa statusom `status`, dobija bonus.
+export const combos = [
+  // Teslina ili Perunova munja na naelektrisanom: jace, skace dalje i vise puta
+  { status: 'charged', tag: 'lightning', bonus: { mult: 1.5, jumps: 2, range: 1.3 } },
+  // munja na mokrom (Vesnino prolece kvasi neprijatelje)
+  { status: 'wet', tag: 'lightning', bonus: { mult: 1.4, jumps: 1 } },
+  // Vesnino korenje + Perunov grom: dupli pogodak i kratka omama
+  {
+    status: 'root',
+    tag: 'thunder',
+    bonus: { mult: 1.6, effect: { type: 'status', status: 'stun', dur: 0.8, shape: 'target' } },
+  },
+  // vezan neprijatelj ne moze da izbegne tezak udarac (Markov zamah, Herkulov tresak)
+  { status: 'root', tag: 'heavy', bonus: { mult: 1.5 } },
+  // mravojedov jezik skupi gomilu: svaka magija po povrsini je jaca
+  { status: 'gathered', tag: 'aoe', bonus: { mult: 1.4 } },
+  // zaslepljen neprijatelj ne vidi Biberceta: lukavi udarci su jaci
+  { status: 'blind', tag: 'trick', bonus: { mult: 1.5 } },
+  // vatra na promrzlom (Dazbog posle Morane) gori jace
+  { status: 'chill', tag: 'fire', bonus: { mult: 1.3, consume: true } },
+];

@@ -1,0 +1,76 @@
+// Marko Kraljevic: tenk/borac iz blizine. Buzdovan, konj Sarac, junacko vino. Drzi stazu sam.
+export default {
+  id: 'marko',
+  name: 'Marko Kraljević',
+  group: 'predanja',
+  role: 'tenk',
+  model: 'marko',
+  desc: 'Junak sa buzdovanom i konjem Šarcem. Izdržljiv, ruši gomile teškim udarcima.',
+  base: { hp: 720, dmg: 42, armor: 4, speed: 4.1, range: 1.6, atkCd: 1.1, regen: 2 },
+  grow: { hp: 78, dmg: 5.2, armor: 0.4, regen: 0.3 },
+  attack: { kind: 'melee', cleave: 1.5 },
+  abilities: [
+    {
+      id: 'marko-sarac',
+      name: 'Šarčev juriš',
+      desc: 'Marko jurne na Šarcu u pravcu nišana, gazi i omamljuje sve na putu.',
+      cd: 9,
+      target: 'aim',
+      range: 7,
+      tags: ['heavy'],
+      effects: [
+        { type: 'damage', shape: 'line', length: 7, width: 1.8, amount: { base: 70, perLevel: 18 }, atk: 0.8 },
+        { type: 'status', status: 'stun', shape: 'line', length: 7, width: 1.8, dur: 0.6 },
+        { type: 'dash', dist: 6 },
+      ],
+    },
+    {
+      id: 'marko-vino',
+      name: 'Junačko vino',
+      desc: 'Popije vino iz tikvice: leči se i nekoliko sekundi udara jače i brže.',
+      cd: 16,
+      target: 'self',
+      effects: [
+        { type: 'heal', shape: 'self', amount: { base: 120, perLevel: 30 }, pct: 0.06 },
+        { type: 'buff', shape: 'self', stat: 'dmg', value: 0.35, dur: 6 },
+        { type: 'buff', shape: 'self', stat: 'atkSpeed', value: 0.3, dur: 6 },
+      ],
+    },
+    {
+      id: 'marko-zamah',
+      name: 'Veliki zamah',
+      desc: 'Buzdovan opiše pun krug: šteta svima oko Marka i odbacivanje.',
+      cd: 7,
+      target: 'self',
+      tags: ['heavy', 'aoe'],
+      effects: [
+        { type: 'damage', shape: 'circle', at: 'self', radius: 2.8, amount: { base: 60, perLevel: 16 }, atk: 1.2 },
+        { type: 'knock', shape: 'circle', at: 'self', radius: 2.8, dist: 1.5 },
+      ],
+    },
+    {
+      id: 'marko-snaga',
+      name: 'Junačka snaga',
+      desc: 'Marko udari buzdovanom o zemlju: velika šteta i omama oko njega, a on dobija štit i oklop.',
+      cd: 60,
+      target: 'self',
+      tags: ['heavy', 'aoe'],
+      effects: [
+        { type: 'damage', shape: 'circle', at: 'self', radius: 4.5, amount: { base: 250, perLevel: 45 }, atk: 2 },
+        { type: 'status', status: 'stun', shape: 'circle', at: 'self', radius: 4.5, dur: 1.5 },
+        { type: 'shield', shape: 'self', amount: { base: 300, perLevel: 50 }, dur: 8 },
+        { type: 'buff', shape: 'self', stat: 'armor', value: 8, dur: 8 },
+      ],
+    },
+  ],
+  transform: {
+    level: 10,
+    name: 'Kraljević Marko na Šarcu',
+    model: 'marko-t',
+    mult: { hp: 1.3, dmg: 1.3, armor: 3, speed: 1.1 },
+    upgrades: {
+      'marko-sarac': { mult: 1.5, cd: 0.7 },
+      'marko-zamah': { mult: 1.3, radius: 1.3 },
+    },
+  },
+};
