@@ -139,13 +139,93 @@ potpuno nezavisni do T15.
   bude spreman i sagradi kulu; README ažuriran.
 - **Zavisi od:** T15
 
-## Posle prve verzije (backlog)
+## Faza 2 — hub, zone, bosovi, moći, grafika, zvuk (vidi PLAN.md, odeljak 10)
 
-- T17 Hub u Pokémon stilu: šetnja čuvara po livadi, izbor lika na kamenim pločama.
-- T18 Nadogradnje kula (2 nivoa) i sposobnost po čuvaru.
-- T19 Druge mape (2 i 3 kapije), izbor mape u lobiju.
-- T20 Zvuk i muzika (WebAudio, bez fajlova, kao Adventure Pack).
-- T21 Bot za balans (simulira igru, proverava da je svaki talas pobediv).
-- T22 Javna lista soba, PIN, podešavanja sobe (preuzeti `meta` iz `rooms.cjs`).
-- T23 PWA, kontejner i deploy (iz Adventure Pack-a `deploy/`).
-- T24 Tap-na-mapu ili džojstik umesto strelica na telefonu.
+```
+T17 (zone+mape) ─┬─ T18 (bosovi) ──┐
+                 ├─ T20 (kampanja) ─┼─ T21 (hub logika) ── T22 (hub ekran + telefon) ── T27 (provera)
+T19 (moći) ──────┘                 │
+T23 (zvuk)      ── paralelno ──────┤   (subagent, worktree)
+T24 (grafika)   ── paralelno ──────┤   (subagent, worktree)
+T25 (review)    ── paralelno ──────┘   (subagent, samo čita)
+T26 (balans) posle T17-T19
+```
+
+### [ ] T17 Zone i njihove mape
+
+- **Problem:** tri nove mape (Močvara, Šuma, Planina) sa 2-4 kapije i svojim talasima.
+- **Gotovo kada:** `logic/zones.js` opisuje zone (mapa, talasi, boss, tema); mape prolaze `validateGrid`; `~ t ^`
+  su stena u logici; testovi.
+- **Zavisi od:** T07
+
+### [ ] T18 Bosovi
+
+- **Problem:** svaka zona se završava bosom sa sposobnošću.
+- **Gotovo kada:** Kraljica rađa blatnjake, Panj ukorenjuje kule, Gromoorao ima oluju (bez štete); testovi za svaku
+  sposobnost; boss se vidi kao događaj (`boss`, `bossSkill`).
+- **Zavisi od:** T17
+
+### [ ] T19 Moći čuvara
+
+- **Problem:** svaki čuvar ima aktivnu moć sa hlađenjem.
+- **Gotovo kada:** 4 moći rade kroz `command(.., {k:'power'})`; hlađenje; telefon dobija stanje moći; testovi.
+- **Zavisi od:** T07
+
+### [ ] T20 Kampanja i napredak
+
+- **Problem:** zone se otključavaju redom, napredak se pamti.
+- **Gotovo kada:** `logic/campaign.js`: otključano/očišćeno, čisti zapis za `localStorage` (validiran); testovi.
+- **Zavisi od:** T17
+
+### [ ] T21 Hub logika
+
+- **Problem:** šetnja po livadi, postolja čuvara, kapije zona, odbrojavanje kad su svi na istoj kapiji.
+- **Gotovo kada:** `logic/hub.js` (čisto) sa testovima: kretanje, prepreke, promena čuvara, start samo za otključanu
+  zonu i kad su svi na kapiji, prekid odbrojavanja.
+- **Zavisi od:** T20
+
+### [ ] T22 Hub na velikom ekranu i telefonu
+
+- **Problem:** prikaz huba (3D), prelazi lobby → hub → zona → hub, telefon u režimu huba.
+- **Gotovo kada:** smoke test prolazi lobby → hub → zona → kraj → hub; telefon pokazuje strelice i moć.
+- **Zavisi od:** T21, T19
+
+### [ ] T23 Zvuk (subagent)
+
+- **Problem:** igra je nema.
+- **Gotovo kada:** `public/audio/` sa efektima i muzikom po zoni (WebAudio sinteza); čisti delovi (note, raspored)
+  testirani; domaćin ih pušta iz događaja; `M` isključuje.
+- **Zavisi od:** T16
+
+### [ ] T24 Grafika i efekti (subagent)
+
+- **Problem:** scena je ravna i prazna.
+- **Gotovo kada:** teme zona, čestice, bolji modeli kula/čudovišta, modeli bosova, animirana voda; bez pada FPS-a;
+  smoke test bez grešaka.
+- **Zavisi od:** T16
+
+### [ ] T25 Review koda (subagent)
+
+- **Problem:** nezavisan pogled na prvu verziju pre nadogradnje.
+- **Gotovo kada:** spisak nalaza; potvrđeni ispravljeni uz regresioni test.
+- **Zavisi od:** T16
+
+### [ ] T26 Balans zona
+
+- **Problem:** svaka zona mora biti pobediva, ali ne trivijalna.
+- **Gotovo kada:** test-bot pobeđuje svaku zonu sa 1, 2 i 4 igrača; bez kula se gubi; brojke u PLAN.md.
+- **Zavisi od:** T17, T18, T19
+
+### [ ] T27 Provera faze 2
+
+- **Problem:** dokaz da sve radi zajedno.
+- **Gotovo kada:** `npm run check` i `npm run smoke` prolaze; README ažuriran.
+- **Zavisi od:** T22-T26
+
+## Kasnije (backlog)
+
+- B1 Nadogradnje kula (2 nivoa).
+- B2 Javna lista soba, PIN, podešavanja sobe (preuzeti `meta` iz `rooms.cjs`).
+- B3 PWA, kontejner i deploy (iz Adventure Pack-a `deploy/`).
+- B4 Tap-na-mapu ili džojstik umesto strelica na telefonu.
+- B5 Igra na jednom telefonu (bez velikog ekrana).

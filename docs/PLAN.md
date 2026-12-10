@@ -259,3 +259,85 @@ tastatura → server/sobe → lobby + telefon → poliranje i provera.
 7. Hub: zaseban ekran ili ista mapa pre početka talasa?
 8. Teškoća: jedan nivo ili izbor (lako/normalno/teško)?
 9. Kako se ponaša odsutan igrač (pao telefon)? (v1: kursor ostaje, ništa ne radi.)
+
+## 10. Faza 2 — hub, zone, bosovi, moći, grafika, zvuk
+
+Status: nacrt (2026-12-10), posle prve igrive verzije.
+
+### 10.1 Tok igre
+
+```
+lobby (QR, ulazak) -> HUB (šetnja) -> zona (partija sa bosom) -> HUB (zona označena kao očišćena) -> ...
+```
+
+- **Hub** je mala 3D livada oko velikog bunara (pogled isti kao u igri). Svaki igrač vodi svog čuvara po poljima
+  (strelice na telefonu / tastaturi). Na livadi su:
+  - 4 **postolja čuvara**: kad staneš na postolje, postaješ taj čuvar (Pokémon-stil izbor lika). Telefon i dalje
+    može da bira i u lobiju.
+  - **Kapije zona**: Dolina (slobodna igra), Močvara, Šuma, Planina. Zona je otključana kad je prethodna očišćena
+    (Dolina je uvek otvorena). Kad SVI prisutni igrači stanu na istu otključanu kapiju, kreće odbrojavanje 3 s i
+    zatim partija u toj zoni. Ko siđe, odbrojavanje staje.
+- Napredak (očišćene zone) čuva domaćin u `localStorage` (bez servera, bez naloga).
+
+### 10.2 Zone
+
+| Zona    | Mapa                           | Kapije | Talasa | Boss (poslednji talas)                                         |
+| ------- | ------------------------------ | ------ | ------ | -------------------------------------------------------------- |
+| Dolina  | postojeća                      | 4      | 10     | — (slobodna igra)                                              |
+| Močvara | voda (`~`) deli mapu na ostrva | 2      | 6      | **Kraljica Žabokrečina**: spora, jaka, rađa blatnjake          |
+| Šuma    | drveće (`t`), uske staze       | 3      | 7      | **Stari Panj**: povremeno „ukoreni" kule u krugu (ne pucaju)   |
+| Planina | litice (`^`), dugačak put      | 4      | 8      | **Gromoorao**: leti, povremeno ga štiti oluja (ne prima štetu) |
+
+- `~`, `t`, `^` su u logici obična stena (ne hoda se, ne gradi); razlikuje ih samo crtanje (tema zone).
+- Svaka zona ima temu za render: boje tla, neba, dekor i svetlo (`render/themes.js`).
+
+### 10.3 Bosovi (logika u `logic/bosses.js`)
+
+| id      | Ime                  | Život | Brzina | Prljavština | Leti | Sposobnost                                |
+| ------- | -------------------- | ----- | ------ | ----------- | ---- | ----------------------------------------- |
+| `queen` | Kraljica Žabokrečina | 900   | 0,45   | 40          | ne   | na 6 s rađa 2 blatnjaka na svom polju     |
+| `stump` | Stari Panj           | 1100  | 0,4    | 40          | ne   | na 8 s ukoreni sve kule u dometu 3 na 3 s |
+| `eagle` | Gromoorao            | 700   | 0,8    | 40          | da   | na 7 s oluja: 2 s ne prima štetu          |
+
+Bosovi su obična čudovišta sa poljem `boss` i stanjem sposobnosti; kule ih gađaju kao i ostale.
+
+### 10.4 Moći čuvara (`logic/powers.js`)
+
+Svaki čuvar ima jednu aktivnu moć (telefon: dugme MOĆ, tastatura: `Q`), deluje oko kursora, ima hlađenje.
+
+| Čuvar | Moć        | Efekat                                    | Hlađenje |
+| ----- | ---------- | ----------------------------------------- | -------- |
+| Ježa  | Bodlje     | 40 štete svim čudovištima u krugu 2       | 25 s     |
+| Roda  | Kap vode   | +10 čistoće bunara                        | 60 s     |
+| Lija  | Zlatni rep | +20 želja                                 | 50 s     |
+| Meda  | Rika       | zemaljska čudovišta u krugu 3 stoje 2,5 s | 30 s     |
+
+Moć se koristi samo tokom partije (faza gradnje ili talasa). Domaćin proverava hlađenje.
+
+### 10.5 Grafika i efekti
+
+- Teme po zoni (tlo, nebo, dekor: trska i lokvanji, drveće, sneg i litice).
+- Sistem čestica (instancirani mali oblici sa brzinom, gravitacijom i bledenjem): prašina pri udarcu, iskre, para
+  leda, oblačić pobeđenog čudovišta, kapljice iz bunara.
+- Detaljniji modeli kula i čudovišta (više delova, animacija), posebni modeli bosova, animirana voda bunara.
+- Render i dalje samo čita stanje; efekti se prave iz `takeEvents`.
+
+### 10.6 Zvuk (`public/audio/`)
+
+- Samo WebAudio sinteza, bez fajlova (kao Adventure Pack). Efekti: pucanj, kamen, led, pogodak, pobeda nad
+  čudovištem, prolazak do bunara, gradnja, prodaja, početak talasa, boss, moć, pobeda, poraz, korak u hubu.
+- Muzika: kratke generativne petlje po zoni i za hub. Zvuk svira samo veliki ekran (telefon vibrira).
+- Prvi zvuk tek posle prvog pritiska tastera/klika (pravilo browsera); jačina i isključivanje u lobiju (`M`).
+
+### 10.7 Balans
+
+Test-bot mora da pobedi svaku zonu sa 1, 2 i 4 igrača, a igra bez kula mora da izgubi. Brojke su u jednom mestu po
+modulu (`RULES`, `MOB_TYPES`, `TOWER_TYPES`, `BOSSES`, `POWERS`, `ZONES`).
+
+### 10.8 Nove poruke
+
+| Smer              | `k`     | Polja                                      | Značenje                          |
+| ----------------- | ------- | ------------------------------------------ | --------------------------------- |
+| telefon → domaćin | `power` | —                                          | upotrebi moć                      |
+| domaćin → telefon | `state` | + `power: {id, ready, cd}`, `scene: 'hub'` | moć i hlađenje; telefon je u hubu |
+| domaćin → telefon | `hub`   | `zone`, `ch`, `count`                      | na kojoj si kapiji, tvoj čuvar    |
