@@ -81,6 +81,8 @@ export function frameCamera(cam, cx, cz, viewW, aspect) {
   const eye = [cx, d * Math.sin(pitch), cz + d * Math.cos(pitch)];
   const view = lookAt(eye, [cx, 0, cz]);
   cam.vp = multiply(perspective(fovy, aspect, 0.5, d * 4), view);
+  cam.near = 0.5; // za naknadni prolaz (konture) koji linearizuje dubinu
+  cam.far = d * 4;
   cam.inv = invert(cam.vp);
   cam.eye = eye;
   cam.right = view.right;
