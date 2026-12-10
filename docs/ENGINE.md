@@ -83,6 +83,11 @@ export default {
 
 Simulacija koristi samo ovaj API; za testove sme da ima jednostavnu verziju istog API-ja nad starim mrežama.
 
+Dopune v1.1 (iz izrade mape, tačan opis u `docs/MAPA.md`): mapa ima opcioni `play` (pravougaonik bojišta) i
+`arenas[].theme`; `terrain` je `{ ground, height }` (redovi znakova i cifara 0-4, korak visine 0,5); nav dodatno ima
+`dirTo`, `distTo`, `themeAt` i opcioni `out` u `dirToWell`. Renderer ima `r.staticLayer(shape)` za nepomične slojeve
+(teren), crta se u prolazu punih oblika pre dodatnih prolaza.
+
 ## 4. Sadržaj za simulaciju (šeme, sažeto)
 
 - **Junak:** `{ id, name, group, role, model, base: { hp, dmg, armor, speed, range, atkCd }, grow: {...},
