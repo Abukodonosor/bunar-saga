@@ -675,8 +675,9 @@ export function createRenderer(canvas) {
     get cam() {
       return lastCam;
     },
-    // Staticki sloj oblika `name`: set(data, n, stride) salje n instanci (14 float-ova po instanci, isti raspored
-    // kao shape(): x, y, z, rot, sx, sy, sz, r, g, b, a, rx, rz, glow; sa stride 15 jos i mat) jednom; `visible` ukljucuje crtanje (odsecanje
+    // Staticki sloj oblika `name`: set(data, n, mats) salje n instanci (14 float-ova po instanci, isti raspored
+    // kao shape(): x, y, z, rot, sx, sy, sz, r, g, b, a, rx, rz, glow) jednom; mats = materijal po instanci
+    // (Uint8Array, ENGINE 7.11) ili broj 15 kad je mat vec 15. polje u podacima; `visible` ukljucuje crtanje (odsecanje
     // van kamere); dispose() oslobadja bafer. Za teren koji se ne menja, da se ne salje ponovo svaki frejm.
     staticLayer(name) {
       const s = shapes[name],
@@ -687,12 +688,17 @@ export function createRenderer(canvas) {
         n: 0,
         visible: true,
         // stride 14 (stari raspored, materijal 0) ili 15 (poslednje polje = mat)
-        set(data, n, stride = 14) {
+        // treci argument: niz materijala po instanci (mats, kao teren) ili broj (stride 15 = mat u podacima)
+        set(data, n, mats = null) {
+          const stride = typeof mats === 'number' ? mats : 14;
           n ??= data.length / stride;
           let out = data.subarray(0, n * 15);
           if (stride !== 15) {
             out = new Float32Array(n * 15);
-            for (let i = 0; i < n; i++) out.set(data.subarray(i * stride, i * stride + 14), i * 15);
+            for (let i = 0; i < n; i++) {
+              out.set(data.subarray(i * stride, i * stride + 14), i * 15);
+              if (mats && typeof mats !== 'number') out[i * 15 + 14] = mats[i] ?? 0;
+            }
           }
           gl.bindBuffer(gl.ARRAY_BUFFER, buf);
           gl.bufferData(gl.ARRAY_BUFFER, out, gl.STATIC_DRAW);

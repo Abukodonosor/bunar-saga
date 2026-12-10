@@ -503,7 +503,7 @@ export function createFx({ audio, content = null } = {}) {
         sseed = p.seed + Math.floor(age / 0.05) * 7919;
         const count = st.count ?? 1,
           h = st.h ?? 10,
-          w = (st.w ?? 0.25) * (0.6 + 0.4 * zk),
+          w = (st.w ?? 0.25) * (0.45 + 0.3 * zk),
           a = Math.pow(1 - k, 0.6) * (0.7 + 0.3 * sr());
         for (let i = 0; i < count; i++) {
           const ox = (sr() - 0.5) * 2 * (st.spread ?? 0),
