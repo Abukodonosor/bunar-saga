@@ -9,7 +9,8 @@ export const TOWER = 2;
 export const WELL = 3; // cilj
 export const GATE = 4; // izvor cudovista
 
-const ASCII = { '.': FREE, '#': ROCK, T: TOWER, W: WELL, G: GATE };
+// '~' voda, 't' drvo, '^' litica: za logiku su stena (ne hoda se, ne gradi); tema ih crta drugacije.
+const ASCII = { '.': FREE, '#': ROCK, T: TOWER, W: WELL, G: GATE, '~': ROCK, t: ROCK, '^': ROCK };
 // Red suseda: sever, istok, jug, zapad. Kad su dva suseda jednako blizu bunaru, pobedjuje raniji u ovom redu.
 export const DIRS = [
   [0, -1],
@@ -43,7 +44,7 @@ export function fromAscii(rows) {
 }
 
 export const toAscii = g => {
-  const sym = Object.fromEntries(Object.entries(ASCII).map(([k, v]) => [v, k]));
+  const sym = { [FREE]: '.', [ROCK]: '#', [TOWER]: 'T', [WELL]: 'W', [GATE]: 'G' };
   return Array.from({ length: g.h }, (_, y) =>
     Array.from({ length: g.w }, (_, x) => sym[g.cells[y * g.w + x]]).join(''),
   );
