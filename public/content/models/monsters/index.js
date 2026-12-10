@@ -8,5 +8,9 @@ import psoglav from './psoglav.js';
 import todorac from './todorac.js';
 import ala from './ala.js';
 import rusalka from './rusalka.js';
+import div from './div.js';
+import ant from './ant.js';
+import coil from './coil.js';
+import decoy from './decoy.js';
 
-export default [drekavac, bauk, vukodlak, vampir, psoglav, todorac, ala, rusalka];
+export default [drekavac, bauk, vukodlak, vampir, psoglav, todorac, ala, rusalka, div, ant, coil, decoy];
