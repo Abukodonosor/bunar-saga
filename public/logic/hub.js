@@ -38,13 +38,23 @@ const at = (hub, x, y) => hub.rows[y]?.[x] ?? '#';
 export const walkableHub = c => c !== '#' && c !== 'W';
 export const zoneAt = (hub, x, y) => PORTALS[at(hub, x, y)] ?? null;
 
-export function addHubPlayer(hub, { id, name = '', ch = 0, color = 0 }) {
+// Novi igrac dobija prvu slobodnu boju i prvo slobodno mesto (posle odlaska nekog igraca boje se ne ponavljaju).
+// `away`: igrac koji (jos) ne ucestvuje ne blokira kapiju; tastatura je 'away' dok se prvi put ne pomeri.
+export function addHubPlayer(hub, { id, name = '', ch = 0, away = false }) {
   const old = hub.players.get(id);
-  if (old) return Object.assign(old, { name, color });
-  const [x, y] = START[hub.players.size % START.length];
-  const p = { id, name, ch, color, x, y };
+  if (old) return Object.assign(old, { name });
+  const all = [...hub.players.values()],
+    usedColors = new Set(all.map(p => p.color)),
+    taken = new Set(all.map(p => `${p.x},${p.y}`));
+  const color = [...Array(8).keys()].find(c => !usedColors.has(c)) ?? hub.players.size % 8;
+  const [x, y] = START.find(([sx, sy]) => !taken.has(`${sx},${sy}`)) ?? START[0];
+  const p = { id, name, ch, color, x, y, away };
   hub.players.set(id, p);
   return p;
+}
+export function setHubAway(hub, id, away) {
+  const p = hub.players.get(id);
+  if (p) p.away = away;
 }
 export const removeHubPlayer = (hub, id) => hub.players.delete(id);
 
@@ -59,6 +69,7 @@ export function hubMove(hub, id, dx, dy) {
   if (!walkableHub(at(hub, nx, ny))) return null;
   p.x = nx;
   p.y = ny;
+  p.away = false; // ko se krece, ucestvuje
   const c = at(hub, nx, ny);
   if (c >= '1' && c <= '4' && p.ch !== +c - 1) {
     p.ch = +c - 1;
@@ -67,11 +78,18 @@ export function hubMove(hub, id, dx, dy) {
   return { e: 'step', id };
 }
 
-// Zona na kojoj stoje SVI igraci (ista kapija), ili null.
+// Zona na kojoj stoje SVI prisutni igraci (ista kapija), ili null. Odsutni (ugasen ekran telefona, tastatura koja
+// se nije pomerila) se ne cekaju.
 export function sharedZone(hub) {
-  if (!hub.players.size) return null;
-  const zones = new Set([...hub.players.values()].map(p => zoneAt(hub, p.x, p.y)));
+  const here = [...hub.players.values()].filter(p => !p.away);
+  if (!here.length) return null;
+  const zones = new Set(here.map(p => zoneAt(hub, p.x, p.y)));
   return zones.size === 1 ? [...zones][0] : null;
+}
+
+// Posle partije igraci se vracaju gde su stajali, a to je kapija: sidju jedno polje nize, da zona ne krene sama.
+export function stepOffGates(hub) {
+  for (const p of hub.players.values()) if (zoneAt(hub, p.x, p.y) && walkableHub(at(hub, p.x, p.y + 1))) p.y += 1;
 }
 
 // Odbrojavanje: vraca { e: 'count', zone, n } kad se promeni ceo broj, { e: 'start', zone } na kraju,

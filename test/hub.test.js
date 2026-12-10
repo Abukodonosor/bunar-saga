@@ -11,6 +11,9 @@ import {
   HUB_ROWS,
   PORTALS,
   COUNTDOWN,
+  removeHubPlayer,
+  setHubAway,
+  stepOffGates,
 } from '../public/logic/hub.js';
 import { ZONES } from '../public/logic/zones.js';
 
@@ -128,4 +131,38 @@ test('zakljucana kapija: javlja jednom, nema starta', () => {
   walkTo(hub, 'a', px, py);
   assert.deepEqual(updateHub(hub, 0.1, emptyProgress()), { e: 'locked', zone: 'planina' });
   for (let k = 0; k < 600; k++) assert.equal(updateHub(hub, 1 / 60, emptyProgress()), null);
+});
+
+test('odsutni igrac ne blokira kapiju; kad se pomeri, ponovo ucestvuje (regresija)', () => {
+  const hub = createHub();
+  addHubPlayer(hub, { id: 'a' });
+  const b = addHubPlayer(hub, { id: 'b', away: true });
+  const [mx, my] = find('M');
+  walkTo(hub, 'a', mx, my);
+  assert.equal(sharedZone(hub), 'mocvara', 'b je odsutan');
+  hubMove(hub, 'b', 1, 0);
+  assert.equal(b.away, false);
+  assert.equal(sharedZone(hub), null);
+  setHubAway(hub, 'b', true);
+  assert.equal(sharedZone(hub), 'mocvara');
+});
+
+test('novi igrac posle odlaska drugog dobija slobodnu boju i slobodno mesto (regresija)', () => {
+  const hub = createHub();
+  for (const id of ['h', 'p1', 'p2']) addHubPlayer(hub, { id });
+  removeHubPlayer(hub, 'p1');
+  const p3 = addHubPlayer(hub, { id: 'p3' }),
+    p2 = hub.players.get('p2');
+  assert.notEqual(p3.color, p2.color);
+  assert.notDeepEqual([p3.x, p3.y], [p2.x, p2.y]);
+});
+
+test('posle partije igraci silaze sa kapije, pa zona ne krece sama (regresija)', () => {
+  const hub = createHub();
+  addHubPlayer(hub, { id: 'a' });
+  const [mx, my] = find('M');
+  walkTo(hub, 'a', mx, my);
+  stepOffGates(hub);
+  assert.equal(sharedZone(hub), null);
+  for (let k = 0; k < 600; k++) assert.notEqual(updateHub(hub, 1 / 60, emptyProgress())?.e, 'start');
 });
