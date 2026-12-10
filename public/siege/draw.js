@@ -60,7 +60,7 @@ export function createSiegeDraw(r, vox, content, sprite) {
       s = scale * (dying ? 1 - sink * 0.6 : 1);
     const id = u.transformed ? (u.def?.transform?.model ?? `${u.model}-t`) : u.model;
     const md = model(id) ?? (u.transformed ? model(u.model) : null);
-    let top = 1.8 * s;
+    let top;
     if (md) {
       vox.add(md, u.x, y, u.z, rotOf(u.face), dying ? 'idle' : u.anim, u.animT ?? 0, { lod, scale: s });
       top = (md.meta?.height ?? 34) * md.voxel * s;
