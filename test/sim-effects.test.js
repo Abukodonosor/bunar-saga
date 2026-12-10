@@ -201,7 +201,8 @@ test('summon: prizvani saveznik napada i nestaje kad istekne; cudoviste priziva 
 
   const s2 = makeSiege({ quiet: true });
   const baba = spawn(s2, 'babaroga', 32, 14);
-  place(s2.players.p1, 32, 18);
+  const tank = place(s2.players.p1, 32, 18);
+  tank.hp = tank.maxHp = 1e9; // prezivi dok Baba Roga ne prizove
   const before = s2.enemies.length;
   run(s2, 7);
   assert.ok(s2.enemies.some(x => x.kind === 'drekavac') && s2.enemies.length > before, 'Baba Roga prizvala drekavce');

@@ -98,9 +98,10 @@ test('faze: kasarne -> ledene kule (gadjaju junake) -> finalni talas sa bosom ->
   );
   // sve grupe finalnog talasa, pa cisto bojiste => arene
   ev = [];
-  for (let i = 0; i < 4; i++) {
+  const fin = s.mode.phases.find(p => p.kind === 'final');
+  for (let i = 0; i <= fin.batches; i++) {
     killAll(s, s.enemies);
-    ev.push(...run(s, 12.1));
+    ev.push(...run(s, fin.every + 0.1));
   }
   assert.ok(ev.some(e => e.e === 'phase' && e.kind === 'arenas'));
 });
@@ -189,7 +190,8 @@ test('tim pao u areni bosa: nazad kod bunara, bunar gubi deo zivota, boss ceka n
   const ev = run(s, 0.1);
   assert.equal(s.area, 'main');
   assert.ok(ev.some(e => e.e === 'event' && e.kind === 'wipe'));
-  assert.equal(s.well.hp, hp - s.well.maxHp * s.mode.arenaWipe.wellDamage);
+  // (+ obnova bunara za 0,1 s)
+  assert.ok(Math.abs(s.well.hp - (hp - s.well.maxHp * s.mode.arenaWipe.wellDamage)) < s.well.regen * 0.2 + 1e-6);
   run(s, s.mode.arenaWipe.retry + 6);
   assert.notEqual(s.area, 'main', 'novi pokusaj');
   assert.equal(s.enemies.find(e => e.boss && !e.dead).kind, ph.bosses[0]);

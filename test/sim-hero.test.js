@@ -125,14 +125,15 @@ test('knjige: trajni statovi bez granice, ne zauzimaju mesto, cena raste 10% po 
     costs.push(viewFor(s, 'p1').shop.items.find(x => x.id === 'knjiga-snage').cost);
     assert.equal(siegeCommand(s, 'p1', { kind: 'buy', item: 'knjiga-snage' }).ok, true);
   }
+  const book = s.content.item('knjiga-snage');
   assert.equal(h.books['knjiga-snage'], 25);
-  assert.equal(h.dmg, dmg0 + 250);
-  assert.equal(costs[0], 250);
-  assert.equal(costs[1], 275);
-  assert.equal(costs[10], 500);
+  assert.equal(h.dmg, dmg0 + 25 * book.stats.dmg);
+  assert.equal(costs[0], book.cost);
+  assert.equal(costs[1], Math.round(book.cost * 1.1));
+  assert.equal(costs[10], book.cost * 2);
   assert.equal(h.inv.filter(Boolean).length, 0);
   siegeCommand(s, 'p1', { kind: 'buy', item: 'knjiga-mudrosti' });
-  assert.ok(Math.abs(h.power - (power0 + 0.06)) < 1e-9);
+  assert.ok(Math.abs(h.power - (power0 + s.content.item('knjiga-mudrosti').stats.power)) < 1e-9);
   // knjige ostaju i posle smrti
   kill(s, h, null);
   assert.equal(h.books['knjiga-snage'], 25);

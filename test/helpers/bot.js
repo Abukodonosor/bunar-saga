@@ -44,6 +44,22 @@ const costOf = (s, h, id) => {
   return Math.round(it.cost * (1 + (it.costGrowth ?? 0.1) * (h.books[id] || 0)));
 };
 
+// Put kroz sumu: flow field ka cilju (nav.flowTo), kesiran po polju cilja.
+const fields = new WeakMap();
+function pathDir(s, h, goal) {
+  let cache = fields.get(s);
+  if (!cache) fields.set(s, (cache = new Map()));
+  const key = Math.floor(goal.x) + ',' + Math.floor(goal.z);
+  let f = cache.get(key);
+  if (!f) cache.set(key, (f = s.nav.flowTo(goal.x, goal.z)));
+  const d = s.nav.dirToWell(f, h.x, h.z);
+  if (d.x === 0 && d.z === 0) {
+    const l = Math.hypot(goal.x - h.x, goal.z - h.z) || 1;
+    return { x: (goal.x - h.x) / l, z: (goal.z - h.z) / l };
+  }
+  return d;
+}
+
 export function createBots(s, pids) {
   return pids.map((pid, i) => ({ pid, i, mode: 'fight' }));
 }
@@ -65,11 +81,12 @@ export function botsThink(s, bots) {
       const slot = h.inv.findIndex(x => x && x.id === 'napitak');
       if (slot >= 0) siegeCommand(s, b.pid, { kind: 'item', slot, act: 'use' });
     }
-    if (s.area === 'main' && (h.gold > 700 || h.hp < h.maxHp * 0.25)) b.mode = 'shop';
+    // u prodavnicu kad ima za bar dve knjige (ili kad je pri kraju zivota)
+    const cheapest = Math.min(...BOOKS.map(id => costOf(s, h, id)));
+    if (s.area === 'main' && (h.gold > Math.max(700, cheapest * 2) || h.hp < h.maxHp * 0.25)) b.mode = 'shop';
     if (b.mode === 'shop') {
       shopping(s, b.pid, h);
-      if (viewFor(s, b.pid).shop.inReach && (h.gold < 250 || s.area !== 'main') && h.hp > h.maxHp * 0.6)
-        b.mode = 'fight';
+      if (viewFor(s, b.pid).shop.inReach && h.hp > h.maxHp * 0.6) b.mode = 'fight';
     }
     // magije: cim su spremne i ima neprijatelja u blizini
     const near = nearestOf(foes, h.x, h.z);
@@ -86,7 +103,11 @@ export function botsThink(s, bots) {
       } else goal = near ? near.e : null;
     } else {
       const atWell = nearestOf(foes, s.well.x, s.well.z);
-      if (atWell && atWell.d < 9 && (b.i % 2 === 0 || bots.length === 1)) goal = atWell.e;
+      // manje junaka nego staza: cuvaj bunar (horde dolaze same) dok junak ne ojaca
+      // i kasnije ide na kasarnu samo kad se nijedna horda ne primice bunaru
+      const guard = bots.length < open.length && (h.level < 12 || (atWell && atWell.d < 20));
+      if (atWell && atWell.d < (guard ? 14 : 9) && (b.i % 2 === 0 || bots.length === 1)) goal = atWell.e;
+      else if (guard && phase?.kind === 'lanes') goal = { x: s.well.x, z: s.well.z - 3 };
       else if (phase?.kind === 'lanes') {
         const live = open.filter(L => L.barracks && !L.barracks.dead);
         const L = live[b.i % Math.max(1, live.length)];
@@ -104,12 +125,11 @@ export function botsThink(s, bots) {
       my = 0;
     const busy = near && near.d < h.range + 3 && b.mode !== 'shop';
     if (goal && !busy) {
-      const dx = goal.x - h.x,
-        dz = goal.z - h.z,
-        l = Math.hypot(dx, dz);
+      const l = Math.hypot(goal.x - h.x, goal.z - h.z);
       if (l > 1.5) {
-        mx = dx / l;
-        my = dz / l;
+        const d = pathDir(s, h, goal);
+        mx = d.x;
+        my = d.z;
       }
     }
     siegeInput(s, b.pid, { mx, my });
