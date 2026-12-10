@@ -1,0 +1,178 @@
+// Sobe za igru preko mreze: CISTA logika (bez soketa i tajmera), pa se testira u node-u. server.cjs je tanak sloj oko nje.
+// Preuzeto iz Adventure Pack-a (rooms.cjs), skraceno: bez javne liste soba, imena sobe i PIN-a (vidi TICKETS T22).
+// Soba: host (ekran sa igrom) + do 8 telefona. Svako dobija tajni token: sa njim se vraca u istu sobu posle prekida
+// (isti pid, isto mesto). Host koji padne ima rok da se vrati; sa tokenom sobe moze da je preuzme i drugi ekran.
+// Telefon koji padne ostaje "odsutan" (mesto se cuva) dok ne istekne rok. Izbacen igrac ne moze nazad sa istim tokenom.
+
+const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ'; // bez I i O (lako se pomesaju sa 1 i 0)
+// Podesavanja sobe (domacin ih menja): najvise igraca (sa domacinom, 2-8) i da li igra traje (duzi rok za povratak).
+const META = { max: 8, status: 'waiting' };
+function cleanMeta(m, old = META) {
+  const o = m && typeof m === 'object' ? m : {};
+  return {
+    max: Number.isInteger(o.max) && o.max >= 2 && o.max <= 8 ? o.max : old.max,
+    status: o.status === 'playing' || o.status === 'waiting' ? o.status : old.status,
+  };
+}
+
+function createRooms({
+  now = Date.now,
+  random = Math.random,
+  token = () => Math.floor(random() * 2 ** 52).toString(36),
+  maxPhones = 8,
+  // Rokovi za povratak posle prekida (tab zatvoren, ekran ugasen, aplikacija u pozadini): mesto se cuva.
+  // Domacin: osvezena stranica ili drugi ekran preuzima sobu. Telefon: u lobiju 2 min, dok igra traje 5 min.
+  hostGraceMs = 120_000,
+  phoneGraceMs = 120_000,
+  phoneGameGraceMs = 300_000,
+} = {}) {
+  const rooms = new Map();
+  const newCode = () => {
+    let c;
+    do c = Array.from({ length: 4 }, () => LETTERS[Math.floor(random() * LETTERS.length)]).join('');
+    while (rooms.has(c));
+    return c;
+  };
+  const get = code => rooms.get(String(code ?? '').toUpperCase());
+
+  return {
+    rooms,
+    get,
+    // Novi host: nova soba.
+    open(host) {
+      const code = newCode(),
+        room = {
+          code,
+          hostToken: token(),
+          host,
+          hostAway: null,
+          phones: new Map(),
+          kicked: new Set(),
+          meta: { ...META },
+        };
+      rooms.set(code, room);
+      return room;
+    },
+    // Host se vraca (ili ga drugi ekran preuzima) sa tokenom sobe.
+    resumeHost(code, tok, host) {
+      const room = get(code);
+      if (!room || !tok || room.hostToken !== tok) return { error: 'Soba ne postoji ili je istekla.' };
+      const old = room.host;
+      room.host = host;
+      room.hostAway = null;
+      return { room, old };
+    },
+    hostGone(code, host) {
+      const room = get(code);
+      if (room && room.host === host) {
+        room.host = null;
+        room.hostAway = now();
+      }
+    },
+    // Domacin menja podesavanja sobe (validirana).
+    setMeta(code, host, m) {
+      const room = get(code);
+      if (!room || room.host !== host) return null;
+      room.meta = cleanMeta(m, room.meta);
+      return room.meta;
+    },
+    // Telefon ulazi; sa poznatim tokenom dobija svoje staro mesto.
+    join(code, tok, conn) {
+      const room = get(code);
+      if (!room) return { error: 'Soba ne postoji. Proveri kod.' };
+      if (tok && room.kicked.has(tok)) return { error: 'Host te je izbacio iz ove sobe.' };
+      for (const [pid, p] of room.phones)
+        if (tok && p.token === tok) {
+          const old = p.conn;
+          p.conn = conn;
+          p.away = null;
+          return { room, pid, token: p.token, resumed: true, old };
+        }
+      const cap = Math.min(maxPhones, room.meta.max - 1); // domacin je jedno mesto
+      let pid = 0;
+      while (room.phones.has(pid)) pid++;
+      if (room.phones.size >= cap || pid >= maxPhones) return { error: `Soba je puna (${room.meta.max} igraca).` };
+      const p = { token: token(), conn, away: null };
+      room.phones.set(pid, p);
+      return { room, pid, token: p.token, resumed: false };
+    },
+    // Telefon je pao: mesto se cuva (away). Stara veza koja se zatvara posle povratka se ignorise.
+    phoneGone(code, pid, conn) {
+      const p = get(code)?.phones.get(pid);
+      if (p && p.conn === conn) {
+        p.conn = null;
+        p.away = now();
+        return true;
+      }
+      return false;
+    },
+    // Host je namerno zatvorio sobu: soba nestaje odmah (bez cekanja na povratak hosta). Vraca sobu ili null.
+    close(code, host) {
+      const room = get(code);
+      if (!room || room.host !== host) return null;
+      rooms.delete(room.code);
+      return room;
+    },
+    // Telefon namerno napusta sobu (dugme): mesto se oslobadja odmah.
+    leave(code, pid, conn) {
+      const room = get(code),
+        p = room?.phones.get(pid);
+      if (!p || p.conn !== conn) return false;
+      room.phones.delete(pid);
+      return true;
+    },
+    kick(code, pid) {
+      const room = get(code),
+        p = room?.phones.get(pid);
+      if (!p) return null;
+      room.kicked.add(p.token);
+      room.phones.delete(pid);
+      return p;
+    },
+    // Istekli rokovi: vraca sta je zatvoreno, da server obavesti veze.
+    sweep() {
+      const t = now(),
+        closed = [],
+        left = [];
+      for (const room of rooms.values()) {
+        if (!room.host && t - room.hostAway >= hostGraceMs) {
+          rooms.delete(room.code);
+          closed.push(room);
+          continue;
+        }
+        const grace = room.meta?.status === 'playing' ? phoneGameGraceMs : phoneGraceMs;
+        for (const [pid, p] of room.phones)
+          if (!p.conn && t - p.away >= grace) {
+            room.phones.delete(pid);
+            left.push({ room, pid });
+          }
+      }
+      return { closed, left };
+    },
+  };
+}
+
+// Ogranicenje poruka po vezi (token bucket): kapacitet `burst`, puni se `rate` poruka u sekundi.
+function rateLimiter({ rate = 20, burst = 40, now = Date.now } = {}) {
+  let tokens = burst,
+    last = now(),
+    dropped = 0;
+  return {
+    allow() {
+      const t = now();
+      tokens = Math.min(burst, tokens + ((t - last) / 1000) * rate);
+      last = t;
+      if (tokens >= 1) {
+        tokens--;
+        return true;
+      }
+      dropped++;
+      return false;
+    },
+    get dropped() {
+      return dropped;
+    },
+  };
+}
+
+module.exports = { createRooms, rateLimiter, LETTERS, cleanMeta, META };

@@ -99,7 +99,7 @@ potpuno nezavisni do T15.
 
 ## Faza 2 — više igrača
 
-### [ ] T11 Server i sobe (`server.cjs`, `rooms.cjs`)
+### [x] T11 Server i sobe (`server.cjs`, `rooms.cjs`)
 
 - **Problem:** relej između domaćina i telefona, preuzet iz Adventure Pack-a.
 - **Gotovo kada:** sobe sa tokenima, povratak posle prekida, izbacivanje, istek, rate limit, `/qr`, `/info`,
