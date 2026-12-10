@@ -146,7 +146,7 @@ export default function generate() {
           const i = at(cx, cz);
           if (d <= 1.6) {
             // van mocvare staza preko vode je most; u mocvari nasip (zemlja)
-            const wet = kind[i] === '~' || (kind[i] === 's' && level[i] === 0);
+            const wet = kind[i] === '~' || kind[i] === 'b' || (kind[i] === 's' && level[i] === 0);
             carve(cx, cz, wet && regionOf(cx, cz) !== 'mocvara' ? 'b' : ',', l, true);
             lock[i] = 1;
           } else if (d <= 3.4 && !lock[i]) {

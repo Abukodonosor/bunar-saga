@@ -411,13 +411,13 @@ export function buildTerrain(map) {
       );
     }
     B(cx, y, cz, bw - 1.1, 0.3, bh - 1.1, shade(t.waterDeep, 0.6));
-    for (const s of [-1, 1]) B(cx + s * (R - 0.35), y + 0.75, cz, 0.22, 1.7, 0.22, t.beam);
-    B(cx, y + 2.1, cz, bw - 0.4, 0.16, 0.18, t.beam);
-    B(cx, y + 1.55, cz, bw - 0.9, 0.16, 0.16, shade(t.beam, 1.15));
-    const steps = 6;
+    for (const s of [-1, 1]) B(cx + s * (R - 0.35), y + 0.75, cz, 0.22, 2.1, 0.22, t.beam);
+    B(cx, y + 2.75, cz, bw - 0.4, 0.16, 0.18, t.beam);
+    B(cx, y + 1.9, cz, bw - 0.9, 0.16, 0.16, shade(t.beam, 1.15));
+    const steps = 5;
     for (let k = 0; k < steps; k++) {
-      const s = bw + 0.6 - k * ((bw + 0.4) / steps);
-      B(cx, y + 2.45 + k * 0.22, cz, s, 0.22, s * 0.7, shade(t.roof, k % 2 ? 0.86 : 1));
+      const s = bw * 0.78 - k * ((bw * 0.7) / steps);
+      B(cx, y + 2.9 + k * 0.2, cz, s, 0.2, s * 0.55, shade(t.roof, k % 2 ? 0.86 : 1));
     }
   }
 
@@ -435,7 +435,7 @@ export function buildTerrain(map) {
     const stripes = Math.round(bw * 2);
     for (let k = 0; k < stripes; k++) {
       const c = k % 2 ? [0.95, 0.93, 0.86] : [0.82, 0.22, 0.2];
-      B(x0 + (k + 0.5) * (bw / stripes), y + 2.05, cz, bw / stripes, 0.14, bh + 0.5, c, 0, 0.18);
+      B(x0 + (k + 0.5) * (bw / stripes), y + 2.05, cz - bh * 0.2, bw / stripes, 0.14, bh * 0.6, c, 0, 0.18);
     }
     const goods = [
       [0.86, 0.2, 0.22],
