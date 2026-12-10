@@ -21,85 +21,158 @@ Posle svake izmene: `npm run check` (lint, prettier, testovi; validacija celog s
    `<id>-t`. Validator proverava samo da je `model` string.
 4. `npm run check`.
 
+### Klasa: melee ili ranged
+
+Svaki gotov junak ima `class` i ona se mora slagati sa `attack.kind`. Validator proverava granice klase
+(`public/engine/sim/classes.js`, `CLASS_RULES`):
+
+| Klasa    | Život      | Oklop | Domet napada | Napad                                                                         |
+| -------- | ---------- | ----- | ------------ | ----------------------------------------------------------------------------- |
+| `melee`  | `hp ≥ 550` | `≥ 3` | `≤ 2,6`      | zamah u luku: `cleave: { arc, r, pct }` pogađa SVE neprijatelje u luku        |
+| `ranged` | `hp ≤ 560` | `≤ 3` | `≥ 4,5`      | projektil: `projectile` (izgled), `speed` (j/s), opciono `splash: { r, pct }` |
+
+- `cleave.arc` je ugao luka u stepenima (90 = uski ubodi, 150 = širok zamah buzdovanom), `r` domet zamaha od
+  junaka, `pct` deo štete koji dobijaju ostali u luku (glavna meta uvek pun udarac). Bez `cleave` melee junak sa
+  klasom dobija podrazumevani zamah (120°, domet + 0,8, 60%); `cleave: false` ga gasi. Stari zapis `cleave: 1.2`
+  (krug oko mete, 50%) i dalje radi za nacrte.
+- Ranged junaci treba da se razlikuju po osećaju: brza munja (`speed: 30`) koja prska, česta varnica (22), spora
+  latica (12)...
+- Na izboru junaka se prikazuje oznaka klase (`def.class`; simulacija je kopira i u `hero.cls`).
+
 ### Pun primer: Zmaj Ognjeni Vuk
 
 ```js
-// Zmaj Ognjeni Vuk: borac iz blizine sa vatrom. Pali hordu, skace na metu, a na 10. nivou postaje vuk-zmaj.
+// Zmaj Ognjeni Vuk: melee borac sa vatrom. Skoci na gomilu, jurne kroz hordu, vatreni zid, pasiva pali mete.
 export default {
   id: 'ognjeni-vuk',
   name: 'Zmaj Ognjeni Vuk',
   group: 'predanja', // predanja | bogovi | vizionari | cudni
+  class: 'melee', // melee | ranged (mora da se slaze sa attack.kind)
   role: 'borac',
   model: 'ognjeni-vuk',
   desc: 'Despot sa zmajevskom krvlju. Skače na neprijatelje i ostavlja vatru za sobom.',
   base: { hp: 650, dmg: 40, armor: 3, speed: 4.3, range: 1.7, atkCd: 0.95, regen: 2 },
   grow: { hp: 70, dmg: 5, armor: 0.3, regen: 0.3 }, // po nivou (nivo 1 = base)
-  attack: { kind: 'melee', cleave: 1.2 }, // ili { kind: 'ranged', projectile: 'strela', speed: 15 }
+  attack: { kind: 'melee', cleave: { arc: 120, r: 2.3, pct: 0.5 } }, // ranged: { kind, projectile, speed, splash? }
+  // pasiva: peti, nevidljivi slot; okida se sama
+  passive: {
+    id: 'ognjeni-vuk-zar',
+    name: 'Zmajev žar',
+    desc: 'Svaki treći udarac zapali metu.',
+    on: 'hit', // hit | kill | tick | damaged
+    every: 3, // hit: svaki treći; tick: svake 3 s
+    tags: ['fire'],
+    effects: [{ type: 'status', status: 'burning', shape: 'target', dur: 3, value: { base: 15, perLevel: 4 } }],
+    ranks: [{ level: 7, every: 2 }],
+  },
   abilities: [
     {
       id: 'ognjeni-vuk-skok',
       name: 'Vučji skok',
-      desc: 'Skoči iza mete i ugrize je; meta je obeležena.',
-      cd: 7,
-      target: 'enemy', // treba neprijatelj u dometu, inače se magija ne baca i hlađenje se ne troši
-      range: 8,
-      tags: ['trick'],
-      effects: [
-        { type: 'blink', behind: true, dist: 8 },
-        { type: 'damage', shape: 'target', amount: { base: 70, perLevel: 18 }, atk: 1.2 },
-        { type: 'status', status: 'marked', shape: 'target', dur: 3 },
-      ],
-    },
-    {
-      id: 'ognjeni-vuk-plamen',
-      name: 'Zmajev plamen',
-      desc: 'Plamen u kupi ispred njega pali neprijatelje.',
+      desc: 'Skoči na izabrano mesto: šteta i omama oko doskoka.',
       cd: 9,
-      target: 'aim', // smer desne palice, inače ka meti / najbližem
-      range: 4,
-      tags: ['fire', 'aoe'],
+      target: 'point', // tačka: nišan bira smer, bez nišana najgušća gomila u dometu
+      range: 7,
+      aim: { shape: 'circle', r: 2.5 }, // indikator na tlu (range = range magije)
+      tags: ['heavy', 'aoe'],
       effects: [
-        { type: 'damage', shape: 'cone', radius: 4, angle: 80, amount: { base: 90, perLevel: 20 } },
         {
-          type: 'status',
-          status: 'burning',
-          shape: 'cone',
-          radius: 4,
-          angle: 80,
-          dur: 3,
-          value: { base: 20, perLevel: 5 },
+          type: 'leap',
+          dist: 7,
+          air: 0.5,
+          radius: 2.5,
+          effects: [
+            { type: 'damage', amount: { base: 80, perLevel: 20 }, atk: 1 }, // bez oblika = krug doskoka
+            { type: 'status', key: 'omama', status: 'stun', dur: 0.7 },
+          ],
         },
       ],
-    },
-    {
-      id: 'ognjeni-vuk-krzno',
-      name: 'Vučje krzno',
-      desc: 'Štit i brži napadi nekoliko sekundi.',
-      cd: 15,
-      target: 'self',
-      effects: [
-        { type: 'shield', shape: 'self', amount: { base: 150, perLevel: 35 }, dur: 6 },
-        { type: 'buff', shape: 'self', stat: 'atkSpeed', value: 0.35, dur: 6 },
+      ranks: [
+        { level: 4, radius: 1.15 }, // veći krug (i indikator)
+        { level: 7, cd: 7, patch: { omama: { dur: 1 } } }, // kraće hlađenje, duža omama
+        { level: 10, mult: 1.2 }, // jači (uz preobražaj)
       ],
     },
     {
-      id: 'ognjeni-vuk-pozar',
-      name: 'Požar',
-      desc: 'Vatreni krug koji ga prati 6 sekundi.',
-      cd: 55,
+      id: 'ognjeni-vuk-juris',
+      name: 'Plameni juriš',
+      desc: 'Jurne u pravcu nišana i pali sve na putu.',
+      cd: 8,
+      target: 'aim', // smer: nišan, inače ka zaključanoj meti / najbližem
+      range: 6,
+      aim: { shape: 'line', width: 1.6 },
+      tags: ['fire'],
+      effects: [
+        {
+          type: 'dash',
+          key: 'juris',
+          dist: 6,
+          width: 1.6,
+          effects: [
+            { type: 'damage', amount: { base: 60, perLevel: 15 } }, // bez oblika = pređeni put
+            { type: 'status', status: 'burning', dur: 2, value: { base: 15, perLevel: 4 } },
+          ],
+        },
+      ],
+      ranks: [
+        { level: 4, patch: { juris: { dist: 7 } }, range: 7 },
+        { level: 7, cd: 6 },
+        { level: 10, mult: 1.2 },
+      ],
+    },
+    {
+      id: 'ognjeni-vuk-zid',
+      name: 'Vatreni zid',
+      desc: 'Zid plamena poprečno na nišan: neprijatelji ne prolaze, a ko ga dodirne gori.',
+      cd: 14,
+      target: 'point',
+      range: 7,
+      aim: { shape: 'wall', length: 6, width: 0.9 },
+      tags: ['fire'],
+      effects: [
+        {
+          type: 'wall',
+          key: 'zid',
+          length: 6,
+          width: 0.9,
+          dur: 4,
+          tick: 0.5,
+          model: 'vatreni-zid',
+          effects: [{ type: 'damage', amount: { base: 15, perLevel: 4 } }], // bez oblika = uz zid
+        },
+      ],
+      ranks: [
+        { level: 4, patch: { zid: { dur: 5 } } },
+        { level: 7, radius: 1.3 },
+        { level: 10, cd: 10 },
+      ],
+    },
+    {
+      id: 'ognjeni-vuk-gnev',
+      name: 'Zmajev gnev',
+      desc: 'Šest sekundi plamena aura peče sve oko njega, a junaci pored njega udaraju jače.',
+      cd: 60,
       target: 'self',
+      aim: { shape: 'self', r: 4 },
       tags: ['fire', 'aoe'],
       effects: [
         {
-          type: 'zone',
-          at: 'self',
-          follow: true,
-          radius: 3.5,
+          type: 'aura',
+          key: 'aura',
+          radius: 4,
           dur: 6,
           tick: 0.5,
-          model: 'pozar',
-          effects: [{ type: 'damage', amount: { base: 45, perLevel: 10 } }], // bez oblika = ceo krug zone
+          model: 'zmajev-gnev',
+          effects: [
+            { type: 'damage', amount: { base: 35, perLevel: 8 } }, // neprijatelji u krugu
+            { type: 'buff', stat: 'dmg', value: 0.2, dur: 0.7 }, // saveznici u krugu
+          ],
         },
+      ],
+      ranks: [
+        { level: 4, cd: 55 },
+        { level: 7, patch: { aura: { dur: 8 } } },
+        { level: 10, add: [{ type: 'shield', shape: 'self', amount: { base: 200, perLevel: 40 }, dur: 8 }] },
       ],
     },
   ],
@@ -108,17 +181,17 @@ export default {
     name: 'Vuk-zmaj',
     model: 'ognjeni-vuk-t',
     mult: { hp: 1.3, dmg: 1.3, armor: 2, speed: 1.1 }, // hp/dmg/speed/power množe, armor/atkSpeed se dodaju
-    upgrades: {
-      'ognjeni-vuk-plamen': { mult: 1.4, radius: 1.3 }, // jači i veći
-      'ognjeni-vuk-skok': { cd: 0.6 }, // kraće hlađenje
-    },
+    upgrades: { 'ognjeni-vuk-juris': { cd: 0.7 } }, // mult, radius, cd (množilac), effects (dodaju se)
   },
   // nova kombinacija koju junak donosi sa sobom (važi za sve u partiji)
   combos: [{ status: 'wet', tag: 'fire', bonus: { mult: 0.7 } }],
 };
 ```
 
-Nacrt (`draft: true`) sme da ima manje od 4 magije i bez preobražaja; gotov junak mora imati tačno 4 (Q, W, E, R).
+Nacrt (`draft: true`) sme da ima manje od 4 magije, bez klase, pasive, nišana i preobražaja; gotov junak mora imati
+klasu, pasivu, tačno 4 magije (Q, W, E, R = ultimate) i `aim` na svakoj magiji sa `target: 'point' | 'aim'`.
+Dobar junak meša vrste (skok, juriš, skillshot, zid, aura, prizivanje, privlačenje...), a ultimate menja tok
+borbe (oluja koja ga prati, vraćanje palih, mravinjak koji skuplja celu hordu), ne samo „veći krug štete".
 
 ### Magija
 
@@ -126,8 +199,10 @@ Nacrt (`draft: true`) sme da ima manje od 4 magije i bez preobražaja; gotov jun
 | --------- | -------------------------------------------------------------------------------------------- |
 | `id`      | jedinstven u junaku; ključ za `transform.upgrades`                                           |
 | `cd`      | hlađenje u sekundama                                                                         |
-| `target`  | `self` (oko junaka), `aim` (smer), `point` (tačka: meta ili ispred junaka), `enemy` (meta)   |
-| `range`   | domet traženja mete i tačke                                                                  |
+| `target`  | `self` (oko junaka), `aim` (smer), `point` (tačka), `enemy` (meta; bez mete se ne baca)      |
+| `range`   | domet traženja mete i tačke (i indikatora)                                                   |
+| `aim`     | indikator na tlu, vidi ispod                                                                 |
+| `ranks`   | unapređenja po nivou junaka, vidi ispod                                                      |
 | `tags`    | oznake za kombinacije (`lightning`, `thunder`, `heavy`, `aoe`, `trick`, `fire`, `nature`...) |
 | `effects` | niz efekata, izvršavaju se redom (posle `dash`/`blink` sledeći efekti kreću od nove tačke)   |
 
@@ -135,30 +210,94 @@ Brojke su broj ili `{ base, perLevel }` (vrednost na nivou L = `base + perLevel 
 `value` statusa se množe **Mudrošću** (snaga magija junaka, iz knjige mudrosti, predmeta i želja); `atk: 1.5` dodaje
 1,5 × napad junaka.
 
+**Nišan (`aim`)**: `{ shape, r?, width?, length?, arc? }`, `shape` je `circle` (krug poluprečnika `r` na tački),
+`line` (od junaka, širine `width`), `cone` (`arc` stepeni), `point` (marker mete), `self` (krug `r` oko junaka),
+`wall` (duž `length` × `width` poprečno na smer, na tački). `range` se ne piše: to je `range` magije (i ranga).
+Kako se bira tačka/smer (isto za magiju i indikator; render zove `aimPreview(s, hero, slot)` iz
+`engine/sim/heroes.js` i dobija `{ shape, range, r, width, length, x, z, tx, tz, dx, dz, ok }`):
+
+- desna palica / miš (nišan): smer je smer nišana; magija na tačku se lepi za najgušću gomilu u kupi od ±25° u tom
+  smeru, inače pada na pun domet; `enemy` uzima najbližeg u kupi;
+- bez nišana: zaključana meta, inače najgušća gomila u dometu za tačku (krug `aim.r`), najbliži neprijatelj za smer.
+
+**Rangovi (`ranks`)**: `[{ level, ...izmene }]`, rastući nivoi; na nivou L važe svi rangovi sa `level ≤ L`, redom
+(rang 1 = magija kako je napisana). Polja ranga:
+
+| Polje                                           | Značenje                                                                                    |
+| ----------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| `cd`, `range`, `name`, `desc`, `tags`, `target` | prepisuju se (`cd` je novo hlađenje u sekundama)                                            |
+| `mult`, `radius`                                | množe štetu/lečenje/štit i sve poluprečnike, dužine i indikator (sabiraju se množenjem)     |
+| `patch: { kljuc: { polja } }`                   | menja polja efekta sa `key: 'kljuc'` (traži se i u pod-efektima) ili po indeksu `0`, `1`... |
+| `add: [efekti]`                                 | dodaje efekte na kraj                                                                       |
+| `effects: [efekti]`                             | zamenjuje sve efekte                                                                        |
+| `aim: { ... }`                                  | menja polja indikatora                                                                      |
+| `every`, `chance`, `below`                      | samo za pasivu                                                                              |
+
+Preporuka: rangovi na nivoima 4, 7 i 10 (10 = preobražaj), uglavnom korisne izmene (domet, trajanje, hlađenje,
+broj skokova/prizvanih, omama), a štetu nosi `perLevel`. Preobražaj (`transform.upgrades[id]`) se primenjuje posle
+rangova; tamo je `cd` **množilac**.
+
+**Pasiva (`passive`)**: `{ id, name, desc, on, effects, every?, cd?, chance?, below?, range?, tags?, ranks? }`.
+
+| `on`      | Kada                                                   | Meta efekata (`shape: 'target'`) / tačka |
+| --------- | ------------------------------------------------------ | ---------------------------------------- |
+| `hit`     | osnovni napad pogodi (`every: 4` = svaki četvrti)      | pogođeni                                 |
+| `kill`    | junak ili njegov prizvani ubije neprijatelja           | — / mesto ubijenog                       |
+| `tick`    | svakih `every` s; sa `range` samo kad je neko u dometu | najbliži u `range`                       |
+| `damaged` | junak primi štetu (podrazumevano `cd: 1`)              | napadač                                  |
+
+`cd` je unutrašnje hlađenje, `chance` verovatnoća (0-1), `below` samo ispod tog dela života. Pasiva ne okida samu
+sebe (šteta pasive koja ubije ne zove `kill` ponovo).
+
 ### Efekti
 
-| `type`    | Šta radi                                                                      | Polja                                                               |
-| --------- | ----------------------------------------------------------------------------- | ------------------------------------------------------------------- |
-| `damage`  | šteta neprijateljima u obliku                                                 | `amount`, `atk`, oblik                                              |
-| `status`  | status neprijateljima (ili saveznicima sa `ally: true`)                       | `status`, `dur`, `value` (npr. jačina usporenja, šteta/s gorenja)   |
-| `heal`    | leči saveznike u obliku (podrazumevano sebe); `well: 1.5` leči i bunar ×1,5   | `amount`, `pct` (deo najvećeg života), `well`                       |
-| `shield`  | štit koji upija štetu                                                         | `amount`, `dur`                                                     |
-| `buff`    | privremeno pojačanje                                                          | `stat` (`dmg`, `atkSpeed`, `speed`, `armor`), `value`, `dur`        |
-| `dash`    | juriš u smeru (sa sudarima)                                                   | `dist`                                                              |
-| `blink`   | skok na tačku ili `behind: true` iza mete                                     | `dist`, `behind`                                                    |
-| `pull`    | privlači do bacača (`to: 'point'` do tačke); bosovi i zgrade se ne pomeraju   | `dist`, `status`, `dur`                                             |
-| `knock`   | odbacuje od bacača                                                            | `dist`, `status`, `dur`                                             |
-| `chain`   | munja skače s mete na najbliže neprijatelje                                   | `amount`, `jumps`, `range`, `falloff`, `status`, `dur`              |
-| `summon`  | prizvani saveznik (`unit: { model, hp, dmg, range, atkCd, speed, dur, ... }`) | `count`, `at: 'point'`; `taunt`, `attack: 'ranged'`, `onHit`        |
-|           | ili čudovište za zlu stranu (`monster: 'drekavac'`)                           |                                                                     |
-| `zone`    | trajna zona; pod-efekti se ponavljaju na `tick` s                             | `radius`, `dur`, `tick`, `at: 'self'`, `follow`, `model`, `effects` |
-| `barrage` | kiša udara: `count` udara na nasumičnim tačkama u krugu `spread`              | `count`, `interval`, `spread`, `radius`, `effects`                  |
-| `execute` | ubija slabu metu (ne bosa, ne zgradu) ispod praga, inače nanosi `amount`      | `threshold`, `pct`, `amount`                                        |
-| `drain`   | troši deo sopstvenog života (`cost`) i pretvara ga u štetu (`ratio`)          | `cost`, `ratio`, `amount`                                           |
+| `type`    | Šta radi                                                                                                                                                                                         | Polja                                                               |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------- |
+| `damage`  | šteta neprijateljima u obliku                                                                                                                                                                    | `amount`, `atk`, oblik                                              |
+| `status`  | status neprijateljima (ili saveznicima sa `ally: true`)                                                                                                                                          | `status`, `dur`, `value` (npr. jačina usporenja, šteta/s gorenja)   |
+| `heal`    | leči saveznike u obliku (podrazumevano sebe); `well: 1.5` leči i bunar ×1,5                                                                                                                      | `amount`, `pct` (deo najvećeg života), `well`                       |
+| `shield`  | štit koji upija štetu                                                                                                                                                                            | `amount`, `dur`                                                     |
+| `buff`    | privremeno pojačanje                                                                                                                                                                             | `stat` (`dmg`, `atkSpeed`, `speed`, `armor`), `value`, `dur`        |
+| `dash`    | juriš u smeru (sa sudarima); `effects` pogađaju sve na pređenom putu                                                                                                                             | `dist`, `width`, `effects`                                          |
+| `blink`   | skok na tačku ili `behind: true` iza mete                                                                                                                                                        | `dist`, `behind`                                                    |
+| `leap`    | skok u luku na tačku (`air` s u vazduhu, ne hoda i ne napada); pri doskoku `effects` u krugu `radius`                                                                                            | `dist`, `air`, `radius`, `effects`                                  |
+| `pull`    | privlači do bacača (`to: 'point'` do tačke); bosovi i zgrade se ne pomeraju                                                                                                                      | `dist`, `status`, `dur`                                             |
+| `knock`   | odbacuje od bacača (`to: 'point'` od tačke)                                                                                                                                                      | `dist`, `status`, `dur`                                             |
+| `chain`   | munja skače s mete na najbliže neprijatelje                                                                                                                                                      | `amount`, `jumps`, `range`, `falloff`, `status`, `dur`              |
+| `missile` | skillshot: leti u smeru (`speed` j/s, do `range`), pogađa prvog (+`pierce` više, `true` = sve); `effects` deluju na pogođenog, `pull` vuče ka bacaču                                             | `speed`, `range`, `width`, `pierce`, `model`, `effects`             |
+| `wall`    | privremeni zid (duž `length` × `width`, poprečno na smer; `orient: 'along'` u smeru) koji protivnička strana ne može da pređe (letači prelaze); `effects` na neprijatelje uz zid svakih `tick` s | `length`, `width`, `dur`, `tick`, `model`, `effects`                |
+| `aura`    | krug oko bacača koji ga prati `dur` s; `effects` svakih `tick` s (lečenje/buff/štit → saveznici u krugu, šteta/status → neprijatelji); ponovno bacanje obnavlja, ne sabira                       | `radius`, `dur`, `tick`, `model`, `effects`                         |
+| `delay`   | odložen udar: upozorenje na tački odmah, `effects` posle `t` s                                                                                                                                   | `t`, `radius`, `at: 'self'`, `model`, `effects`                     |
+| `summon`  | prizvani saveznik (`unit: { model, hp, dmg, range, atkCd, speed, dur, ... }`)                                                                                                                    | `count`, `at: 'point'`; `taunt`, `attack: 'ranged'`, `onHit`        |
+|           | ili čudovište za zlu stranu (`monster: 'drekavac'`)                                                                                                                                              |                                                                     |
+| `zone`    | trajna zona; pod-efekti se ponavljaju na `tick` s                                                                                                                                                | `radius`, `dur`, `tick`, `at: 'self'`, `follow`, `model`, `effects` |
+| `barrage` | kiša udara: `count` udara na nasumičnim tačkama u krugu `spread` (`follow` = ide za bacačem)                                                                                                     | `count`, `interval`, `spread`, `radius`, `effects`                  |
+| `execute` | ubija slabu metu (ne bosa, ne zgradu) ispod praga, inače nanosi `amount`                                                                                                                         | `threshold`, `pct`, `amount`                                        |
+| `drain`   | troši deo sopstvenog života (`cost`) i pretvara ga u štetu (`ratio`)                                                                                                                             | `cost`, `ratio`, `amount`                                           |
+| `revive`  | vraća pale junake pored bacača sa `pct` života (`radius` = samo oni u blizini)                                                                                                                   | `pct`, `radius`                                                     |
+
+Svaki efekat sme da ima `key` (ime za `patch` u rangovima). Pod-efekti bez oblika dobijaju oblik roditelja: krug
+zone/aure/doskoka/odloženog udara, pređeni put juriša, traka uz zid, pogođena meta projektila.
 
 Oblici (`shape`): `circle` (`radius`; centar je tačka magije, `at: 'self'` = oko junaka), `line` (`length`, `width`,
 od junaka u smeru), `cone` (`radius`, `angle` u stepenima), `self`, `allies` (`radius`, savezničke jedinice),
 `target` (samo izabrana meta).
+
+### Događaji za efekte (VFX)
+
+Simulacija emituje (`takeEvents`), uz postojeće `hit`, `kill`, `combo`, `pulse`, `chain`, `boom`:
+
+| `e`         | Polja                                                                                                                                                          |
+| ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `cast`      | `id, hero, ability, slot, ult, rank, shape, x, z, tx, tz, dx, dz, r?`                                                                                          |
+| `swing`     | `id, x, z, dx, dz, arc, r, n` — melee zamah (n = pogođenih)                                                                                                    |
+| `leap`      | `phase: 'start'` (`id, x, z, tx, tz, t, r`), `'land'` (`id, x, z, r`), `'cancel'` (`id, x, z`); u letu `hero.air` 0..1                                         |
+| `wall`      | `phase: 'up'` (`id, kind, side, x, z, ax, az, bx, bz, w, t`), `'down'` (`id`); živi zidovi su u `s.walls`                                                      |
+| `aura`      | `phase: 'start'` (`id, hero, kind, x, z, r, t`), `'pulse'` (`id, hero, x, z`), `'end'` (`id, hero`)                                                            |
+| `missile`   | `phase: 'fire'` (`id, src, kind, x, z, dx, dz, speed, range, w`), `'hit'` (`id, x, z, target`), `'end'` (`id, x, z`); u letu je u `s.zones` sa `missile: true` |
+| `telegraph` | `id, hero, kind, x, z, r, t` — upozorenje odloženog udara                                                                                                      |
+| `passive`   | `id, passive, on, x, z, target`                                                                                                                                |
+| `respawn`   | `revive: true, by` kad je junaka vratila magija                                                                                                                |
 
 ### Statusi i kombinacije
 
@@ -266,7 +405,9 @@ trenutak i teleportuje tim u arenu; glavno bojište tada miruje.
 `validate(registry)` iz `public/engine/content/schema.js` vraća niz poruka (`'heroes/marko: ...'`); prazan niz znači da
 je sve u redu. Proverava: jedinstvene id-jeve (čudovišta i bosovi dele imena), da svaka referenca postoji (statusi,
 jedinice u talasima, pratioci, predmeti u prodavnici i nagradama, magije u `upgrades`), poznate tipove efekata,
-oblike, vrste faza i događaja, brojke u granicama, 4 magije za svakog junaka koji nije nacrt, opis za svaki predmet.
+oblike, vrste faza i događaja, brojke u granicama, 4 magije za svakog junaka koji nije nacrt, opis za svaki predmet;
+za gotove junake i klasu (i njene granice), pasivu, `aim` na nišanjenim magijama, rangove (rastući nivoi, poznata
+polja, `patch` na postojeći `key`, ispravni efekti posle svakog ranga).
 Modeli se proveravaju samo kao string (prave ih drugi). `test/content.test.js` validira ceo sadržaj.
 
 Balans: `test/sim-bot-1.test.js`, `-4`, `-8` igraju celu partiju botovima i proveravaju da traje 20-30 minuta i da
