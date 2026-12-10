@@ -204,7 +204,8 @@ export function siegeCommand(s, pid, cmd) {
     }
     case 'targetAt': {
       if (!Number.isFinite(cmd.x) || !Number.isFinite(cmd.z)) return fail('badPoint');
-      const e = nearest(s.hash[1], cmd.x, cmd.z, cmd.r ?? 6, null);
+      const r = Number.isFinite(cmd.r) ? Math.max(0.5, Math.min(20, cmd.r)) : 6;
+      const e = nearest(s.hash[1], cmd.x, cmd.z, r, null);
       if (!e) return fail('noTarget');
       h.target = e.id;
       return { ok: true, id: e.id };

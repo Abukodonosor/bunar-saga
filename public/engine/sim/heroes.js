@@ -159,10 +159,12 @@ export function tickHero(s, h, dt) {
   if (h.atkT > 0) h.atkT -= dt;
 
   // meta: zakljucana dok ne padne, pa automatski
-  const lock = foeById(s, h.target);
-  if (h.target && !lock) h.target = null;
   const inp = h.input,
     aiming = inp.ax !== undefined && Math.hypot(inp.ax, inp.ay) > AIM_DEAD;
+  // desna palica preuzima: zakljucana meta se pusta (PLAN 11)
+  if (aiming) h.target = null;
+  const lock = foeById(s, h.target);
+  if (h.target && !lock) h.target = null;
   let mx = inp.mx,
     mz = inp.my;
   const moving = Math.hypot(mx, mz) > 0.15;

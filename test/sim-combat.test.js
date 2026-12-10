@@ -44,6 +44,14 @@ test('zakljucana meta se napada dok ne padne, pa se vraca automatsko ciljanje', 
   assert.ok(hurt(near) > 0, 'automatsko ciljanje se vratilo');
 });
 
+test('desna palica preuzima: zakljucana meta se otkljucava', () => {
+  const { s, h, far } = setup();
+  siegeCommand(s, 'p1', { kind: 'target', id: far.id });
+  siegeInput(s, 'p1', { mx: 0, my: 0, ax: 1, ay: 0 });
+  run(s, 0.1);
+  assert.equal(h.target, null);
+});
+
 test('zakljucana meta van dometa: junak bez leve palice prilazi i napada', () => {
   const { s, h } = setup();
   const away = dummy(s, 32, 30);
