@@ -73,6 +73,86 @@ export function plane() {
   return new Float32Array(o);
 }
 
+// Low-poly lopta (UV sfera): tela cudovista, krosnje, oblacici. Polovi na y = 0 i y = 1.
+export function ball(lon = 8, lat = 5) {
+  const o = [],
+    pt = (i, j) => {
+      const a = (i / lon) * Math.PI * 2,
+        b = (j / lat) * Math.PI,
+        r = Math.sin(b) * 0.5;
+      return [Math.cos(a) * r, 0.5 - Math.cos(b) * 0.5, Math.sin(a) * r];
+    };
+  for (let j = 0; j < lat; j++)
+    for (let i = 0; i < lon; i++) {
+      const a = pt(i, j),
+        b = pt(i + 1, j),
+        c = pt(i + 1, j + 1),
+        d = pt(i, j + 1);
+      if (j === 0) tri(o, a, d, c);
+      else if (j === lat - 1) tri(o, a, d, b);
+      else quad(o, a, d, c, b);
+    }
+  return new Float32Array(o);
+}
+
+// Polulopta sa ravnim dnom (osnova na tlu): blatnjaci, mahovina, kape snega.
+export function dome(lon = 8, lat = 3) {
+  const o = [],
+    pt = (i, j) => {
+      const a = (i / lon) * Math.PI * 2,
+        b = (j / lat) * (Math.PI / 2),
+        r = Math.cos(b) * 0.5;
+      return [Math.cos(a) * r, Math.sin(b), Math.sin(a) * r];
+    };
+  for (let i = 0; i < lon; i++) {
+    tri(o, [0, 0, 0], pt(i, 0), pt(i + 1, 0)); // dno
+    for (let j = 0; j < lat; j++) {
+      const a = pt(i, j),
+        b = pt(i + 1, j),
+        c = pt(i + 1, j + 1),
+        d = pt(i, j + 1);
+      if (j === lat - 1) tri(o, a, d, b);
+      else quad(o, a, d, c, b);
+    }
+  }
+  return new Float32Array(o);
+}
+
+// Trostrana prizma (krov, greben litice): presek je trougao u ravni XY, izvucen duz z.
+export function wedge() {
+  const o = [],
+    l0 = [-0.5, 0, -0.5],
+    r0 = [0.5, 0, -0.5],
+    t0 = [0, 1, -0.5],
+    l1 = [-0.5, 0, 0.5],
+    r1 = [0.5, 0, 0.5],
+    t1 = [0, 1, 0.5];
+  quad(o, l0, l1, t1, t0);
+  quad(o, r1, r0, t0, t1);
+  quad(o, l0, r0, r1, l1);
+  tri(o, l1, r1, t1);
+  tri(o, r0, l0, t0);
+  return new Float32Array(o);
+}
+
+// Zvezda sa 5 krakova, ravna ploca debljine 1 duz y (iskre, sjaj): okrece se nagibom ka kameri.
+export function star(points = 5, inner = 0.2) {
+  const o = [],
+    rim = Array.from({ length: points * 2 }, (_, i) => {
+      const a = (i / (points * 2)) * Math.PI * 2 - Math.PI / 2,
+        r = i % 2 ? inner : 0.5;
+      return [Math.cos(a) * r, Math.sin(a) * r];
+    });
+  for (let i = 0; i < rim.length; i++) {
+    const [ax, az] = rim[i],
+      [bx, bz] = rim[(i + 1) % rim.length];
+    tri(o, [0, 1, 0], [bx, 1, bz], [ax, 1, az]);
+    tri(o, [0, 0, 0], [ax, 0, az], [bx, 0, bz]);
+    quad(o, [ax, 0, az], [ax, 1, az], [bx, 1, bz], [bx, 0, bz]);
+  }
+  return new Float32Array(o);
+}
+
 export const MESHES = {
   box: box(),
   cyl: cylinder(10),
@@ -81,4 +161,8 @@ export const MESHES = {
   pyr: cone(4),
   oct: octahedron(),
   plane: plane(),
+  ball: ball(),
+  dome: dome(),
+  wedge: wedge(),
+  star: star(),
 };
