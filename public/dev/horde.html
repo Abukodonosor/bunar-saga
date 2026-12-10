@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="sr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Horda: test brzine</title>
+    <link rel="icon" href="data:," />
+    <style>
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        overflow: hidden;
+        background: #87b8dc;
+        font-family: system-ui, sans-serif;
+      }
+      #view {
+        position: fixed;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+      }
+      #info {
+        position: fixed;
+        left: 12px;
+        top: 12px;
+        background: #2b2233e6;
+        color: #fff6d8;
+        border-radius: 10px;
+        padding: 8px 12px;
+        font-size: 14px;
+        white-space: pre;
+      }
+      .noui #info {
+        display: none;
+      }
+    </style>
+  </head>
+  <body>
+    <canvas id="view"></canvas>
+    <div id="info"></div>
+    <script type="module" src="horde.js"></script>
+  </body>
+</html>
