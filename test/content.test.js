@@ -21,10 +21,12 @@ test('sadrzaj: prvih 6 junaka je gotovo (4 magije, preobrazaj), ostali su nacrti
     assert.equal(h.transform.level, 10);
     assert.equal(h.model, id);
   }
-  const drafts = ['gilgames', 'herkul', 'kamenko', 'kiklop', 'patuljak', 'dazbog', 'ravijojla', 'russell', 'azazel'];
-  for (const id of [...drafts, 'veles', 'svetovid', 'stribog', 'mokos', 'jarilo']) {
+  // ostali su nacrti ili su vec zavrseni (junaci se zavrsavaju redom); i jedni i drugi imaju svoj model
+  const rest = ['gilgames', 'herkul', 'kamenko', 'kiklop', 'patuljak', 'dazbog', 'ravijojla', 'russell', 'azazel'];
+  for (const id of [...rest, 'veles', 'svetovid', 'stribog', 'mokos', 'jarilo']) {
     const h = reg.hero(id);
-    assert.ok(h && h.draft && h.model === id, id);
+    assert.ok(h && h.model === id, id);
+    if (!h.draft) assert.ok(h.abilities.length === 4 && h.transform?.level === 10, id);
   }
   // predanja: Azazel trosi sopstveni zivot, Dazbog je sunce (vatra), Russell talasi svetlosti
   assert.ok(reg.hero('azazel').abilities.some(a => a.effects.some(e => e.type === 'drain')));
