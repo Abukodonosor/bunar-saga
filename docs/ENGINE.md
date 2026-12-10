@@ -228,3 +228,18 @@ mask)` — maska strane (neprijatelji ne prolaze kroz živu kapiju, junaci prola
 'broken' | 'repaired' }`.
 - Zidovi i krovovi ne smeju zaklanjati junake: niži ili providni prema kameri (render).
 - Mini-mapa crta obrise zamka i kapije (žive / srušene).
+
+### 7.11 Dark fantasy art direkcija (zamenjuje vedru paletu)
+
+- Sumrak/noć, sneg i tamni kamen, prigušena paleta, mat materijali, magla; čitljivost junaka i neprijatelja preko rim
+  light-a i kruga ispod. Bez biblioteka; `localStorage 'tda.gfx' = 'low' | 'high'` (nizak kvalitet: bez senki i
+  blooma, manja rezolucija).
+- **Vlasnik shadera** (gl.js, voxel render): senke (shadow map iz jednog usmerenog svetla), SSAO ili jeftin AO, tačkasta
+  svetla (baklje, bunar, magije), bloom, color grading (LUT ili krive), vinjeta, magla; proceduralne teksture tla u
+  shaderu po MATERIJALU.
+- **Materijal po instanci**: opcioni broj `mat` (poslednji argument `r.shape(...)` i polje u podacima statičkog sloja):
+  0 = ravna boja (kao sada), 1 zemlja, 2 kamen, 3 sneg, 4 blato, 5 trava, 6 kaldrma/staza, 7 drvo, 8 voda, 9 led,
+  10 metal. Teren (vlasnik: nivo) postavlja materijale i meke prelaze; shader crta teksturu iz pozicije u svetu.
+- **Svetla iz sadržaja**: props mogu imati `light: { color, r, flicker }` (baklje, fenjeri, bunar); render ih skuplja.
+- **Predmeti**: `rarity: 'obican' | 'redak' | 'epski' | 'legendarni'`, `icon` = id ikonice iz `content/icons/<id>.js`
+  (pixel ikonica kao niz redova + paleta, ista na telefonu i velikom ekranu), `desc`, `recipe`. Najmanje 25 predmeta.
