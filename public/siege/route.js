@@ -15,7 +15,16 @@ export function route(m) {
     case 'item':
       return { cmd: { kind: 'item', slot: m.slot, act: m.act } };
     case 'buy':
-      return { cmd: { kind: 'buy', item: m.item } };
+      // `shop` samo kad ga telefon posalje (kula-prodavnica); bez njega domacin bira kulu u dometu
+      return { cmd: m.shop ? { kind: 'buy', item: m.item, shop: m.shop } : { kind: 'buy', item: m.item } };
+    case 'recall':
+      return { cmd: { kind: 'recall' } };
+    case 'choose':
+      return { cmd: { kind: 'choose', option: m.option } };
+    case 'repair':
+      return { cmd: m.gate ? { kind: 'repair', gate: m.gate } : { kind: 'repair', tower: m.tower } };
+    case 'upgrade':
+      return { cmd: { kind: 'upgrade', tower: m.tower } };
     case 'vote':
       return { cmd: { kind: 'vote', option: m.option } };
     case 'pick':
