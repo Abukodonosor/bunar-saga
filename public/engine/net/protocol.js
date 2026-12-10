@@ -1,0 +1,331 @@
+// Protokol telefon <-> domacin za hero siege (docs/ENGINE.md, odeljak 6; detalji u docs/KONTROLE.md). CISTO.
+// Poruke su SPOLJNI podaci: parser uvek pravi NOV objekat samo sa poznatim poljima (nikad ne vraca ulaz), brojeve
+// ogranicava, stringove skracuje, nizove secka; sve sto ne moze da se popravi je null.
+
+export const STICK_STEP = 0.05; // palica se salje u koracima od 0,05: manje poruka, isti osecaj
+export const QMAX = 255; // mini-mapa: svaka osa kvantizovana na 0..255 (bajt), dovoljno za 96 polja
+export const LIMITS = Object.freeze({
+  name: 24,
+  text: 160,
+  heroes: 24,
+  abilities: 4,
+  inv: 6,
+  shop: 48,
+  stats: 10,
+  points: 600, // tacaka po vrsti na mini-mapi (npr. neprijatelji)
+  opts: 4,
+  msg: 60,
+});
+export const INV_SLOTS = 6;
+export const CAST_SLOTS = 4;
+
+const BAD_KEYS = new Set(['__proto__', 'constructor', 'prototype', 'hasOwnProperty', 'toString', 'valueOf']);
+const ID_RE = /^[A-Za-z0-9_.-]{1,32}$/;
+const STAT_RE = /^[a-z][A-Za-z0-9]{0,15}$/;
+const COLOR_RE = /^#[0-9a-fA-F]{6}$/;
+
+const isObj = d => d !== null && typeof d === 'object' && !Array.isArray(d);
+const isNum = v => typeof v === 'number' && Number.isFinite(v);
+const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+const intIn = (v, lo, hi) => (Number.isInteger(v) && v >= lo && v <= hi ? v : null);
+// broj u granicama; NaN/Infinity/string -> podrazumevano
+const numIn = (v, lo, hi, dflt = lo) => (isNum(v) ? clamp(v, lo, hi) : dflt);
+const round2 = v => Math.round(v * 100) / 100;
+
+// id sadrzaja ili entiteta: kratak ASCII, nikad ime iz prototipa (domacin moze da trazi po objektu)
+export const safeId = v => (typeof v === 'string' && ID_RE.test(v) && !BAD_KEYS.has(v) ? v : null);
+// id entiteta (meta): ceo broj ili kratak string id
+const entityId = v => (Number.isInteger(v) && v >= 0 && v <= 2 ** 31 ? v : safeId(v));
+
+// tekst za prikaz: bez kontrolnih znakova, skracen; DOM ga ionako dobija kao textContent
+export const safeText = (v, max = LIMITS.text) =>
+  typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f]/g, '').slice(0, max) : ''; // eslint-disable-line no-control-regex
+
+// ime igraca: slova (i dijakritika), cifre, razmak, crtica
+export const cleanName = v =>
+  typeof v === 'string'
+    ? v
+        .replace(/[^\p{L}\p{N} -]/gu, '')
+        .slice(0, 12)
+        .trim()
+    : '';
+
+// ---- kvantizacija
+
+export function q05(v) {
+  if (!isNum(v)) return 0;
+  const r = Math.round(clamp(v, -1, 1) / STICK_STEP) * STICK_STEP;
+  return +r.toFixed(2) || 0; // `|| 0` brise -0
+}
+
+// vektor palice: duzina najvise 1, pa koraci od 0,05
+export function quantStick(x, y) {
+  if (!isNum(x) || !isNum(y)) return [0, 0];
+  const m = Math.hypot(x, y);
+  const s = m > 1 ? 1 / m : 1;
+  return [q05(x * s), q05(y * s)];
+}
+
+// smer nisana: jedinicni vektor ili null (premali ili los = automatski napad)
+export function quantAim(x, y) {
+  if (!isNum(x) || !isNum(y)) return null;
+  const m = Math.hypot(x, y);
+  if (m < 0.1) return null;
+  const [ax, ay] = [q05(x / m), q05(y / m)];
+  return ax || ay ? [ax, ay] : null;
+}
+
+// svet -> 0..QMAX i nazad (mini-mapa). w, h = velicina mape u jedinicama sveta.
+export const quantPoint = (x, z, w, h) => [
+  Math.round(clamp(x / w, 0, 1) * QMAX),
+  Math.round(clamp(z / h, 0, 1) * QMAX),
+];
+export const unquantPoint = (qx, qz, w, h) => [(qx / QMAX) * w, (qz / QMAX) * h];
+
+// lista entiteta { x, z } -> ravan niz [qx, qz, qx, qz, ...] (domacin pakuje mini-mapu za view)
+export function packPoints(list, w, h, cap = LIMITS.points) {
+  const out = [];
+  if (!Array.isArray(list)) return out;
+  for (const p of list) {
+    if (out.length >= cap * 2) break;
+    if (!p || !isNum(p.x) || !isNum(p.z)) continue;
+    out.push(...quantPoint(p.x, p.z, w, h));
+  }
+  return out;
+}
+
+// ---- telefon -> domacin
+
+// redosled `in` poruka: novija je veca; veliki skok nazad znaci da je telefon ponovo poceo od 0 (osvezena stranica)
+export const newerSeq = (seq, last) => last === null || last === undefined || seq > last || seq < last - 1000;
+
+function parseIn(d) {
+  if (!isNum(d.mx) || !isNum(d.my)) return null;
+  const [mx, my] = quantStick(d.mx, d.my);
+  const out = { k: 'in', mx, my, seq: intIn(d.seq, 0, 2 ** 31) ?? 0 };
+  const aim = quantAim(d.ax, d.ay);
+  if (aim) [out.ax, out.ay] = aim;
+  return out;
+}
+
+function parseTarget(d, bounds) {
+  if (d.id === null) return { k: 'target', id: null };
+  if (d.id !== undefined) {
+    const id = entityId(d.id);
+    return id === null ? null : { k: 'target', id };
+  }
+  const tap = d.tap;
+  if (!isObj(tap) || !isNum(tap.x) || !isNum(tap.z)) return null;
+  const w = bounds?.w,
+    h = bounds?.h;
+  if (!isNum(w) || !isNum(h)) return null; // bez granica mape ne verujemo tacki
+  if (tap.x < 0 || tap.z < 0 || tap.x > w || tap.z > h) return null;
+  return { k: 'target', tap: { x: round2(tap.x), z: round2(tap.z) } };
+}
+
+// opts.bounds = { w, h } granice mape u jedinicama sveta (za `target.tap`)
+export function parsePhoneMsg(d, opts = {}) {
+  if (!isObj(d) || typeof d.k !== 'string') return null;
+  switch (d.k) {
+    case 'in':
+      return parseIn(d);
+    case 'target':
+      return parseTarget(d, opts.bounds);
+    case 'cast': {
+      const slot = intIn(d.slot, 0, CAST_SLOTS - 1);
+      if (slot === null) return null;
+      const out = { k: 'cast', slot };
+      const aim = quantAim(d.ax, d.ay); // opciono: smer bas za ovu magiju (mis na racunaru, desna palica)
+      if (aim) [out.ax, out.ay] = aim;
+      return out;
+    }
+    case 'item': {
+      const slot = intIn(d.slot, 0, INV_SLOTS - 1);
+      return slot !== null && (d.act === 'use' || d.act === 'sell') ? { k: 'item', slot, act: d.act } : null;
+    }
+    case 'buy': {
+      const item = safeId(d.item);
+      return item ? { k: 'buy', item } : null;
+    }
+    case 'vote': {
+      const option = intIn(d.option, 0, LIMITS.opts - 1) ?? safeId(d.option);
+      return option === null ? null : { k: 'vote', option };
+    }
+    case 'pick': {
+      const hero = safeId(d.hero);
+      return hero ? { k: 'pick', hero } : null;
+    }
+    case 'ready':
+      return { k: 'ready', v: d.v === true };
+    case 'hello':
+      return { k: 'hello', name: cleanName(d.name) };
+    default:
+      return null;
+  }
+}
+
+// ---- domacin -> telefon (`view`)
+
+export const PHASES = Object.freeze(['wait', 'pick', 'play', 'won', 'lost']);
+
+// statovi predmeta: { dmg: 10 } ili [{ k, v }] -> [{ k, v }] (niz, pa kljuc iz prototipa ne moze nista da pokvari)
+function parseStats(s) {
+  const out = [];
+  const pairs = Array.isArray(s)
+    ? s.filter(isObj).map(p => [p.k, p.v])
+    : isObj(s)
+      ? Object.keys(s).map(k => [k, s[k]])
+      : [];
+  for (const [k, v] of pairs) {
+    if (out.length >= LIMITS.stats) break;
+    if (typeof k !== 'string' || !STAT_RE.test(k) || BAD_KEYS.has(k) || !isNum(v)) continue;
+    out.push({ k, v: round2(clamp(v, -1e6, 1e6)) });
+  }
+  return out;
+}
+
+function parseItem(it) {
+  if (!isObj(it)) return null;
+  const id = safeId(it.id);
+  if (!id) return null;
+  return {
+    id,
+    name: safeText(it.name, LIMITS.name) || id,
+    desc: safeText(it.desc),
+    stats: parseStats(it.stats),
+    n: Math.round(numIn(it.n, 1, 999, 1)), // komada (napici se slazu)
+    use: it.use === true, // ima aktivno dejstvo
+    sell: Math.round(numIn(it.sell, 0, 1e7, 0)),
+  };
+}
+
+function parseShopItem(it) {
+  const base = parseItem(it);
+  if (!base) return null;
+  return {
+    id: base.id,
+    name: base.name,
+    desc: base.desc,
+    stats: base.stats,
+    cost: Math.round(numIn(it.cost, 0, 1e7, 0)),
+    book: it.book === true, // trajna knjiga: ne zauzima mesto u inventaru
+    can: typeof it.can === 'boolean' ? it.can : null, // domacin moze da kaze; inace telefon racuna sam
+  };
+}
+
+function parsePoints(a, cap = LIMITS.points) {
+  const out = [];
+  if (!Array.isArray(a)) return out;
+  const n = Math.min(a.length - (a.length % 2), cap * 2);
+  for (let i = 0; i < n; i += 2) {
+    if (!isNum(a[i]) || !isNum(a[i + 1])) continue;
+    out.push(Math.round(clamp(a[i], 0, QMAX)), Math.round(clamp(a[i + 1], 0, QMAX)));
+  }
+  return out;
+}
+const parsePoint = a => {
+  const p = parsePoints(a, 1);
+  return p.length ? p : null;
+};
+
+const list = (a, cap, f) => (Array.isArray(a) ? a.slice(0, cap).map(f).filter(Boolean) : []);
+
+// Uvek vraca pun oblik (sa podrazumevanim vrednostima), pa UI nikad ne puca kad domacin izostavi opciono polje.
+export function parseView(d) {
+  if (!isObj(d) || d.k !== 'view') return null;
+  const h = isObj(d.hero) ? d.hero : {};
+  const maxHp = numIn(h.maxHp, 1, 1e9, 1);
+  const xpMax = numIn(h.xpMax, 1, 1e9, 1);
+  const inv = Array.from({ length: INV_SLOTS }, (_, i) => (Array.isArray(d.inv) ? parseItem(d.inv[i]) : null));
+  const potion = intIn(d.potion, 0, INV_SLOTS - 1);
+  const m = isObj(d.map) ? d.map : {};
+  const sh = isObj(d.shop) ? d.shop : {};
+  const tg = isObj(d.target) ? d.target : null;
+  const vt = isObj(d.vote) ? d.vote : null;
+  const vopts = vt
+    ? list(vt.opts, LIMITS.opts, o =>
+        isObj(o) ? { id: safeId(o.id), name: safeText(o.name, LIMITS.name), desc: safeText(o.desc) } : null,
+      )
+    : [];
+  return {
+    k: 'view',
+    phase: PHASES.includes(d.phase) ? d.phase : 'wait',
+    slot: intIn(d.slot, 1, 8) ?? 0,
+    color: typeof d.color === 'string' && COLOR_RE.test(d.color) ? d.color : '#ffd23f',
+    heroes: list(d.heroes, LIMITS.heroes, x => {
+      const id = isObj(x) ? safeId(x.id) : null;
+      if (!id) return null;
+      return {
+        id,
+        name: safeText(x.name, LIMITS.name) || id,
+        role: safeText(x.role, LIMITS.name),
+        color: typeof x.color === 'string' && COLOR_RE.test(x.color) ? x.color : null,
+      };
+    }),
+    pick: safeId(d.pick),
+    ready: d.ready === true,
+    count: Math.round(numIn(d.count, 0, 8, 0)), // koliko igraca je spremno / ukupno (za ekran izbora)
+    total: Math.round(numIn(d.total, 0, 8, 0)),
+    hero: {
+      id: safeId(h.id),
+      name: safeText(h.name, LIMITS.name),
+      lvl: Math.round(numIn(h.lvl, 1, 999, 1)),
+      xp: numIn(h.xp, 0, xpMax, 0),
+      xpMax,
+      hp: numIn(h.hp, 0, maxHp, 0),
+      maxHp,
+      gold: Math.round(numIn(h.gold, 0, 1e9, 0)),
+      dead: h.dead === true,
+      respawn: numIn(h.respawn, 0, 999, 0),
+      transformed: h.transformed === true,
+    },
+    abil: Array.from({ length: CAST_SLOTS }, (_, i) => {
+      const a = Array.isArray(d.abil) && isObj(d.abil[i]) ? d.abil[i] : {};
+      const cdMax = numIn(a.cdMax, 0, 999, 0);
+      return {
+        name: safeText(a.name, LIMITS.name),
+        cd: numIn(a.cd, 0, cdMax || 999, 0), // preostalo hladjenje (s)
+        cdMax,
+        lvl: Math.round(numIn(a.lvl, 0, 99, 0)),
+        on: a.on !== false, // false = jos nije nauceno ili blokirano
+      };
+    }),
+    inv,
+    potion: potion !== null && inv[potion] ? potion : null, // mesto za brzo dugme napitka
+    shop: {
+      near: sh.near === true,
+      items: list(sh.items, LIMITS.shop, parseShopItem),
+    },
+    map: {
+      w: numIn(m.w, 1, 4096, 96),
+      h: numIn(m.h, 1, 4096, 96),
+      me: parsePoint(m.me),
+      al: parsePoints(m.al, 16), // saveznici
+      en: parsePoints(m.en), // neprijatelji
+      bo: parsePoints(m.bo, 16), // bosovi i zgrade neprijatelja
+      well: parsePoint(m.well),
+      shop: parsePoint(m.shop),
+      tg: parsePoint(m.tg), // zakljucana meta (opciono)
+    },
+    target: tg
+      ? {
+          id: entityId(tg.id),
+          name: safeText(tg.name, LIMITS.name),
+          hp: numIn(tg.hp, 0, 1e9, 0),
+          maxHp: numIn(tg.maxHp, 1, 1e9, 1),
+        }
+      : null,
+    vote:
+      vt && vopts.length
+        ? {
+            opts: vopts,
+            left: numIn(vt.left, 0, 999, 0),
+            mine: intIn(vt.mine, 0, vopts.length - 1),
+            counts: vopts.map((_, i) => Math.round(numIn(Array.isArray(vt.counts) ? vt.counts[i] : 0, 0, 8, 0))),
+          }
+        : null,
+    well: { hp: numIn(d.well?.hp, 0, 1e9, 0), maxHp: numIn(d.well?.maxHp, 1, 1e9, 1) },
+    stage: safeText(d.stage, LIMITS.name),
+    msg: safeText(d.msg, LIMITS.msg),
+  };
+}
