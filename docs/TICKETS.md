@@ -33,7 +33,7 @@ potpuno nezavisni do T15.
   testovi.
 - **Zavisi od:** —
 
-### [ ] T02 Minimalna WebGL scena
+### [x] T02 Minimalna WebGL scena
 
 - **Problem:** treba dokaz da vlastiti engine radi bez biblioteka: teren, mreža, bunar.
 - **Gotovo kada:** `npm start` i `/host/` pokazuju mapu pod uglom sa svetlom, poljima, bunarom i kapijama; bez
