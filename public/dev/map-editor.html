@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="sr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Editor mapa</title>
+    <link rel="icon" href="data:," />
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        height: 100vh;
+        display: grid;
+        grid-template-columns: 270px 1fr 1fr;
+        font:
+          13px/1.35 system-ui,
+          sans-serif;
+        background: #1b1f27;
+        color: #e8e6e1;
+      }
+      body.shot {
+        display: block;
+      }
+      body.shot #side,
+      body.shot #plan-wrap {
+        display: none;
+      }
+      body.shot #view {
+        position: fixed;
+        inset: 0;
+        width: 100vw;
+        height: 100vh;
+      }
+      #side {
+        overflow: auto;
+        padding: 10px;
+        border-right: 1px solid #333a46;
+      }
+      h1 {
+        font-size: 15px;
+        margin: 0 0 8px;
+      }
+      h2 {
+        font-size: 12px;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        color: #9aa3b2;
+        margin: 12px 0 4px;
+      }
+      .tools {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px;
+      }
+      .tools button,
+      button.act {
+        background: #2a303b;
+        color: inherit;
+        border: 1px solid #3c4452;
+        border-radius: 4px;
+        padding: 3px 6px;
+        cursor: pointer;
+        font: inherit;
+      }
+      .tools button.on {
+        background: #c9a23a;
+        color: #111;
+        border-color: #e7c35a;
+      }
+      .sw {
+        display: inline-block;
+        width: 10px;
+        height: 10px;
+        margin-right: 4px;
+        border-radius: 2px;
+        vertical-align: -1px;
+      }
+      select,
+      input {
+        background: #2a303b;
+        color: inherit;
+        border: 1px solid #3c4452;
+        border-radius: 4px;
+        padding: 2px 4px;
+        font: inherit;
+      }
+      #errors {
+        margin: 0;
+        padding-left: 16px;
+        color: #ff8a7a;
+        max-height: 180px;
+        overflow: auto;
+      }
+      #errors.ok {
+        color: #8fd18a;
+        list-style: none;
+        padding-left: 0;
+      }
+      #export {
+        width: 100%;
+        height: 120px;
+        font: 11px monospace;
+      }
+      #plan-wrap {
+        position: relative;
+        overflow: hidden;
+        border-right: 1px solid #333a46;
+      }
+      #plan {
+        width: 100%;
+        height: 100%;
+        image-rendering: pixelated;
+        cursor: crosshair;
+      }
+      #view {
+        width: 100%;
+        height: 100vh;
+        display: block;
+      }
+      #status {
+        position: absolute;
+        left: 6px;
+        bottom: 6px;
+        background: #000a;
+        padding: 2px 6px;
+        border-radius: 4px;
+      }
+      .hint {
+        color: #9aa3b2;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="side">
+      <h1>Editor mapa</h1>
+      <label
+        >Mapa
+        <select id="map-select"></select
+      ></label>
+      <h2>Tlo</h2>
+      <div id="ground-tools" class="tools"></div>
+      <h2>Visina</h2>
+      <div id="height-tools" class="tools"></div>
+      <h2>Postavi</h2>
+      <div id="place-tools" class="tools"></div>
+      <div style="margin-top: 6px">
+        <label
+          >Staza
+          <select id="lane-select"></select
+        ></label>
+        <label
+          >Arena
+          <select id="arena-select"></select
+        ></label>
+      </div>
+      <div style="margin-top: 6px">
+        <label>Model (props) <input id="prop-model" value="fenjer" size="10" /></label>
+      </div>
+      <h2>Četka</h2>
+      <label>Veličina <input id="brush" type="range" min="1" max="7" value="2" /></label>
+      <label><input id="show-flow" type="checkbox" checked /> putevi čudovišta</label>
+      <h2>Provera</h2>
+      <ul id="errors"></ul>
+      <h2>Izvoz</h2>
+      <button class="act" id="do-export">Napravi JS modul</button>
+      <button class="act" id="do-copy">Kopiraj</button>
+      <textarea id="export" spellcheck="false" placeholder="Tekst modula za public/content/maps/<id>.js"></textarea>
+      <p class="hint">
+        Levi klik/prevlačenje: crtanje. Desni klik: briše props. 3D: točkić zumira, prevlačenje pomera, dupli klik
+        centrira. Shift+klik na plan centrira 3D pogled.
+      </p>
+    </div>
+    <div id="plan-wrap">
+      <canvas id="plan"></canvas>
+      <div id="status"></div>
+    </div>
+    <canvas id="view"></canvas>
+    <script type="module" src="map-editor.js"></script>
+  </body>
+</html>

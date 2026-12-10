@@ -336,8 +336,10 @@ export function createRenderer(canvas) {
       ]),
       batch: batch(14),
     });
-    shapes[name] = { count: mesh.length / 6, solid: layer(), glass: layer() };
+    shapes[name] = { count: mesh.length / 6, solid: layer(), glass: layer(), layer };
   }
+  // Staticki slojevi (teren): instance se salju jednom, crtaju se svaki frejm u neprovidnom prolazu dok su vidljivi.
+  const statics = new Set();
   const drawShapes = key => {
     for (const s of Object.values(shapes)) {
       const l = s[key];
@@ -435,6 +437,31 @@ export function createRenderer(canvas) {
         glow,
       );
     },
+    // Staticki sloj oblika `name`: set(data, n) salje n instanci (14 float-ova po instanci, isti raspored kao
+    // shape(): x, y, z, rot, sx, sy, sz, r, g, b, a, rx, rz, glow) jednom; `visible` ukljucuje crtanje (odsecanje
+    // van kamere); dispose() oslobadja bafer. Za teren koji se ne menja, da se ne salje ponovo svaki frejm.
+    staticLayer(name) {
+      const s = shapes[name],
+        { vao, buf } = s.layer();
+      const st = {
+        vao,
+        count: s.count,
+        n: 0,
+        visible: true,
+        set(data, n = data.length / 14) {
+          gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+          gl.bufferData(gl.ARRAY_BUFFER, data.subarray(0, n * 14), gl.STATIC_DRAW);
+          st.n = n;
+        },
+        dispose() {
+          statics.delete(st);
+          gl.deleteBuffer(buf);
+          gl.deleteVertexArray(vao);
+        },
+      };
+      statics.add(st);
+      return st;
+    },
     // Mrlja na tlu (senka ili efekat), boja [r,g,b] (0-1).
     blob(x, z, r, alpha = 0.35, y = 0.02, c = SHADOW) {
       blobs.batch.push(x, y, z, r, c[0], c[1], c[2], alpha);
@@ -490,6 +517,11 @@ export function createRenderer(canvas) {
       gl.uniform4fv(lit.u.u_map, map);
       gl.uniform2f(lit.u.u_fogRange, look.fogNear, look.fogFar);
       drawShapes('solid');
+      for (const st of statics) {
+        if (!st.visible || !st.n) continue;
+        gl.bindVertexArray(st.vao);
+        gl.drawArraysInstanced(gl.TRIANGLES, 0, st.count, st.n);
+      }
       for (const fn of passes) fn(cam, look);
 
       if (sprites.batch.n && atlas) {
