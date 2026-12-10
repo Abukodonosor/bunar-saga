@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="sr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+    <meta name="theme-color" content="#2f5d3a" />
+    <title>Tower Defense Alliance</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="pad.css" />
+  </head>
+  <body>
+    <header>
+      <span id="slot" class="slot" hidden></span>
+      <span data-i18n="pad.title"></span>
+      <button id="lang" class="small"></button>
+    </header>
+
+    <section id="s-join" hidden>
+      <label data-i18n="pad.code"></label>
+      <input id="code" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" />
+      <button id="join" class="big" data-i18n="pad.joinBtn"></button>
+      <p id="join-err" class="err"></p>
+    </section>
+
+    <section id="s-lobby" hidden>
+      <label data-i18n="pad.name"></label>
+      <input id="name" maxlength="12" autocomplete="off" />
+      <label data-i18n="pad.pick"></label>
+      <div id="chars" class="chars"></div>
+      <button id="ready" class="big"></button>
+      <button id="leave" class="small" data-i18n="pad.leave"></button>
+    </section>
+
+    <section id="s-game" hidden>
+      <div class="status">
+        <span id="g-wave"></span>
+        <span id="g-wishes" class="wishes"></span>
+        <div class="meter"><div id="g-clean"></div></div>
+      </div>
+      <div id="g-phase" class="phase"></div>
+      <div id="g-msg" class="msg"></div>
+      <div class="pad">
+        <button class="dir" data-dx="0" data-dy="-1" style="grid-area: up">▲</button>
+        <button class="dir" data-dx="-1" data-dy="0" style="grid-area: left">◀</button>
+        <button class="dir" data-dx="1" data-dy="0" style="grid-area: right">▶</button>
+        <button class="dir" data-dx="0" data-dy="1" style="grid-area: down">▼</button>
+      </div>
+      <div id="towers" class="towers"></div>
+      <div class="row">
+        <button id="sell"></button>
+        <button id="go"></button>
+      </div>
+    </section>
+
+    <section id="s-end" hidden>
+      <h1 id="end-title"></h1>
+      <p data-i18n="pad.waiting"></p>
+    </section>
+
+    <section id="s-wait" hidden>
+      <p id="wait-text"></p>
+    </section>
+    <script type="module" src="pad.js"></script>
+  </body>
+</html>

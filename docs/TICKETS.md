@@ -118,7 +118,7 @@ potpuno nezavisni do T15.
 - **Gotovo kada:** jedinstvena imena, slobodan čuvar, `allReady`, slot brojevi; testovi.
 - **Zavisi od:** T01
 
-### [ ] T14 Telefon kontroler (`pad/`)
+### [x] T14 Telefon kontroler (`pad/`)
 
 - **Problem:** telefon ulazi u sobu i upravlja kursorom i gradnjom.
 - **Gotovo kada:** ulaz preko QR/koda, ime, izbor čuvara, SPREMAN; u igri strelice (sa ponavljanjem), 3 kule, prodaj,
