@@ -4,6 +4,6 @@ export default {
   name: 'Kula retkosti',
   model: 'kula-retko',
   far: true,
-  desc: 'Daleko od bunara: zmajeva krljušt, sokolovo oko i vilin venac.',
-  items: ['zmajeva-krljust', 'sokolovo-oko', 'vilin-venac', 'napitak'],
+  desc: 'Daleko od bunara: zmajeva krljušt, sokolovo oko, vilin venac i Stribogov plašt.',
+  items: ['zmajeva-krljust', 'sokolovo-oko', 'vilin-venac', 'stribogov-plast', 'napitak'],
 };

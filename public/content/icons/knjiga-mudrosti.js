@@ -1,0 +1,32 @@
+// Ikonica: knjiga-mudrosti (book). Pixel 16x16, '.' = providno; paleta je tamna dark fantasy, kontura se dodaje pri crtanju.
+export default {
+  id: 'knjiga-mudrosti',
+  rows: [
+    '................',
+    '................',
+    '...VVyPPPPPPyv..',
+    '...VVvvvvvvvhx..',
+    '...VVvvvvvvvhx..',
+    '...VVvvvvvvvhx..',
+    '...VVvvcccvvhx..',
+    '...VVvcczccvhx..',
+    '...VVvcczccvhx..',
+    '...VVvvcccvvhx..',
+    '...VVvvvvvvvhx..',
+    '...VVvvvvvvvhx..',
+    '...VVvvvvvvvhx..',
+    '...VVVVVVVVVhx..',
+    '...VVy......y...',
+    '................',
+  ],
+  palette: {
+    P: '#cfa2f2',
+    V: '#46296f',
+    c: '#a8e2f6',
+    h: '#d3c6a3',
+    v: '#9058d0',
+    x: '#f5f1e6',
+    y: '#c4913e',
+    z: '#2a2633',
+  },
+};

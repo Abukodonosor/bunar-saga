@@ -4,8 +4,9 @@ import { createRegistry, KINDS } from './registry.js';
 import { EFFECT_TYPES, SHAPES } from '../sim/effects.js';
 import { PHASE_KINDS, EVENT_KINDS } from '../sim/director.js';
 import { UPGRADE_TYPES, PASSIVE_ON } from '../sim/upgrades.js';
+import { RARITIES, validateIcon } from '../ui/icons.js';
 
-export { EFFECT_TYPES, SHAPES, PHASE_KINDS, EVENT_KINDS, UPGRADE_TYPES, PASSIVE_ON };
+export { EFFECT_TYPES, SHAPES, PHASE_KINDS, EVENT_KINDS, UPGRADE_TYPES, PASSIVE_ON, RARITIES };
 export const TARGETS = ['self', 'aim', 'point', 'enemy'];
 export const ATTACKS = ['melee', 'ranged'];
 export const GROUPS = ['predanja', 'bogovi', 'vizionari', 'cudni'];
@@ -207,6 +208,10 @@ export function validate(input) {
     const w = `items/${it.id}`;
     if (!isStr(it.name) || !isStr(it.desc)) err(w, 'predmet treba name i desc (citljiv opis)');
     if (!ITEM_KINDS.includes(it.kind)) err(w, `kind mora biti ${ITEM_KINDS.join('|')}`);
+    // retkost (boja okvira) i pixel ikonica iz content/icons (ista na telefonu i velikom ekranu)
+    if (!RARITIES.includes(it.rarity)) err(w, `rarity mora biti ${RARITIES.join('|')}`);
+    if (!isStr(it.icon)) err(w, 'predmet treba icon (id ikonice)');
+    else if (!reg.icon(it.icon)) err(w, `ikonica ne postoji: ${it.icon}`);
     if (it.kind === 'rare') num(w, 'value', it.value, 0, 1e6);
     else num(w, 'cost', it.cost, 0, 1e6);
     for (const k in it.stats || {}) {
@@ -394,6 +399,8 @@ export function validate(input) {
         else if (it.kind === 'rare') err(w, `retki predmet ${id} se ne prodaje (samo sa bosa i iz dogadjaja)`);
       }
   }
+
+  for (const ic of reg.icons) for (const e of validateIcon(ic)) err(`icons/${ic.id}`, e);
 
   for (const u of reg.upgrades) {
     const w = `upgrades/${u.id}`;

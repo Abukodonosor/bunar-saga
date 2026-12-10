@@ -3,6 +3,8 @@ export default {
   id: 'knjiga-brzine',
   name: 'Knjiga brzine',
   kind: 'book',
+  rarity: 'obican',
+  icon: 'knjiga-brzine',
   permanent: true,
   cost: 200,
   costGrowth: 0.1,

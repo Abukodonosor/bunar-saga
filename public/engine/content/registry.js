@@ -1,6 +1,6 @@
 // Registar sadrzaja: od indeksa (public/content/index.js) pravi pretragu po id-u. Engine dobija registar kao
 // podatak i nikad ne uvozi sadrzaj po imenu.
-export const KINDS = ['heroes', 'monsters', 'bosses', 'items', 'maps', 'modes', 'models', 'shops', 'upgrades'];
+export const KINDS = ['heroes', 'monsters', 'bosses', 'items', 'maps', 'modes', 'models', 'shops', 'upgrades', 'icons'];
 
 export function createRegistry(index = {}) {
   const lists = {},
@@ -28,5 +28,7 @@ export function createRegistry(index = {}) {
     // vrsta prodavnice (kula na mapi) i poboljsanje koje se nudi na nivou
     shop: id => get('shops', id),
     upgrade: id => get('upgrades', id),
+    // pixel ikonica (predmeti; engine/ui/icons.js je crta)
+    icon: id => get('icons', id),
   };
 }

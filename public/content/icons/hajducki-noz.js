@@ -1,0 +1,33 @@
+// Ikonica: hajducki-noz (dagger). Pixel 16x16, '.' = providno; paleta je tamna dark fantasy, kontura se dodaje pri crtanju.
+export default {
+  id: 'hajducki-noz',
+  rows: [
+    '................',
+    '................',
+    '................',
+    '............s...',
+    '...........s....',
+    '..........ws....',
+    '.........ws.....',
+    '....xh..ws......',
+    '....hhhswd......',
+    '.....hhhs.......',
+    '.....khhh.......',
+    '....lk.hH.......',
+    '...llK..........',
+    '..hkK...........',
+    '..h.............',
+    '................',
+  ],
+  palette: {
+    H: '#8c7e5e',
+    K: '#3d2616',
+    d: '#535a66',
+    h: '#d3c6a3',
+    k: '#74482a',
+    l: '#b07a48',
+    s: '#9aa1ad',
+    w: '#dfe3e8',
+    x: '#f5f1e6',
+  },
+};

@@ -3,6 +3,6 @@ export default {
   id: 'napici',
   name: 'Travarka',
   model: 'kula-napici',
-  desc: 'Napici za život, oporavak magija i snagu, i voda iz bunara.',
-  items: ['napitak', 'eliksir-oporavka', 'napitak-snage', 'voda-iz-bunara'],
+  desc: 'Napici za život, oporavak magija, snagu i štit, melem i voda iz bunara.',
+  items: ['napitak', 'vesnin-melem', 'eliksir-oporavka', 'napitak-snage', 'napitak-gvozda', 'voda-iz-bunara'],
 };

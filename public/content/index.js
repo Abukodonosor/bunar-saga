@@ -8,6 +8,7 @@ import maps from './maps/index.js';
 import modes from './modes/index.js';
 import shops from './shops/index.js';
 import upgrades from './upgrades/index.js';
+import icons from './icons/index.js';
 import heroModels from './models/heroes/index.js';
 import monsterModels from './models/monsters/index.js';
 import bossModels from './models/bosses/index.js';
@@ -22,5 +23,6 @@ export default {
   modes,
   shops,
   upgrades,
+  icons,
   models: [...heroModels, ...monsterModels, ...bossModels, ...propModels],
 };

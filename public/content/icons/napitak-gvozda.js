@@ -1,0 +1,33 @@
+// Ikonica: napitak-gvozda (potion). Pixel 16x16, '.' = providno; paleta je tamna dark fantasy, kontura se dodaje pri crtanju.
+export default {
+  id: 'napitak-gvozda',
+  rows: [
+    '................',
+    '......zzzz......',
+    '......zzzz......',
+    '......tttc......',
+    '......tccu......',
+    '......tccu......',
+    '.....ttuuuc.....',
+    '....ttGGGGcc....',
+    '....twwssssu....',
+    '...ttwxsssdcc...',
+    '...csxssssssu...',
+    '....twssssdu....',
+    '....csssssdu....',
+    '.....csdddu.....',
+    '......cuuu......',
+    '................',
+  ],
+  palette: {
+    G: '#f3d27c',
+    c: '#a8e2f6',
+    d: '#535a66',
+    s: '#9aa1ad',
+    t: '#e6ecf2',
+    u: '#4f8ccc',
+    w: '#dfe3e8',
+    x: '#f5f1e6',
+    z: '#2a2633',
+  },
+};
