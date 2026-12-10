@@ -91,7 +91,7 @@ potpuno nezavisni do T15.
   i ponovni početak.
 - **Zavisi od:** T08
 
-### [ ] T10 i18n (sr/en)
+### [x] T10 i18n (sr/en)
 
 - **Problem:** sav tekst na ekranu i telefonu na dva jezika.
 - **Gotovo kada:** `t()` sa sr/en rečnikom; svi ključevi postoje u oba jezika (test).
