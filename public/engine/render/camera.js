@@ -38,7 +38,7 @@ export function cameraTarget(cam, points, focus = null, aspect = cam.aspect) {
     if (z < minZ) minZ = z;
     if (z > maxZ) maxZ = z;
   };
-  for (const p of points) add(p.x, p.z);
+  for (const p of points) add(px(p), pz(p)); // {x, z} ili [x, z]
   if (focus) add(focus.x, focus.z);
   if (minX === Infinity) return { x: cam.cx, z: cam.cz, viewW: cam.viewW };
   const m = cam.margin,
@@ -92,6 +92,144 @@ export function frameCamera(cam, cx, cz, viewW, aspect) {
   cam.viewW = viewW;
   cam.aspect = aspect;
   return cam;
+}
+
+// ---------------- precizno uokvirivanje (rezija kamere): radi nad stvarnom projekcijom, ne nad pravougaonikom,
+// jer je pogled pod uglom trapez (blizi rub uzi od daljeg) pa obicna matematika ume da odseče junaka u uglu.
+
+const px = p => (Array.isArray(p) ? p[0] : p.x);
+const pz = p => (Array.isArray(p) ? p[1] : p.z);
+// visine koje se proveravaju za svaku tacku: tlo i vrh junaka na brdu (teren ide do 2, junak ~1,6)
+const HEIGHTS = [0, 3.5];
+
+// Pomocna kamera za racunanje (da se prava kamera ne dira dok se trazi okvir).
+const scratch = cam => ({ pitch: cam.pitch, fovy: cam.fovy });
+
+// Postavi matrice na (cx, cz, viewW) uz pomeraj (ox, oz) za drmanje, a cx/cz/viewW ostaju bez pomeraja
+// (pracenje i drmanje se ne mesaju).
+export function applyView(cam, cx, cz, viewW, aspect, ox = 0, oz = 0) {
+  frameCamera(cam, cx + ox, cz + oz, viewW, aspect);
+  cam.cx = cx;
+  cam.cz = cz;
+  return cam;
+}
+
+// NDC okvir tacaka za kameru { vp }: [x0, y0, x1, y1].
+export function ndcBox(cam, points) {
+  const v = cam.vp;
+  let x0 = Infinity,
+    y0 = Infinity,
+    x1 = -Infinity,
+    y1 = -Infinity;
+  for (const p of points) {
+    const x = px(p),
+      z = pz(p);
+    for (const y of HEIGHTS) {
+      const w = v[3] * x + v[7] * y + v[11] * z + v[15],
+        nx = (v[0] * x + v[4] * y + v[8] * z + v[12]) / w,
+        ny = (v[1] * x + v[5] * y + v[9] * z + v[13]) / w;
+      if (nx < x0) x0 = nx;
+      if (nx > x1) x1 = nx;
+      if (ny < y0) y0 = ny;
+      if (ny > y1) y1 = ny;
+    }
+  }
+  return [x0, y0, x1, y1];
+}
+
+// Da li su sve tacke unutar dela ekrana |ndc| <= safe.
+export function pointsInView(cam, points, safe = 1) {
+  if (!points.length) return true;
+  const [x0, y0, x1, y1] = ndcBox(cam, points);
+  return Math.max(-x0, x1, -y0, y1) <= safe + 1e-9;
+}
+
+// Okvir { x, z, viewW } u kom sve tacke staju u |ndc| <= safe, ogranicen na [minW, maxW]. Nekoliko koraka:
+// centar se pomeri na tlo ispod sredine NDC okvira, a sirina se skalira koliko okvir izlazi iz `safe`.
+export function fitView(cam, points, aspect, { safe = 0.8, minW = 1, maxW = Infinity } = {}) {
+  if (!points.length) return { x: cam.cx, z: cam.cz, viewW: Math.min(Math.max(cam.viewW, minW), maxW) };
+  let ax = Infinity,
+    az = Infinity,
+    bx = -Infinity,
+    bz = -Infinity;
+  for (const p of points) {
+    ax = Math.min(ax, px(p));
+    bx = Math.max(bx, px(p));
+    az = Math.min(az, pz(p));
+    bz = Math.max(bz, pz(p));
+  }
+  let x = (ax + bx) / 2,
+    z = (az + bz) / 2,
+    w = Math.min(Math.max(bx - ax + 4, (bz - az + 4) * aspect, minW), maxW);
+  const c = scratch(cam);
+  for (let i = 0; i < 12; i++) {
+    frameCamera(c, x, z, w, aspect);
+    const [x0, y0, x1, y1] = ndcBox(c, points);
+    const mid = pickGround(c, (x0 + x1) / 2, (y0 + y1) / 2) ?? { x, z };
+    const ext = Math.max(x1 - x0, y1 - y0) / 2 / safe;
+    const nw = Math.min(Math.max(w * ext, minW), maxW);
+    const moved = Math.hypot(mid.x - x, mid.z - z);
+    x = mid.x;
+    z = mid.z;
+    const dw = Math.abs(nw - w);
+    w = nw;
+    if (moved < 0.01 && dw < 0.01) break;
+  }
+  // iteracija je priblizna: zavrsni korak samo siri, da garancija bude tacna
+  return { x, z, viewW: growW(c, x, z, w, aspect, points, safe, maxW) };
+}
+
+// Sirina (>= w, <= maxW) pri kojoj tacke staju u |ndc| <= safe oko datog centra.
+function growW(c, x, z, w, aspect, points, safe, maxW) {
+  for (let i = 0; i < 16; i++) {
+    frameCamera(c, x, z, w, aspect);
+    const [x0, y0, x1, y1] = ndcBox(c, points);
+    const ext = Math.max(-x0, x1, -y0, y1) / safe;
+    if (ext <= 1 || w >= maxW) break;
+    w = Math.min(maxW, w * Math.max(ext, 1.001) * 1.002);
+  }
+  return w;
+}
+
+// Granice zuma za pravougaonik bojista [x, z, w, h]: min = minView [sirina, dubina] po odnosu ekrana,
+// max = ceo pravougaonik (sa marginom) u kadru. Izvodi se iz mape, ne iz brojeva (mapa ce rasti).
+export function viewLimits(cam, rect, aspect, { minView = [38, 21], margin = 2 } = {}) {
+  const [rx, rz, rw, rh] = rect;
+  const corners = [
+    [rx - margin, rz - margin],
+    [rx + rw + margin, rz - margin],
+    [rx - margin, rz + rh + margin],
+    [rx + rw + margin, rz + rh + margin],
+  ];
+  const maxW = fitView(cam, corners, aspect, { safe: 1 }).viewW;
+  const minW = Math.min(maxW, Math.max(minView[0], minView[1] * aspect));
+  return { minW, maxW };
+}
+
+// Centar pomeren tako da se van pravougaonika (rect) ne vidi vise od `margin` polja; ako je pogled veci od
+// pravougaonika na nekoj osi, centrira se na toj osi.
+export function clampToRect(cam, x, z, viewW, aspect, rect, margin = 4) {
+  const c = scratch(cam);
+  frameCamera(c, x, z, viewW, aspect);
+  const [gx0, gz0, gx1, gz1] = groundRect(c, 0, 0);
+  const [rx, rz, rw, rh] = rect;
+  const axis = (v, lo, hi) => (lo > hi ? (lo + hi) / 2 : Math.min(Math.max(v, lo), hi));
+  return {
+    x: axis(x, rx - margin - (gx0 - x), rx + rw + margin - (gx1 - x)),
+    z: axis(z, rz - margin - (gz0 - z), rz + rh + margin - (gz1 - z)),
+    viewW,
+  };
+}
+
+// Prosiri pogled (centar ostaje) dok sve tacke ne stanu u |ndc| <= safe; ako ni maxW nije dovoljno, centar se
+// pomera ka tackama. Ovo je tvrda garancija da nijedan junak ne izlazi iz kadra.
+export function growToFit(cam, x, z, viewW, aspect, points, { safe = 0.9, maxW = Infinity } = {}) {
+  if (!points.length) return { x, z, viewW };
+  const c = scratch(cam);
+  const w = growW(c, x, z, viewW, aspect, points, safe, maxW);
+  if (pointsInView(c, points, safe)) return { x, z, viewW: w };
+  // ni najveci pogled ne pokriva sve oko ovog centra: uokviri tacke bez ogranicenja centra
+  return fitView(cam, points, aspect, { safe, minW: w, maxW });
 }
 
 // Zrak kroz tacku ekrana (NDC, -1..1, y nagore): pocetak i smer u svetu.

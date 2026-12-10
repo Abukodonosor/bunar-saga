@@ -516,10 +516,12 @@ export function createPhoneUI(root, opts = {}) {
       g.lineTo(r.x0 + r.dw, y);
       g.stroke();
     }
-    const u = Math.max(3, Math.round(r.dw / 60)); // velicina "piksela" mape
+    const u = Math.max(3, Math.round(Math.min(r.dw, r.dh) / 60)); // velicina "piksela" mape
+    const P = (pts, i) => qToPx(pts[i], pts[i + 1], r);
+    const INK = '#0b0e1c';
     const dot = (p, i, size, fill) => {
-      const [x, y] = qToPx(p[i], p[i + 1], r);
-      g.fillStyle = '#0b0e1c';
+      const [x, y] = P(p, i);
+      g.fillStyle = INK;
       g.fillRect(Math.round(x - size / 2) - 1, Math.round(y - size / 2) - 1, size + 2, size + 2);
       g.fillStyle = fill;
       g.fillRect(Math.round(x - size / 2), Math.round(y - size / 2), size, size);
@@ -527,12 +529,96 @@ export function createPhoneUI(root, opts = {}) {
     const all = (pts, size, fill) => {
       for (let i = 0; i + 1 < pts.length; i += 2) dot(pts, i, size, fill);
     };
-    if (m.well) dot(m.well, 0, u * 3, '#5ac8ff');
-    if (m.shop) dot(m.shop, 0, u * 2, '#ffd23f');
-    all(m.en, u, '#ff5a4e');
-    all(m.bo, u * 2, '#c08cf0');
-    all(m.al, u + 1, '#e8eefc');
-    if (m.me) dot(m.me, 0, u * 2, view.color);
+    // oblici: svaka vrsta ima svoj oblik, ne samo boju (citljivo i za daltoniste i na suncu)
+    const shape = (x, y, size, fill, path) => {
+      g.beginPath();
+      path(x, y, size / 2);
+      g.lineWidth = 2;
+      g.strokeStyle = INK;
+      g.fillStyle = fill;
+      g.fill();
+      g.stroke();
+    };
+    const circle = (x, y, h) => g.arc(x, y, h, 0, Math.PI * 2);
+    const diamond = (x, y, h) => (g.moveTo(x, y - h), g.lineTo(x + h, y), g.lineTo(x, y + h), g.lineTo(x - h, y));
+    const tri = (x, y, h) => (g.moveTo(x, y - h), g.lineTo(x + h, y + h * 0.8), g.lineTo(x - h, y + h * 0.8));
+    const each = (pts, f, step = 2) => {
+      for (let i = 0; i + step - 1 < pts.length; i += step) f(...P(pts, i), i);
+    };
+    const rects = (pts, stroke, fill, lw) => {
+      for (let i = 0; i + 3 < pts.length; i += 4) {
+        const [x0, y0] = P(pts, i),
+          [x1, y1] = P(pts, i + 2);
+        if (fill) ((g.fillStyle = fill), g.fillRect(x0, y0, x1 - x0, y1 - y0));
+        g.strokeStyle = stroke;
+        g.lineWidth = lw;
+        g.strokeRect(x0, y0, x1 - x0, y1 - y0);
+      }
+    };
+    const v2 = m.ac.length || m.br.length || m.bs.length || m.ga.length || m.gb.length || m.cs.length;
+    // staze: od svake kasarne (zive ili srusene) ka bunaru, da se vidi odakle horda dolazi
+    if (m.well) {
+      const [wx, wy] = P(m.well, 0);
+      g.strokeStyle = '#f0d79a40';
+      g.lineWidth = Math.max(2, u);
+      g.lineCap = 'round';
+      g.beginPath();
+      each([...m.br, ...m.rn], (x, y) => (g.moveTo(x, y), g.lineTo(wx, wy)));
+      g.stroke();
+    }
+    rects(m.ar, '#c08cf088', '#c08cf01a', 2); // arene
+    rects(m.rm, '#ffffff55', '#ffffff0d', 1); // sobe dogadjaja
+    rects(m.cs, '#e6dcc4', '#e6dcc422', 3); // zamak
+    // kapije: zelena ziva, crvena srusena (kvadrat na zidini)
+    all(m.ga, u * 2, '#4ee06a');
+    all(m.gb, u * 2, '#ff3b30');
+    if (m.well) {
+      const [x, y] = P(m.well, 0);
+      shape(x, y, u * 3.2, '#5ac8ff', circle);
+    }
+    if (m.shop && !m.sh.length) dot(m.shop, 0, u * 2, '#ffd23f');
+    each(m.sh, (x, y) => shape(x, y, u * 2.2, '#ffd23f', circle));
+    // nase kule: plavi kvadrat sa nivoom (tackice), srusena siva
+    each(
+      m.tw,
+      (x, y, i) => {
+        const lv = m.tw[i + 2];
+        g.fillStyle = INK;
+        g.fillRect(x - u - 1, y - u - 1, u * 2 + 2, u * 2 + 2);
+        g.fillStyle = lv ? '#3a8dff' : '#5d6270';
+        g.fillRect(x - u, y - u, u * 2, u * 2);
+        g.fillStyle = '#ffffff';
+        for (let k = 0; k < lv; k++) g.fillRect(x - u + 1 + k * Math.max(2, (u * 2) / 3), y - u - 3, 2, 2);
+      },
+      3,
+    );
+    // neprijateljske zgrade: kasarna = tamnocrven kvadrat, ledena kula = cijan trougao, srusene = sivi X
+    all(m.br, u * 2 + 1, '#a02035');
+    each(m.ic, (x, y) => shape(x, y, u * 2.6, '#8ff0ff', tri));
+    g.strokeStyle = '#8a8f98';
+    g.lineWidth = 2;
+    each(m.rn, (x, y) => {
+      g.beginPath();
+      g.moveTo(x - u, y - u);
+      g.lineTo(x + u, y + u);
+      g.moveTo(x + u, y - u);
+      g.lineTo(x - u, y + u);
+      g.stroke();
+    });
+    all(m.en, u, '#ff5a4e'); // horda
+    if (v2) each(m.bs, (x, y) => shape(x, y, u * 3.4, '#c040ff', diamond));
+    else all(m.bo, u * 2, '#c08cf0');
+    // saveznici u svojim bojama, ja najveci sa belim prstenom
+    each(m.al, (x, y, i) => shape(x, y, u * 2, m.ac[i / 2] ?? '#e8eefc', circle));
+    if (m.me) {
+      const [x, y] = P(m.me, 0);
+      g.beginPath();
+      g.arc(x, y, u * 2.2, 0, Math.PI * 2);
+      g.strokeStyle = '#ffffff';
+      g.lineWidth = 2;
+      g.stroke();
+      shape(x, y, u * 2.6, view.color, circle);
+    }
     const ring = (qx, qz, color) => {
       const [x, y] = qToPx(qx, qz, r);
       g.strokeStyle = '#0b0e1c';

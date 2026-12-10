@@ -228,6 +228,27 @@ const parsePoint = a => {
   return p.length ? p : null;
 };
 
+// [x, z, v] trojke: x, z u 0..QMAX, v ceo broj 0..vmax
+function parseTriples(a, cap, vmax) {
+  const out = [];
+  if (!Array.isArray(a)) return out;
+  const n = Math.min(a.length - (a.length % 3), cap * 3);
+  for (let i = 0; i < n; i += 3) {
+    if (!isNum(a[i]) || !isNum(a[i + 1]) || !isNum(a[i + 2])) continue;
+    out.push(
+      Math.round(clamp(a[i], 0, QMAX)),
+      Math.round(clamp(a[i + 1], 0, QMAX)),
+      Math.round(clamp(a[i + 2], 0, vmax)),
+    );
+  }
+  return out;
+}
+// pravougaonici kao [x0, z0, x1, z1] cetvorke (krnji ostatak se odbacuje)
+const parseRects = (a, cap) => {
+  const p = parsePoints(a, cap * 2);
+  return p.slice(0, p.length - (p.length % 4));
+};
+
 const list = (a, cap, f) => (Array.isArray(a) ? a.slice(0, cap).map(f).filter(Boolean) : []);
 
 // Uvek vraca pun oblik (sa podrazumevanim vrednostima), pa UI nikad ne puca kad domacin izostavi opciono polje.
@@ -306,6 +327,19 @@ export function parseView(d) {
       well: parsePoint(m.well),
       shop: parsePoint(m.shop),
       tg: parsePoint(m.tg), // zakljucana meta (opciono)
+      // v2 mini-mapa (sve opciono; stari domacin ih ne salje, pa su prazni nizovi)
+      ac: list(m.ac, 16, c => (typeof c === 'string' && COLOR_RE.test(c) ? c : '#e8eefc')), // boje za `al`
+      bs: parsePoints(m.bs, 16), // bosovi
+      br: parsePoints(m.br, 16), // kasarne
+      ic: parsePoints(m.ic, 16), // ledene kule
+      rn: parsePoints(m.rn, 32), // srusene kasarne i kule
+      tw: parseTriples(m.tw, 32, 3), // nase kule [x, z, nivo 0..3]
+      ga: parsePoints(m.ga, 16), // zive kapije
+      gb: parsePoints(m.gb, 16), // srusene kapije
+      sh: parsePoints(m.sh, 16), // kule-prodavnice
+      cs: parsePoints(m.cs, 2).length === 4 ? parsePoints(m.cs, 2) : [], // zamak [x0, z0, x1, z1]
+      rm: parseRects(m.rm, 32), // sobe dogadjaja
+      ar: parseRects(m.ar, 8), // arene
     },
     target: tg
       ? {
