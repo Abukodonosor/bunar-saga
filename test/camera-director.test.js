@@ -206,3 +206,23 @@ test('rez pri prelasku u arenu: kamera skace u arenu i ostaje u njoj', () => {
   assert.ok(Math.abs(d.cam.cx - ar.entry.x) < 15, `${d.cam.cx}`);
   assert.ok(pointsInView(d.cam, [[ar.entry.x, ar.entry.z]], TUNING.hardSafe));
 });
+
+test('izduzena mapa (baza dole, arena gore): krajnji junaci u kadru, najdalji pogled = cela mapa', () => {
+  const tall = { size: [110, 330], play: [0, 0, 110, 330], well: { x: 55, z: 290 } };
+  for (const aspect of [1920 / 891, 16 / 9]) {
+    const pts = [
+      [10, 20],
+      [100, 315],
+      [55, 160],
+    ];
+    const d = createDirector({ map: tall, listen: false });
+    run(d, game(pts), aspect, 1);
+    const lim = viewLimits(d.cam, tall.play, aspect, { minView: TUNING.minView, margin: TUNING.limitMargin });
+    assert.ok(pointsInView(d.cam, pts, TUNING.hardSafe), `${aspect}`);
+    assert.ok(d.cam.viewW <= lim.maxW + 1e-6);
+    // jedan junak u bazi: blizak pogled, ne cela mapa
+    const d1 = createDirector({ map: tall, listen: false });
+    run(d1, game([[55, 300]]), aspect, 1);
+    assert.ok(d1.cam.viewW < lim.maxW / 3, `${d1.cam.viewW} / ${lim.maxW}`);
+  }
+});
