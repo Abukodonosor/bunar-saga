@@ -44,7 +44,7 @@ potpuno nezavisni do T15.
 
 ## Faza 1 — igra na jednom ekranu
 
-### [ ] T03 Mapa „Dolina bunara" i seed RNG
+### [x] T03 Mapa „Dolina bunara" i seed RNG
 
 - **Problem:** igra treba prvu pravu mapu (bunar 3×3 u sredini, 4 kapije) i deterministički slučaj.
 - **Gotovo kada:** `logic/maps.js` vraća validnu mapu (svaka kapija ima put); `logic/rng.js` daje isti niz za isti
