@@ -55,4 +55,16 @@ export const combos = [
   { status: 'blind', tag: 'light', bonus: { mult: 1.35 } },
   // Mokosina sudbina se ispuni teskim udarcem (Svetovid, Marko): +40% stete, obelezje se trosi
   { status: 'marked', tag: 'heavy', bonus: { mult: 1.4, consume: true } },
+  // --- JUNACI-1: Gilgames, Herkules, Kamenko, Kiklop, Patuljak, Azazel, Veles ---
+  // Velesova mocvara/stap kvase, a Kamenkov potres ili Patuljkov tunel/okno (zemlja) pretvore vodu u blato:
+  // jaci udarac i mete zaglavljene u blatu (vezane)
+  {
+    status: 'wet',
+    tag: 'earth',
+    bonus: { mult: 1.3, effect: { type: 'status', status: 'root', dur: 1, shape: 'target' } },
+  },
+  // Azazelov mrak nalazi obelezenu metu (Gilgamesov mac, Biberceva meta, Kiklopovo oko); samo oznaka `dark`, da se
+  // ne menja balans postojecih teskih udaraca
+  { status: 'marked', tag: 'dark', bonus: { mult: 1.3 } },
+  // --- kraj JUNACI-1 ---
 ];
