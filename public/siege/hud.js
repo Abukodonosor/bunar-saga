@@ -53,6 +53,7 @@ export function createHud({ content, hostId, map = null, send = null }) {
     endShown = false,
     hostView = null,
     hostViewAt = -1e9,
+    mmAt = -1e9,
     difficulty = load('tda.diff', DIFFICULTIES, 'normal'),
     fx = load('tda.fx', ['low', 'high'], 'high');
   const flash = new Map(); // id igraca -> do kada kartica treperi (novi nivo)
@@ -350,6 +351,14 @@ export function createHud({ content, hostId, map = null, send = null }) {
       const list = [...players.values()].filter(p => s.players[p.id]);
       updateCards(list, s, ms);
       updateBoss(s);
+      // mini-mapa menja velicinu sa mapom i prozorom: paneli racunara stoje levo od nje (CSS --mm-w, --mm-h)
+      if (ms - mmAt > 500) {
+        mmAt = ms;
+        const mm = document.querySelector('.big-minimap')?.getBoundingClientRect();
+        const root = document.documentElement;
+        setStyle(root, '--mm-w', `${mm ? Math.ceil(innerWidth - mm.left) : 0}px`);
+        setStyle(root, '--mm-h', `${mm ? Math.ceil(innerHeight - mm.top) : 0}px`);
+      }
       // paneli racunara kao igraca: pogled 10x u sekundi (isti kao telefonu)
       const me = s.players[hostId] && players.has(hostId);
       if (!me) host.update(null);

@@ -85,7 +85,6 @@ export function createHostPanels({ root, map = null, content = null, send = () =
     if (!shop && shopId !== undefined) shop = previewShop(shopId);
     shop ??= shops.find(s => s.near) ?? shops[0];
     setHidden(shopEl, !shopOpen || !shop);
-    setClass(invEl, 'beside-shop', !!(shopOpen && shop));
     if (!shopOpen || !shop) return;
     const gold = view.hero?.gold ?? 0,
       near = shop.near,

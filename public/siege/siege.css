@@ -948,8 +948,9 @@ kbd {
   image-rendering: crisp-edges;
 }
 .hp-inv {
-  right: 0.5rem;
-  bottom: calc(25vh + 0.8rem);
+  /* levo od mini-mape (hud.js meri njenu sirinu), dole uz ivicu */
+  right: calc(var(--mm-w, 25vw) + 0.5rem);
+  bottom: 0.5rem;
   width: 17rem;
 }
 .slots {
@@ -1027,16 +1028,17 @@ kbd {
 /* prodavnica: tabovi kula, mreza predmeta sa ikonicama, opis i recept izabranog predmeta */
 /* prodavnica zauzima desnu kolonu do mini-mape; torba se tada pomeri levo od nje */
 .hp-shop {
-  right: 0.5rem;
+  right: calc(var(--mm-w, 25vw) + 0.5rem);
   top: 3.4rem;
   width: 27rem;
   box-sizing: border-box;
-  max-height: calc(75vh - 4.4rem);
+  max-height: calc(100vh - 3.4rem - 5.8rem);
   display: flex;
   flex-direction: column;
 }
-.hp-inv.beside-shop {
-  right: 28rem;
+/* prodavnica stoji iznad torbe, levo od mini-mape; kartice igraca se suze da ne podju ispod torbe */
+#hud:has(.hp-inv:not([hidden])) .cards {
+  max-width: calc(100vw - var(--mm-w, 25vw) - 18.5rem);
 }
 .hp-shop .x {
   margin-left: auto;
@@ -1306,6 +1308,7 @@ kbd {
   align-items: center;
 }
 .hp-choice {
+  z-index: 2;
   left: 50%;
   top: 30%;
   transform: translateX(-50%);
