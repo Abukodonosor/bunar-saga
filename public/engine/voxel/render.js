@@ -159,14 +159,14 @@ function root(out, x, y, z, rot, s) {
 export function createVoxelRenderer(r) {
   const gl = r.gl,
     prog = program(gl, VS, FS),
-    meshes = new Map(), // kljuc: model.id + '|' + deo -> { vao, count, type, buf, data, n }
+    meshes = new WeakMap(), // deo modela -> { vao, count, type, buf, data, n } (bez tekstualnog kljuca po frejmu)
     lists = []; // meshevi sa instancama u ovom frejmu
   const scratch = { root: new Float32Array(16), loc: new Float32Array(16) };
   const partWorld = new Map(); // ime dela -> Float32Array(16), ponovo koriscen
+  let meshCount = 0;
 
   function meshFor(md, part) {
-    const key = `${md.id}|${part.name}`;
-    let m = meshes.get(key);
+    let m = meshes.get(part);
     if (m) return m;
     const { verts, index } = meshPart(part, md.palette, { glow: md.glow ?? [] });
     const vao = gl.createVertexArray();
@@ -204,7 +204,8 @@ export function createVoxelRenderer(r) {
       n: 0,
       empty: index.length === 0,
     };
-    meshes.set(key, m);
+    meshes.set(part, m);
+    meshCount++;
     return m;
   }
 
@@ -248,7 +249,7 @@ export function createVoxelRenderer(r) {
     stats() {
       let instances = 0;
       for (const m of lists) instances += m.n;
-      return { meshes: meshes.size, drawCalls: lists.length, instances };
+      return { meshes: meshCount, drawCalls: lists.length, instances };
     },
   };
 

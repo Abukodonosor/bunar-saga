@@ -415,5 +415,6 @@ window.__siege = {
   },
   start: startGame,
   stats: () => vox.stats(),
+  view: id => viewOf(id),
   setHostPlays: v => ((hostPlays = v), lobbyChanged()),
 };
