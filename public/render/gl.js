@@ -236,7 +236,8 @@ export function createRenderer(canvas) {
     vigP = program(gl, VIG_VS, VIG_FS),
     vigVao = gl.createVertexArray();
   let look = DEFAULT_LOOK,
-    map = [0, 0, 1e4, 1e4];
+    lookSrc = null;
+  const map = [0, 0, 1e4, 1e4];
 
   const staticBuffer = data => {
     const b = gl.createBuffer();
@@ -339,8 +340,9 @@ export function createRenderer(canvas) {
     },
     // Izgled scene (tema): delovi koji nedostaju ostaju podrazumevani. `size` je {w, h} mape (za izmaglicu).
     setLook(l = {}, size = null) {
-      look = { ...DEFAULT_LOOK, ...l };
-      if (size) map = [size.w / 2, size.h / 2, size.w / 2, size.h / 2];
+      // zove se svaki frejm sa istom temom: novi objekat samo kad se tema promeni
+      if (l !== lookSrc) ((look = { ...DEFAULT_LOOK, ...l }), (lookSrc = l));
+      if (size) ((map[0] = map[2] = size.w / 2), (map[1] = map[3] = size.h / 2));
     },
     // Oblik: ime iz MESHES, pozicija osnove, velicina, rotacija oko Y, boja [r,g,b] (0-1).
     // a < 1 ide u providni prolaz; rx/rz nagib oko osnove (rad); glow 0-1 = koliko ne zavisi od svetla.
