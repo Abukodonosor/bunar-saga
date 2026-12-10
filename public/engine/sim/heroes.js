@@ -338,10 +338,17 @@ export function cast(s, u, ab, aim) {
   if (ctx.reason) return ctx;
   u.face = Math.atan2(ctx.dir.z, ctx.dir.x);
   setAnim(u, 'cast', 0.45);
+  const slot = u.def?.abilities ? u.def.abilities.indexOf(ab) : -1;
   emit(s, {
     e: 'cast',
     id: u.id,
+    hero: u.heroId || u.kind,
     ability: ab.id,
+    slot,
+    ult: slot === 3,
+    level: u.level || 1,
+    rmult: ctx.rmult,
+    target: ctx.target ? ctx.target.id : 0,
     x: u.x,
     z: u.z,
     tx: ctx.point.x,

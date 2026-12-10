@@ -265,6 +265,156 @@ export const SFX = {
       s.noise({ filter: 'lowpass', f: 700, to: 250, a: 0.04, d: 0.45, vol: 0.08 });
     },
   },
+  // ---- magije junaka (siege/fx.js i content/vfx): imena koja VFX koraci `sfx` koriste
+  // grom: prasak pa dugo kotrljanje
+  thunder: {
+    len: 0.9,
+    max: 2,
+    prio: true,
+    play: s => {
+      s.noise({ filter: 'highpass', f: 2500 * s.vary, a: 0.001, d: 0.08, vol: 0.22 });
+      s.noise({ filter: 'lowpass', f: 700, to: 90, at: 0.03, a: 0.01, d: 0.8, vol: 0.4 });
+      s.tone({ type: 'sine', f: 70 * s.vary, to: 38, at: 0.02, a: 0.01, d: 0.6, vol: 0.3 });
+    },
+  },
+  // varnica / lanac: kratko elektricno zujanje
+  zap: {
+    len: 0.25,
+    max: 3,
+    play: s => {
+      s.tone({
+        type: 'square',
+        f: 1400 * s.vary,
+        to: 300,
+        a: 0.002,
+        d: 0.16,
+        vol: 0.05,
+        filter: 3500,
+        vib: 60,
+        vibRate: 70,
+      });
+      s.noise({ filter: 'bandpass', f: 4000, q: 3, a: 0.002, d: 0.12, vol: 0.08 });
+    },
+  },
+  // kalem / magnetno polje: dubok brum
+  hum: {
+    len: 0.6,
+    max: 1,
+    play: s => s.tone({ type: 'sawtooth', f: 110, a: 0.05, d: 0.5, vol: 0.07, filter: 600, vib: 4, vibRate: 30 }),
+  },
+  // koren probija zemlju: skripa drveta i krckanje
+  roots: {
+    len: 0.6,
+    max: 2,
+    play: s => {
+      s.tone({
+        type: 'sawtooth',
+        f: 140 * s.vary,
+        to: 80,
+        a: 0.03,
+        d: 0.4,
+        vol: 0.1,
+        filter: 700,
+        vib: 8,
+        vibRate: 14,
+      });
+      s.noise({ filter: 'bandpass', f: 900, q: 1.5, a: 0.01, d: 0.3, vol: 0.12 });
+    },
+  },
+  // tezak udarac u zemlju
+  slam: {
+    len: 0.5,
+    max: 2,
+    prio: true,
+    play: s => {
+      s.tone({ type: 'sine', f: 95 * s.vary, to: 40, a: 0.003, d: 0.4, vol: 0.38 });
+      s.noise({ filter: 'lowpass', f: 1200, to: 150, a: 0.003, d: 0.35, vol: 0.25 });
+    },
+  },
+  // nalet (juris, vihor)
+  whoosh: {
+    len: 0.4,
+    max: 2,
+    play: s => s.noise({ filter: 'bandpass', f: 500 * s.vary, to: 2400, q: 1.5, a: 0.06, d: 0.3, vol: 0.2 }),
+  },
+  // kopita Sarca: tri brza udarca
+  gallop: {
+    len: 0.4,
+    max: 1,
+    play: s =>
+      [0, 0.09, 0.18].forEach(at =>
+        s.tone({ type: 'sine', f: 180 * s.vary, to: 90, at, a: 0.002, d: 0.07, vol: 0.25 }),
+      ),
+  },
+  // lecenje / latice: zvoncici nagore
+  chime: {
+    len: 0.6,
+    max: 2,
+    play: s =>
+      ['E6', 'G#6', 'B6'].forEach((n, i) =>
+        s.tone({ type: 'sine', f: N(n) * s.vary, at: i * 0.06, a: 0.004, d: 0.35, vol: 0.07 }),
+      ),
+  },
+  // dim / biber: "puf"
+  puff: {
+    len: 0.3,
+    max: 3,
+    play: s => s.noise({ filter: 'lowpass', f: 1500 * s.vary, to: 400, a: 0.01, d: 0.22, vol: 0.2 }),
+  },
+  // gutljaj (vino, mravojed)
+  gulp: {
+    len: 0.35,
+    max: 2,
+    play: s => {
+      s.tone({ type: 'sine', f: 300 * s.vary, to: 140, a: 0.005, d: 0.12, vol: 0.2 });
+      s.tone({ type: 'sine', f: 260 * s.vary, to: 120, at: 0.14, a: 0.005, d: 0.12, vol: 0.16 });
+    },
+  },
+  // jezik: mokro "slurp"
+  slurp: {
+    len: 0.35,
+    max: 2,
+    play: s => {
+      s.noise({ filter: 'bandpass', f: 1800 * s.vary, to: 600, q: 4, a: 0.01, d: 0.25, vol: 0.16 });
+      s.tone({ type: 'sine', f: 500, to: 900, a: 0.01, d: 0.15, vol: 0.08 });
+    },
+  },
+  // mravi: sitno sustanje
+  swarm: {
+    len: 0.7,
+    max: 1,
+    play: s => s.noise({ filter: 'highpass', f: 5000, a: 0.1, d: 0.5, vol: 0.06 }),
+  },
+  // voda
+  splash: {
+    len: 0.35,
+    max: 2,
+    play: s => s.noise({ filter: 'bandpass', f: 2200 * s.vary, to: 800, q: 1, a: 0.005, d: 0.3, vol: 0.18 }),
+  },
+  // ultimate: dubok udar i sjajni akord (ispod efekta magije)
+  ult: {
+    len: 1.2,
+    max: 1,
+    prio: true,
+    play: s => {
+      s.tone({ type: 'sine', f: 60, to: 35, a: 0.01, d: 0.8, vol: 0.4 });
+      ['C4', 'G4', 'C5'].forEach(n =>
+        s.tone({ type: 'sawtooth', f: N(n), a: 0.05, d: 0.9, vol: 0.05, filter: 1400, vib: 3, vibRate: 5 }),
+      );
+    },
+  },
+  // preobrazaj (nivo 10): rastuci akord i grom
+  transform: {
+    len: 1.6,
+    max: 1,
+    prio: true,
+    play: s => {
+      ['C4', 'E4', 'G4', 'C5', 'E5'].forEach((n, i) =>
+        s.tone({ type: 'triangle', f: N(n), at: i * 0.08, a: 0.02, d: 1, vol: 0.08 }),
+      );
+      s.noise({ filter: 'lowpass', f: 500, to: 80, at: 0.3, a: 0.02, d: 0.9, vol: 0.35 });
+    },
+  },
   // opsta moc (kad id nije poznat ili za meni): uzlazni sjaj
   power: {
     len: 0.5,
