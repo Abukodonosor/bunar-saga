@@ -84,7 +84,12 @@ export function hurt(mob, dmg, now) {
   return dmg;
 }
 
-export const speedOf = (mob, now) => MOB_TYPES[mob.type].speed * (now < mob.slowUntil ? mob.slowFactor : 1);
+// Omamljenost (Medina rika) je odvojena od usporavanja: inace bi led stalno produzavao faktor 0 (vecno stajanje).
+export const speedOf = (mob, now) =>
+  now < (mob.stunUntil ?? 0) ? 0 : MOB_TYPES[mob.type].speed * (now < mob.slowUntil ? mob.slowFactor : 1);
+export function stun(mob, until) {
+  mob.stunUntil = Math.max(mob.stunUntil ?? 0, until);
+}
 
 // Usporavanje: dok traje, jace usporavanje pobedjuje i trajanje se produzava; posle isteka krece iz pocetka.
 export function slow(mob, factor, until, now) {

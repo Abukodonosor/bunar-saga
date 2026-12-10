@@ -118,9 +118,8 @@ test('moci: svaka postoji za svakog cuvara i radi; hladjenje', () => {
       assert.ok(ground.hp < ground.maxHp && air.hp < air.maxHp);
       assert.equal(far.hp, far.maxHp);
     } else {
-      assert.equal(ground.slowFactor, 0);
-      assert.ok(ground.slowUntil > s.time);
-      assert.equal(air.slowUntil, 0);
+      assert.ok(ground.stunUntil > s.time);
+      assert.equal(air.stunUntil ?? 0, 0);
     }
     assert.ok(takeEvents(s).some(e => e.e === 'power' && e.id === id));
   }
@@ -138,4 +137,21 @@ test('balans: svaka zona pobediva za 1, 2 i 4 igraca; bez kula poraz', async () 
     }
     assert.equal(playOut(createGame({ zone, players: [{ id: 'a' }] }), { bot: false }).phase, 'lost', zone);
   }
+});
+
+test('rika + ledeni izvor: cudoviste se opet krece posle omamljenosti (regresija)', () => {
+  const s = createGame({ players: [{ id: 'a', ch: CHARS.findIndex(c => c.id === 'meda') }] });
+  const p = s.players.get('a'),
+    g = s.grid;
+  const m = spawnMob(g, 'armor', p.y * g.w + p.x, { id: 1, well: s.well });
+  m.hp = m.maxHp = 1e9;
+  s.mobs.push(m);
+  s.towers.push(createTower('frost', p.x + 1, p.y, 99));
+  command(s, 'a', { k: 'power' });
+  s.phase = 'wave';
+  s.queue = [];
+  const x0 = m.x,
+    z0 = m.z;
+  for (let k = 0; k < 60 * 6; k++) tick(s, 1 / 60);
+  assert.ok(Math.hypot(m.x - x0, m.z - z0) > 0.5, 'posle 6 s mora da se pomeri');
 });

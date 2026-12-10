@@ -1,5 +1,5 @@
 // Moci cuvara: jedna po cuvaru, deluje oko kursora, ima hladjenje. CISTO.
-import { hurt, slow } from './mobs.js';
+import { hurt, stun } from './mobs.js';
 
 // cd: hladjenje (s); r: poluprecnik (polja)
 export const POWERS = {
@@ -20,6 +20,6 @@ export function usePower(state, p, id) {
   if (id === 'jez') for (const m of near(pw.r)) hurt(m, Math.round(pw.dmg * (state.hpMul ?? 1)), state.time);
   else if (id === 'roda') state.clean = Math.min(state.cleanMax, state.clean + pw.clean);
   else if (id === 'lija') state.wishes += pw.wishes;
-  else if (id === 'meda') for (const m of near(pw.r)) if (!m.fly) slow(m, 0, state.time + pw.stun, state.time);
+  else if (id === 'meda') for (const m of near(pw.r)) if (!m.fly) stun(m, state.time + pw.stun);
   return { e: 'power', id, x: cx, z: cz, by: p.id };
 }
