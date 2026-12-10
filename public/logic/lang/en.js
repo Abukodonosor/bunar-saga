@@ -22,6 +22,7 @@ export default {
   'reason.reserved': 'You cannot build on the well or a gate.',
   'reason.occupied': 'That tile is taken.',
   'reason.empty': 'No tower here.',
+  'reason.cooldown': 'Power is recharging.',
   'reason.phase': 'Not now.',
   'msg.wave': 'Wave {n}!',
   'msg.cleared': 'Wave defended! +{bonus} wishes',

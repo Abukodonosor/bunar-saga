@@ -1,7 +1,7 @@
 // Kule: tipovi, ciljanje, projektili, usporavanje. CISTO.
 // Kula gadja "prvo" cudoviste: ono kome je najmanje ostalo do bunara (mobs.remaining). Domet se meri od centra kule
 // do cudovista. Projektil prati metu; ako meta nestane, pada na poslednje poznato mesto (kamen i tad ima splash).
-import { remaining, slow } from './mobs.js';
+import { remaining, slow, hurt } from './mobs.js';
 
 // range/splash u poljima, cooldown u sekundama, slow = faktor brzine, slowTime u sekundama
 export const TOWER_TYPES = {
@@ -58,13 +58,13 @@ export function updateTowers(state, dt) {
     events = [];
   for (const t of towers) {
     t.cd = Math.max(0, t.cd - dt);
-    if (t.cd > 0) continue;
+    if (t.cd > 0 || time < (t.rootedUntil ?? 0)) continue; // ukorenjena kula (Stari Panj) ne puca
     const type = TOWER_TYPES[t.type];
     if (type.pulse) {
       const hit = mobs.filter(m => m.hp > 0 && canHit(type, m) && inRange(t, type, m));
       if (!hit.length) continue;
       for (const m of hit) {
-        m.hp -= type.dmg;
+        hurt(m, type.dmg, time);
         slow(m, type.slow, time + type.slowTime, time);
       }
       t.cd = type.cooldown;
@@ -98,7 +98,7 @@ export function updateTowers(state, dt) {
 
 // Projektili: lete ka meti (prate je), na dolasku stete jednoj meti ili svima u krugu (samo zemlja za kamen).
 export function updateShots(state, dt) {
-  const { shots, mobs } = state,
+  const { shots, mobs, time = 0 } = state,
     events = [],
     byId = new Map(mobs.map(m => [m.id, m]));
   for (let i = shots.length - 1; i >= 0; i--) {
@@ -118,10 +118,11 @@ export function updateShots(state, dt) {
     }
     shots.splice(i, 1);
     if (s.splash) {
-      for (const m of mobs) if (m.hp > 0 && !m.fly && Math.hypot(m.x - s.tx, m.z - s.tz) <= s.splash) m.hp -= s.dmg;
+      for (const m of mobs)
+        if (m.hp > 0 && !m.fly && Math.hypot(m.x - s.tx, m.z - s.tz) <= s.splash) hurt(m, s.dmg, time);
       events.push({ e: 'boom', x: s.tx, z: s.tz, r: s.splash });
     } else if (target && target.hp > 0) {
-      target.hp -= s.dmg;
+      hurt(target, s.dmg, time);
       events.push({ e: 'hit', x: s.tx, z: s.tz });
     }
   }

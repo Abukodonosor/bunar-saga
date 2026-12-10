@@ -22,6 +22,7 @@ export default {
   'reason.reserved': 'Na bunar i kapiju se ne gradi.',
   'reason.occupied': 'Polje je zauzeto.',
   'reason.empty': 'Ovde nema kule.',
+  'reason.cooldown': 'Moć se još puni.',
   'reason.phase': 'Ne sada.',
   'msg.wave': 'Talas {n}!',
   'msg.cleared': 'Talas odbranjen! +{bonus} želja',

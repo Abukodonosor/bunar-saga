@@ -11,6 +11,40 @@ export const MOB_TYPES = {
   quick: { id: 'quick', name: 'Brzac', hp: 18, speed: 2.2, dirt: 4, reward: 2, size: 0.4, fly: false },
   armor: { id: 'armor', name: 'Oklopnik', hp: 130, speed: 0.7, dirt: 15, reward: 6, size: 0.75, fly: false },
   soot: { id: 'soot', name: 'Cadjavko', hp: 24, speed: 1.5, dirt: 6, reward: 3, size: 0.5, fly: true },
+  // bosovi (poslednji talas zone); sposobnosti su u bosses.js
+  queen: {
+    id: 'queen',
+    name: 'Kraljica Zabokrecina',
+    hp: 900,
+    speed: 0.45,
+    dirt: 40,
+    reward: 40,
+    size: 1.3,
+    fly: false,
+    boss: true,
+  },
+  stump: {
+    id: 'stump',
+    name: 'Stari Panj',
+    hp: 1100,
+    speed: 0.4,
+    dirt: 40,
+    reward: 40,
+    size: 1.3,
+    fly: false,
+    boss: true,
+  },
+  eagle: {
+    id: 'eagle',
+    name: 'Gromoorao',
+    hp: 700,
+    speed: 0.8,
+    dirt: 40,
+    reward: 40,
+    size: 1.2,
+    fly: true,
+    boss: true,
+  },
 };
 
 const center = (g, i) => {
@@ -28,6 +62,7 @@ export function spawnMob(g, typeId, gate, { id = 0, hpMul = 1, well } = {}) {
     id,
     type: typeId,
     fly: type.fly,
+    boss: !!type.boss,
     hp,
     maxHp: hp,
     at: gate,
@@ -38,7 +73,15 @@ export function spawnMob(g, typeId, gate, { id = 0, hpMul = 1, well } = {}) {
     goal: type.fly ? { ...well } : null,
     slowUntil: 0,
     slowFactor: 1,
+    shieldUntil: 0,
   };
+}
+
+// Sva steta ide ovuda: Gromoorao pod olujom (shieldUntil) ne prima stetu. Vraca stvarnu stetu.
+export function hurt(mob, dmg, now) {
+  if (now < mob.shieldUntil || mob.hp <= 0) return 0;
+  mob.hp -= dmg;
+  return dmg;
 }
 
 export const speedOf = (mob, now) => MOB_TYPES[mob.type].speed * (now < mob.slowUntil ? mob.slowFactor : 1);

@@ -4,8 +4,12 @@
 import { loadMap } from './maps.js';
 import { flowField, cellsOf, xy, place, remove, canPlace, cellAt, GATE, WELL, TOWER } from './grid.js';
 import { spawnMob, stepMob, occupiedCells, MOB_TYPES } from './mobs.js';
+import { updateBosses } from './bosses.js';
+import { POWERS, usePower } from './powers.js';
+import { CHARS } from './chars.js';
+import { ZONES } from './zones.js';
 import { TOWER_TYPES, createTower, updateTowers, updateShots } from './towers.js';
-import { WAVES, waveSchedule, hpMultiplier, waveBonus } from './waves.js';
+import { waveSchedule, hpMultiplier, waveBonus } from './waves.js';
 import { createRng } from './rng.js';
 
 export const RULES = {
@@ -17,9 +21,12 @@ export const RULES = {
   sellRate: 0.7, // kula prodata u istoj fazi gradnje u kojoj je sagradjena vraca 100%
 };
 
-// players: [{ id, name, ch, color }]. Kursor svakog igraca pocinje oko bunara.
-export function createGame({ mapId = 'dolina', players = [], seed = 1, waves = WAVES, rules = RULES } = {}) {
-  const map = loadMap(mapId),
+// players: [{ id, name, ch, color }]. Kursor svakog igraca pocinje oko bunara. zone: id iz ZONES (mapa, talasi).
+export function createGame({ zone = 'dolina', players = [], seed = 1, waves, rules = RULES } = {}) {
+  const z = ZONES[zone];
+  if (!z) throw new Error(`Nepoznata zona: ${zone}`);
+  waves ??= z.waves;
+  const map = loadMap(z.map),
     g = map.grid;
   const wells = cellsOf(g, WELL).map(i => xy(g, i));
   const well = {
@@ -27,6 +34,7 @@ export function createGame({ mapId = 'dolina', players = [], seed = 1, waves = W
     z: wells.reduce((s, c) => s + c.y + 0.5, 0) / wells.length,
   };
   const state = {
+    zone: z.id,
     map,
     grid: g,
     field: flowField(g),
@@ -73,7 +81,7 @@ export function addPlayer(state, { id, name = '', ch = 0, color = 0 }) {
     [dx, dy] = SPOTS[n % SPOTS.length];
   const x = Math.max(0, Math.min(state.grid.w - 1, Math.floor(state.well.x) + dx)),
     y = Math.max(0, Math.min(state.grid.h - 1, Math.floor(state.well.z) + dy));
-  const p = { id, name, ch, color, x, y };
+  const p = { id, name, ch, color, x, y, powerAt: 0 };
   state.players.set(id, p);
   return p;
 }
@@ -102,10 +110,21 @@ export function cursorInfo(state, id) {
   const can = {};
   for (const [tid, type] of Object.entries(TOWER_TYPES)) can[tid] = free && state.wishes >= type.cost;
   const t = towerAt(state, p.x, p.y);
-  return { x: p.x, y: p.y, can, sell: playing && t ? sellValue(state, t) : 0, tower: t?.type ?? null };
+  const power = powerOf(p);
+  return {
+    x: p.x,
+    y: p.y,
+    can,
+    sell: playing && t ? sellValue(state, t) : 0,
+    tower: t?.type ?? null,
+    power: { id: power, ready: playing && state.time >= p.powerAt, cd: Math.max(0, Math.ceil(p.powerAt - state.time)) },
+  };
 }
 
-// Komanda igraca: { k: 'move', dx, dy } | { k: 'build', tower } | { k: 'sell' } | { k: 'go' }.
+// Moc igraca zavisi od njegovog cuvara.
+const powerOf = p => CHARS[p.ch]?.id ?? CHARS[0].id;
+
+// Komanda igraca: { k: 'move', dx, dy } | { k: 'build', tower } | { k: 'sell' } | { k: 'power' } | { k: 'go' }.
 // Vraca { ok: true } ili { ok: false, reason }. Nikad ne baca gresku za los ulaz.
 export function command(state, id, cmd) {
   const p = state.players.get(id);
@@ -144,6 +163,14 @@ export function command(state, id, cmd) {
     emit(state, { e: 'sell', x: t.x, y: t.y, value, by: id });
     return { ok: true };
   }
+  if (cmd.k === 'power') {
+    if (state.time < p.powerAt) return { ok: false, reason: 'cooldown' };
+    const ev = usePower(state, p, powerOf(p));
+    if (!ev) return { ok: false, reason: 'unknown' };
+    p.powerAt = state.time + POWERS[ev.id].cd;
+    emit(state, ev);
+    return { ok: true };
+  }
   if (cmd.k === 'go') {
     if (state.phase !== 'build') return { ok: false, reason: 'phase' };
     startWave(state);
@@ -179,6 +206,7 @@ export function tick(state, dt) {
         well: state.well,
       });
       state.mobs.push(mob);
+      if (mob.boss) emit(state, { e: 'boss', type: mob.type, x: mob.x, z: mob.z });
     }
   }
   // cudovista
@@ -192,6 +220,7 @@ export function tick(state, dt) {
       emit(state, { e: 'leak', x: m.x, z: m.z, dirt });
     }
   }
+  for (const ev of updateBosses(state)) emit(state, ev);
   // kule i projektili
   for (const ev of updateTowers(state, dt)) emit(state, ev);
   for (const ev of updateShots(state, dt)) emit(state, ev);
@@ -202,7 +231,7 @@ export function tick(state, dt) {
     const reward = MOB_TYPES[m.type].reward;
     state.wishes += reward;
     state.stats.kills++;
-    emit(state, { e: 'kill', x: m.x, z: m.z, type: m.type, fly: m.fly, reward });
+    emit(state, { e: 'kill', x: m.x, z: m.z, type: m.type, fly: m.fly, boss: m.boss, reward });
   }
   if (state.clean <= 0) {
     state.phase = 'lost';

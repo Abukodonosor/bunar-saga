@@ -151,21 +151,21 @@ T25 (review)    ── paralelno ──────┘   (subagent, samo čita)
 T26 (balans) posle T17-T19
 ```
 
-### [ ] T17 Zone i njihove mape
+### [x] T17 Zone i njihove mape
 
 - **Problem:** tri nove mape (Močvara, Šuma, Planina) sa 2-4 kapije i svojim talasima.
 - **Gotovo kada:** `logic/zones.js` opisuje zone (mapa, talasi, boss, tema); mape prolaze `validateGrid`; `~ t ^`
   su stena u logici; testovi.
 - **Zavisi od:** T07
 
-### [ ] T18 Bosovi
+### [x] T18 Bosovi
 
 - **Problem:** svaka zona se završava bosom sa sposobnošću.
 - **Gotovo kada:** Kraljica rađa blatnjake, Panj ukorenjuje kule, Gromoorao ima oluju (bez štete); testovi za svaku
   sposobnost; boss se vidi kao događaj (`boss`, `bossSkill`).
 - **Zavisi od:** T17
 
-### [ ] T19 Moći čuvara
+### [x] T19 Moći čuvara
 
 - **Problem:** svaki čuvar ima aktivnu moć sa hlađenjem.
 - **Gotovo kada:** 4 moći rade kroz `command(.., {k:'power'})`; hlađenje; telefon dobija stanje moći; testovi.
