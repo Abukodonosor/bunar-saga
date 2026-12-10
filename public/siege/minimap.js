@@ -295,7 +295,16 @@ export function createMinimap({ map, content = null, parent = document.body } = 
       g.fillRect(-len / 2, -u * 0.5, len, u);
       g.restore();
     }
-    for (const o of mk.shops) path(o.x, o.z, '#ffd23f', (x, y) => g.arc(x, y, u * 0.75, 0, Math.PI * 2), 1.5);
+    // prodavnica = kucica (krov), da se ne mesa sa okruglim junacima
+    const house = (x, y) => {
+      const r = u * 0.8;
+      g.moveTo(x, y - r * 1.2);
+      g.lineTo(x + r, y - r * 0.2);
+      g.lineTo(x + r, y + r);
+      g.lineTo(x - r, y + r);
+      g.lineTo(x - r, y - r * 0.2);
+    };
+    for (const o of mk.shops) path(o.x, o.z, '#e8a838', house, 1.5);
     // ---- bunar sa prstenom zivota
     if (mk.well) {
       const { x, z, hp } = mk.well;

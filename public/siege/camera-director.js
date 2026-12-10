@@ -17,7 +17,7 @@ export const TUNING = Object.freeze({
   limitMargin: 3, // najdalji pogled = ceo bojiste + ovoliko polja
   edgeMargin: 5, // koliko sme da se vidi van bojista
   edgeSafe: 0.86, // uz ivicu mape junak sme blize rubu ekrana (inace bi kamera bezala van mape)
-  safe: 0.72, // cilj: junaci u srednjih 72% ekrana (mesto za HUD i za kretanje)
+  safe: 0.78, // cilj: junaci u srednjih 78% ekrana (mesto za HUD i za kretanje)
   hardSafe: 0.92, // tvrda granica: preko ovoga kamera odmah skace nazad
   zoomOut: 7, // brzina udaljavanja (1/s): brzo, da junak ne izadje
   zoomIn: 1.2, // brzina priblizavanja (1/s): sporo i mirno
