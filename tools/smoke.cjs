@@ -171,9 +171,12 @@ async function main() {
       `document.getElementById('s-game').classList.contains('hub') && !document.getElementById('s-game').hidden`,
     );
   } finally {
+    // Chrome jos pise u profil dok se gasi: sacekaj izlazak, pa brisi (sa ponavljanjem)
+    const exited = new Promise(r => chrome.once('exit', r));
     chrome.kill();
+    await Promise.race([exited, sleep(3000)]);
     await stop(200);
-    fs.rmSync(profile, { recursive: true, force: true });
+    fs.rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
   }
   console.log(`screenshot-ovi: ${OUT}`);
   if (problems.length) throw new Error(`greske u browseru:\n${problems.join('\n')}`);

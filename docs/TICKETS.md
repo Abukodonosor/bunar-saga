@@ -216,7 +216,7 @@ T26 (balans) posle T17-T19
 - **Gotovo kada:** test-bot pobeđuje svaku zonu sa 1, 2 i 4 igrača; bez kula se gubi; brojke u PLAN.md.
 - **Zavisi od:** T17, T18, T19
 
-### [ ] T27 Provera faze 2
+### [x] T27 Provera faze 2
 
 - **Problem:** dokaz da sve radi zajedno.
 - **Gotovo kada:** `npm run check` i `npm run smoke` prolaze; README ažuriran.
