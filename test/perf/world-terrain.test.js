@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import map from '../public/content/maps/dolina-osam.js';
+import map from '../../public/content/maps/dolina-osam.js';
 import {
   buildTerrain,
   prepareTerrain,
@@ -9,8 +9,8 @@ import {
   MAT,
   CHUNK,
   FAR_CHUNK,
-} from '../public/engine/render/terrain.js';
-import { terrainTheme } from '../public/engine/render/terrain-themes.js';
+} from '../../public/engine/render/terrain.js';
+import { terrainTheme } from '../../public/engine/render/terrain-themes.js';
 
 test('voxel teren: bliski i grubi komadi pokrivaju mapu, instance su ispravni brojevi', () => {
   const t0 = performance.now();
