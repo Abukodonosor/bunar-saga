@@ -17,16 +17,21 @@ Server sobe drži u memoriji i ništa ne piše na disk. Port se menja sa `PORT=5
 
 1. Na računaru otvori `/host/`. Pojavi se soba sa QR kodom i kodom od 4 slova.
 2. Telefoni skeniraju QR (ili otvore `/pad/` i upišu kod), upišu nadimak, izaberu čuvara i pritisnu **SPREMAN**.
-   Kad su svi spremni, igra kreće za 3 sekunde (ili domaćin pritisne Enter).
-3. Svaki igrač ima kursor u svojoj boji. Gradi kule tako da čudovišta idu što dužim putem do bunara. Put se nikad
-   ne može potpuno zatvoriti; leteća čudovišta (Čađavko) ionako lete pravo.
-4. Preživi 10 talasa. Čistoća bunara je život; kad padne na 0, igra je izgubljena.
+   Kad su svi spremni, za 3 sekunde se prelazi na **livadu** (ili domaćin pritisne Enter).
+3. **Livada (hub):** šetaj svog čuvara. Stani na kameno postolje da promeniš čuvara. Kad **svi** stanu na istu kapiju
+   zone, kreće odbrojavanje i partija. Dolina je slobodna igra (10 talasa); Močvara, Šuma i Planina se otključavaju
+   redom i završavaju se bosom (Kraljica Žabokrečina, Stari Panj, Gromoorao). Napredak pamti računar.
+4. **Partija:** svaki igrač ima kursor u svojoj boji. Gradi kule tako da čudovišta idu što dužim putem do bunara. Put se
+   nikad ne može potpuno zatvoriti; leteća čudovišta lete pravo. Svaki čuvar ima **moć** (Ježa: bodlje, Roda: kap
+   vode za bunar, Lija: zlatni rep za želje, Meda: rika koja zaustavlja čudovišta).
+5. Čistoća bunara je život. Posle pobede ili poraza KRENI na telefonu (ili Enter) vraća sve na livadu.
 
-**Tastatura na velikom ekranu** (domaćin igra i sam; `T` u lobiju uključuje/isključuje): strelice pomeraju kursor,
-`1` Praćka, `2` Kamenomet, `3` Ledeni izvor, `X` prodaj, `Enter` pokreni talas odmah. U lobiju ←/→ menjaju čuvara.
+**Tastatura na velikom ekranu** (domaćin igra i sam; `T` u lobiju uključuje/isključuje): strelice pomeraju čuvara ili
+kursor, `1` Praćka, `2` Kamenomet, `3` Ledeni izvor, `X` prodaj, `Q` moć, `Enter` pokreni talas odmah, `M` zvuk,
+`Esc` sa livade nazad u sobu. U lobiju ←/→ menjaju čuvara.
 
 **Telefon:** strelice (drži za ponavljanje), tri dugmeta za kule (sivo = nema želja ili polje nije dozvoljeno),
-PRODAJ, KRENI. Telefon koji izgubi vezu (zaključan ekran) vraća se na isto mesto.
+PRODAJ, KRENI, MOĆ. Telefon koji izgubi vezu (zaključan ekran) vraća se na isto mesto.
 
 ## Razvoj
 
@@ -37,13 +42,15 @@ npm run smoke        # headless Chrome: lobby -> igra -> gradnja sa telefona -> 
 ```
 
 Logika igre je čist JS (`public/logic/`), deterministička i testira se u node-u; render samo čita stanje. Test-bot
-(`test/bot.js`) igra svih 10 talasa sa 1, 2 i 4 igrača i služi kao provera balansa.
+(`test/bot.js`) mora da pobedi svaku zonu sa 1, 2 i 4 igrača (provera balansa). Zvuk je sintetizovan u browseru
+(WebAudio), bez fajlova.
 
 ## Struktura
 
 ```
 server.cjs, rooms.cjs   statički server, /qr, /info, /health i WebSocket relej (sobe preuzete iz Adventure Pack-a)
-public/logic/           čista logika: mreža i put, čudovišta, kule, talasi, partija, lobby, poruke, prevod
+public/logic/           čista logika: mreža i put, čudovišta, kule, talasi, zone, bosovi, moći, hub, kampanja,
+                        partija, lobby, poruke, prevod
 public/render/          vlastiti mali WebGL2 renderer: instancirani low-poly oblici, blob senke, pixel sprite-ovi
 public/net/             mrežni klijenti (domaćin, telefon) i QR adresa
 public/host/            veliki ekran: lobby, igra, HUD
