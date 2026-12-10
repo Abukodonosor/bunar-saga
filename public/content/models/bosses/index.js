@@ -2,5 +2,6 @@
 import musa from './musa.js';
 import humbaba from './humbaba.js';
 import babaroga from './babaroga.js';
+import morana from './morana.js';
 
-export default [musa, humbaba, babaroga];
+export default [musa, humbaba, babaroga, morana];
