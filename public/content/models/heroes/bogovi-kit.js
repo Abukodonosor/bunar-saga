@@ -219,7 +219,7 @@ export function face(
 const merge = (base, extra) => ({ ...base, ...extra });
 
 // Mirovanje: disanje trupa (kukovi miruju, pa stopala ostaju na zemlji), glava se lagano osvrce.
-export function idle(m, extra = {}, { dur = 1.8, armR = -10, armL = 0 } = {}) {
+export function idle(m, extra = {}, { dur = 1.8, armR = -10, armL = 0, armRz = 5 } = {}) {
   m.anim('idle', {
     dur,
     keys: merge(
@@ -237,8 +237,8 @@ export function idle(m, extra = {}, { dur = 1.8, armR = -10, armL = 0 } = {}) {
           [0.5, { rx: armL - 6, rz: -9 }],
         ],
         armR: [
-          [0, { rx: armR, rz: 5 }],
-          [0.5, { rx: armR - 6, rz: 9 }],
+          [0, { rx: armR, rz: armRz }],
+          [0.5, { rx: armR - 6, rz: armRz + 4 }],
         ],
       },
       extra,
@@ -247,7 +247,7 @@ export function idle(m, extra = {}, { dur = 1.8, armR = -10, armL = 0 } = {}) {
 }
 
 // Hod: dva odskoka po ciklusu (kukovi gore na 0.25 i 0.75), noge i ruke u suprotnoj fazi.
-export function walk(m, extra = {}, { dur = 0.64, swing = 30, armR = -10, armSwing = 26, bob = 1.1 } = {}) {
+export function walk(m, extra = {}, { dur = 0.64, swing = 30, armR = -10, armSwing = 26, bob = 1.1, armRz = 5 } = {}) {
   m.anim('walk', {
     dur,
     keys: merge(
@@ -277,8 +277,8 @@ export function walk(m, extra = {}, { dur = 0.64, swing = 30, armR = -10, armSwi
           [0.5, { rx: armSwing, rz: -5 }],
         ],
         armR: [
-          [0, { rx: armR + armSwing * 0.6, rz: 5 }],
-          [0.5, { rx: armR - armSwing * 0.6, rz: 5 }],
+          [0, { rx: armR + armSwing * 0.6, rz: armRz }],
+          [0.5, { rx: armR - armSwing * 0.6, rz: armRz }],
         ],
         head: [
           [0, { rx: -3 }],
@@ -293,7 +293,7 @@ export function walk(m, extra = {}, { dur = 0.64, swing = 30, armR = -10, armSwi
 }
 
 // Magija: zajednicki zamah (cucanj, skok sa rukama ka nebu, spustanje); model dodaje svoje delove.
-export function cast(m, extra = {}, { dur = 0.9, hit = 0.5, armR = -10, armL = 0 } = {}) {
+export function cast(m, extra = {}, { dur = 0.9, hit = 0.5, armR = -10, armL = 0, armRz = 5 } = {}) {
   m.anim('cast', {
     dur,
     loop: false,
@@ -342,11 +342,11 @@ export function cast(m, extra = {}, { dur = 0.9, hit = 0.5, armR = -10, armL = 0
           [1, { rx: armL, rz: -5 }],
         ],
         armR: [
-          [0, { rx: armR, rz: 5 }],
+          [0, { rx: armR, rz: armRz }],
           [0.2, { rx: 20, rz: 20 }],
           [0.45, { rx: -165, rz: 28 }],
           [0.62, { rx: -150, rz: 22 }],
-          [1, { rx: armR, rz: 5 }],
+          [1, { rx: armR, rz: armRz }],
         ],
       },
       extra,

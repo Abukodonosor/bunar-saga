@@ -35,9 +35,7 @@ function minY(md) {
 }
 
 test('bogovi: registar ima sve modele druzine, jedinstvene id-jeve i meta', () => {
-  const ids = bogovi.map(md => md.id);
-  assert.equal(new Set(ids).size, ids.length);
-  for (const id of ids) assert.ok(IDS.includes(id), id);
+  assert.deepEqual(bogovi.map(md => md.id).sort(), [...IDS].sort());
   for (const md of bogovi) {
     assert.equal(md.meta.group, 'heroes', md.id);
     assert.ok(md.meta.name?.length > 2, `${md.id}: ime`);
