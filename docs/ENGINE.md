@@ -122,4 +122,13 @@ mult: {...}, upgrades: {...} } }`.
 | telefon → domaćin | `vote`   | `option`                                                                                              |
 | domaćin → telefon | `view`   | junak, inventar (6), prodavnica, mini-mapa (kvantizovano), meta, glasanje, faza, bunar                |
 
-Sve poruke prolaze kroz parser koji vraća bezbedan oblik ili `null`.
+Sve poruke prolaze kroz parser koji vraća bezbedan oblik ili `null` (`parsePhoneMsg` u `engine/net/protocol.js`).
+
+Dopune v1.1 (iz izrade kontrola):
+
+- `pick { hero }` i `ready { v }` za izbor junaka; `hello { name }` posle (ponovnog) ulaska.
+- `cast` sme da ima `ax, ay`: magija ide ka mišu ili desnoj palici i kad se ne nišani stalno.
+- Napitak je obična upotreba predmeta: `item { slot, act: 'use' }`, a `view.potion` kaže koje je mesto.
+- `view` je tačno opisan u `docs/KONTROLE.md` (odeljak 5): `phase` je `wait | pick | play | won | lost`, mini-mapa je
+  kvantizovana na 0-255 (`map.me/al/en/bo/well/shop/tg`), `tg` je zaključana meta. Ključevi statistika koje telefon
+  prevodi: `hp dmg armor speed atkSpd range regen heal str vit wis agi crit steal cdr`.
