@@ -11,16 +11,17 @@ import { createRenderer, hex } from '../render/gl.js';
 import * as sprite from '../render/sprites.js';
 import { createVoxelRenderer } from '../engine/voxel/render.js';
 import { createTerrain } from '../engine/render/terrain.js';
-import { createCamera, updateCamera, pickGround } from '../engine/render/camera.js';
+import { pickGround } from '../engine/render/camera.js';
 import { hostRoom } from '../net/rooms.js';
 import { fetchJoinUrl } from '../net/qrlink.js';
-import { createEffects } from '../host/effects.js';
 import { createAudio } from '../audio/audio.js';
 import { PLAYER_COLORS } from '../logic/chars.js';
 import { createSiegeDraw } from './draw.js';
 import { toPhoneView } from './phone-view.js';
 import { route } from './route.js';
-import { tx } from './lang.js';
+import { createDirector } from './camera-director.js';
+import { createFx } from './fx.js';
+import { createHud } from './hud.js';
 
 const $ = id => document.getElementById(id);
 const content = createRegistry(contentIndex);
@@ -28,6 +29,7 @@ const map = content.map('dolina-osam');
 const nav = createNav(map);
 const HEROES = content.heroes.filter(h => !h.draft);
 const HOST = 'host';
+const hud = createHud({ content, hostId: HOST });
 
 let r;
 try {
@@ -48,21 +50,9 @@ const terrain = createTerrain(r, map, {
 });
 const sdraw = createSiegeDraw(r, vox, content, sprite);
 const audio = createAudio();
-let effects = createEffects();
-// sira slika nego podrazumevano: igraci treba da vide talas koji dolazi, ne samo svog junaka
-const cam = createCamera({ bounds: map.play, x: map.well.x, z: map.well.z, minView: [30, 20] });
-
-// tekstovi stranice
-for (const [id, key] of [
-  ['t-title', 'title'],
-  ['t-join', 'join'],
-  ['t-code', 'code'],
-  ['t-players', 'players'],
-  ['t-host', 'hostPlays'],
-  ['t-again', 'again'],
-  ['h-well-label', 'well'],
-])
-  $(id).textContent = tx(key);
+const fx = createFx({ audio });
+const director = createDirector({ map }),
+  cam = director.cam;
 
 // ---------------- igraci u sobi (pid telefona -> igrac); racunar je 'host' kad igra
 const players = new Map(); // id -> { id, pid, name, hero, ready, color }
@@ -92,11 +82,8 @@ function addPlayer(id, pid) {
 const net = hostRoom({
   onRoom: async code => {
     roomCode = code;
-    $('room-code').textContent = code;
-    $('h-room').textContent = `${tx('code')}: ${code}`;
-    const url = await fetchJoinUrl({ room: code, path: '/phone/' });
-    $('qr').src = `/qr?u=${encodeURIComponent(url)}`;
-    $('join-url').textContent = url;
+    hud.room(code);
+    hud.joinUrl(await fetchJoinUrl({ room: code, path: '/phone/' }));
   },
   onJoin: pid => {
     addPlayer(idOf(pid), pid);
@@ -152,9 +139,7 @@ function onMessage(id, raw) {
 const lastView = new Map(),
   dirty = new Set(),
   fails = new Map();
-let lastViews = 0,
-  stage = '',
-  bannerText = '';
+let lastViews = 0;
 function viewOf(id) {
   const p = players.get(id),
     slot = [...players.keys()].indexOf(id) + 1;
@@ -178,8 +163,8 @@ function viewOf(id) {
     color: p.color,
     mapW: s.w,
     mapH: s.h,
-    stageText: stage,
-    msgText: f && f.until > performance.now() ? f.reason : bannerText,
+    stageText: hud.stage,
+    msgText: f && f.until > performance.now() ? f.reason : hud.banner,
   });
 }
 function sendView(id, force = false) {
@@ -199,23 +184,12 @@ function sendViews(ms) {
 }
 
 // ---------------- lobby
-const esc = v => String(v).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 function lobbyChanged() {
   if (hostPlays) addPlayer(HOST, null);
   else if (mode === 'lobby') players.delete(HOST);
   const list = [...players.values()];
-  $('lobby-list').innerHTML = list.length
-    ? list
-        .map(p => {
-          const hero = content.hero(p.hero)?.name ?? p.hero,
-            name = p.id === HOST ? tx('keyboard') : p.name || hero,
-            st = p.id === HOST || p.ready ? tx('ready') : tx('picking');
-          return `<div class="seat" style="border-color:${p.color}"><span>${esc(name)}</span><span>${esc(hero)}</span><span class="st ${st === tx('ready') ? 'ok' : ''}">${esc(st)}</span></div>`;
-        })
-        .join('')
-    : `<p class="hint">${esc(tx('empty'))}</p>`;
+  hud.lobby(list);
   const phones = list.filter(p => p.id !== HOST);
-  $('lobby-hint').textContent = !list.length ? tx('empty') : phones.length ? tx('waitReady') : tx('start');
   clearTimeout(autoStart);
   autoStart = mode === 'lobby' && phones.length && phones.every(p => p.ready) ? setTimeout(startGame, 3000) : null;
   for (const id of players.keys()) sendView(id, true);
@@ -233,12 +207,10 @@ function startGame() {
     players: list.map(p => ({ id: p.id, heroId: p.hero, color: p.color })),
     seed: Math.floor(Math.random() * 1e9),
   });
-  effects = createEffects(); // efekti stare partije ne smeju da procure u novu (vreme partije krece od 0)
+  fx.reset();
   mode = 'game';
   net.meta({ status: 'playing' });
-  $('lobby').hidden = true;
-  $('hud').hidden = false;
-  $('end').hidden = true;
+  hud.show('game');
   audio.music('dolina');
   for (const id of players.keys()) sendView(id, true);
 }
@@ -247,9 +219,7 @@ function backToLobby() {
   s = null;
   for (const p of players.values()) p.ready = false;
   net.meta({ status: 'waiting' });
-  $('lobby').hidden = false;
-  $('hud').hidden = true;
-  $('end').hidden = true;
+  hud.show('lobby');
   audio.music('lobby');
   lobbyChanged();
 }
@@ -290,63 +260,6 @@ addEventListener('keydown', e => {
   if (s?.over && e.code === 'Enter') backToLobby();
 });
 
-// ---------------- dogadjaji simulacije -> efekti, zvuk, natpisi
-let bannerUntil = 0;
-function banner(text, ms, secs = 2.5) {
-  bannerText = text;
-  $('banner').textContent = text;
-  $('banner').hidden = false;
-  bannerUntil = ms + secs * 1000;
-}
-function onEvent(ev, ms) {
-  const fx = { ...ev };
-  // simulacija i stari efekti/zvuk se razlikuju u imenima i poljima: ovde se usklade
-  if (ev.e === 'pulse' || ev.e === 'boom') fx.r = ev.r ?? 1.6;
-  if (ev.e === 'kill') fx.type = ev.kind;
-  if (ev.e === 'heal') ((fx.e = 'pulse'), (fx.r = 0.9));
-  if (ev.e === 'levelup' || ev.e === 'transform') ((fx.e = 'power'), (fx.id = 'roda'));
-  if (ev.e === 'spawn' && ev.boss) ((fx.e = 'boss'), (fx.type = ev.kind));
-  if (ev.e === 'chain') for (const p of ev.pts ?? []) effects.add({ e: 'hit', x: p.x ?? p[0], z: p.z ?? p[1] }, s.t);
-  effects.add(fx, s.t);
-  audio.event(fx);
-  if (ev.e === 'phase') stage = tx(ev.text);
-  if (ev.e === 'wave' && ev.final) banner(tx('phase.final'), ms);
-  if (ev.e === 'teleport') banner(ev.to === 'main' ? tx('back') : tx('teleport'), ms);
-  if (ev.e === 'spawn' && ev.boss) banner(`${tx('boss')}: ${content.unit(ev.kind)?.name ?? ev.kind}`, ms, 3);
-  if (ev.e === 'transform') banner(`${s.byId?.get(ev.id)?.name ?? ''}: ${tx('transform')}`, ms);
-  if (ev.e === 'event') {
-    if (ev.kind === 'vote') banner(tx('vote'), ms, 4);
-    else if (ev.kind === 'wish') banner(tx('wish'), ms);
-    else if (ev.destroyed) banner(`${ev.kind === 'iceTower' ? tx('phase.towers') : 'Kasarna'}: ${tx('destroyed')}`, ms);
-    else if (ev.start && ev.text) banner(tx(ev.text), ms, 3.5);
-  }
-}
-
-// ---------------- HUD velikog ekrana
-function hud(ms) {
-  if (ms > bannerUntil) ((bannerText = ''), ($('banner').hidden = true));
-  const w = s.well;
-  $('h-well').style.width = `${Math.round((100 * Math.max(0, w.hp)) / w.maxHp)}%`;
-  const v = s.players[[...players.keys()][0]] ? viewFor(s, [...players.keys()][0]) : null;
-  $('h-phase').textContent = stage || tx('obj.siege');
-  const mm = Math.floor(s.t / 60),
-    ss = String(Math.floor(s.t % 60)).padStart(2, '0');
-  $('h-stats').textContent = `${mm}:${ss} · ${s.kills ?? v?.kills ?? 0} ${tx('kills')}`;
-  $('h-players').innerHTML = [...players.values()]
-    .filter(p => s.players[p.id])
-    .map(p => {
-      const h = s.players[p.id],
-        k = Math.max(0, h.hp / h.maxHp);
-      return `<div class="p" style="border-color:${p.color}">${esc(p.id === HOST ? tx('keyboard') : p.name || h.name)} · ${esc(h.name)} · ${tx('levelup')} ${h.level}<div class="bar"><div style="width:${Math.round(k * 100)}%"></div></div></div>`;
-    })
-    .join('');
-  if (s.over) {
-    $('end').hidden = false;
-    $('end-title').textContent = s.over === 'won' ? tx('won') : tx('lost');
-    $('end-stats').textContent = `${mm}:${ss} · ${s.kills ?? 0} ${tx('kills')}`;
-  }
-}
-
 // ---------------- petlja
 let last = performance.now();
 function frame(ms) {
@@ -357,21 +270,15 @@ function frame(ms) {
   r.begin();
   if (mode === 'game' && s) {
     if (!s.over) siegeTick(s, dt);
-    for (const ev of takeEvents(s)) onEvent(ev, ms);
-    const pts = s.heroes.filter(h => !h.dead && (h.area ?? 'main') === s.area).map(h => [h.x, h.z]);
-    updateCamera(cam, { points: pts.length ? pts : [[s.well.x, s.well.z]], aspect, dt });
+    for (const ev of takeEvents(s)) (fx.event(ev, s), hud.event(ev, s, ms));
+    director.game(s, dt, aspect);
     terrain.draw(cam, t, Math.max(0, s.well.hp / s.well.maxHp));
     sdraw.draw(s, s.t, nav);
-    effects.draw(r, s.t);
-    hud(ms);
+    fx.draw(r, s);
+    hud.update(s, ms, players);
     sendViews(ms);
   } else {
-    // lobby: kamera lagano kruzi iznad bunara
-    updateCamera(cam, {
-      points: [[map.well.x + Math.sin(t * 0.1) * 6, map.well.z + Math.cos(t * 0.1) * 4]],
-      aspect,
-      dt,
-    });
+    director.lobby(t, dt, aspect);
     terrain.draw(cam, t, 1);
     let i = 0;
     for (const p of players.values()) {

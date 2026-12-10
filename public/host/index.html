@@ -2,58 +2,14 @@
 <html lang="sr">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Tower Defense Alliance</title>
+    <title>Junaci Bunara</title>
     <link rel="icon" href="data:," />
-    <link rel="stylesheet" href="host.css" />
+    <!-- Stari veliki ekran tower defense-a je na grani main; ovde /host/ vodi na hero siege (zadrzava ?room=...). -->
+    <script>
+      location.replace('/siege/' + location.search);
+    </script>
   </head>
   <body>
-    <canvas id="view"></canvas>
-    <div id="hud" hidden>
-      <div class="bar top">
-        <div id="hud-wave" class="pill"></div>
-        <div id="hud-wishes" class="pill wishes"></div>
-        <div class="pill clean">
-          <span data-i18n="hud.clean"></span>
-          <div class="meter"><div id="hud-clean"></div></div>
-        </div>
-        <div id="hud-phase" class="pill"></div>
-      </div>
-      <div id="hud-players" class="players"></div>
-      <div id="hud-room" class="room-tag"></div>
-      <div id="toast" class="toast" hidden></div>
-      <div id="hud-keys" class="bar bottom"></div>
-    </div>
-    <div id="lobby" class="lobby" hidden>
-      <div class="card join">
-        <h1 data-i18n="title"></h1>
-        <p data-i18n="lobby.join"></p>
-        <img id="qr" alt="QR" />
-        <p id="join-url" class="url"></p>
-        <p><span data-i18n="lobby.code"></span>: <b id="room-code">····</b></p>
-        <p id="net-status" class="hint"></p>
-      </div>
-      <div class="card who">
-        <h2 data-i18n="lobby.players"></h2>
-        <div id="lobby-list"></div>
-        <p id="lobby-hint" class="hint"></p>
-        <p class="hint" data-i18n="lobby.hostPlays"></p>
-        <p class="hint" data-i18n="lobby.mute"></p>
-      </div>
-    </div>
-    <div id="hubbar" hidden>
-      <div class="bar top">
-        <div id="hub-room" class="pill"></div>
-        <div id="hub-hint" class="pill wishes"></div>
-      </div>
-      <img id="hub-qr" class="corner-qr" alt="QR" />
-    </div>
-    <div id="end" class="panel" hidden>
-      <h1 id="end-title"></h1>
-      <p id="end-stats"></p>
-      <p class="hint" data-i18n="end.backHub"></p>
-    </div>
-    <div id="error" hidden></div>
-    <script type="module" src="main.js"></script>
+    <a href="/siege/">Junaci Bunara</a>
   </body>
 </html>

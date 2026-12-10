@@ -33,9 +33,10 @@ test('server: staticki fajlovi, 404 van public/, /qr svg, relej poruka', async (
   const { port, stop } = await start(0);
   const base = `http://127.0.0.1:${port}`;
   try {
-    const host = await fetch(`${base}/host/`);
+    const host = await fetch(`${base}/siege/`);
     assert.equal(host.status, 200);
     assert.match(await host.text(), /<canvas/);
+    assert.match(await (await fetch(`${base}/host/`)).text(), /\/siege\//, '/host/ vodi na novu igru');
     assert.equal((await fetch(`${base}/host`, { redirect: 'manual' })).status, 301);
     assert.equal((await fetch(`${base}/..%2fpackage.json`)).status, 404);
     assert.equal((await fetch(`${base}/%E0%A4%A`)).status, 400);
