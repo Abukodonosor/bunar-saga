@@ -8,7 +8,7 @@ import { createSiege, siegeInput, siegeCommand, siegeTick, takeEvents, viewFor, 
 import { spawnEnemy } from '../engine/sim/spawn.js';
 import { parsePhoneMsg, newerSeq } from '../engine/net/protocol.js';
 import { createDesktop, bindDesktop } from '../engine/input/desktop.js';
-import { createRenderer, hex } from '../render/gl.js';
+import { createRenderer } from '../render/gl.js';
 import * as sprite from '../render/sprites.js';
 import { createVoxelRenderer } from '../engine/voxel/render.js';
 import { createTerrain } from '../engine/render/terrain.js';
@@ -24,6 +24,7 @@ import { createDirector } from './camera-director.js';
 import { createMinimap } from './minimap.js';
 import { createFx } from './fx.js';
 import { createHud } from './hud.js';
+import { createLobbyScene } from './lobby-scene.js';
 
 const $ = id => document.getElementById(id);
 const content = createRegistry(contentIndex);
@@ -31,7 +32,7 @@ const map = content.map('dolina-osam');
 const nav = createNav(map);
 const HEROES = content.heroes.filter(h => !h.draft);
 const HOST = 'host';
-const hud = createHud({ content, hostId: HOST });
+const hud = createHud({ content, hostId: HOST, map, send: m => onMessage(HOST, m) });
 
 let r;
 try {
@@ -44,6 +45,7 @@ try {
 r.setPost({ outline: 1 });
 r.setAtlas(sprite.buildAtlas());
 const vox = createVoxelRenderer(r);
+const lobbyScene = createLobbyScene({ r, vox, content, nav, map, hostId: HOST });
 const terrain = createTerrain(r, map, {
   drawProp: (rr, p, y, t) => {
     const md = content.model(p.model);
@@ -123,6 +125,7 @@ function onMessage(id, raw) {
     lobbyChanged();
     return sendView(id, true);
   }
+  if (mode === 'lobby' && rt.input) return lobbyScene.input(id, rt.input);
   if (mode !== 'game' || !s?.players[id]) return;
   if (rt.input) {
     if (!newerSeq(rt.seq, lastSeq.get(id))) return;
@@ -207,6 +210,7 @@ function startGame() {
     nav,
     map,
     mode: 'opsada',
+    difficulty: hud.difficulty,
     players: list.map(p => ({ id: p.id, heroId: p.hero, color: p.color })),
     seed: Math.floor(Math.random() * 1e9),
   });
@@ -230,6 +234,8 @@ function backToLobby() {
 // ---------------- racunar kao igrac (WASD + mis, klik zakljucava metu)
 const desktop = createDesktop({
   send: m => onMessage(HOST, m),
+  potionSlot: () => hud.potionSlot(),
+  onPanel: p => hud.panel(p),
   heroScreen: () => {
     const h = s?.players[HOST];
     if (!h || !cam.vp) return null;
@@ -246,6 +252,7 @@ const desktop = createDesktop({
   pick: (sx, sy) => {
     const c = $('view'),
       g = pickGround(cam, (sx / c.clientWidth) * 2 - 1, 1 - (sy / c.clientHeight) * 2, nav.height);
+    if (g && hud.groundClick(g)) return null;
     return g ? { tap: { x: g.x, z: g.z } } : null;
   },
 });
@@ -270,6 +277,7 @@ function frame(ms) {
     t = ms / 1000;
   last = ms;
   const aspect = r.resize();
+  let view = cam;
   r.begin();
   if (mode === 'game' && s) {
     if (!s.over) siegeTick(s, dt);
@@ -282,28 +290,14 @@ function frame(ms) {
     minimap.draw(s, cam);
     sendViews(ms);
   } else {
-    director.lobby(t, dt, aspect);
-    terrain.draw(cam, t, 1);
-    let i = 0;
-    for (const p of players.values()) {
-      const md = content.model(p.hero),
-        a = (i++ / Math.max(1, players.size)) * Math.PI * 2 + t * 0.2,
-        x = map.well.x + Math.cos(a) * 4,
-        z = map.well.z + Math.sin(a) * 3;
-      if (md)
-        vox.add(
-          md,
-          x,
-          nav.height(x, z),
-          z,
-          Math.atan2(map.well.x - x, map.well.z - z),
-          p.ready ? 'cast' : 'idle',
-          t % 1.5,
-        );
-      r.ring(x, z, 0.7, hex(p.color), 0.9, nav.height(x, z) + 0.05);
+    view = lobbyScene.draw(t, players, aspect);
+    for (const { id, hero } of lobbyScene.step(dt, players)) {
+      const p = players.get(id);
+      if (p && HEROES.some(h => h.id === hero)) ((p.hero = hero), (p.ready = false), lobbyChanged());
     }
+    terrain.draw(view, t, 1);
   }
-  r.draw(cam);
+  r.draw(view);
   requestAnimationFrame(frame);
 }
 lobbyChanged();
