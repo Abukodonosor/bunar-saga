@@ -227,6 +227,44 @@ export const hex = s => {
   return [((v >> 16) & 255) / 255, ((v >> 8) & 255) / 255, (v & 255) / 255];
 };
 
+// Naknadni prolaz: tamna kontura (1-2 px) oko svega sto je blize kameri od suseda, u tamnijoj nijansi BOJE
+// tog bliskog objekta (kao 1px obris u Adventure Pack-u). Radi preko dubine celog ekrana, pa cena ne zavisi od
+// broja cudovista.
+const POST_VS = `#version 300 es
+out vec2 v_uv;
+void main() {
+  vec2 p = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2));
+  v_uv = p;
+  gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0);
+}`;
+const POST_FS = `#version 300 es
+precision highp float;
+in vec2 v_uv;
+uniform sampler2D u_color;
+uniform sampler2D u_depth;
+uniform vec2 u_px;
+uniform vec2 u_nf;
+uniform float u_strength;
+out vec4 o;
+float lin(float d) { float z = d * 2.0 - 1.0; return 2.0 * u_nf.x * u_nf.y / (u_nf.y + u_nf.x - z * (u_nf.y - u_nf.x)); }
+void main() {
+  vec4 c = texture(u_color, v_uv);
+  float dc = lin(texture(u_depth, v_uv).r);
+  vec2 offs[4] = vec2[4](vec2(u_px.x, 0.0), vec2(-u_px.x, 0.0), vec2(0.0, u_px.y), vec2(0.0, -u_px.y));
+  float best = dc;
+  vec3 edge = c.rgb;
+  for (int i = 0; i < 4; i++) {
+    vec2 uv = v_uv + offs[i];
+    float dn = lin(texture(u_depth, uv).r);
+    // sused je znatno blizi: ovaj piksel je odmah iza ivice bliskog objekta -> obris u njegovoj tamnoj boji
+    if (dc - dn > max(0.06, dc * 0.025) && dn < best) {
+      best = dn;
+      edge = texture(u_color, uv).rgb * 0.32;
+    }
+  }
+  o = vec4(mix(c.rgb, edge, best < dc ? u_strength : 0.0), 1.0);
+}`;
+
 export function createRenderer(canvas) {
   const gl = canvas.getContext('webgl2', { antialias: true });
   if (!gl) throw new Error('WebGL2 nije dostupan u ovom browseru.');
@@ -234,9 +272,42 @@ export function createRenderer(canvas) {
     blobP = program(gl, BLOB_VS, BLOB_FS),
     spriteP = program(gl, SPRITE_VS, SPRITE_FS),
     vigP = program(gl, VIG_VS, VIG_FS),
-    vigVao = gl.createVertexArray();
+    vigVao = gl.createVertexArray(),
+    postP = program(gl, POST_VS, POST_FS);
   let look = DEFAULT_LOOK,
-    lookSrc = null;
+    lookSrc = null,
+    post = null, // { outline } ili null (bez naknadnog prolaza, kao ranije)
+    fbo = null;
+  const passes = []; // dodatni prolazi (npr. voxel modeli) posle punih oblika, dele dubinu sa scenom
+  // Ekran u teksturu boje + dubine (za konture); pravi se iznova samo kad se promeni velicina platna.
+  function target() {
+    const w = canvas.width,
+      h = canvas.height;
+    if (fbo && fbo.w === w && fbo.h === h) return fbo;
+    if (fbo) (gl.deleteFramebuffer(fbo.fb), gl.deleteTexture(fbo.color), gl.deleteTexture(fbo.depth));
+    const tex = (internal, format, type) => {
+      const t = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, t);
+      gl.texImage2D(gl.TEXTURE_2D, 0, internal, w, h, 0, format, type, null);
+      for (const [k, v] of [
+        [gl.TEXTURE_MIN_FILTER, gl.NEAREST],
+        [gl.TEXTURE_MAG_FILTER, gl.NEAREST],
+        [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE],
+        [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE],
+      ])
+        gl.texParameteri(gl.TEXTURE_2D, k, v);
+      return t;
+    };
+    const color = tex(gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE),
+      depth = tex(gl.DEPTH_COMPONENT24, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT),
+      fb = gl.createFramebuffer();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, color, 0);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, depth, 0);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    fbo = { fb, color, depth, w, h };
+    return fbo;
+  }
   const map = [0, 0, 1e4, 1e4];
 
   const staticBuffer = data => {
@@ -388,7 +459,21 @@ export function createRenderer(canvas) {
         ...tint,
       );
     },
+    // Dodatni prolaz crtanja: fn(cam, look) se zove posle punih oblika (deli dubinu, pa se sve pravilno preklapa).
+    addPass(fn) {
+      passes.push(fn);
+      return () => passes.splice(passes.indexOf(fn), 1);
+    },
+    get look() {
+      return look;
+    },
+    // Naknadni prolaz: { outline: 0-1 } ukljucuje konture; null iskljucuje.
+    setPost(p) {
+      post = p;
+    },
     draw(cam, clear = look.sky) {
+      const usePost = post && post.outline > 0;
+      if (usePost) gl.bindFramebuffer(gl.FRAMEBUFFER, target().fb);
       gl.viewport(0, 0, canvas.width, canvas.height);
       gl.clearColor(clear[0], clear[1], clear[2], 1);
       gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
@@ -405,6 +490,7 @@ export function createRenderer(canvas) {
       gl.uniform4fv(lit.u.u_map, map);
       gl.uniform2f(lit.u.u_fogRange, look.fogNear, look.fogFar);
       drawShapes('solid');
+      for (const fn of passes) fn(cam, look);
 
       if (sprites.batch.n && atlas) {
         gl.useProgram(spriteP.p);
@@ -441,6 +527,26 @@ export function createRenderer(canvas) {
       drawShapes('glass');
       gl.disable(gl.CULL_FACE);
       gl.depthMask(true);
+      if (usePost) {
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+        gl.disable(gl.DEPTH_TEST);
+        gl.disable(gl.BLEND);
+        gl.useProgram(postP.p);
+        gl.activeTexture(gl.TEXTURE0);
+        gl.bindTexture(gl.TEXTURE_2D, fbo.color);
+        gl.uniform1i(postP.u.u_color, 0);
+        gl.activeTexture(gl.TEXTURE1);
+        gl.bindTexture(gl.TEXTURE_2D, fbo.depth);
+        gl.uniform1i(postP.u.u_depth, 1);
+        const px = Math.max(1, Math.round(Math.min(window.devicePixelRatio || 1, 2)));
+        gl.uniform2f(postP.u.u_px, px / canvas.width, px / canvas.height);
+        gl.uniform2f(postP.u.u_nf, cam.near ?? 0.5, cam.far ?? 200);
+        gl.uniform1f(postP.u.u_strength, post.outline);
+        gl.bindVertexArray(vigVao);
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+        gl.activeTexture(gl.TEXTURE0);
+        gl.enable(gl.BLEND);
+      }
       if (look.vignette > 0) {
         gl.disable(gl.DEPTH_TEST);
         gl.useProgram(vigP.p);

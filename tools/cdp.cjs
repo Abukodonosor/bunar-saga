@@ -1,0 +1,106 @@
+// Mali pomocnik za headless Chrome preko CDP-a (bez biblioteka osim `ws`): pokretanje, tab, eval, screenshot.
+// Koriste ga alati za screenshotove i dim-testove.
+const { spawn, execFileSync } = require('child_process');
+const fs = require('fs'),
+  os = require('os'),
+  path = require('path');
+const WebSocket = require('ws');
+
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const findChrome = () =>
+  [process.env.CHROME, 'google-chrome-stable', 'google-chrome', 'chromium', 'chromium-browser'].find(c => {
+    if (!c) return false;
+    try {
+      execFileSync('which', [c], { stdio: 'ignore' });
+      return true;
+    } catch {
+      return fs.existsSync(c);
+    }
+  });
+
+async function launch() {
+  const bin = findChrome();
+  if (!bin) throw new Error('Chrome/Chromium nije pronadjen (postavi CHROME=putanja).');
+  const port = 9300 + Math.floor(Math.random() * 600),
+    profile = fs.mkdtempSync(path.join(os.tmpdir(), 'tda-chrome-'));
+  const proc = spawn(
+    bin,
+    [
+      '--headless=new',
+      `--remote-debugging-port=${port}`,
+      '--use-angle=swiftshader',
+      '--enable-unsafe-swiftshader',
+      '--no-first-run',
+      `--user-data-dir=${profile}`,
+      'about:blank',
+    ],
+    { stdio: 'ignore' },
+  );
+  for (let i = 0; i < 50; i++) {
+    try {
+      await fetch(`http://127.0.0.1:${port}/json/version`);
+      break;
+    } catch {
+      await sleep(200);
+    }
+  }
+  const problems = [];
+  async function tab(url, { width = 1280, height = 720, mobile = false, label = 'tab' } = {}) {
+    const t = await (await fetch(`http://127.0.0.1:${port}/json/new?about:blank`, { method: 'PUT' })).json();
+    const ws = new WebSocket(t.webSocketDebuggerUrl);
+    await new Promise(r => ws.on('open', r));
+    let id = 0;
+    const pend = new Map();
+    const send = (method, params = {}) =>
+      new Promise(res => {
+        const i = ++id;
+        pend.set(i, res);
+        ws.send(JSON.stringify({ id: i, method, params }));
+      });
+    ws.on('message', m => {
+      const d = JSON.parse(m);
+      if (d.id && pend.has(d.id)) {
+        pend.get(d.id)(d.result ?? d);
+        pend.delete(d.id);
+      } else if (d.method === 'Runtime.exceptionThrown')
+        problems.push(
+          `${label}: ${d.params.exceptionDetails.exception?.description ?? d.params.exceptionDetails.text}`,
+        );
+      else if (d.method === 'Runtime.consoleAPICalled' && d.params.type === 'error')
+        problems.push(`${label}: console.error ${d.params.args.map(a => a.value ?? a.description).join(' ')}`);
+    });
+    await send('Runtime.enable');
+    await send('Page.enable');
+    await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile });
+    const go = async u => {
+      await send('Page.navigate', { url: u });
+    };
+    await go(url);
+    const ev = async e => {
+      const r = await send('Runtime.evaluate', { expression: e, awaitPromise: true, returnByValue: true });
+      if (r.exceptionDetails) throw new Error(`${label} eval: ${r.exceptionDetails.exception?.description}`);
+      return r.result?.value;
+    };
+    const until = async (expr, ms = 15000) => {
+      for (const t0 = Date.now(); Date.now() - t0 < ms; await sleep(150))
+        if (await ev(expr).catch(() => false)) return true;
+      throw new Error(`${label}: nije se desilo: ${expr}`);
+    };
+    const shot = async file => {
+      await send('Page.bringToFront');
+      const s = await send('Page.captureScreenshot', { format: 'png' });
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      fs.writeFileSync(file, Buffer.from(s.data, 'base64'));
+    };
+    return { ev, until, shot, send, go, close: () => ws.close() };
+  }
+  async function close() {
+    const exited = new Promise(r => proc.once('exit', r));
+    proc.kill();
+    await Promise.race([exited, sleep(3000)]);
+    fs.rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+  }
+  return { tab, close, problems };
+}
+
+module.exports = { launch, sleep };

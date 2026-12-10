@@ -74,5 +74,12 @@ export function fitCamera({ w, h, aspect, pitch = 0.95, fovy = 0.6, margin = 1.0
   const eye = [cx, d * Math.sin(pitch), cz + d * Math.cos(pitch)],
     target = [cx, 0, cz];
   const view = lookAt(eye, target);
-  return { vp: multiply(perspective(fovy, aspect, 0.5, d * 3), view), eye, right: view.right, up: view.up };
+  return {
+    vp: multiply(perspective(fovy, aspect, 0.5, d * 3), view),
+    eye,
+    right: view.right,
+    up: view.up,
+    near: 0.5,
+    far: d * 3,
+  };
 }

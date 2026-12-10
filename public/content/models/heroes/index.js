@@ -1,2 +1,4 @@
-// Registar: svaki fajl iz ovog foldera se uvozi ovde i dodaje u niz (vidi docs/ENGINE.md).
-export default [];
+// Registar modela junaka (vidi docs/ENGINE.md, odeljak 2).
+import marko from './marko.js';
+
+export default [marko];
