@@ -5,6 +5,17 @@ const Q = 255;
 const up = (q, size) => Math.round((q * Q) / Math.max(1, size - 1)); // mreza simulacije (64) -> 0..255
 const flat = (list, size) => list.flatMap(p => [up(p[0], size), up(p[1], size)]);
 const POTION = it => it && it.usable && it.kind === 'consumable';
+// kapija ili kula zamka -> dugmad „Popravi" / „Unapredi" (null cena = dugme se ne prikazuje)
+const defense = d => ({
+  id: d.id,
+  hp: d.hp,
+  broken: d.broken,
+  lvl: d.level,
+  near: d.near,
+  busy: d.repairing,
+  repair: d.repairCost,
+  upgrade: d.upgradeCost,
+});
 
 const pick = (list, f) => list.filter(f);
 const flatQ = (list, size, extra) =>
@@ -85,6 +96,45 @@ export function toPhoneView(v, ctx) {
         can: it.canAfford,
       })),
     },
+    // kule-prodavnice u dometu; kupovina { k: 'buy', item, shop: id }
+    shops: (v.shops || []).map(sh => ({
+      id: sh.id,
+      kind: sh.kind,
+      name: sh.name,
+      far: sh.far,
+      items: sh.items.map(it => {
+        const d = content.item(it.id);
+        return {
+          id: it.id,
+          name: d?.name ?? it.id,
+          desc: d?.desc ?? '',
+          stats: statsOf(it.id),
+          cost: it.cost,
+          book: it.book,
+          can: it.canAfford,
+          owned: it.owned ?? 0,
+          // recept: „iz: Mac + Prsten brzine", `have` = deo je vec u torbi
+          from: (it.from ?? []).map(p => ({ id: p.id, name: content.item(p.id)?.name ?? p.id, have: p.have })),
+        };
+      }),
+    })),
+    quick: v.quick ?? [],
+    recall: v.recall ?? null,
+    choice: v.choice
+      ? {
+          lvl: v.choice.level,
+          left: v.choice.t,
+          more: v.choice.more,
+          opts: v.choice.options.map(o => ({
+            id: o.id,
+            name: o.ability ? `${o.name}: ${o.ability}` : o.name,
+            desc: o.desc,
+          })),
+        }
+      : null,
+    gates: (v.gates || []).map(defense),
+    towers: (v.towers || []).map(defense),
+    job: v.job ? { id: v.job.id, left: v.job.t } : null,
     map: {
       w: ctx.mapW,
       h: ctx.mapH,

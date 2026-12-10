@@ -8,5 +8,6 @@ import todorac from './todorac.js';
 import ala from './ala.js';
 import rusalka from './rusalka.js';
 import oklopni_div from './oklopni-div.js';
+import zlatna_ptica from './zlatna-ptica.js';
 
-export default [drekavac, bauk, vukodlak, vampir, psoglav, todorac, ala, rusalka, oklopni_div];
+export default [drekavac, bauk, vukodlak, vampir, psoglav, todorac, ala, rusalka, oklopni_div, zlatna_ptica];

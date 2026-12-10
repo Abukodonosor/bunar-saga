@@ -183,3 +183,23 @@ Inspiracija je raspored klasične hero siege mape (izdužena mapa, baza dole, ho
 - **Podaci:** `map.layout = 'siege-v3'`; `castle` (7.10), `towers: [{ id, x, z, kind: 'odbrana', wall?: gateId }]`,
   `shops` (7.1), `rooms: [{ id, rect, kind }]` (mreža soba = arene događaja), `arenas` (velika arena bosova sa
   `pillars`), `plaza`, `lanes[].corridor` (zidovi hodnika).
+
+## 13. Gameplay v2 (urađeno u simulaciji)
+
+Ugovori su u [ENGINE.md](ENGINE.md) 7.1-7.6 i 7.10, uputstvo u [KAKO-DODATI.md](KAKO-DODATI.md), polja za telefon u
+[KONTROLE.md](KONTROLE.md) 4-5. Sve je opšti mehanizam + podaci (`content/shops`, `content/upgrades`, `mode.recall`,
+`mode.upgrades`, `mode.farms`, `mode.castle`).
+
+- **Kule-prodavnice:** oružje, oklop, knjige, napici oko bunara i daleka „retko"; domaćin proverava domet te kule,
+  ponudu i zlato. Recepti (Junački mač, Čelični oklop, Krvavi zub; Vilinske čizme se spoje same), napici (život,
+  oporavak magija, snaga) sa brzim dugmadima.
+- **Povratak:** 3 s kanalisanja (prekida šteta, palica, magija), 30 s hlađenja, kamene ploče = odmah.
+- **Poboljšanja na nivoima** 2, 4, 6, 8, 11, 14, 17, 20, 24, 28: 3 ponude (stat, magija, pasiva), 20 s pa prvo.
+- **Farme:** logori po tier-u, čuvaju kuću, obnavljaju se; više zlata za rizik.
+- **Događaji** u sobama ispod baze, svaki sa ciljem i nagradom: farma (cilj ubistava), preživljavanje, retki predmet
+  (500/750 ubistava), **lov** na zlatne ptice (11. minut). Baš Čelik: ptica leti od stuba do stuba, vidi se na mini-mapi,
+  ranjena je sporija, korenje i omama je obore; ubijena = Baš Čelik ranjiv + nagrada celom timu.
+- **Zamak:** kapije zaustavljaju horde dok ne padnu, naše kule gađaju; popravka i podizanje zlatom (kanalisanje),
+  kule se unapređuju do 3. nivoa.
+- **Težine** lako / normalno / teško / ekstrem množe i ustajanje (`respawn`), život kapija i cenu popravke.
+- Bot partije (1, 4, 8 igrača) i dalje traju 22-24 min; perf test u granici.

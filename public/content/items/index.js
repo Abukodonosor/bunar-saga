@@ -17,6 +17,15 @@ import kedrova_kora from './kedrova-kora.js';
 import metla_babe_roge from './metla-babe-roge.js';
 import krilo_rode from './krilo-rode.js';
 import medeno_srce from './medeno-srce.js';
+import eliksir_oporavka from './eliksir-oporavka.js';
+import napitak_snage from './napitak-snage.js';
+import junacki_mac from './junacki-mac.js';
+import celicni_oklop from './celicni-oklop.js';
+import krvavi_zub from './krvavi-zub.js';
+import vilinske_cizme from './vilinske-cizme.js';
+import zmajeva_krljust from './zmajeva-krljust.js';
+import sokolovo_oko from './sokolovo-oko.js';
+import vilin_venac from './vilin-venac.js';
 
 export default [
   cizme,
@@ -37,4 +46,13 @@ export default [
   metla_babe_roge,
   krilo_rode,
   medeno_srce,
+  eliksir_oporavka,
+  napitak_snage,
+  junacki_mac,
+  celicni_oklop,
+  krvavi_zub,
+  vilinske_cizme,
+  zmajeva_krljust,
+  sokolovo_oko,
+  vilin_venac,
 ];

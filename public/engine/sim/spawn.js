@@ -24,7 +24,7 @@ const base = (s, extra) => ({
   ...extra,
 });
 
-// opts: { area, scale: { hp, dmg }, lane, final, aggroR, elite, summoned, event }
+// opts: { area, scale: { hp, dmg, gold, xp }, lane, final, aggroR, elite, summoned, event, camp }
 export function spawnEnemy(s, kind, x, z, opts = {}) {
   const d = s.content.unit(kind);
   if (!d) return null;
@@ -63,6 +63,7 @@ export function spawnEnemy(s, kind, x, z, opts = {}) {
     lane: opts.lane ?? -1,
     final: !!opts.final,
     event: opts.event || null,
+    camp: opts.camp || null, // logor farme (camps.js): ne ide ka bunaru
     cds: (d.abilities || []).map(a => a.cd * 0.5),
     rage: 0,
     dmgBy: boss || d.drops ? {} : null,

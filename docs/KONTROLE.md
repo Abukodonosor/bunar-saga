@@ -55,17 +55,22 @@ Računar šalje **iste poruke** kao telefon, pa domaćin ima jedan put za unos u
 
 Sve što stigne sa telefona prolazi `parsePhoneMsg(d, { bounds: { w, h } })`: vraća nov, očišćen objekat ili `null`.
 
-| `k`      | Polja                                                                                                                     |
-| -------- | ------------------------------------------------------------------------------------------------------------------------- |
-| `in`     | `mx, my` ∈ [-1, 1] u koracima 0,05 (dužina ≤ 1; `y` raste nadole kao na ekranu), opciono `ax, ay` (jedinični smer), `seq` |
-| `target` | `{ id }` (ceo broj ili kratak id), `{ id: null }` (otključaj) ili `{ tap: { x, z } }` u granicama mape                    |
-| `cast`   | `slot` 0..3, opciono `ax, ay` (smer baš za tu magiju)                                                                     |
-| `item`   | `slot` 0..5, `act: 'use' \| 'sell'`                                                                                       |
-| `buy`    | `item` (id do 32 znaka `[A-Za-z0-9_.-]`, bez imena iz prototipa)                                                          |
-| `vote`   | `option` (indeks 0..3 ili id)                                                                                             |
-| `pick`   | `hero` (id junaka) — **novo**                                                                                             |
-| `ready`  | `v: true \| false` — **novo**                                                                                             |
-| `hello`  | `name` (očišćeno, do 12 znakova; može prazno)                                                                             |
+| `k`       | Polja                                                                                                                     |
+| --------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `in`      | `mx, my` ∈ [-1, 1] u koracima 0,05 (dužina ≤ 1; `y` raste nadole kao na ekranu), opciono `ax, ay` (jedinični smer), `seq` |
+| `target`  | `{ id }` (ceo broj ili kratak id), `{ id: null }` (otključaj) ili `{ tap: { x, z } }` u granicama mape                    |
+| `cast`    | `slot` 0..3, opciono `ax, ay` (smer baš za tu magiju)                                                                     |
+| `item`    | `slot` 0..5, `act: 'use' \| 'sell'`                                                                                       |
+| `buy`     | `item` (id do 32 znaka `[A-Za-z0-9_.-]`, bez imena iz prototipa)                                                          |
+| `vote`    | `option` (indeks 0..3 ili id)                                                                                             |
+| `pick`    | `hero` (id junaka) — **novo**                                                                                             |
+| `ready`   | `v: true \| false` — **novo**                                                                                             |
+| `hello`   | `name` (očišćeno, do 12 znakova; može prazno)                                                                             |
+| `buy`     | + opciono `shop` (id kule-prodavnice); bez njega domaćin bira kulu u dometu koja ima predmet — **gameplay v2**            |
+| `recall`  | bez polja: povratak do bunara (kanalisanje; na kamenoj ploči odmah)                                                       |
+| `choose`  | `option` (indeks 0..3 ili id poboljšanja) — izbor poboljšanja na nivou                                                    |
+| `repair`  | tačno jedno: `gate` ili `tower` (id) — popravka / podizanje srušene kapije ili kule                                       |
+| `upgrade` | `tower` (id) — unapređenje naše kule (nivo 1-3)                                                                           |
 
 `in` se šalje samo pri promeni posle kvantizacije, najviše 20×/s; `seq` raste. Domaćin odbacuje staro sa
 `newerSeq(seq, last)` (veliki skok nazad = osvežen telefon, prihvata se). Posle `hello` telefon ponovo pošalje trenutni
@@ -90,6 +95,27 @@ Sve što stigne sa telefona prolazi `parsePhoneMsg(d, { bounds: { w, h } })`: vr
   vote: null | { opts: [{ id, name, desc }] × 3, left /* s */, mine: indeks|null, counts: [n, n, n] },
   well: { hp, maxHp }, stage, msg }
 ```
+
+### Gameplay v2 (`parseView` ih uvek vraća, prazne kad ih nema)
+
+```js
+  shops: [{ id, kind, name, far, items: [{ id, name, desc, stats, cost, book, can, owned,
+            from: [{ id, name, have }] /* recept: „iz: ..." */ }] }],   // SAMO kule u dometu → dugme „Prodavnica"
+  quick: [slot, ...],                  // mesta u inv sa potrošnim predmetima (brza dugmad); upotreba = item { slot, act: 'use' }
+  recall: null | { state: 'ready'|'channel'|'cooldown', t /* s preostalo */, max, pad /* na ploči = odmah */, can },
+  choice: null | { lvl, left /* s do auto izbora */, more /* još ponuda u redu */, opts: [{ id, name, desc }] },
+  gates:  [{ id, hp /* 0..1 */, broken, lvl: 0, near, busy, repair /* cena | null */, upgrade: null }],
+  towers: [{ id, hp, broken, lvl /* 1..3 */, near, busy, repair /* cena | null */, upgrade /* cena | null = max */ }],
+  job: null | { id, left },             // popravka u toku (prekida je palica ili šteta)
+```
+
+- „Prodavnica": prikaži dugme dok je `shops` neprazan; panel se otvara/zatvara lokalno (bez poruke domaćinu); kupovina
+  `{ k: 'buy', item, shop: shops[i].id }`. Recept bez delova ima `can: false` i `from[].have`.
+- „Popravi" kad je `near && repair !== null && !busy` (srušena = „Podigni"); „Unapredi" kad je `near && upgrade !== null`.
+- Izbor poboljšanja: preko ekrana kao glasanje; `{ k: 'choose', option: indeks }`.
+- Mini-mapa (deo za mapu prevodi iz `viewFor().minimap`, mreža 64): `shops [qx, qz, vrsta, daleka]`,
+  `farms [qx, qz, tier, živa]`, `keys [qx, qz, id]` (ptica bosa, plen lova), `teleports [qx, qz]`,
+  `gates [qx, qz, živa]`, `towers [qx, qz, nivo | 0]`.
 
 Mini-mapa: tačke su **kvantizovane na 0..255 po osi** (`packPoints(list, w, h)`), ravan niz `[qx, qz, qx, qz, ...]`,
 najviše 600 po vrsti. Tap na mini-mapi telefon vraća u jedinice sveta (`target.tap`). Statovi: ključevi

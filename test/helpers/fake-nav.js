@@ -66,17 +66,42 @@ export function createFakeNav({ w, h, grid, well }) {
     return out.length ? out : [Math.floor(z) * w + Math.floor(x)];
   };
 
+  // Dinamicke prepreke (docs/ENGINE.md 7.10): id -> { cells: Set(indeks polja), mask }. Blok vazi samo za
+  // `move(..., mask)` cija maska ima zajednicki bit sa blokom; bez maske (stari pozivi) blokovi se ne vide.
+  const blocks = new Map();
+  const blocked = (x, z, r, mask) => {
+    if (!mask || !blocks.size) return false;
+    for (const b of blocks.values()) {
+      if (!(b.mask & mask)) continue;
+      for (const [px, pz] of [
+        [x - r, z - r],
+        [x + r, z - r],
+        [x - r, z + r],
+        [x + r, z + r],
+      ])
+        if (b.cells.has(Math.floor(pz) * w + Math.floor(px))) return true;
+    }
+    return false;
+  };
+
   return {
     walkable: ok,
     height: () => 0,
-    move(x, z, dx, dz, radius = 0.4) {
+    move(x, z, dx, dz, radius = 0.4, mask = 0) {
       const r = Math.min(radius, 0.45);
       let nx = x,
         nz = z;
-      if (free(x + dx, z, r)) nx = x + dx;
-      if (free(nx, z + dz, r)) nz = z + dz;
+      if (free(x + dx, z, r) && !blocked(x + dx, z, r, mask)) nx = x + dx;
+      if (free(nx, z + dz, r) && !blocked(nx, z + dz, r, mask)) nz = z + dz;
       return { x: nx, z: nz };
     },
+    setBlock(id, cells, mask = 0xff) {
+      blocks.set(id, { cells: new Set(cells.map(([cx, cz]) => cz * w + cx)), mask });
+    },
+    clearBlock(id) {
+      blocks.delete(id);
+    },
+    blocks, // za testove
     flowToWell: () => bfs(cellsAround(well.x, well.z, well.r ?? 1.5)),
     flowTo: (x, z) => bfs(cellsAround(x, z, 0.8)),
     dirToWell(field, x, z) {

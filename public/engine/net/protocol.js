@@ -15,6 +15,9 @@ export const LIMITS = Object.freeze({
   points: 600, // tacaka po vrsti na mini-mapi (npr. neprijatelji)
   opts: 4,
   msg: 60,
+  shops: 6, // kula-prodavnica u dometu odjednom
+  defenses: 24, // kapije i kule zamka
+  recipe: 4,
 });
 export const INV_SLOTS = 6;
 export const CAST_SLOTS = 4;
@@ -145,7 +148,27 @@ export function parsePhoneMsg(d, opts = {}) {
     }
     case 'buy': {
       const item = safeId(d.item);
-      return item ? { k: 'buy', item } : null;
+      if (!item) return null;
+      if (d.shop === undefined || d.shop === null) return { k: 'buy', item };
+      const shop = safeId(d.shop); // kula-prodavnica (docs/ENGINE.md 7.1); los id = cela poruka odbijena
+      return shop ? { k: 'buy', item, shop } : null;
+    }
+    case 'recall':
+      return { k: 'recall' };
+    case 'choose': {
+      const option = intIn(d.option, 0, LIMITS.opts - 1) ?? safeId(d.option);
+      return option === null ? null : { k: 'choose', option };
+    }
+    case 'repair': {
+      // tacno jedno: kapija ili kula zamka
+      const gate = d.gate !== undefined ? safeId(d.gate) : null,
+        tower = d.tower !== undefined ? safeId(d.tower) : null;
+      if ((gate === null) === (tower === null)) return null;
+      return gate ? { k: 'repair', gate } : { k: 'repair', tower };
+    }
+    case 'upgrade': {
+      const tower = safeId(d.tower);
+      return tower ? { k: 'upgrade', tower } : null;
     }
     case 'vote': {
       const option = intIn(d.option, 0, LIMITS.opts - 1) ?? safeId(d.option);
@@ -251,6 +274,76 @@ const parseRects = (a, cap) => {
 
 const list = (a, cap, f) => (Array.isArray(a) ? a.slice(0, cap).map(f).filter(Boolean) : []);
 
+function parseOffer(it) {
+  const base = parseShopItem(it);
+  if (!base) return null;
+  return {
+    ...base,
+    owned: Math.round(numIn(it.owned, 0, 9999, 0)),
+    from: list(it.from, LIMITS.recipe, p => {
+      const id = isObj(p) ? safeId(p.id) : null;
+      return id ? { id, name: safeText(p.name, LIMITS.name) || id, have: p.have === true } : null;
+    }),
+  };
+}
+
+function parseShops(a) {
+  return list(a, LIMITS.shops, sh => {
+    const id = isObj(sh) ? safeId(sh.id) : null;
+    if (!id) return null;
+    return {
+      id,
+      kind: safeId(sh.kind),
+      name: safeText(sh.name, LIMITS.name),
+      far: sh.far === true,
+      items: list(sh.items, LIMITS.shop, parseOffer),
+    };
+  });
+}
+
+const RECALL = ['ready', 'channel', 'cooldown'];
+function parseRecall(r) {
+  if (!isObj(r)) return null;
+  return {
+    state: RECALL.includes(r.state) ? r.state : 'cooldown',
+    t: numIn(r.t, 0, 999, 0),
+    max: numIn(r.max, 0, 999, 0),
+    pad: r.pad === true,
+    can: r.can === true,
+  };
+}
+
+function parseChoice(c) {
+  if (!isObj(c)) return null;
+  const opts = list(c.opts, LIMITS.opts, o => {
+    const id = isObj(o) ? safeId(o.id) : null;
+    return id ? { id, name: safeText(o.name, LIMITS.name) || id, desc: safeText(o.desc) } : null;
+  });
+  if (!opts.length) return null;
+  return {
+    lvl: Math.round(numIn(c.lvl, 1, 999, 1)),
+    left: numIn(c.left, 0, 999, 0),
+    more: Math.round(numIn(c.more, 0, 99, 0)),
+    opts,
+  };
+}
+
+const nullableCost = v => (isNum(v) ? Math.round(clamp(v, 0, 1e7)) : null);
+function parseDefense(d) {
+  const id = isObj(d) ? safeId(d.id) : null;
+  if (!id) return null;
+  return {
+    id,
+    hp: numIn(d.hp, 0, 1, 0), // deo zivota 0..1
+    broken: d.broken === true,
+    lvl: Math.round(numIn(d.lvl, 0, 9, 0)),
+    near: d.near === true,
+    busy: d.busy === true,
+    repair: nullableCost(d.repair), // null = nema sta da se popravi
+    upgrade: nullableCost(d.upgrade), // null = najvisi nivo (ili kapija)
+  };
+}
+
 // Uvek vraca pun oblik (sa podrazumevanim vrednostima), pa UI nikad ne puca kad domacin izostavi opciono polje.
 export function parseView(d) {
   if (!isObj(d) || d.k !== 'view') return null;
@@ -317,6 +410,15 @@ export function parseView(d) {
       near: sh.near === true,
       items: list(sh.items, LIMITS.shop, parseShopItem),
     },
+    shops: parseShops(d.shops), // kule-prodavnice u dometu (dugme „Prodavnica")
+    quick: Array.isArray(d.quick) // mesta u torbi za brza dugmad (potrosni predmeti)
+      ? [...new Set(d.quick.slice(0, INV_SLOTS).map(q => intIn(q, 0, INV_SLOTS - 1)))].filter(q => q !== null && inv[q])
+      : [],
+    recall: parseRecall(d.recall),
+    choice: parseChoice(d.choice),
+    gates: list(d.gates, LIMITS.defenses, parseDefense),
+    towers: list(d.towers, LIMITS.defenses, parseDefense),
+    job: isObj(d.job) && safeId(d.job.id) ? { id: safeId(d.job.id), left: numIn(d.job.left, 0, 999, 0) } : null,
     map: {
       w: numIn(m.w, 1, 4096, 96),
       h: numIn(m.h, 1, 4096, 96),

@@ -256,10 +256,84 @@ Vrste faza: `lanes` (`waves`: `first`, `interval`, `growth`, `tiers`, `superEver
 `towers` (`tower`: život, napad, `status` pri pogotku), `final` (`units`, `batches`, `every`, `boss`),
 `arenas` (`bosses` redom, `pause`, opciono `arenas` id-jevi arena iz mape). Poslednji boss = pobeda; bunar na 0 = poraz.
 
-Vrste događaja: `farm` (`at`, `dur`, `units`, `every`, `batch`, `mult`), `survive` (`at`, `dur`, `boss`,
-`reward: { alive, dead }`; pali junaci ne ustaju do kraja), `guardian` (`kills`, `boss`, `hp`,
-`reward: { item, gold }`). Događaj se okida po vremenu (`at`, s) ili broju ubistava tima (`kills`), čeka miran
+Vrste događaja: `farm` (`at`, `dur`, `units`, `every`, `batch`, `mult`, `goal` + `reward.gold` = nagrada svima kad tim
+dostigne cilj ubistava), `survive` (`at`, `dur`, `boss`, `reward: { alive, dead }`; pali junaci ne ustaju do kraja),
+`guardian` (`kills`, `boss`, `hp`, `reward: { item, gold }`), `hunt` (`unit`, `count`, `dur`, `reward: { gold, item }`).
+Svaki ima `text` i `objective` (ključevi teksta). Događaj ide u sobu iz `map.rooms` iste vrste (`kind`), inače u arenu. Događaj se okida po vremenu (`at`, s) ili broju ubistava tima (`kills`), čeka miran
 trenutak i teleportuje tim u arenu; glavno bojište tada miruje.
+
+## Prodavnica (kula na mapi)
+
+Vrsta prodavnice: `public/content/shops/<vrsta>.js` + red u `shops/index.js`; kula je na mapi u `map.shops`.
+
+```js
+export default {
+  id: 'oruzje', // vrsta; mapa: shops: [{ id: 'prodavnica-oruzje', kind: 'oruzje', x, z, r: 3 }]
+  name: 'Kovačnica',
+  model: 'kula-oruzje', // props model kule
+  desc: 'Mačevi, prstenje i zubi.',
+  items: ['mac', 'prsten-brzine', 'junacki-mac'], // šta prodaje (retki predmeti sa bosa ne mogu)
+  // far: true — daleka kula: ne radi iz arene ni za mrtve (skupi predmeti, vredi put)
+};
+```
+
+Domaćin proverava da je junak u dometu (`r`) BAŠ te kule, da kula ima predmet i zlato. Mapa bez `shops` koristi stari
+`map.shop` sa ponudom moda (`mode.shop.items`).
+
+## Predmet sa receptom i napici
+
+Recept: `recipe` (2-4 id-ja delova) + `cost` = doplata. Kupovina recepta troši delove iz torbe; recept sa `cost: 0`
+se spoji sam čim su delovi u torbi. Prodaja vraća pola ukupne vrednosti (delovi + doplata).
+
+```js
+export default {
+  id: 'junacki-mac',
+  name: 'Junački mač',
+  kind: 'item',
+  recipe: ['mac', 'prsten-brzine'],
+  cost: 350,
+  stats: { dmg: 45, atkSpeed: 0.35 },
+  desc: '+45 štete i +35% brzine napada. Spoji Mač i Prsten brzine uz doplatu.',
+};
+```
+
+Napitak je `consumable` sa `use.consume`; pojavljuje se u brzim mestima (`view.quick`). Pored efekata, `use.refresh: 0.5`
+skraćuje preostala hlađenja magija za pola (eliksir oporavka); privremena snaga je `buff` efekat.
+
+## Poboljšanje na nivou
+
+`public/content/upgrades/<id>.js` + red u `upgrades/index.js`. Mod kaže na kojim nivoima se nudi
+(`upgrades: { levels: [2, 4, ...], offer: 3, auto: 20 }`); bez izbora `auto` s uzima se prvo.
+
+```js
+// stat: trajno, kao predmet (max = koliko puta sme da se izabere)
+{ id: 'ostrica', name: 'Oštrica', type: 'stat', max: 3, stats: { dmg: 20 }, desc: 'Trajno +20 štete napada.' }
+// magija: jedno mesto (0-3) jače i brže; minLevel = ne nudi se pre tog nivoa
+{ id: 'velika-moc', name: 'Velika moć', type: 'ability', slot: 3, minLevel: 6, power: 1.3, cd: 0.85, desc: '...' }
+// pasiva: na ubistvo (`on: 'kill'`, opciono `gold`) ili na svakih `every` s (`on: 'tick'`), efekti kao kod magije
+{ id: 'gnev-predaka', name: 'Gnev predaka', type: 'passive',
+  passive: { on: 'tick', every: 3, effects: [{ type: 'damage', shape: 'circle', at: 'self', radius: 3, amount: 25 }] },
+  desc: '...' }
+```
+
+## Farma (logor neutralnih čudovišta)
+
+Mapa: `farms: [{ id, x, z, r, tier }]`. Mod: `farms: { first, leash, tiers: [{ tier, respawn, aggro, units, mult }] }`
+(`mult`: `hp`, `dmg`, `gold`, `xp` — nagrada za rizik). Logor napada junake koji priđu, ne ide ka bunaru, vraća se
+kući i leči kad ode dalje od `leash`; očišćen logor se obnavlja posle `respawn` s, a brojke rastu sa talasima.
+
+## Zamak: kapije i naše kule
+
+Mapa: `castle: { rect, gates: [{ id, x, z, w, rot, lane? }] }` i `towers: [{ id, x, z, kind: 'odbrana', wall? }]`.
+Mod: `castle: { reach, gate: { hp, armor, model }, tower: { model, projectile, levels: [{ hp, armor, dmg, range,
+atkCd, cost? }] }, repair: { cost, dur, pct }, rebuild: { cost, dur, pct, safeR } }`; težina množi `gateHp` i
+`repairCost`. Model kule je `<tower.model>-<nivo>`.
+
+## Bežeća jedinica (ptica, plen lova)
+
+`perch: { scare, react, rest, speed, tired, points }` na jedinici: sedi na tački arene (`arenas[].perches`, ili pored
+`pillars`, ili krug), beži kad junak priđe; ranjena je sporija. Oznaka `tags: ['key']` je stavlja na mini-mapu,
+`share: 'team'` daje celu nagradu svakom junaku. Događaj `hunt`: `{ kind: 'hunt', at, dur, unit, count, reward }`.
 
 ## Validacija
 
@@ -275,5 +349,6 @@ junaci bez akcije izgube. Posle izmene brojki u modu, ovi testovi kažu da li je
 ## Mapa
 
 Mapa (`public/content/maps/<id>.js`), teren i navigacija su opisani u [MAPA.md](MAPA.md) (piše ih deo tima za mapu).
-Simulacija od mape koristi samo: `size`, `well`, `shop`, `lanes` (`spawn`, `barracks`, `iceTower`, `order`) i
-`arenas` (`rect`, `entry`, `bossSpawn`), i nav funkcije iz [ENGINE.md](ENGINE.md), odeljak 3.
+Simulacija od mape koristi samo: `size`, `well`, `shop` ili `shops`, `teleports`, `farms`, `castle`, `towers`, `rooms`,
+`lanes` (`spawn`, `barracks`, `iceTower`, `order`) i `arenas` (`rect`, `entry`, `bossSpawn`, `pillars`, `perches`), i
+nav funkcije iz [ENGINE.md](ENGINE.md), odeljak 3 (plus opciono `setBlock`/`clearBlock` iz 7.10).

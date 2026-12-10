@@ -3,8 +3,9 @@
 import { createRegistry, KINDS } from './registry.js';
 import { EFFECT_TYPES, SHAPES } from '../sim/effects.js';
 import { PHASE_KINDS, EVENT_KINDS } from '../sim/director.js';
+import { UPGRADE_TYPES, PASSIVE_ON } from '../sim/upgrades.js';
 
-export { EFFECT_TYPES, SHAPES, PHASE_KINDS, EVENT_KINDS };
+export { EFFECT_TYPES, SHAPES, PHASE_KINDS, EVENT_KINDS, UPGRADE_TYPES, PASSIVE_ON };
 export const TARGETS = ['self', 'aim', 'point', 'enemy'];
 export const ATTACKS = ['melee', 'ranged'];
 export const GROUPS = ['predanja', 'bogovi', 'vizionari', 'cudni'];
@@ -27,6 +28,9 @@ export const MOD_KEYS = [
   'interval',
   'structureHp',
   'dmgTaken',
+  'respawn',
+  'gateHp',
+  'repairCost',
 ];
 export const DIFFICULTIES = ['easy', 'normal', 'hard', 'extreme'];
 export const HERO_BASE = {
@@ -213,7 +217,20 @@ export function validate(input) {
     if (it.stack !== undefined) num(w, 'stack', it.stack, 1, 99);
     if (it.use) {
       num(w, 'use.cd', it.use.cd ?? 0, 0, 600);
-      effects(`${w}.use`, it.use.effects);
+      num(w, 'use.refresh', it.use.refresh, 0, 1, true);
+      if (it.use.effects !== undefined || !it.use.refresh) effects(`${w}.use`, it.use.effects);
+    }
+    if (it.recipe !== undefined) {
+      if (!Array.isArray(it.recipe) || it.recipe.length < 2 || it.recipe.length > 4)
+        err(w, 'recipe je niz od 2-4 id-ja delova');
+      else
+        for (const pid of it.recipe) {
+          const part = reg.item(pid);
+          if (!part) err(w, `recept: deo ne postoji ${pid}`);
+          else if (pid === it.id) err(w, 'recept sadrzi sam sebe');
+          else if (part.permanent) err(w, `recept: knjiga ${pid} ne moze biti deo`);
+        }
+      if (it.kind !== 'item') err(w, 'recept pravi obican predmet (kind: item)');
     }
     if (it.kind === 'consumable' && !(it.use && it.use.consume)) err(w, 'potrosni predmet treba use.consume');
   }
@@ -294,6 +311,11 @@ export function validate(input) {
         else ev.units.forEach(u => unitRef(ew, u));
       }
       if (ev.kind !== 'guardian') num(w, `${ew} dur`, ev.dur, 1, 3600);
+      if (ev.kind === 'hunt') {
+        if (!reg.unit(ev.unit)) err(w, `${ew}: lov treba unit koji postoji`);
+        num(w, `${ew} count`, ev.count ?? 1, 1, 20);
+      }
+      num(w, `${ew} goal`, ev.goal, 1, 1e5, true);
       if (ev.reward?.item && !reg.item(ev.reward.item)) err(w, `${ew}: nagrada ne postoji ${ev.reward.item}`);
     }
     if (m.wishes) {
@@ -315,12 +337,87 @@ export function validate(input) {
             if (!MOD_KEYS.includes(k)) err(w, `tezina ${d}: nepoznat mnozilac ${k}`);
             else num(w, `tezina ${d}.${k}`, m.difficulty[d][k], 0, 20);
       }
+    if (m.recall) {
+      num(w, 'recall.channel', m.recall.channel ?? 3, 0, 30);
+      num(w, 'recall.cd', m.recall.cd ?? 30, 0, 600);
+    }
+    if (m.upgrades) {
+      const U = m.upgrades;
+      if (!Array.isArray(U.levels) || !U.levels.every(L => Number.isInteger(L) && L >= 2 && L <= 100))
+        err(w, 'upgrades.levels je niz nivoa (2-100)');
+      num(w, 'upgrades.offer', U.offer ?? 3, 1, 4);
+      num(w, 'upgrades.auto', U.auto ?? 20, 1, 600);
+    }
+    if (m.farms) {
+      if (!Array.isArray(m.farms.tiers) || !m.farms.tiers.length) err(w, 'farms.tiers je neprazan niz');
+      else
+        for (const t of m.farms.tiers) {
+          num(w, 'farms.tier', t.tier, 1, 9);
+          num(w, `farms tier ${t.tier} respawn`, t.respawn ?? 45, 1, 3600);
+          units(`farma ${t.tier}`, t.units);
+        }
+    }
+    if (m.castle) {
+      const C = m.castle;
+      num(w, 'castle.gate.hp', C.gate?.hp ?? 5000, 1, 1e8);
+      const lv = C.tower?.levels;
+      if (lv !== undefined && (!Array.isArray(lv) || !lv.length)) err(w, 'castle.tower.levels je neprazan niz');
+      else
+        (lv || []).forEach((L, i) => {
+          num(w, `kula nivo ${i + 1} hp`, L.hp, 1, 1e8);
+          num(w, `kula nivo ${i + 1} dmg`, L.dmg, 0, 1e6);
+          num(w, `kula nivo ${i + 1} range`, L.range, 1, 30);
+          num(w, `kula nivo ${i + 1} atkCd`, L.atkCd, 0.1, 10);
+          if (i > 0) num(w, `kula nivo ${i + 1} cost`, L.cost, 0, 1e6);
+        });
+      num(w, 'castle.repair.cost', C.repair?.cost ?? 0, 0, 1e6);
+      num(w, 'castle.rebuild.cost', C.rebuild?.cost ?? 0, 0, 1e6);
+    }
     const modIds = new Set();
     for (const md of m.modifiers || []) {
       if (modIds.has(md.id)) err(w, `modifikator ${md.id} dvaput`);
       modIds.add(md.id);
       if (!isStr(md.name) || !isStr(md.desc)) err(w, `modifikator ${md.id}: treba name i desc`);
       for (const k in md.mult || {}) if (!MOD_KEYS.includes(k)) err(w, `modifikator ${md.id}: nepoznat mnozilac ${k}`);
+    }
+  }
+
+  for (const sh of reg.shops) {
+    const w = `shops/${sh.id}`;
+    if (!isStr(sh.name)) err(w, 'nema ime');
+    if (!isStr(sh.model)) err(w, 'nema model kule');
+    if (!Array.isArray(sh.items) || !sh.items.length) err(w, 'items je neprazan niz id-jeva predmeta');
+    else
+      for (const id of sh.items) {
+        const it = reg.item(id);
+        if (!it) err(w, `nema predmeta ${id}`);
+        else if (it.kind === 'rare') err(w, `retki predmet ${id} se ne prodaje (samo sa bosa i iz dogadjaja)`);
+      }
+  }
+
+  for (const u of reg.upgrades) {
+    const w = `upgrades/${u.id}`;
+    if (!isStr(u.name) || !isStr(u.desc)) err(w, 'poboljsanje treba name i desc');
+    if (!UPGRADE_TYPES.includes(u.type)) err(w, `type mora biti ${UPGRADE_TYPES.join('|')}`);
+    num(w, 'max', u.max ?? 1, 1, 20);
+    num(w, 'minLevel', u.minLevel ?? 1, 1, 100);
+    if (u.type === 'stat') {
+      if (!isObj(u.stats) || !Object.keys(u.stats).length) err(w, 'stat poboljsanje treba stats');
+      else for (const k in u.stats) if (!ITEM_STATS.includes(k) || !isNum(u.stats[k])) err(w, `los stat ${k}`);
+    }
+    if (u.type === 'ability') {
+      num(w, 'slot', u.slot, 0, 3);
+      num(w, 'power', u.power ?? 1, 0.1, 5);
+      num(w, 'cd', u.cd ?? 1, 0.1, 2);
+    }
+    if (u.type === 'passive') {
+      const p = u.passive;
+      if (!isObj(p) || !PASSIVE_ON.includes(p.on)) err(w, `passive.on mora biti ${PASSIVE_ON.join('|')}`);
+      else {
+        if (p.on === 'tick') num(w, 'passive.every', p.every, 0.2, 600);
+        num(w, 'passive.gold', p.gold ?? 0, 0, 1e4);
+        if (p.effects !== undefined || !p.gold) effects(`${w}.passive`, p.effects);
+      }
     }
   }
 
@@ -335,6 +432,19 @@ export function validate(input) {
     for (const a of mp.arenas || [])
       if (!Array.isArray(a.rect) || !isObj(a.entry) || !isObj(a.bossSpawn))
         err(w, `arena ${a.id}: rect, entry, bossSpawn`);
+    const pt = p => isObj(p) && isNum(p.x) && isNum(p.z);
+    for (const sh of mp.shops || []) {
+      if (!pt(sh) || !isStr(sh.id)) err(w, `prodavnica ${sh.id}: id, x, z`);
+      if (!reg.shop(sh.kind)) err(w, `prodavnica ${sh.id}: nepoznata vrsta ${sh.kind}`);
+    }
+    for (const p of mp.teleports || []) if (!pt(p)) err(w, `teleport ${p.id}: x, z`);
+    for (const f of mp.farms || []) {
+      if (!pt(f) || !isStr(f.id)) err(w, `farma ${f.id}: id, x, z`);
+      num(w, `farma ${f.id} tier`, f.tier ?? 1, 1, 9);
+    }
+    for (const g of mp.castle?.gates || []) if (!pt(g) || !isStr(g.id)) err(w, `kapija ${g.id}: id, x, z`);
+    for (const t of mp.towers || []) if (!pt(t) || !isStr(t.id)) err(w, `kula ${t.id}: id, x, z`);
+    for (const r of mp.rooms || []) if (!isStr(r.id) || !Array.isArray(r.rect)) err(w, `soba ${r.id}: id, rect`);
   }
   return errors;
 }

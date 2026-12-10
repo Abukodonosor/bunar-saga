@@ -5,6 +5,7 @@ import { createRegistry } from '../../public/engine/content/registry.js';
 import { createSiege, siegeTick, takeEvents } from '../../public/engine/sim/siege.js';
 import { spawnEnemy } from '../../public/engine/sim/spawn.js';
 import { createFakeMap } from './fake-map.js';
+import { createFakeMapV3 } from './fake-map-v3.js';
 
 export const content = createRegistry(index);
 
@@ -15,8 +16,16 @@ export function contentWith(extra = {}) {
   return createRegistry(idx);
 }
 
-export function makeSiege({ heroes = ['marko'], seed = 1, quiet = false, registry = content, ...rest } = {}) {
-  const { map, nav } = createFakeMap();
+// v3: true = mapa sa zamkom, kapijama, kulama-prodavnicama, farmama i sobama (fake-map-v3.js)
+export function makeSiege({
+  heroes = ['marko'],
+  seed = 1,
+  quiet = false,
+  registry = content,
+  v3 = false,
+  ...rest
+} = {}) {
+  const { map, nav } = v3 ? createFakeMapV3() : createFakeMap();
   const s = createSiege({
     content: registry,
     nav,
@@ -34,6 +43,7 @@ export function makeSiege({ heroes = ['marko'], seed = 1, quiet = false, registr
     s.dir.wishT = 1e9;
     s.well.dmg = 0; // bunar ne puca, da ne kvari merenja
     s.dir.done = (s.mode.events || []).map(e => e.id);
+    for (const c of s.camps) c.t = 1e9; // farme ne izlaze same
     takeEvents(s);
   }
   return s;
