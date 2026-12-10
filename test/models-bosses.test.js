@@ -37,9 +37,8 @@ function bounds(md) {
   return { lo, size: hi.map((v, i) => v - lo[i]) };
 }
 
-test('bosovi: svaki registrovan boss ima opis, jedinstven id, grupu i ime', () => {
-  assert.equal(new Set(bosses.map(md => md.id)).size, bosses.length);
-  for (const md of bosses) assert.ok(SPEC[md.id], `${md.id} nema opis u testu`);
+test('bosovi: registar ima sve bosove iz SVET.md, jedinstveni id-jevi, grupa i ime', () => {
+  assert.deepEqual(bosses.map(md => md.id).sort(), Object.keys(SPEC).sort());
   for (const md of bosses) {
     assert.equal(md.meta.group, 'bosses', md.id);
     assert.ok(md.meta.name?.length > 2, md.id);

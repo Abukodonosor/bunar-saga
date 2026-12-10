@@ -5,5 +5,6 @@ import babaroga from './babaroga.js';
 import morana from './morana.js';
 import zmaj from './zmaj.js';
 import bascelik from './bascelik.js';
+import ptica from './ptica.js';
 
-export default [musa, humbaba, babaroga, morana, zmaj, bascelik];
+export default [musa, humbaba, babaroga, morana, zmaj, bascelik, ptica];
