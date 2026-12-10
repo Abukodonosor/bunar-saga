@@ -26,15 +26,19 @@ const X = 0,
   GLOW = 19,
   FADE = 20,
   FLOOR = 21,
-  TILT = 22;
-export const STRIDE = 23;
+  TILT = 22,
+  ADD = 23,
+  STRETCH = 24;
+export const STRIDE = 25;
 
 export function createParticles(max = 768, { floor = 0 } = {}) {
   return { max, data: new Float32Array(max * STRIDE), next: 0, floor };
 }
 
 // Nova cestica. o: {x,y,z, vx,vy,vz, life, size, size1 (na kraju), spin, gravity, drag, color [r,g,b], alpha,
-// mesh, glow 0-1, fade (true: providna i bledi; false: ostaje puna i samo se smanjuje), floor (visina tla), tilt}.
+// mesh, glow 0-1, fade (true: providna i bledi; false: ostaje puna i samo se smanjuje), floor (visina tla), tilt,
+// add (svetlo koje se sabira sa slikom: iskre, plamen), stretch (izduzi u pravcu brzine: varnice i tragovi)}.
+// Za mnogo cestica po frejmu prosledi ISTI objekat iznova (pozivalac ga menja), da nema alokacije.
 export function emit(p, o) {
   const i = p.next * STRIDE,
     d = p.data,
@@ -63,6 +67,16 @@ export function emit(p, o) {
   d[i + FADE] = o.fade === false ? 0 : 1;
   d[i + FLOOR] = o.floor ?? p.floor;
   d[i + TILT] = o.tilt ?? 0;
+  d[i + ADD] = o.add ? 1 : 0;
+  d[i + STRETCH] = o.stretch ?? 0;
+}
+
+// Broj zivih cestica (za budzet: efekti stede kad je bazen skoro pun).
+export function liveCount(p) {
+  const d = p.data;
+  let n = 0;
+  for (let i = 0; i < d.length; i += STRIDE) if (d[i + AGE] < d[i + LIFE]) n++;
+  return n;
 }
 
 const alive = (d, i) => d[i + AGE] < d[i + LIFE];
@@ -123,20 +137,58 @@ export function particleAt(p, n) {
   };
 }
 
-// Crta zive cestice kao instance oblika (pozicija je centar cestice).
-export function drawParticles(p, r) {
+// Crta zive cestice kao instance oblika (pozicija je centar cestice). `scale` uvecava sve (kamera daleko: efekti
+// moraju da ostanu vidljivi). Cestice sa `add` idu u r.glow (sabiraju svetlo), ako renderer to ume.
+const col = [0, 0, 0];
+export function drawParticles(p, r, scale = 1) {
   const d = p.data,
-    col = [0, 0, 0];
+    glow = typeof r.glow === 'function';
   for (let i = 0; i < d.length; i += STRIDE) {
     if (!alive(d, i)) continue;
     const k = d[i + AGE] / d[i + LIFE],
-      s = d[i + S0] + (d[i + S1] - d[i + S0]) * k;
+      s = (d[i + S0] + (d[i + S1] - d[i + S0]) * k) * scale;
     if (s <= 0.002) continue;
-    const a = d[i + FADE] ? Math.min(0.99, d[i + A] * Math.min(1, (1 - k) / 0.4)) : 1;
+    const add = d[i + ADD] > 0;
+    const a = d[i + FADE] || add ? Math.min(add ? 1 : 0.99, d[i + A] * Math.min(1, (1 - k) / (add ? 0.6 : 0.4))) : 1;
     col[0] = d[i + R];
     col[1] = d[i + G];
     col[2] = d[i + B];
-    const rot = d[i + ROT];
+    const rot = d[i + ROT],
+      st = d[i + STRETCH];
+    if (st > 0) {
+      // varnica: tanak stub od tacke unazad niz brzinu (rot oko Y + nagib oko X kao kod munje)
+      const vx = d[i + VX],
+        vy = d[i + VY],
+        vz = d[i + VZ],
+        v = Math.hypot(vx, vy, vz);
+      if (v > 0.05) {
+        const len = s + v * st * scale,
+          ux = -vx / v,
+          uy = -vy / v,
+          uz = -vz / v;
+        (add && glow ? r.glow : r.shape).call(
+          r,
+          PARTICLE_MESHES[d[i + MESH]],
+          d[i + X],
+          d[i + Y],
+          d[i + Z],
+          s,
+          len,
+          s,
+          Math.atan2(ux, uz),
+          col,
+          a,
+          Math.acos(Math.max(-1, Math.min(1, uy))),
+          0,
+          1,
+        );
+        continue;
+      }
+    }
+    if (add && glow) {
+      r.glow(PARTICLE_MESHES[d[i + MESH]], d[i + X], d[i + Y] - s / 2, d[i + Z], s, s, s, rot, col, a, rot * 0.7, 0);
+      continue;
+    }
     r.shape(
       PARTICLE_MESHES[d[i + MESH]],
       d[i + X],

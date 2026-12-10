@@ -39,7 +39,8 @@ const HOOK = `(() => {
 
 // ono sto ce main.js raditi (vidi KONTROLE.md 8): snimak svakom telefonu u B, najvise 12 Hz
 const WIRE = `(async () => {
-  if (window.__siege.snapshotter || window.__wired) return 'main.js';
+  // i kad main.js ima svoje vezivanje, alat salje sam: domacin u pozadini (headless) ne crta, pa ni ne salje
+  if (window.__wired) return 'alat';
   const { createSnapshotter } = await import('/siege/snapshots.js');
   const sn = createSnapshotter({ content: window.__siege.content });
   window.__snapStats = { sent: 0, bytes: 0, max: 0, t0: performance.now() };

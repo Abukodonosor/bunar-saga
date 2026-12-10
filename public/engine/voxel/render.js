@@ -3,6 +3,7 @@
 // pa horde ostaju jeftine. Kace se na postojeci renderer kao dodatni prolaz (deli dubinu, svetlo i izmaglicu).
 import { meshPart, STRIDE } from './mesh.js';
 import { evalPose } from './anim.js';
+import { SCENE_GLSL, DEPTH_FS } from '../../render/shaders.js';
 
 const VS = `#version 300 es
 layout(location=0) in vec3 a_pos;
@@ -20,6 +21,7 @@ out vec3 v_col;
 out vec3 v_world;
 out vec4 v_tint;
 out float v_glow;
+out vec3 v_cell;
 void main() {
   v_glow = a_glow;
   mat4 m = mat4(i_m0, i_m1, i_m2, i_m3);
@@ -28,39 +30,27 @@ void main() {
   v_nrm = mat3(m) * a_nrm;
   v_col = a_col;
   v_tint = i_tint;
+  v_cell = a_pos - a_nrm * 0.5; // unutar voxela: ista vrednost za celo lice jednog voxela
   gl_Position = u_vp * w;
 }`;
-// Svetlo u dva-tri meka nivoa (citljivo kao pixel art), plus blago svetlo sa ivice da se silueta odvoji od tla.
+// Mat materijal sa malom razlikom izmedju voxela (kao rucno bojeni kockasti model, ne plastika), senka meseca,
+// tackasta svetla i hladno svetlo sa ivice (rim) da se junaci i cudovista odvoje od tamnog tla.
 const FS = `#version 300 es
-precision mediump float;
+precision highp float;
 in vec3 v_nrm;
 in vec3 v_col;
 in vec3 v_world;
 in vec4 v_tint;
 in float v_glow;
-uniform vec3 u_light;
-uniform vec3 u_sun;
-uniform vec3 u_ambSky;
-uniform vec3 u_ambGround;
-uniform vec3 u_fog;
-uniform vec2 u_fogRange;
-uniform vec3 u_eye;
-uniform vec4 u_map;
+in vec3 v_cell;
+${SCENE_GLSL}
 out vec4 o;
 void main() {
   vec3 n = normalize(v_nrm);
-  float d = max(dot(n, -u_light), 0.0);
-  float band = 0.35 + 0.4 * smoothstep(0.02, 0.12, d) + 0.25 * smoothstep(0.5, 0.62, d);
-  vec3 amb = mix(u_ambGround, u_ambSky, n.y * 0.5 + 0.5);
-  vec3 c = v_col * v_tint.rgb * (amb * 0.75 + u_sun * band * 0.7);
-  vec3 view = normalize(u_eye - v_world);
-  float rim = pow(1.0 - max(dot(n, view), 0.0), 3.0) * 0.18;
-  c += rim * u_sun;
-  c = mix(c, v_col * v_tint.rgb * 1.15 + 0.06, v_glow); // svetli sam: bez senke
+  float var = 0.92 + 0.14 * h31(floor(v_cell) + 0.5);
+  vec3 base = v_col * v_tint.rgb * var;
+  vec3 c = shade(base, n, v_world, v_glow, 1.0, 0.24, 0.0);
   c = mix(c, vec3(1.0), v_tint.a);
-  // izmaglica kao kod terena: samo van mape, pa su junaci na igralistu uvek ostri
-  vec2 out_ = max(abs(v_world.xz - u_map.xy) - u_map.zw, 0.0);
-  c = mix(c, u_fog, smoothstep(u_fogRange.x, u_fogRange.y, length(out_)) * 0.85);
   o = vec4(c, 1.0);
 }`;
 
@@ -159,6 +149,7 @@ function root(out, x, y, z, rot, s) {
 export function createVoxelRenderer(r) {
   const gl = r.gl,
     prog = program(gl, VS, FS),
+    depthProg = program(gl, VS, DEPTH_FS),
     meshes = new WeakMap(), // deo modela -> { vao, count, type, buf, data, n } (bez tekstualnog kljuca po frejmu)
     lists = []; // meshevi sa instancama u ovom frejmu
   const scratch = { root: new Float32Array(16), loc: new Float32Array(16) };
@@ -253,26 +244,42 @@ export function createVoxelRenderer(r) {
     },
   };
 
-  r.addPass((cam, look) => {
-    if (!lists.length) return;
-    gl.useProgram(prog.p);
-    gl.uniformMatrix4fv(prog.u.u_vp, false, cam.vp);
-    gl.uniform3fv(prog.u.u_light, look.light);
-    gl.uniform3fv(prog.u.u_sun, look.sun);
-    gl.uniform3fv(prog.u.u_ambSky, look.ambSky);
-    gl.uniform3fv(prog.u.u_ambGround, look.ambGround);
-    gl.uniform3fv(prog.u.u_fog, look.fog);
-    gl.uniform2f(prog.u.u_fogRange, look.fogNear, look.fogFar);
-    gl.uniform3fv(prog.u.u_eye, cam.eye ?? [0, 10, 10]);
-    gl.uniform4fv(prog.u.u_map, r.mapRect ?? [0, 0, 1e4, 1e4]);
-    gl.enable(gl.CULL_FACE);
+  // Instance se salju GPU-u jednom po frejmu: prvo ih koristi senka (ako je ima), pa glavna scena.
+  let sent = -1;
+  const send = () => {
+    if (sent === r.frame) return;
+    sent = r.frame;
     for (const m of lists) {
       gl.bindBuffer(gl.ARRAY_BUFFER, m.buf);
       gl.bufferData(gl.ARRAY_BUFFER, m.data.subarray(0, m.n * 20), gl.DYNAMIC_DRAW);
+    }
+  };
+  const drawAll = () => {
+    for (const m of lists) {
       gl.bindVertexArray(m.vao);
       gl.drawElementsInstanced(gl.TRIANGLES, m.count, m.type, 0, m.n);
-      m.n = 0;
     }
+  };
+  // senka iz meseca: isti modeli, samo dubina
+  r.addShadowPass?.(lightVP => {
+    if (!lists.length) return;
+    send();
+    gl.useProgram(depthProg.p);
+    gl.uniformMatrix4fv(depthProg.u.u_vp, false, lightVP);
+    gl.enable(gl.CULL_FACE);
+    drawAll();
+    gl.disable(gl.CULL_FACE);
+    gl.bindVertexArray(null);
+  });
+  r.addPass(cam => {
+    if (!lists.length) return;
+    send();
+    gl.useProgram(prog.p);
+    gl.uniformMatrix4fv(prog.u.u_vp, false, cam.vp);
+    r.sceneUniforms(prog.u, cam);
+    gl.enable(gl.CULL_FACE);
+    drawAll();
+    for (const m of lists) m.n = 0;
     gl.disable(gl.CULL_FACE);
     gl.bindVertexArray(null);
     lists.length = 0;

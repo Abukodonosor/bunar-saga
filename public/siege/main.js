@@ -295,6 +295,8 @@ function frame(ms) {
     terrain.draw(cam, t, Math.max(0, s.well.hp / s.well.maxHp));
     sdraw.draw(s, s.t, nav);
     fx.draw(r, s);
+    const sh = fx.takeShake();
+    if (sh) director.shake(sh.amp, sh.dur);
     hud.update(s, ms, players);
     minimap.draw(s, cam);
     sendViews(ms);
