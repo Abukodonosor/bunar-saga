@@ -4,7 +4,8 @@
 import contentIndex from '../content/index.js';
 import { createRegistry } from '../engine/content/registry.js';
 import { createNav } from '../engine/world/nav.js';
-import { createSiege, siegeInput, siegeCommand, siegeTick, takeEvents, viewFor } from '../engine/sim/siege.js';
+import { createSiege, siegeInput, siegeCommand, siegeTick, takeEvents, viewFor, step } from '../engine/sim/siege.js';
+import { spawnEnemy } from '../engine/sim/spawn.js';
 import { parsePhoneMsg, newerSeq } from '../engine/net/protocol.js';
 import { createDesktop, bindDesktop } from '../engine/input/desktop.js';
 import { createRenderer, hex } from '../render/gl.js';
@@ -323,5 +324,33 @@ window.__siege = {
   start: startGame,
   stats: () => vox.stats(),
   view: id => viewOf(id),
+  // kuke za proveru (screenshotovi borbe, merenja): agenti i alati ih koriste umesto menjanja main.js
+  get director() {
+    return director;
+  },
+  get content() {
+    return content;
+  },
+  input: (id, inp) => s && siegeInput(s, id, inp),
+  cmd: (id, c) => (s ? siegeCommand(s, id, c) : { ok: false }),
+  // premotaj simulaciju (npr. do kasnije faze) bez crtanja
+  advance: seconds => {
+    for (let k = 0; s && !s.over && k < seconds * 30; k++) step(s);
+    if (s) takeEvents(s);
+  },
+  // n neprijatelja vrste `kind` oko tacke (za merenje hordi i efekata)
+  spawn: (kind, x, z, n = 1, spread = 4) => {
+    for (let i = 0; s && i < n; i++) {
+      const a = (i / n) * Math.PI * 2 * 7.3;
+      spawnEnemy(
+        s,
+        kind,
+        x + Math.cos(a) * spread * Math.sqrt((i + 1) / n),
+        z + Math.sin(a) * spread * Math.sqrt((i + 1) / n),
+        { area: s.area },
+      );
+    }
+    return s?.enemies.length ?? 0;
+  },
   setHostPlays: v => ((hostPlays = v), lobbyChanged()),
 };
