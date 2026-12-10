@@ -32,7 +32,18 @@ test('registri: svi modeli su tu, jedinstveni id-jevi, ime i grupa', () => {
       id,
     );
   assert.deepEqual(summons.map(md => md.id).sort(), ['ant', 'coil', 'decoy']);
-  assert.deepEqual(props.map(md => md.id).sort(), ['barracks', 'fenjer', 'icetower', 'portal', 'shop', 'well']);
+  assert.deepEqual(
+    props.map(md => md.id).sort(),
+    [
+      ...['baklja', 'barjak', 'barracks', 'bor', 'bor-mali', 'breza', 'cvece', 'fenjer', 'grm', 'hrast', 'hrast-mali'],
+      ...['icetower', 'jela', 'jela-mala', 'kamen', 'kamen-mahovina', 'kapija', 'kip', 'koliba', 'kosti', 'kuca'],
+      ...['kuca-mala', 'kula-knjige', 'kula-napici', 'kula-odbrana-1', 'kula-odbrana-2', 'kula-odbrana-3'],
+      ...['kula-oklop', 'kula-oruzje', 'kula-retko', 'kula-zamak', 'lokvanj', 'lomaca', 'luk', 'most', 'ograda'],
+      ...['osmatracnica', 'palisada', 'panj', 'paprat', 'pecurke', 'portal', 'sator', 'shop', 'skrinja'],
+      ...['stari-hrast', 'stog', 'stub', 'stub-arena', 'stub-srusen', 'suvo-drvo', 'teleport-kamen', 'trska'],
+      ...['trupac', 'vetrenjaca', 'vocka', 'vrba', 'well', 'zar', 'zid-rusevina'],
+    ].sort(),
+  );
   for (const md of monsters) assert.ok(md.meta.name && md.meta.group === 'monsters', md.id);
   for (const md of props) assert.ok(md.meta.name && md.meta.group === 'props', md.id);
   assert.equal(props.find(md => md.id === 'well').meta.name, 'Bunar dobrih želja');
