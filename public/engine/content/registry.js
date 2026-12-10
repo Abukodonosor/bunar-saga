@@ -1,0 +1,29 @@
+// Registar sadrzaja: od indeksa (public/content/index.js) pravi pretragu po id-u. Engine dobija registar kao
+// podatak i nikad ne uvozi sadrzaj po imenu.
+export const KINDS = ['heroes', 'monsters', 'bosses', 'items', 'maps', 'modes', 'models'];
+
+export function createRegistry(index = {}) {
+  const lists = {},
+    byId = {};
+  for (const k of KINDS) {
+    lists[k] = Array.isArray(index[k]) ? index[k].filter(x => x && typeof x === 'object') : [];
+    byId[k] = new Map();
+    // prvi sa istim id-em pobedjuje; duplikate prijavljuje validate()
+    for (const x of lists[k]) if (typeof x.id === 'string' && !byId[k].has(x.id)) byId[k].set(x.id, x);
+  }
+  const get = (kind, id) => byId[kind]?.get(id) || null;
+  return {
+    ...lists,
+    get,
+    has: (kind, id) => !!byId[kind]?.has(id),
+    hero: id => get('heroes', id),
+    monster: id => get('monsters', id),
+    boss: id => get('bosses', id),
+    // cudoviste ili boss (talasi, prizivanje, pratioci bosa koriste isti mehanizam)
+    unit: id => get('monsters', id) || get('bosses', id),
+    item: id => get('items', id),
+    map: id => get('maps', id),
+    mode: id => get('modes', id),
+    model: id => get('models', id),
+  };
+}

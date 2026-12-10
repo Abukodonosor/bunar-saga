@@ -1,0 +1,340 @@
+// Seme sadrzaja i validate(registry). Greske su citljive poruke "vrsta/id: sta ne valja"; prazan niz = sve u redu.
+// Validator zna samo opste oblike (tipove efekata, oblike, vrste faza), nikad konkretan sadrzaj.
+import { createRegistry, KINDS } from './registry.js';
+import { EFFECT_TYPES, SHAPES } from '../sim/effects.js';
+import { PHASE_KINDS, EVENT_KINDS } from '../sim/director.js';
+
+export { EFFECT_TYPES, SHAPES, PHASE_KINDS, EVENT_KINDS };
+export const TARGETS = ['self', 'aim', 'point', 'enemy'];
+export const ATTACKS = ['melee', 'ranged'];
+export const GROUPS = ['predanja', 'bogovi', 'vizionari', 'cudni'];
+export const ITEM_KINDS = ['item', 'consumable', 'book', 'rare'];
+export const ITEM_STATS = ['hp', 'dmg', 'armor', 'speed', 'atkSpeed', 'power', 'regen', 'range', 'cdr', 'lifesteal'];
+export const BUFF_STATS = ['dmg', 'atkSpeed', 'speed', 'armor'];
+export const TEAM_STATS = [...ITEM_STATS, 'gold', 'xp'];
+export const STATUS_FLAGS = ['stun', 'root', 'silence', 'slow', 'dot', 'miss', 'vuln', 'armor'];
+export const MOD_KEYS = [
+  'hp',
+  'dmg',
+  'speed',
+  'count',
+  'gold',
+  'xp',
+  'well',
+  'heal',
+  'bossHp',
+  'bossCount',
+  'interval',
+  'structureHp',
+  'dmgTaken',
+];
+export const DIFFICULTIES = ['easy', 'normal', 'hard', 'extreme'];
+export const HERO_BASE = {
+  hp: [1, 1e5],
+  dmg: [0, 1e4],
+  armor: [-20, 200],
+  speed: [0.5, 20],
+  range: [0.5, 20],
+  atkCd: [0.1, 5],
+};
+export const ID_RE = /^[a-z0-9][a-z0-9-]*$/;
+
+const isNum = v => typeof v === 'number' && Number.isFinite(v);
+const isStr = v => typeof v === 'string' && v.length > 0;
+const isObj = v => v && typeof v === 'object' && !Array.isArray(v);
+// broj ili { base, perLevel }
+const isVal = v => isNum(v) || (isObj(v) && isNum(v.base ?? 0) && isNum(v.perLevel ?? 0));
+
+export function validate(input) {
+  const reg = input && typeof input.get === 'function' ? input : createRegistry(input || {});
+  const errors = [];
+  const err = (where, msg) => errors.push(`${where}: ${msg}`);
+  const num = (where, name, v, lo, hi, optional = false) => {
+    if (v === undefined && optional) return;
+    if (!isNum(v) || v < lo || v > hi) err(where, `${name} mora biti broj u [${lo}, ${hi}] (sada ${v})`);
+  };
+
+  // jedinstveni id-jevi u svakoj vrsti, i cudovista + bosovi zajedno (dele prostor imena)
+  for (const k of KINDS) {
+    const seen = new Set();
+    for (const x of reg[k]) {
+      if (!isStr(x.id) || !ID_RE.test(x.id)) err(k, `los id ${JSON.stringify(x.id)}`);
+      else if (seen.has(x.id)) err(`${k}/${x.id}`, 'id nije jedinstven');
+      seen.add(x.id);
+    }
+  }
+  for (const b of reg.bosses) if (reg.monster(b.id)) err(`bosses/${b.id}`, 'isti id postoji i medju cudovistima');
+
+  const statusIds = new Set();
+  for (const m of reg.modes) for (const st of m.statuses || []) statusIds.add(st.id);
+
+  function effects(where, list, depth = 0) {
+    if (!Array.isArray(list) || list.length === 0) return err(where, 'efekti moraju biti neprazan niz');
+    list.forEach((e, i) => effect(`${where}.effects[${i}]`, e, depth));
+  }
+  function effect(w, e, depth) {
+    if (!isObj(e)) return err(w, 'efekat nije objekat');
+    if (!EFFECT_TYPES.includes(e.type)) return err(w, `nepoznat tip efekta ${JSON.stringify(e.type)}`);
+    if (e.shape !== undefined && !SHAPES.includes(e.shape)) err(w, `nepoznat oblik ${JSON.stringify(e.shape)}`);
+    for (const f of [
+      'amount',
+      'radius',
+      'length',
+      'width',
+      'dur',
+      'dist',
+      'range',
+      'jumps',
+      'count',
+      'spread',
+      'threshold',
+      'value',
+    ])
+      if (e[f] !== undefined && !isVal(e[f])) err(w, `${f} mora biti broj ili { base, perLevel }`);
+    for (const f of ['atk', 'angle', 'tick', 'interval', 'cost', 'ratio', 'falloff', 'pct'])
+      if (e[f] !== undefined && !isNum(e[f])) err(w, `${f} mora biti broj`);
+    if (e.status !== undefined && !statusIds.has(e.status)) err(w, `nepoznat status ${JSON.stringify(e.status)}`);
+    if (e.type === 'status' && !e.status) err(w, 'status efekat nema status');
+    if (e.type === 'buff' && !BUFF_STATS.includes(e.stat)) err(w, `buff: nepoznat stat ${JSON.stringify(e.stat)}`);
+    if (e.type === 'damage' && e.amount === undefined && e.atk === undefined) err(w, 'steta bez amount i atk');
+    if (e.type === 'chain' && e.amount === undefined && e.atk === undefined) err(w, 'lanac bez amount i atk');
+    if (e.type === 'drain') num(w, 'cost', e.cost ?? 0.1, 0.01, 0.9);
+    if (e.type === 'summon') {
+      if (e.monster !== undefined) {
+        if (!reg.unit(e.monster)) err(w, `prizvano cudoviste ne postoji: ${e.monster}`);
+      } else if (!isObj(e.unit) || !isStr(e.unit.model)) err(w, 'summon treba unit { model, ... } ili monster');
+      else {
+        for (const f of ['hp', 'dmg', 'dur']) if (e.unit[f] !== undefined && !isVal(e.unit[f])) err(w, `unit.${f} los`);
+        if (e.unit.onHit && !statusIds.has(e.unit.onHit.status)) err(w, 'unit.onHit: nepoznat status');
+      }
+    }
+    if (e.type === 'zone' || e.type === 'barrage') {
+      if (depth > 2) return err(w, 'zone su preduboko ugnjezdene');
+      effects(w, e.effects, depth + 1);
+    }
+  }
+
+  function ability(where, ab, opts = {}) {
+    if (!isObj(ab)) return err(where, 'magija nije objekat');
+    if (!isStr(ab.id)) err(where, 'magija nema id');
+    if (!opts.monster && (!isStr(ab.name) || !isStr(ab.desc))) err(where, 'magija treba name i desc');
+    num(where, 'cd', ab.cd, 0, 600);
+    if (!TARGETS.includes(ab.target)) err(where, `target mora biti jedno od ${TARGETS.join('|')}`);
+    num(where, 'range', ab.range, 0, 40, true);
+    if (ab.tags !== undefined && !(Array.isArray(ab.tags) && ab.tags.every(isStr))) err(where, 'tags je niz reci');
+    effects(where, ab.effects);
+  }
+
+  function combos(where, list) {
+    if (list === undefined) return;
+    if (!Array.isArray(list)) return err(where, 'combos mora biti niz');
+    list.forEach((c, i) => {
+      const w = `${where}.combos[${i}]`;
+      if (!statusIds.has(c.status)) err(w, `nepoznat status ${JSON.stringify(c.status)}`);
+      if (!isStr(c.tag)) err(w, 'tag mora biti rec');
+      if (!isObj(c.bonus)) return err(w, 'bonus mora biti objekat');
+      num(w, 'bonus.mult', c.bonus.mult, 0, 10, true);
+      num(w, 'bonus.jumps', c.bonus.jumps, 0, 20, true);
+      num(w, 'bonus.range', c.bonus.range, 0, 5, true);
+      if (c.bonus.effect) effect(`${w}.bonus.effect`, c.bonus.effect, 2);
+    });
+  }
+
+  for (const h of reg.heroes) {
+    const w = `heroes/${h.id}`;
+    if (!isStr(h.name)) err(w, 'nema ime');
+    if (!GROUPS.includes(h.group)) err(w, `druzina mora biti jedna od ${GROUPS.join('|')}`);
+    if (!isStr(h.role)) err(w, 'nema ulogu');
+    if (!isStr(h.model)) err(w, 'nema model');
+    if (!isObj(h.base)) err(w, 'nema base');
+    else for (const k in HERO_BASE) num(w, `base.${k}`, h.base[k], ...HERO_BASE[k]);
+    if (h.grow !== undefined && (!isObj(h.grow) || !Object.values(h.grow).every(isNum))) err(w, 'grow su brojevi');
+    if (!isObj(h.attack) || !ATTACKS.includes(h.attack.kind)) err(w, 'attack.kind mora biti melee|ranged');
+    if (!Array.isArray(h.abilities)) err(w, 'nema magije');
+    else {
+      if (!h.draft && h.abilities.length !== 4) err(w, `junak mora imati 4 magije (ima ${h.abilities.length})`);
+      const ids = new Set();
+      h.abilities.forEach((ab, i) => {
+        ability(`${w}.abilities[${i}]`, ab);
+        if (ids.has(ab.id)) err(w, `magija ${ab.id} dvaput`);
+        ids.add(ab.id);
+      });
+      const t = h.transform;
+      if (!h.draft && !isObj(t)) err(w, 'nema preobrazaj');
+      if (isObj(t)) {
+        num(w, 'transform.level', t.level, 2, 30);
+        if (!isStr(t.model)) err(w, 'transform.model nedostaje');
+        if (t.mult && !Object.values(t.mult).every(isNum)) err(w, 'transform.mult su brojevi');
+        for (const id in t.upgrades || {}) {
+          if (!ids.has(id)) err(w, `transform.upgrades: nema magije ${id}`);
+          const u = t.upgrades[id];
+          if (u.effects) effects(`${w}.transform.upgrades.${id}`, u.effects);
+        }
+      }
+    }
+    combos(w, h.combos);
+  }
+
+  const unit = (k, m) => {
+    const w = `${k}/${m.id}`;
+    if (!isStr(m.name)) err(w, 'nema ime');
+    if (!isStr(m.model)) err(w, 'nema model');
+    num(w, 'hp', m.hp, 1, 1e7);
+    num(w, 'dmg', m.dmg, 0, 1e5);
+    num(w, 'armor', m.armor ?? 0, -20, 500);
+    num(w, 'speed', m.speed, 0, 20);
+    num(w, 'range', m.range, 0.3, 20);
+    num(w, 'atkCd', m.atkCd, 0.1, 10);
+    num(w, 'gold', m.gold ?? 0, 0, 1e5);
+    num(w, 'xp', m.xp ?? 0, 0, 1e6);
+    if (!Array.isArray(m.tags)) err(w, 'tags mora biti niz');
+    (m.abilities || []).forEach((ab, i) => ability(`${w}.abilities[${i}]`, ab, { monster: true }));
+    for (const mn of m.minions || []) if (!reg.unit(mn.unit)) err(w, `pratilac ne postoji: ${mn.unit}`);
+    if (m.invulnerableWhile && !reg.unit(m.invulnerableWhile.alive))
+      err(w, `invulnerableWhile.alive ne postoji: ${m.invulnerableWhile.alive}`);
+    for (const d of m.drops || []) if (!reg.item(d)) err(w, `drop ne postoji: ${d}`);
+    for (const ph of m.phases || []) num(w, 'phases.below', ph.below, 0, 1);
+    if (m.onHit && !statusIds.has(m.onHit.status)) err(w, 'onHit: nepoznat status');
+  };
+  for (const m of reg.monsters) unit('monsters', m);
+  for (const b of reg.bosses) unit('bosses', b);
+
+  for (const it of reg.items) {
+    const w = `items/${it.id}`;
+    if (!isStr(it.name) || !isStr(it.desc)) err(w, 'predmet treba name i desc (citljiv opis)');
+    if (!ITEM_KINDS.includes(it.kind)) err(w, `kind mora biti ${ITEM_KINDS.join('|')}`);
+    if (it.kind === 'rare') num(w, 'value', it.value, 0, 1e6);
+    else num(w, 'cost', it.cost, 0, 1e6);
+    for (const k in it.stats || {}) {
+      if (!ITEM_STATS.includes(k)) err(w, `nepoznat stat ${k}`);
+      else if (!isNum(it.stats[k])) err(w, `stat ${k} nije broj`);
+    }
+    if (it.permanent && it.kind !== 'book') err(w, 'trajni predmet je knjiga (kind: book)');
+    if (it.stack !== undefined) num(w, 'stack', it.stack, 1, 99);
+    if (it.use) {
+      num(w, 'use.cd', it.use.cd ?? 0, 0, 600);
+      effects(`${w}.use`, it.use.effects);
+    }
+    if (it.kind === 'consumable' && !(it.use && it.use.consume)) err(w, 'potrosni predmet treba use.consume');
+  }
+
+  for (const m of reg.modes) {
+    const w = `modes/${m.id}`;
+    if (!isStr(m.name)) err(w, 'nema ime');
+    if (!isStr(m.objective)) err(w, 'nema objective (kljuc teksta)');
+    for (const st of m.statuses || []) {
+      if (!isStr(st.id)) err(w, 'status bez id');
+      for (const k in st)
+        if (k !== 'id' && k !== 'name' && !STATUS_FLAGS.includes(k)) err(w, `status ${st.id}: nepoznato ${k}`);
+    }
+    combos(w, m.combos);
+    if (!isObj(m.well)) err(w, 'nema well');
+    else num(w, 'well.hp', m.well.hp, 1, 1e7);
+    const eco = m.economy;
+    if (!isObj(eco) || !isObj(eco.xp) || !isObj(eco.respawn)) err(w, 'economy { xp, respawn, ... } nedostaje');
+    if (!isObj(m.shop) || !Array.isArray(m.shop.items)) err(w, 'shop.items nedostaje');
+    else
+      for (const id of m.shop.items) {
+        const it = reg.item(id);
+        if (!it) err(w, `prodavnica: nema predmeta ${id}`);
+        else if (it.kind === 'rare') err(w, `prodavnica: retki predmet ${id} se ne prodaje`);
+      }
+    const unitRef = (where, id) => {
+      if (!reg.unit(id)) err(w, `${where}: nepoznata jedinica ${id}`);
+    };
+    const units = (where, list) => {
+      if (!Array.isArray(list) || !list.length) return err(w, `${where}: units je neprazan niz [id, broj]`);
+      for (const u of list) {
+        if (!Array.isArray(u) || !isNum(u[1])) err(w, `${where}: los par ${JSON.stringify(u)}`);
+        else unitRef(where, u[0]);
+      }
+    };
+    if (!Array.isArray(m.phases) || !m.phases.length) err(w, 'nema faze');
+    else
+      m.phases.forEach((ph, i) => {
+        const pw = `faza ${ph.id || i}`;
+        if (!PHASE_KINDS.includes(ph.kind)) return err(w, `${pw}: nepoznata vrsta ${ph.kind}`);
+        if (!isStr(ph.text)) err(w, `${pw}: nema text (kljuc)`);
+        if (ph.kind === 'lanes') {
+          const wv = ph.waves;
+          if (!isObj(wv) || !Array.isArray(wv.tiers) || !wv.tiers.length) return err(w, `${pw}: waves.tiers`);
+          num(w, `${pw} interval`, wv.interval, 1, 600);
+          wv.tiers.forEach((t, j) => units(`${pw} tier ${j}`, t.units));
+          if (wv.super) unitRef(pw, wv.super);
+          if (!isObj(ph.barracks)) err(w, `${pw}: nema barracks`);
+          else num(w, `${pw} barracks.hp`, ph.barracks.hp, 1, 1e8);
+        }
+        if (ph.kind === 'towers') {
+          if (!isObj(ph.tower)) err(w, `${pw}: nema tower`);
+          else {
+            num(w, `${pw} tower.hp`, ph.tower.hp, 1, 1e8);
+            if (ph.tower.status && !statusIds.has(ph.tower.status.status)) err(w, `${pw}: nepoznat status kule`);
+          }
+        }
+        if (ph.kind === 'final') {
+          units(pw, ph.units);
+          if (ph.boss) unitRef(pw, ph.boss);
+        }
+        if (ph.kind === 'arenas') {
+          if (!Array.isArray(ph.bosses) || !ph.bosses.length) err(w, `${pw}: nema bosova`);
+          else ph.bosses.forEach(b => unitRef(pw, b));
+        }
+      });
+    const evIds = new Set();
+    for (const ev of m.events || []) {
+      const ew = `dogadjaj ${ev.id}`;
+      if (evIds.has(ev.id)) err(w, `${ew}: id dvaput`);
+      evIds.add(ev.id);
+      if (!EVENT_KINDS.includes(ev.kind)) err(w, `${ew}: nepoznata vrsta ${ev.kind}`);
+      if (ev.at === undefined && ev.kills === undefined) err(w, `${ew}: treba at (s) ili kills`);
+      if (ev.boss) unitRef(ew, ev.boss);
+      if ((ev.kind === 'survive' || ev.kind === 'guardian') && !ev.boss) err(w, `${ew}: nema bosa`);
+      if (ev.kind === 'farm') {
+        if (!Array.isArray(ev.units) || !ev.units.length) err(w, `${ew}: farm treba units`);
+        else ev.units.forEach(u => unitRef(ew, u));
+      }
+      if (ev.kind !== 'guardian') num(w, `${ew} dur`, ev.dur, 1, 3600);
+      if (ev.reward?.item && !reg.item(ev.reward.item)) err(w, `${ew}: nagrada ne postoji ${ev.reward.item}`);
+    }
+    if (m.wishes) {
+      const ids = new Set();
+      for (const wi of m.wishes.pool || []) {
+        if (ids.has(wi.id)) err(w, `zelja ${wi.id} dvaput`);
+        ids.add(wi.id);
+        if (!isStr(wi.name) || !isStr(wi.desc)) err(w, `zelja ${wi.id}: treba name i desc`);
+        for (const k in wi.stats || {}) if (!TEAM_STATS.includes(k)) err(w, `zelja ${wi.id}: nepoznat stat ${k}`);
+      }
+      if ((m.wishes.pool || []).length < (m.wishes.offer ?? 3)) err(w, 'premalo zelja za ponudu');
+    }
+    if (!isObj(m.difficulty)) err(w, 'nema difficulty');
+    else
+      for (const d of DIFFICULTIES) {
+        if (!isObj(m.difficulty[d])) err(w, `tezina ${d} nedostaje`);
+        else
+          for (const k in m.difficulty[d])
+            if (!MOD_KEYS.includes(k)) err(w, `tezina ${d}: nepoznat mnozilac ${k}`);
+            else num(w, `tezina ${d}.${k}`, m.difficulty[d][k], 0, 20);
+      }
+    const modIds = new Set();
+    for (const md of m.modifiers || []) {
+      if (modIds.has(md.id)) err(w, `modifikator ${md.id} dvaput`);
+      modIds.add(md.id);
+      if (!isStr(md.name) || !isStr(md.desc)) err(w, `modifikator ${md.id}: treba name i desc`);
+      for (const k in md.mult || {}) if (!MOD_KEYS.includes(k)) err(w, `modifikator ${md.id}: nepoznat mnozilac ${k}`);
+    }
+  }
+
+  // mapa: samo polja koja simulacija koristi (teren i ostalo proverava deo za mapu)
+  for (const mp of reg.maps) {
+    const w = `maps/${mp.id}`;
+    if (!Array.isArray(mp.size) || mp.size.length !== 2) err(w, 'size [w, h]');
+    if (!isObj(mp.well)) err(w, 'nema well');
+    if (!Array.isArray(mp.lanes)) continue; // mapa bez staza (npr. samo arena) nije za opsadu
+    for (const l of mp.lanes)
+      if (!isObj(l.spawn) || !isObj(l.barracks) || !isNum(l.order)) err(w, `staza ${l.id}: spawn, barracks, order`);
+    for (const a of mp.arenas || [])
+      if (!Array.isArray(a.rect) || !isObj(a.entry) || !isObj(a.bossSpawn))
+        err(w, `arena ${a.id}: rect, entry, bossSpawn`);
+  }
+  return errors;
+}

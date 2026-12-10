@@ -1,0 +1,275 @@
+// Hero siege: stanje partije, komande igraca, fiksni korak. API za domacina (veliki ekran):
+//   createSiege(opts) -> state, siegeInput, siegeCommand, siegeTick, takeEvents, viewFor (view.js).
+// Sve je deterministicko: fiksni korak 1/30 s, seed RNG, komande se primenjuju redom kojim stignu.
+import { createRng } from './rng.js';
+import { createHash, nearest } from './hash.js';
+import { createHero, tickHero, cast, abilityCd } from './heroes.js';
+import { tickEnemy, tickSummon, tickStructure, tickWell } from './ai.js';
+import { tickProjectiles } from './projectiles.js';
+import { tickZones } from './effects.js';
+import { createDirector, tickDirector, onKill } from './director.js';
+import { buy, itemCommand, fail } from './shop.js';
+import { rebuild } from './units.js';
+
+export const DT = 1 / 30;
+const MAX_STEPS = 8; // zastoj domacina se ne nadoknadjuje beskonacno
+
+const MOD_KEYS = [
+  'hp',
+  'dmg',
+  'speed',
+  'count',
+  'gold',
+  'xp',
+  'well',
+  'heal',
+  'bossHp',
+  'bossCount',
+  'interval',
+  'structureHp',
+  'dmgTaken',
+];
+
+// Tezina i modifikatori se mnoze u jedan skup mnozilaca (s.mods).
+export function buildMods(mode, difficulty, modifiers) {
+  const mods = {};
+  for (const k of MOD_KEYS) mods[k] = 1;
+  const apply = m => {
+    for (const k in m || {}) if (k in mods) mods[k] *= m[k];
+  };
+  apply(mode.difficulty?.[difficulty] || mode.difficulty?.normal);
+  for (const id of modifiers || []) apply(mode.modifiers?.find(m => m.id === id)?.mult);
+  return mods;
+}
+
+export function createSiege({
+  content,
+  nav,
+  map,
+  mode,
+  players = [],
+  difficulty = 'normal',
+  modifiers = [],
+  seed = 1,
+} = {}) {
+  if (!content || !nav) throw new Error('createSiege: nedostaje content ili nav');
+  if (typeof map === 'string') map = content.map(map);
+  if (typeof mode === 'string') mode = content.mode(mode);
+  if (!map || !mode) throw new Error('createSiege: nepoznata mapa ili mod');
+  const [w, h] = map.size;
+  const n = Math.max(1, players.length);
+  const ps = mode.playerScale || {};
+  const mods = buildMods(mode, difficulty, modifiers);
+  mods.structureHp *= 1 + (ps.structureHp || 0) * (n - 1);
+  const s = {
+    content,
+    nav,
+    map,
+    mode,
+    difficulty: mode.difficulty?.[difficulty] ? difficulty : 'normal',
+    modifiers: (modifiers || []).filter(id => mode.modifiers?.some(m => m.id === id)),
+    w,
+    h,
+    field: nav.flowToWell(),
+    rng: createRng(seed),
+    t: 0,
+    tick: 0,
+    acc: 0,
+    nextId: 1,
+    heroes: [],
+    enemies: [],
+    structures: [],
+    summons: [],
+    projectiles: [],
+    zones: [],
+    events: [],
+    players: {},
+    byId: new Map(),
+    hash: [createHash(w, h), createHash(w, h)],
+    area: 'main',
+    areaRect: null,
+    areaEntry: null,
+    kills: 0,
+    over: null,
+    vote: null,
+    team: {},
+    wishes: [],
+    mods,
+    bossScale: 1 + (ps.bossHp || 0) * (n - 1),
+    rules: { statuses: Object.fromEntries((mode.statuses || []).map(x => [x.id, x])) },
+    combos: [],
+    noRespawn: false,
+    hooks: { onKill },
+  };
+  // kombinacije: iz moda + one koje junaci donose sa sobom (novi junak ne trazi izmenu moda)
+  const combos = [...(mode.combos || [])];
+  for (const p of players) for (const c of content.hero(p.heroId)?.combos || []) combos.push(c);
+  s.combos = combos.map((c, idx) => ({ ...c, idx }));
+  const wh = mode.well.hp * mods.well;
+  s.well = {
+    id: s.nextId++,
+    type: 'well',
+    kind: 'well',
+    side: 0,
+    x: map.well.x,
+    z: map.well.z,
+    r: mode.well.r ?? 1.5,
+    hp: wh,
+    maxHp: wh,
+    regen: mode.well.regen || 0,
+    dmg: mode.well.dmg || 0,
+    range: mode.well.range || 0,
+    atkCd: mode.well.atkCd || 1,
+    atkT: 0,
+    area: 'main',
+    statuses: [],
+    buffs: [],
+  };
+  s.respawnPoint = () => {
+    const c = s.area === 'main' ? s.well : s.areaEntry || s.well;
+    const a = s.rng.next() * Math.PI * 2,
+      r = s.area === 'main' ? s.well.r + 1.2 : 0.8;
+    return { x: c.x + Math.cos(a) * r, z: c.z + Math.sin(a) * r };
+  };
+  const fallback = content.heroes.find(x => !x.draft) || content.heroes[0];
+  players.forEach((p, i) => {
+    const def = content.hero(p.heroId) || fallback;
+    const a = (i / n) * Math.PI * 2;
+    const hero = createHero(
+      s,
+      p,
+      def,
+      s.well.x + Math.cos(a) * (s.well.r + 1.2),
+      s.well.z + Math.sin(a) * (s.well.r + 1.2),
+    );
+    s.heroes.push(hero);
+    s.players[p.id] = hero;
+  });
+  createDirector(s);
+  rebuild(s);
+  return s;
+}
+
+const clamp1 = v => (Number.isFinite(v) ? Math.max(-1, Math.min(1, v)) : 0);
+
+// Leva palica (mx, my) i desna (ax, ay; izostavljeno = automatski napad). my nadole = +z.
+export function siegeInput(s, pid, inp = {}) {
+  const h = s?.players?.[pid];
+  if (!h || !inp || typeof inp !== 'object') return fail('noPlayer');
+  h.input.mx = clamp1(inp.mx);
+  h.input.my = clamp1(inp.my);
+  const aim = Number.isFinite(inp.ax) && Number.isFinite(inp.ay);
+  h.input.ax = aim ? clamp1(inp.ax) : undefined;
+  h.input.ay = aim ? clamp1(inp.ay) : undefined;
+  return { ok: true };
+}
+
+const foeAlive = (s, id) => {
+  const e = s.byId.get(id);
+  return e && !e.dead && e.side === 1 && e.area === s.area ? e : null;
+};
+
+export function siegeCommand(s, pid, cmd) {
+  const h = s?.players?.[pid];
+  if (!h) return fail('noPlayer');
+  if (!cmd || typeof cmd !== 'object' || typeof cmd.kind !== 'string') return fail('badCommand');
+  if (s.over) return fail('over');
+  // magija vidi stanje posle poslednjeg koraka, ne pre njega
+  if (cmd.kind === 'cast' || cmd.kind === 'item' || cmd.kind === 'targetAt') rebuild(s);
+  switch (cmd.kind) {
+    case 'cast': {
+      const slot = cmd.slot;
+      if (!Number.isInteger(slot) || slot < 0 || slot > 3) return fail('badSlot');
+      const ab = h.def.abilities[slot];
+      if (!ab) return fail('noAbility');
+      if (h.dead) return fail('dead');
+      if (h.stun) return fail('stunned');
+      if (h.silence) return fail('silenced');
+      if (h.cds[slot] > 0) return fail('cooldown');
+      const r = cast(s, h, ab, h.input);
+      if (!r.ok) return r;
+      h.cds[slot] = abilityCd(h, ab);
+      return { ok: true };
+    }
+    case 'target': {
+      if (cmd.id === null || cmd.id === undefined) {
+        h.target = null;
+        return { ok: true };
+      }
+      if (!foeAlive(s, cmd.id)) return fail('noTarget');
+      h.target = cmd.id;
+      return { ok: true };
+    }
+    case 'targetAt': {
+      if (!Number.isFinite(cmd.x) || !Number.isFinite(cmd.z)) return fail('badPoint');
+      const e = nearest(s.hash[1], cmd.x, cmd.z, cmd.r ?? 6, null);
+      if (!e) return fail('noTarget');
+      h.target = e.id;
+      return { ok: true, id: e.id };
+    }
+    case 'buy':
+      return buy(s, h, cmd.item);
+    case 'item':
+      return itemCommand(s, h, cmd.slot, cmd.act);
+    case 'vote': {
+      const v = s.vote;
+      if (!v) return fail('noVote');
+      const i = Number.isInteger(cmd.option) ? cmd.option : v.options.indexOf(cmd.option);
+      if (!(i >= 0 && i < v.options.length)) return fail('badOption');
+      v.votes[pid] = i;
+      return { ok: true };
+    }
+  }
+  return fail('unknown');
+}
+
+// Mrtvi ostaju kratko (animacija smrti), pa nestaju.
+function sweep(list, keep) {
+  let w = 0;
+  for (let i = 0; i < list.length; i++) {
+    const u = list[i];
+    if (!u.dead || u.deadT < keep) list[w++] = u;
+  }
+  list.length = w;
+}
+
+export function step(s) {
+  if (s.over) return;
+  s.t += DT;
+  s.tick++;
+  rebuild(s);
+  for (const h of s.heroes) tickHero(s, h, DT);
+  for (const m of s.summons) if (m.area === s.area) tickSummon(s, m, DT);
+  for (let i = 0; i < s.enemies.length; i++) {
+    const e = s.enemies[i];
+    if (e.area === s.area) tickEnemy(s, e, DT);
+  }
+  if (s.area === 'main') for (const st of s.structures) tickStructure(s, st, DT);
+  tickWell(s, DT);
+  tickProjectiles(s, DT);
+  tickZones(s, DT);
+  tickDirector(s, DT);
+  sweep(s.enemies, 1);
+  sweep(s.summons, 0.6);
+  sweep(s.structures, 2);
+}
+
+export function siegeTick(s, dt) {
+  if (!s || !(dt > 0)) return 0;
+  s.acc = Math.min(s.acc + dt, MAX_STEPS * DT);
+  let n = 0;
+  while (s.acc >= DT - 1e-9) {
+    s.acc -= DT;
+    step(s);
+    n++;
+  }
+  return n;
+}
+
+export function takeEvents(s) {
+  const ev = s.events;
+  s.events = [];
+  return ev;
+}
+
+export { viewFor } from './view.js';
