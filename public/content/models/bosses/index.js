@@ -3,5 +3,6 @@ import musa from './musa.js';
 import humbaba from './humbaba.js';
 import babaroga from './babaroga.js';
 import morana from './morana.js';
+import zmaj from './zmaj.js';
 
-export default [musa, humbaba, babaroga, morana];
+export default [musa, humbaba, babaroga, morana, zmaj];
