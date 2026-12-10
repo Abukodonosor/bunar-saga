@@ -65,7 +65,7 @@ potpuno nezavisni do T15.
   usporavanje); ciljanje „najbliže bunaru"; testovi za domet, cooldown, splash, usporavanje.
 - **Zavisi od:** T03, T04
 
-### [ ] T06 Talasi (`logic/waves.js`)
+### [x] T06 Talasi (`logic/waves.js`)
 
 - **Problem:** raspored izlazaka po kapijama, rast težine.
 - **Gotovo kada:** najmanje 8 talasa; raspored je deterministički; život raste sa talasom i brojem igrača; testovi.
