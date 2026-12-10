@@ -213,3 +213,18 @@ Ovo su dogovori između delova koji se rade paralelno. Imena su konačna; ko ih 
   Pasiva: `passive: { id, name, desc, on: 'hit' | 'kill' | 'tick' | 'damaged', effects }` na junaku (peti, nevidljivi
   slot). Postojeći: `dash`, `pull`, `summon`, `knock`, `chain`, `zone`, `barrage`, `drain`...
 - Svaki junak meša vrste (ne samo „šteta u krugu"); ultimate menja tok borbe.
+
+### 7.10 Zamak oko bunara
+
+- Bunar je u dvorištu ZAMKA u sredini (još veća mapa). Mapa: `castle: { rect: [x, z, w, h], gates: [{ id, x, z, w,
+rot, lane? }] }`; zidine i kule su teren/props (ne prolazi se), kapije su otvori u zidinama okrenuti ka stazama.
+- Navigacija: dinamičke prepreke `nav.setBlock(id, cells, mask)` / `nav.clearBlock(id)`; `nav.move(x, z, dx, dz, r,
+mask)` — maska strane (neprijatelji ne prolaze kroz živu kapiju, junaci prolaze). Flow field ka bunaru vodi KROZ
+  kapije, pa neprijatelji stanu pred zatvorenu kapiju i napadaju je.
+- Simulacija: kapija je zgrada `{ kind: 'gate', id, hp, maxHp, x, z }`; neprijatelji koji ne mogu dalje napadaju
+  najbližu kapiju; srušena kapija se otvara (blok se skida). Popravka: junak u blizini kapije `{ kind: 'repair', gate }`
+  (telefon `{ k: 'repair', gate }`, dugme „Popravi" kad si blizu oštećene kapije), troši zlato, vraća život postepeno;
+  srušena kapija se može podići ponovo kad u blizini nema neprijatelja. Događaji `{ e: 'gate', id, phase: 'hit' |
+'broken' | 'repaired' }`.
+- Zidovi i krovovi ne smeju zaklanjati junake: niži ili providni prema kameri (render).
+- Mini-mapa crta obrise zamka i kapije (žive / srušene).
