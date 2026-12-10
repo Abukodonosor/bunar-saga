@@ -76,6 +76,41 @@ export function parseViewExt(d) {
   };
 }
 
+// Izgled predmeta (7.11): ikonica, retkost i recept, iz svih mesta gde se predmet pojavi u pogledu (torba,
+// view.shop, kule). Map id -> { icon, rarity, recipe: [{ id, name }] }. Nepoznata retkost = 'obican'.
+const RARITY = ['obican', 'redak', 'epski', 'legendarni'];
+export function itemMeta(d) {
+  const v = isObj(d) ? d : {};
+  const out = new Map();
+  const add = it => {
+    const id = isObj(it) ? safeId(it.id) : null;
+    if (!id || out.has(id)) return;
+    out.set(id, {
+      icon: safeId(it.icon) ?? id,
+      rarity: RARITY.includes(it.rarity) ? it.rarity : 'obican',
+      recipe: list(it.recipe, 6, p => {
+        const pid = typeof p === 'string' ? safeId(p) : isObj(p) ? safeId(p.id) : null;
+        return pid ? { id: pid, name: (isObj(p) && safeText(p.name, LIMITS.name)) || pid } : null;
+      }),
+    });
+  };
+  for (const it of Array.isArray(v.inv) ? v.inv.slice(0, INV_SLOTS) : []) add(it);
+  for (const it of Array.isArray(v.shop?.items) ? v.shop.items.slice(0, LIMITS.shop) : []) add(it);
+  for (const s of Array.isArray(v.shops) ? v.shops.slice(0, 8) : [])
+    for (const it of Array.isArray(s?.items) ? s.items.slice(0, LIMITS.shop) : []) add(it);
+  return out;
+}
+
+// delovi recepta sa oznakom da li su u torbi (svaki deo trosi jedan predmet iz torbe)
+export function recipeParts(recipe, inv) {
+  const have = (inv ?? []).filter(Boolean).map(it => it.id);
+  return (recipe ?? []).map(p => {
+    const i = have.indexOf(p.id);
+    if (i >= 0) have.splice(i, 1);
+    return { ...p, owned: i >= 0 };
+  });
+}
+
 // kula-prodavnica u dometu koju treba prikazati: izabrana ako je jos blizu, inace prva blizu; null = nijedna
 export function shopInReach(ext, selId = null) {
   const near = ext.shops.filter(s => s.near);

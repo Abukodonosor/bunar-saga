@@ -94,18 +94,19 @@ test('server: saobracaj 8 telefona x 12 snimaka/s x 8 KB + pogledi prolazi, doma
 });
 
 test('server: preko opsega sobe se odbacuju samo snimci, pogledi stizu, domacin ostaje', async () => {
-  const { port, stop, roomStats } = await start(0, { roomBandwidth: 200_000 });
+  // opseg 150 KB/s, a trazi se ~500 KB/s (pogledi 120 + snimci 384): vecina snimaka mora da otpadne, i kad je
+  // masina zauzeta (sporija petlja = vise dopune, ali isti odnos)
+  const { port, stop, roomStats } = await start(0, { roomBandwidth: 150_000 });
   try {
     const { h, ps, code } = await room(port, 4);
     let hostClosed = false;
     h.on('close', () => (hostClosed = true));
-    const views = await blast(h, [0, 1, 2, 3], 1);
+    const views = await blast(h, [0, 1, 2, 3], 2);
     await sleep(400);
     assert.equal(hostClosed, false);
-    for (const p of ps) {
-      assert.equal(p.got.view, views, 'pogledi nisu odbaceni');
-      assert.ok(p.got.snap < 12, `deo snimaka odbacen (${p.got.snap})`);
-    }
+    for (const p of ps) assert.equal(p.got.view, views, 'pogledi nisu odbaceni');
+    const snaps = ps.reduce((n, p) => n + p.got.snap, 0);
+    assert.ok(snaps < 96 * 0.6, `vecina snimaka odbacena (${snaps}/96)`);
     assert.ok(roomStats(code).dropped > 0);
     for (const ws of [h, ...ps]) ws.close();
   } finally {

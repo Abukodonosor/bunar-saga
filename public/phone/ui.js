@@ -9,7 +9,8 @@ import { timedSender } from '../engine/input/sender.js';
 import { parseRoomCode } from '../logic/net.js';
 import { tr, toggleLang, onLang } from './i18n.js';
 import { statLines, shopBlock, cdFrac, fmtSec, mapRect, qToPx, tapToWorld, nearestIndex } from './logic.js';
-import { parseViewExt, shopInReach, contextActions, quickSlots } from './view-ext.js';
+import { parseViewExt, shopInReach, contextActions, quickSlots, itemMeta, recipeParts } from './view-ext.js';
+import { iconEl } from './icons.js';
 import { loadStickPrefs, saveStickPrefs, STICK_SIZES, loadView, saveView, loadGfx, saveGfx, GFX } from './prefs.js';
 
 const TAP_MS = 250, // kratak dodir u B (bez pomeranja) = izbor mete u svetu
@@ -66,7 +67,8 @@ export function createPhoneUI(root, opts = {}) {
     g3d = null, // prikaz B (ucitava se tek kad zatreba)
     g3dLoading = null,
     lastGapAsk = 0,
-    shopTitle = null;
+    shopTitle = null,
+    meta = new Map(); // id predmeta -> { icon, rarity, recipe } (7.11)
 
   // ---------------- kostur
   const scr = Object.fromEntries(SCREENS.map(s => [s, h('section', { class: `scr scr-${s}`, hidden: '' })]));
@@ -449,6 +451,8 @@ export function createPhoneUI(root, opts = {}) {
           },
         });
         if (viewMode === 'B' && screen === 'play') g3d.start();
+        // snimci koji su stigli dok se 3D ucitavao su propusteni (i tabela niski): zatrazi celu tabelu ponovo
+        if (viewMode === 'B') send({ k: 'mode', v: 'B' });
         render();
         return g3d;
       })
@@ -595,6 +599,7 @@ export function createPhoneUI(root, opts = {}) {
           h(
             'button',
             { class: `qb q-${it.id}`, 'data-slot': String(i) },
+            icon(it.id, 22),
             h('b', { text: it.name.slice(0, 10) }),
             h('small', { text: tr('inv.count', { n: it.n }) }),
           ),
@@ -756,12 +761,41 @@ export function createPhoneUI(root, opts = {}) {
     lastLvl = hr.lvl;
   }
 
+  // ikonica, retkost i recept predmeta (7.11); bez podataka: opsta ikonica, obican
+  const metaOf = id => meta.get(id) ?? { icon: id, rarity: 'obican', recipe: [] };
+  const icon = (id, size) => iconEl(metaOf(id).icon, { size, rarity: metaOf(id).rarity });
+  // "iz: Mac ✓, Stit" (✓ = deo je vec u torbi)
+  function recipeLine(id) {
+    const parts = recipeParts(metaOf(id).recipe, view.inv);
+    if (!parts.length) return null;
+    return h(
+      'p',
+      { class: 'recipe' },
+      h('span', { text: `${tr('item.from')} ` }),
+      ...parts.flatMap((q, i) => [
+        i ? ', ' : '',
+        h('span', { class: q.owned ? 'own' : '', text: q.owned ? `${q.name} ✓` : q.name }),
+      ]),
+    );
+  }
+
   function itemCard(it, slot) {
     if (!it) return [h('p', { class: 'dim', 'data-t': 'inv.empty', text: tr('inv.empty') })];
     const lines = statLines(it.stats, tr);
     const parts = [
-      h('h3', { text: it.n > 1 ? `${it.name} ${tr('inv.count', { n: it.n })}` : it.name }),
+      h(
+        'div',
+        { class: `ic-head rar-${metaOf(it.id).rarity}` },
+        icon(it.id, 40),
+        h(
+          'div',
+          {},
+          h('h3', { text: it.n > 1 ? `${it.name} ${tr('inv.count', { n: it.n })}` : it.name }),
+          h('small', { class: 'rar', text: tr(`rar.${metaOf(it.id).rarity}`) }),
+        ),
+      ),
       it.desc ? h('p', { class: 'desc', text: it.desc }) : null,
+      recipeLine(it.id),
       lines.length ? h('p', { class: 'gives', text: tr('inv.gives') }) : null,
       lines.length ? h('ul', {}, ...lines.map(l => h('li', { text: l }))) : null,
       it.use ? h('p', { class: 'dim', text: tr('inv.active') }) : null,
@@ -790,7 +824,8 @@ export function createPhoneUI(root, opts = {}) {
         press(
           h(
             'button',
-            { class: `slot-btn${it ? '' : ' empty'}${invSel === i ? ' sel' : ''}` },
+            { class: `slot-btn${it ? ` rar-${metaOf(it.id).rarity}` : ' empty'}${invSel === i ? ' sel' : ''}` },
+            it ? icon(it.id, 28) : null,
             h('b', { text: it ? it.name : '·' }),
             it && it.n > 1 ? h('small', { text: tr('inv.count', { n: it.n }) }) : null,
           ),
@@ -817,13 +852,15 @@ export function createPhoneUI(root, opts = {}) {
       const why = block && block !== 'far' ? tr(`shop.${block}`) : '';
       return h(
         'div',
-        { class: `shop-row${block ? ' off' : ''}${it.book ? ' book' : ''}` },
+        { class: `shop-row rar-${metaOf(it.id).rarity}${block ? ' off' : ''}${it.book ? ' book' : ''}` },
+        icon(it.id, 36),
         h(
           'div',
           { class: 'si' },
           h('b', { text: it.name }),
           h('span', { class: 'st', text: statLines(it.stats, tr).join(', ') }),
           it.desc ? h('small', { text: it.desc }) : null,
+          recipeLine(it.id),
           why ? h('em', { text: why }) : null,
         ),
         press(h('button', { class: 'buy', text: `● ${it.cost}`, ...(block ? { disabled: '' } : {}) }), () => {
@@ -961,6 +998,7 @@ export function createPhoneUI(root, opts = {}) {
     const prevMsg = view.msg;
     view = v;
     ext = parseViewExt(raw);
+    meta = itemMeta(raw);
     if (!ext.choice) choiceSent = null;
     if (v.msg && v.msg !== prevMsg) showToast(v.msg);
     show(

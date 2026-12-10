@@ -13,7 +13,27 @@ function v2(v, { choice = false } = {}) {
       kind: 'napici',
       name: 'Kula napitaka',
       near: true,
-      items: SHOP.slice(0, 3).map(it => ({ ...it, canAfford: v.hero.gold >= it.cost })),
+      items: [
+        ...SHOP.slice(0, 3).map((it, i) => ({
+          ...it,
+          rarity: ['obican', 'redak', 'obican'][i],
+          canAfford: v.hero.gold >= it.cost,
+        })),
+        {
+          id: 'mac-munje',
+          name: 'Mač munje',
+          desc: 'Svaki treći udarac baca munju.',
+          stats: { dmg: 30, agi: 5 },
+          cost: 120,
+          rarity: 'epski',
+          recipe: [
+            { id: 'mac', name: 'Mač' },
+            { id: 'cizme', name: 'Čizme' },
+          ],
+          canAfford: true,
+        },
+        { id: 'kruna', name: 'Kruna Dušana', desc: 'Legendarna.', stats: { hp: 400 }, cost: 900, rarity: 'legendarni' },
+      ],
     },
   ];
   v.inv = [{ ...ITEMS.napitak, n: 3 }, ITEMS.mac, { ...ITEMS.krilo, n: 1 }, null, null, null];

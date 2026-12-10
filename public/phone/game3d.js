@@ -13,7 +13,7 @@ import { createSnapDraw } from './draw-snap.js';
 import { gfxSettings, weakDevice } from './prefs.js';
 import { nearestFoe } from './logic.js';
 
-// parent: element u koji ide platno (ispod palica i HUD-a). opts: { gfx: 'auto'|'high'|'low', onGap() }
+// parent: element u koji ide platno (ispod palica i HUD-a). opts: { gfx: 'low'|'high', onGap() }
 export function createGame3D(parent, opts = {}) {
   const content = createRegistry(contentIndex);
   const canvas = document.createElement('canvas');
@@ -28,7 +28,7 @@ export function createGame3D(parent, opts = {}) {
   const cam = createCamera({ minView: [19, 9], maxView: [19, 9], margin: 1, smooth: 6 });
   let terrain = null,
     mapId = null,
-    level = opts.gfx ?? 'auto',
+    level = opts.gfx ?? 'low',
     gfx = null,
     running = false,
     raf = 0,
@@ -135,7 +135,7 @@ export function createGame3D(parent, opts = {}) {
       return { level, ...gfx };
     },
     get ready() {
-      return !!lastFrame;
+      return interp.size > 0; // stigao bar jedan snimak (crtanje moze da kasni dok je tab u pozadini)
     },
     // dodir na ekranu (CSS pikseli u odnosu na prozor) -> { id } najblizeg neprijatelja ili { tap: { x, z } } ili null
     pick(px, py) {

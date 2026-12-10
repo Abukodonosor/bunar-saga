@@ -23,7 +23,6 @@ export const extraSr = {
   'set.aimOff': 'Ne (sam napada)',
   'set.view': 'Prikaz',
   'set.gfx': 'Grafika (3D)',
-  'set.gfxAuto': 'Auto',
   'set.gfxHigh': 'Lepo',
   'set.gfxLow': 'Brzo',
   'set.note': 'Igra teče dok podešavaš.',
@@ -39,6 +38,11 @@ export const extraSr = {
   'act.raise': 'Podigni kapiju {cost}',
   'act.repairTower': 'Popravi kulu ● {cost}',
   'act.upgrade': 'Unapredi ({lvl}) ● {cost}',
+  'item.from': 'iz:',
+  'rar.obican': 'običan',
+  'rar.redak': 'redak',
+  'rar.epski': 'epski',
+  'rar.legendarni': 'legendarni',
 };
 
 export const extraEn = {
@@ -64,7 +68,6 @@ export const extraEn = {
   'set.aimOff': 'No (auto attack)',
   'set.view': 'View',
   'set.gfx': 'Graphics (3D)',
-  'set.gfxAuto': 'Auto',
   'set.gfxHigh': 'Pretty',
   'set.gfxLow': 'Fast',
   'set.note': 'The game keeps running while you adjust.',
@@ -80,4 +83,9 @@ export const extraEn = {
   'act.raise': 'Raise gate {cost}',
   'act.repairTower': 'Repair tower ● {cost}',
   'act.upgrade': 'Upgrade ({lvl}) ● {cost}',
+  'item.from': 'from:',
+  'rar.obican': 'common',
+  'rar.redak': 'rare',
+  'rar.epski': 'epic',
+  'rar.legendarni': 'legendary',
 };

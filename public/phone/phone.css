@@ -1,19 +1,21 @@
-/* Telefon za hero siege. Stil kao Adventure Pack kontroler: tamna podloga, jarke boje, debele tamne konture,
-   podebljan monospace, dugmad koja "propadnu" na dodir. Landscape je glavni raspored u igri, portrait radi isto. */
+/* Telefon za hero siege. Tamna fantastika (ENGINE.md 7.11): tamni kamen, stara bronza i prigusene boje, ukrasni
+   okviri (dvostruka ivica), debele tamne konture, podebljan monospace, dugmad koja "propadnu" na dodir; kontrast
+   teksta ostaje visok. Landscape je glavni raspored u igri, portrait radi isto. */
 :root {
-  --bg: #0b0e1c;
-  --panel: #141830;
-  --panel2: #1e2444;
-  --line: #2c3358;
-  --ink: #05060c;
-  --text: #f2f5ff;
-  --dim: #b4c2dc;
-  --gold: #ffd23f;
-  --green: #2a9d5c;
-  --blue: #3a6fd8;
-  --red: #e0533d;
-  --hp: #4cd964;
-  --xp: #b07cff;
+  --bg: #0d0b10;
+  --panel: #18141d;
+  --panel2: #262029;
+  --line: #3b3140;
+  --ink: #040306;
+  --text: #ece4d6;
+  --dim: #b0a596;
+  --gold: #d9a441;
+  --bronze: #7a5a32;
+  --green: #3f7a4e;
+  --blue: #3c5a8c;
+  --red: #a8402f;
+  --hp: #5fb05a;
+  --xp: #8a68c8;
   --tap: 48px;
 }
 * {
@@ -1550,4 +1552,213 @@ button.sell {
   100% {
     transform: rotate(-90deg);
   }
+}
+
+/* =====================================================================================================
+   tamna fantastika: ukrasni okviri, prigusena dugmad, ikonice predmeta i boje retkosti
+   ===================================================================================================== */
+.card,
+.panel,
+.ov.vote,
+.ov.choice,
+.top,
+.tgt,
+.pick-side {
+  box-shadow:
+    inset 0 0 0 2px var(--bronze),
+    inset 0 0 0 4px var(--ink),
+    0 5px 0 var(--ink);
+}
+.scr-play.vb .top {
+  box-shadow: inset 0 0 0 1px #7a5a3277;
+}
+.panel::before,
+.ov.choice::before {
+  /* ukras: tanka zlatna linija ispod naslova okvira */
+  content: '';
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  top: 4px;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--gold), transparent);
+  opacity: 0.6;
+  pointer-events: none;
+}
+.panel,
+.ov.choice {
+  position: absolute;
+}
+.panel.settings {
+  position: fixed;
+}
+.logo,
+.ph h2,
+.ov.choice h2 {
+  color: var(--gold);
+  letter-spacing: 1px;
+}
+.scr {
+  background:
+    radial-gradient(ellipse at 50% 0%, #2a1f2e 0%, transparent 60%),
+    linear-gradient(#ffffff04 2px, transparent 2px) 0 0 / 24px 24px,
+    var(--bg);
+}
+.scr-play {
+  background:
+    radial-gradient(circle at 22% 72%, #3c5a8c1c 0 18%, transparent 19%),
+    radial-gradient(circle at 70% 72%, #a8402f1c 0 18%, transparent 19%), var(--bg);
+}
+.abil {
+  background: #2e4a78;
+}
+.abil.a1 {
+  background: #2c6a62;
+}
+.abil.a2 {
+  background: #5a3e86;
+}
+.abil.ult {
+  background: #8a3a1c;
+}
+.potion,
+.qb {
+  background: #7a2244;
+}
+.recall {
+  background: #2f5e48;
+}
+.mode-btn {
+  background: #2c4c5e;
+}
+.act {
+  background: var(--gold);
+}
+.act-repair {
+  background: #6a9a50;
+}
+.act-upgrade {
+  background: #5a8ab0;
+}
+.stick-ring {
+  border-color: #b0a59677;
+  background: #26202955;
+}
+.stick-right {
+  border-color: #c0705a88;
+  background: #3a181455;
+}
+.stick-knob {
+  background: #5a6e96;
+}
+.stick-right .stick-knob {
+  background: var(--red);
+}
+.seg button.on,
+.hero.sel {
+  outline-color: var(--gold);
+}
+
+/* ikonice predmeta i retkost (obican, redak, epski, legendarni) */
+:root {
+  --rar-obican: #8c867c;
+  --rar-redak: #4f86c6;
+  --rar-epski: #9a5cd0;
+  --rar-legendarni: #e0a030;
+}
+.icon {
+  flex: none;
+  image-rendering: pixelated;
+  background: #0006;
+  border: 2px solid var(--rar-obican);
+  border-radius: 6px;
+}
+.icon.rar-redak {
+  border-color: var(--rar-redak);
+}
+.icon.rar-epski {
+  border-color: var(--rar-epski);
+  box-shadow: 0 0 6px #9a5cd088;
+}
+.icon.rar-legendarni {
+  border-color: var(--rar-legendarni);
+  box-shadow: 0 0 8px #e0a030aa;
+}
+.shop-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border-left: 4px solid var(--rar-obican);
+}
+.shop-row .si {
+  flex: 1;
+  min-width: 0;
+}
+.shop-row.rar-redak {
+  border-left-color: var(--rar-redak);
+}
+.shop-row.rar-epski {
+  border-left-color: var(--rar-epski);
+}
+.shop-row.rar-legendarni {
+  border-left-color: var(--rar-legendarni);
+}
+.shop-row.rar-redak .si b {
+  color: #8db8ea;
+}
+.shop-row.rar-epski .si b {
+  color: #c8a0ee;
+}
+.shop-row.rar-legendarni .si b {
+  color: #f0c060;
+}
+.slot-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+.slot-btn.rar-redak {
+  border-color: var(--rar-redak);
+}
+.slot-btn.rar-epski {
+  border-color: var(--rar-epski);
+}
+.slot-btn.rar-legendarni {
+  border-color: var(--rar-legendarni);
+}
+.ic-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.ic-head .rar {
+  color: var(--rar-obican);
+  font-size: 12px;
+  text-transform: uppercase;
+}
+.ic-head.rar-redak .rar {
+  color: var(--rar-redak);
+}
+.ic-head.rar-epski .rar {
+  color: var(--rar-epski);
+}
+.ic-head.rar-legendarni .rar {
+  color: var(--rar-legendarni);
+}
+.recipe {
+  margin: 2px 0 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--dim);
+}
+.recipe .own {
+  color: var(--hp);
+}
+.qb {
+  flex-direction: row;
+  gap: 4px;
+}
+.qb .icon {
+  border-width: 1px;
 }

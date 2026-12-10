@@ -1,8 +1,9 @@
 // Podesavanja telefona koja se pamte (localStorage): palice ('tda.sticks'), prikaz A/B ('tda.phone.view') i
-// grafika prikaza B ('tda.phone.gfx'). CISTO: skladiste se prosledjuje (testira se u node-u sa laznim).
+// grafika ('tda.gfx', isti kljuc kao veliki ekran, ENGINE.md 7.11). CISTO: skladiste se prosledjuje (testira se u node-u).
 export const STICK_SIZES = Object.freeze({ s: 0.8, m: 1, l: 1.25 });
 const STICK_DEFAULT = Object.freeze({ mode: 'floating', size: 'm', swap: false, aim: true });
-export const GFX = Object.freeze(['auto', 'high', 'low']);
+// telefon podrazumevano crta brzo (low): tamni stil velikog ekrana (senke, bloom) je pretezak za telefon
+export const GFX = Object.freeze(['low', 'high']);
 
 const ls = () => (typeof localStorage === 'undefined' ? null : localStorage);
 const read = (k, store) => {
@@ -41,8 +42,8 @@ export const saveStickPrefs = (p, store) => write('tda.sticks', JSON.stringify(c
 export const loadView = store => (read('tda.phone.view', store) === 'B' ? 'B' : 'A');
 export const saveView = (v, store) => write('tda.phone.view', v === 'B' ? 'B' : 'A', store);
 
-export const loadGfx = store => (GFX.includes(read('tda.phone.gfx', store)) ? read('tda.phone.gfx', store) : 'auto');
-export const saveGfx = (v, store) => write('tda.phone.gfx', GFX.includes(v) ? v : 'auto', store);
+export const loadGfx = store => (read('tda.gfx', store) === 'high' ? 'high' : 'low');
+export const saveGfx = (v, store) => write('tda.gfx', v === 'high' ? 'high' : 'low', store);
 
 // Slab uredjaj (za 'auto'): malo jezgara ili memorije, ili vrlo gust ekran sa malo jezgara. Grubo, ali bez merenja.
 export function weakDevice(nav = typeof navigator === 'undefined' ? {} : navigator) {
