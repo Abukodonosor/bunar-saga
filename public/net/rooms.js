@@ -28,7 +28,7 @@ const parse = e => {
   }
 };
 
-export function hostRoom({ onRoom, onJoin, onLeave, onAway, onMessage, onClose, onReconnecting }) {
+export function hostRoom({ onRoom, onJoin, onLeave, onAway, onMessage, onReconnecting }) {
   let ws,
     { code = null, token = null } = store.get(HOST_KEY) ?? {},
     meta = null,
@@ -60,10 +60,9 @@ export function hostRoom({ onRoom, onJoin, onLeave, onAway, onMessage, onClose, 
     };
     ws.onclose = () => {
       if (done) return;
-      if (tries++ < 15) {
-        onReconnecting?.();
-        setTimeout(connect, 1000 * Math.min(tries, 3));
-      } else onClose?.();
+      // ne odustajemo: soba ceka domacina 2 min, a posle toga server javi gresku i pravimo novu sobu
+      onReconnecting?.();
+      setTimeout(connect, 1000 * Math.min(++tries, 3));
     };
   };
   connect();

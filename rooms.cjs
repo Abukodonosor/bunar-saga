@@ -54,6 +54,7 @@ function createRooms({
         phones: new Map(),
         kicked: new Set(),
         meta: { ...META },
+        nextPid: 0,
       };
       rooms.set(code, room);
       return room;
@@ -94,9 +95,9 @@ function createRooms({
           return { room, pid, token: p.token, resumed: true, old };
         }
       const cap = Math.min(maxPhones, room.meta.max - 1); // domacin je jedno mesto
-      let pid = 0;
-      while (room.phones.has(pid)) pid++;
-      if (room.phones.size >= cap || pid >= maxPhones) return { error: `Soba je puna (${room.meta.max} igraca).` };
+      if (room.phones.size >= cap) return { error: `Soba je puna (${room.meta.max} igraca).` };
+      // pid se ne ponavlja u sobi: novi igrac nikad ne nasledi mesto (kursor, kule) onoga ko je otisao
+      const pid = room.nextPid++;
       const p = { token: token(), conn, away: null };
       room.phones.set(pid, p);
       return { room, pid, token: p.token, resumed: false };
