@@ -1,98 +1,106 @@
 # Hero Siege — plan (grana `hero-siege`)
 
-Status: nacrt v1 (2026-12-10). Igra više nije tower defense nego kooperativni **hero siege**: žanr i mehanike
-(heroji, horde, nivoi, magije, prodavnica) su opšti; imena, likovi, grafika i zvuk su naši. Grana `main` ostaje
-tower defense verzija.
+Status: nacrt v2 (2026-12-10). Igra je kooperativni **hero siege** za 1-8 igrača. Žanr i mehanike (heroji, staze,
+kasarne, horde, nivoi, magije, knjige statova, događaji, arene sa bosovima) su opšti i služe kao inspiracija; imena,
+likovi, mapa, grafika i zvuk su naši. Grana `main` ostaje tower defense verzija.
 
-## 1. Suština i šta znači „gotovo" (prva igriva verzija)
+Izvor za mehanike: opis koncepta od korisnika. Wiki stranice žanra nisu bile dostupne za čitanje (402/403), pa
+ništa ovde ne potiče sa njih.
 
-- Svaki igrač vodi svog **heroja** telefonom: virtuelni džojstik + 4 dugmeta (3 magije i ultimate) + napitak.
-- Heroj **sam napada** najbliže neprijatelje u dometu; kad igrač ne pomera džojstik, heroj sam prilazi bliskom
-  neprijatelju.
-- **XP i nivoi** (do 20): jače statistike i magije. **Zlato** od ubistava; **mala prodavnica** pored bunara.
-- Tim brani **Bunar dobrih želja** od horde koja nadire **po 4 staze iz uglova** mape. Talasi stalno izlaze iz
-  4 **spawnera** (uglovi) i jačaju s vremenom; na svaki 4. talas staza dobija **super-creepa**.
-- Pobeda: finalni boss je mrtav (pojavljuje se kad padnu svi spawneri). Poraz: čistoća bunara padne na 0.
+## 1. Suština
 
-### 1.1 Tok partije (luk snage)
+- Svaki igrač vodi svog **heroja** telefonom (QR kod kao do sada): virtuelni džojstik, 3 magije + ultimate, napitak,
+  prodavnica.
+- Heroj **sam napada** najbliže neprijatelje u dometu; kad igrač ne pomera džojstik, sam prilazi bliskom neprijatelju.
+- **XP i nivoi** (do 30), **zlato** od ubistava, **prodavnica** kod bunara: predmeti (4 mesta) i **knjige** za trajne
+  statove (Snaga, Vitalnost, Mudrost, Brzina) bez gornje granice — visok plafon snage, heroji postaju apsurdno jaki,
+  a magije i kontrola gomile brišu cele horde.
+- Tim brani **Bunar dobrih želja**. **Poraz: bunar padne** (čistoća 0). **Pobeda: poslednji boss u arenama je mrtav.**
+- Partija traje **20-30 minuta**.
 
-1. **Rana faza (farmanje):** igrači se razdvoje po stazama i čiste talase; zlato i XP idu brzo.
-2. **Rast:** zlato ide na predmete i na **trajno dizanje statova** (knjige: Snaga, Vitalnost, Mudrost, Brzina) bez
-   gornje granice; cena raste blago, pa heroji postaju apsurdno jaki, a magije i kontrola gomile brišu cele horde.
-3. **Faza napada:** spawneri su zgrade sa mnogo života; tim kreće u napad i ruši ih. Na pola života spawner
-   priziva **čuvara-bosa** (Kraljica, Panj, Gromoorao, Oklopni div). Srušen spawner gasi svoju stazu i daje nagradu
-   celom timu.
-4. **Specijalni događaji** (na oko 2 min, seed RNG): Zlatna kiša (duplo zlato), Roj (dodatni talas brzaca sa svih
-   strana), Blago (bežeći sanduk-trkač sa mnogo zlata), Noć mulja (jači neprijatelji, više XP).
-5. **Finale:** kad padnu svi spawneri, na severnoj ivici izlazi **Gospodar Mulja** (ogroman život,
-   udarac u krug po herojima). Isplati se grupisanje: XP se deli u krugu, Roda leči grupu, omame se slažu.
+## 2. Mapa „Dolina osam staza"
 
-- Nema kula ni lavirinta. Zadržano: 3D engine, sobe i QR, lobby, hub (izbor heroja na postoljima, kapije zona),
-  zone (tema i težina), zvuk.
-- **Performanse:** logika sa 300+ neprijatelja mora da stane u mali deo frejma (test u node-u), a igra mora da radi
-  u headless Chrome-u sa 300+ neprijatelja bez grešaka.
+- Mreža 41×31: šuma deli mapu na **8 staza** (4 iz uglova, 4 sa sredina strana) koje vode do čistine sa bunarom u
+  sredini. Heroji prelaze sa staze na stazu kroz centar.
+- Na kraju svake staze je **kasarna** (neprijateljska zgrada sa životom) iz koje izlaze talasi.
+- **Otvorene staze se skaliraju po broju igrača:** otvoreno = min(8, max(2, broj igrača)), redom tako da su otvorene
+  staze ravnomerno raspoređene (suprotne prvo). Zatvorene staze nemaju kasarnu ni talase.
+- Kamera prati tim: uklapa sve žive heroje (najmanje 22×16 polja vidljivo), da mapa od 8 staza stane na jedan ekran.
+- **Arene** su posebne male mape (teleport). Dok je tim u areni, glavno bojište **miruje** (ništa ne izlazi i ništa se
+  ne pomera), jer svi gledaju isti ekran.
 
-## 2. Heroji (4, isti čuvari kao do sada)
+## 3. Faze (luk partije, ciljano ~25 min)
+
+| Faza                           | Šta se dešava                                                                                                                                                                                                                                                                          | Kraj faze                               | Okvirno   |
+| ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------- | --------- |
+| 1. Staze                       | Talasi iz svih otvorenih kasarni na 20 s, jačaju s vremenom; svaki 4. talas staze ima **super-creepa** (Oklopni div). Igrači se razdvoje po stazama, farme, brane bunar. Kasarne imaju mnogo života; ruše se kad je tim dovoljno jak. Srušena kasarna gasi stazu i daje nagradu svima. | sve otvorene kasarne srušene            | 10-14 min |
+| 2. Ledene kule + finalni talas | Kod svake srušene kasarne niče **ledena kula** (gađa heroje, usporava). Kad padnu sve kule, kreće **finalni talas**: velika horda sa svih otvorenih staza i **Gospodar Mulja**.                                                                                                        | finalni talas i Gospodar Mulja pobeđeni | 5-7 min   |
+| 3. Arene bosova                | Tim se teleportuje u **niz od 3 arene**, svaka sa svojim bosom (Kraljica Žabokrečina, Stari Panj, Gromoorao — svaki jači i sa sposobnostima). Između arena kratka pauza za prodavnicu (prodavnica radi u areni).                                                                       | treći boss pobeđen = **pobeda**         | 4-6 min   |
+
+## 4. Događaji (teleport u arenu, glavno bojište miruje)
+
+| Događaj             | Kada                                  | Šta                                                                                       | Nagrada                                                                                          |
+| ------------------- | ------------------------------------- | ----------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| **Nepobedivi boss** | posle 8. minuta (jednom)              | boss koji ne prima štetu; tim samo **preživljava 2 min** (pali heroji ne ustaju do kraja) | zlato svakom ko je živ na kraju, i manje svima ostalima                                          |
+| **Farma**           | posle 5. i 15. minuta                 | 60 s arena puna slabih čudovišta koja stalno izlaze                                       | zlato i XP od ubistava (pojačano)                                                                |
+| **Retki predmet**   | posle **500** i **750** ubistava tima | arena sa jakim čuvarom                                                                    | retki predmet (jedan po događaju: Krilo Rode, Medeno srce) najzaslužnijem heroju, ostalima zlato |
+
+Događaj ne počinje usred finalnog talasa ili arena bosova; čeka sledeći mirni trenutak.
+
+## 5. Heroji (4, svako može da bira bilo kog; više igrača može isti heroj)
 
 | Heroj | Uloga   | Napad  | Q                              | W                           | E                          | R (ultimate)                       |
 | ----- | ------- | ------ | ------------------------------ | --------------------------- | -------------------------- | ---------------------------------- |
 | Ježa  | tenk    | blizu  | Kotrljanje (juriš)             | Bodlje (krug štete)         | Oklop (zaštita)            | Bodljikava oluja (3 kruga + omama) |
 | Roda  | podrška | daleko | Kljun (linija)                 | Kap vode (leči tim i bunar) | Vetar (odbacuje, usporava) | Pljusak (zona štete + lečenje)     |
 | Lija  | strelac | daleko | Zlatna strela (probija)        | Treptaj (skok napred)       | Lukavstvo (brži napad)     | Lepeza strela                      |
-| Meda  | borac   | blizu  | Šapa (udarac ispred, usporava) | Rika (omama u krugu)        | Med (lečenje)              | Bes (šteta + lečenje udarcima)     |
+| Meda  | borac   | blizu  | Šapa (udarac ispred, usporava) | Rika (omama u krugu)        | Med (lečenje)              | Bes (šteta + krađa života)         |
 
-Magije se biraju smerom džojstika (ili smerom u kom heroj gleda). Sve su sastavljene od nekoliko istih delova
-(krug, linija, juriš/skok, zona, pojačanje, lečenje), pa je logika mala i testirana.
+Magije idu u smeru džojstika (ili u smeru u kom heroj gleda); snaga raste sa nivoom i Mudrošću.
 
-## 3. Svet i neprijatelji
+## 6. Ekonomija
 
-- Kontinualan svet nad mrežom polja (nova mapa „Arena", 37×27): šuma deli mapu na **4 dijagonalne staze** od uglova
-  do bunara (3×3 u sredini), sa čistinom oko bunara; heroji prelaze sa staze na stazu kroz centar. Neprijatelji idu ka bunaru po postojećem **BFS flow field-u** (zaobilaze prepreke), leteći
-  pravo. Kad su blizu heroja (aggro), napadaju heroja; kod bunara napadaju bunar.
-- **Prostorni heš** (ćelije 2×2) za sve upite „ko je blizu" (ciljanje, magije, razmicanje), da 300+ neprijatelja
-  ne bude O(n²).
-- Tipovi: Blatnjak, Brzac, Oklopnik, Čađavko (leti), super-creep **Oklopni div**; čuvari spawnera (Kraljica
-  Žabokrečina, Stari Panj, Gromoorao, Oklopni div-bos); finalni boss **Gospodar Mulja**.
+- Zlato: ubica dobija pun iznos, ostali heroji 25%. XP: heroji u krugu od 10 polja dele XP.
+- Predmeti (4 mesta): Čizme, Mač, Oklop, Srce, Prsten brzine, Napitak (potrošno, slaže se).
+- Knjige (trajno, cena raste 10% po kupovini iste knjige): Snaga +napad, Vitalnost +život, Mudrost +snaga magija,
+  Brzina +brzina napada.
+- Pali heroj ustaje kod bunara posle 3 s + 0,5 s po nivou.
 
-## 4. Ekonomija, prodavnica, smrt
+## 7. Arhitektura
 
-- Zlato dobija onaj ko ubije (+ mali deo svima); XP dele heroji u krugu od 9 polja.
-- Prodavnica radi kad je heroj blizu bunara. Predmeti (4 mesta u torbi): Čizme, Mač, Oklop, Srce, Prsten brzine,
-  Napitak (potrošno). **Knjige** (trajno, neograničeno, cena raste 12% po kupovini): Snaga (+napad), Vitalnost
-  (+život), Mudrost (+snaga magija), Brzina (+brzina napada).
-- Pali heroj se vraća kod bunara posle kratkog čekanja (raste sa nivoom).
+- Čista logika u `public/logic/siege/` (fiksni korak 1/30 s, seed RNG, bez DOM-a): `defs` (brojke), `spatial`
+  (prostorni heš 2×2 za upite „ko je blizu"), `world` (oblasti: bojište i arene, kretanje sa sudarom), `heroes`,
+  `abilities`, `enemies`, `shop`, `director` (faze, talasi, kasarne, kule, događaji, arene), `siege` (stanje,
+  komande, tick, događaji za render/zvuk).
+- Neprijatelji idu ka bunaru po postojećem BFS flow field-u, razmiču se preko heša, napadaju heroje u blizini.
+- Render `public/render/siege.js`: heroji su pixel sprite-ovi, neprijatelji postojeći modeli, zgrade od oblika,
+  efekti kroz postojeći sistem čestica; zvuk kroz postojeće događaje.
+- Telefon: kontroler sa džojstikom; u hubu džojstik šalje `move` korake.
 
-## 4.1 Redosled izrade
+## 8. Poruke (novo)
 
-1. Igriva osnova: mapa sa stazama, heroji, magije, talasi i super-creepovi, nivoi, prodavnica sa knjigama, poraz.
-2. Faza napada: spawneri sa životom, čuvari-bosovi, nagrade, finalni boss i pobeda.
-3. Specijalni događaji.
-4. Performanse (300+ neprijatelja) i provera u headless Chrome-u.
+| Smer              | `k`     | Polja                                                                                                    |
+| ----------------- | ------- | -------------------------------------------------------------------------------------------------------- |
+| telefon → domaćin | `stick` | `x`, `y` ∈ [-1, 1] (zaokruženo na 0,05; samo pri promeni, najviše 20×/s)                                 |
+| telefon → domaćin | `cast`  | `slot` ∈ 0..3                                                                                            |
+| telefon → domaćin | `buy`   | `item` (id predmeta ili knjige)                                                                          |
+| telefon → domaćin | `use`   | `slot` ∈ 0..3 (napitak iz torbe)                                                                         |
+| domaćin → telefon | `state` | `phase: 'siege'`, hp, nivo, xp, zlato, hlađenja, torba, knjige, prodavnica, bunar, faza partije, događaj |
 
-## 5. Arhitektura
+## 9. Redosled izrade (svaki korak je igriv i testiran)
 
-- Nova čista logika u `public/logic/siege/` (spatial, heroes, abilities, enemies, items, waves, siege), fiksni korak
-  1/30 s, seed RNG, testovi u node-u (uključujući test performansi sa 400 neprijatelja).
-- Render: `public/render/siege.js` (heroji kao pixel sprite-ovi, neprijatelji kroz postojeće modele, projektili i
-  efekti kroz postojeći sistem čestica).
-- Veliki ekran: režim `game` koristi siege umesto tower defense-a. Hub, lobby, sobe ostaju.
-- Telefon: novi kontroler sa džojstikom.
+1. **Osnova:** mapa sa 8 staza i skaliranjem, heroji, magije, talasi i super-creepovi, nivoi, prodavnica i knjige,
+   odbrana bunara, poraz. Telefon i veliki ekran.
+2. **Faza 1 do kraja:** kasarne sa životom, rušenje, nagrade.
+3. **Faza 2:** ledene kule, finalni talas, Gospodar Mulja.
+4. **Faza 3:** arene i teleport, niz od 3 bosa, pobeda.
+5. **Događaji:** nepobedivi boss, farma, arena retkog predmeta (500/750 ubistava).
+6. **Performanse** (300+ neprijatelja: test logike u node-u i provera u headless Chrome-u) i balans trajanja.
 
-## 6. Poruke (novo)
+## 10. Rizici i otvoreno
 
-| Smer              | `k`     | Polja                                                                                                         |
-| ----------------- | ------- | ------------------------------------------------------------------------------------------------------------- |
-| telefon → domaćin | `stick` | `x`, `y` ∈ [-1, 1] (zaokruženo na 0,05; šalje se samo pri promeni, najviše 20×/s)                             |
-| telefon → domaćin | `cast`  | `slot` ∈ 0..3                                                                                                 |
-| telefon → domaćin | `buy`   | `item` (id iz prodavnice)                                                                                     |
-| telefon → domaćin | `use`   | `slot` ∈ 0..3 (napitak iz torbe)                                                                              |
-| domaćin → telefon | `state` | `phase: 'siege'`, hp, nivo, xp, zlato, hlađenja, torba, knjige, prodavnica dostupna, bunar, spawneri, događaj |
-
-U hubu džojstik šalje obične `move` korake (hub je i dalje na poljima).
-
-## 7. Rizici i otvoreno
-
-- Softverski render u headless Chrome-u je spor: FPS tamo nije mera pravog uređaja; merimo i logiku posebno.
-- Balans (zlato, XP, talasi) je prva procena; bot-test kao u TD verziji dolazi posle.
-- Kod tower defense-a (kule, lavirint) ostaje na grani dok siege ne zameni sve; čišćenje je poseban korak.
-- Otvoreno: lične ili zajedničke zone napretka, više mapa po zonama, nadogradnja magija (bodovi veština).
+- Softverski render u headless Chrome-u je spor; FPS tamo nije mera pravog uređaja, zato se logika meri posebno.
+- 8 staza na jednom ekranu: kamera koja prati tim je kompromis; ako je previše sitno, sledeći korak je podela pažnje
+  (mini-mapa).
+- Balans trajanja (20-30 min) je prva procena; posle osnove dodaje se bot-test kao u TD verziji.
+- Kod tower defense-a ostaje na grani dok siege ne zameni sve; čišćenje je poseban korak.
