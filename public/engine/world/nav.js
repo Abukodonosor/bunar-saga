@@ -1,9 +1,10 @@
 // Navigacija po mapi: hodanje, visina, kolizija sa klizanjem, flow field ka bunaru i ka bilo kojoj tacki.
 // CISTO (bez DOM-a). Sve sto se zove po cudovistu po tiku (move, dirToWell, height, walkable) je O(1):
 // polja su unapred dekodirana u tipizovane nizove, a flow field se racuna jednom i kesira.
-import { decodeTerrain, HEIGHT_STEP, MAX_STEP, WALK } from './format.js';
+import { decodeTerrain, HEIGHT_STEP, MAX_STEP, WALK, STEP_COST } from './format.js';
 
 export { validateMap } from './validate.js';
+export { gateCells, gateFront } from './castle.js';
 
 const SQRT2 = Math.SQRT2;
 // 8 suseda: prva cetiri su ortogonalna (dijagonala se gleda samo ako su oba ortogonalna prolazna).
@@ -13,12 +14,17 @@ const COST = [1, 1, 1, 1, SQRT2, SQRT2, SQRT2, SQRT2];
 const EPS = 1e-7;
 const MAX_SUB = 0.45; // najveci korak u jednom podkoraku: manji od pola polja, pa nema prolaska kroz zid
 const FIELD_CACHE = 48; // flowTo cuva ovoliko polja (arene, bosovi, okupljanja)
+// Maske strana za dinamicke prepreke (nav.setBlock): ziva kapija blokira neprijatelje, junaci prolaze.
+export const MASK_ENEMY = 1;
+export const MASK_HERO = 2;
 
 export function createNav(map) {
   const { w, h, kind, level } = decodeTerrain(map);
   const n = w * h,
-    walk = new Uint8Array(n);
-  for (let i = 0; i < n; i++) walk[i] = WALK[kind[i]];
+    walk = new Uint8Array(n),
+    cost = new Float32Array(n),
+    block = new Uint8Array(n); // OR maski svih dinamickih prepreka po polju (kapije)
+  for (let i = 0; i < n; i++) ((walk[i] = WALK[kind[i]]), (cost[i] = STEP_COST[kind[i]]));
 
   const inside = (cx, cz) => cx >= 0 && cz >= 0 && cx < w && cz < h;
   const cellWalk = (cx, cz) => inside(cx, cz) && walk[cz * w + cx] === 1;
@@ -53,17 +59,46 @@ export function createNav(map) {
     return (a + (b - a) * tz) * HEIGHT_STEP;
   }
 
-  // Blokirano gledano iz polja `from` (indeks): zid, voda, praznina, van mape ili litica.
-  const blockedFrom = (from, cx, cz) => {
+  // Blokirano gledano iz polja `from` (indeks): zid, voda, praznina, van mape, litica ili dinamicka prepreka cija
+  // maska se poklapa sa maskom onoga ko se krece (iz blokiranog polja se uvek moze izaci).
+  const blockedFrom = (from, cx, cz, mask) => {
     if (!inside(cx, cz)) return true;
     const i = cz * w + cx;
-    return i !== from && !step(from, i);
+    return i !== from && (!step(from, i) || (block[i] & mask) !== 0);
+  };
+
+  // ---- dinamicke prepreke (kapije zamka): id -> { cells, mask }; block[] je OR svih, racuna se samo pri promeni
+  const blocks = new Map();
+  function rebuildBlock(cells) {
+    for (const i of cells) block[i] = 0;
+    for (const b of blocks.values()) for (const i of b.cells) block[i] |= b.mask;
+  }
+  const cellIndex = c => (Array.isArray(c) ? c[1] * w + c[0] : c);
+  // cells: indeksi polja ili [cx, cz]; mask: koga blokira (MASK_ENEMY, MASK_HERO ili oba).
+  function setBlock(id, cells, mask = MASK_ENEMY) {
+    const old = blocks.get(id)?.cells ?? [];
+    const list = cells.map(cellIndex).filter(i => Number.isInteger(i) && i >= 0 && i < n);
+    blocks.set(id, { cells: list, mask });
+    rebuildBlock([...old, ...list]);
+  }
+  function clearBlock(id) {
+    const b = blocks.get(id);
+    if (!b) return;
+    blocks.delete(id);
+    rebuildBlock(b.cells);
+  }
+  // Da li dinamicka prepreka sa ovom maskom zauzima polje u tacki (za AI: "stojim pred kapijom").
+  const blockedAt = (x, z, mask = MASK_ENEMY) => {
+    const cx = Math.floor(x),
+      cz = Math.floor(z);
+    return inside(cx, cz) && (block[cz * w + cx] & mask) !== 0;
   };
 
   // Pomeraj sa kolizijom: posebno po x pa po z (kvadrat oko kruga protiv polja), pa se uz zid klizi a uglovi ne
   // zapinju. Blokira se samo kolona/red u koji se tek ulazi. Iz neprolaznog polja (npr. stvoren u zidu) kretanje je
   // slobodno dok ne izadje.
-  function move(x, z, dx, dz, radius = 0.3) {
+  // mask: ko se krece (MASK_ENEMY / MASK_HERO); 0 = dinamicke prepreke se ne gledaju.
+  function move(x, z, dx, dz, radius = 0.3, mask = 0) {
     const r = Math.min(Math.max(radius, 0), 0.49);
     const len = Math.hypot(dx, dz),
       subs = len > MAX_SUB ? Math.ceil(len / MAX_SUB) : 1,
@@ -85,11 +120,11 @@ export function createNav(map) {
         if (sx > 0) {
           const col = Math.floor(nx + r - EPS);
           if (col > Math.floor(x + r - EPS))
-            for (let rz = z0; rz <= z1; rz++) if (blockedFrom(from, col, rz)) ((nx = col - r), (rz = z1));
+            for (let rz = z0; rz <= z1; rz++) if (blockedFrom(from, col, rz, mask)) ((nx = col - r), (rz = z1));
         } else {
           const col = Math.floor(nx - r + EPS);
           if (col < Math.floor(x - r + EPS))
-            for (let rz = z0; rz <= z1; rz++) if (blockedFrom(from, col, rz)) ((nx = col + 1 + r), (rz = z1));
+            for (let rz = z0; rz <= z1; rz++) if (blockedFrom(from, col, rz, mask)) ((nx = col + 1 + r), (rz = z1));
         }
         x = nx;
       }
@@ -100,11 +135,11 @@ export function createNav(map) {
         if (sz > 0) {
           const row = Math.floor(nz + r - EPS);
           if (row > Math.floor(z + r - EPS))
-            for (let rx = x0; rx <= x1; rx++) if (blockedFrom(from, rx, row)) ((nz = row - r), (rx = x1));
+            for (let rx = x0; rx <= x1; rx++) if (blockedFrom(from, rx, row, mask)) ((nz = row - r), (rx = x1));
         } else {
           const row = Math.floor(nz - r + EPS);
           if (row < Math.floor(z - r + EPS))
-            for (let rx = x0; rx <= x1; rx++) if (blockedFrom(from, rx, row)) ((nz = row + 1 + r), (rx = x1));
+            for (let rx = x0; rx <= x1; rx++) if (blockedFrom(from, rx, row, mask)) ((nz = row + 1 + r), (rx = x1));
         }
         z = nz;
       }
@@ -137,7 +172,7 @@ export function createNav(map) {
         if (!step(j, i)) continue;
         // dijagonala samo kad su oba ortogonalna polja prolazna iz j (bez secenja uglova zida)
         if (k >= 4 && (!step(j, az * w + x) || !step(j, z * w + ax))) continue;
-        const nd = d + COST[k];
+        const nd = d + COST[k] * (cost[i] + cost[j]) * 0.5;
         if (nd < dist[j]) {
           dist[j] = nd;
           heap.push(j, nd);
@@ -229,7 +264,7 @@ export function createNav(map) {
     return out;
   }
 
-  // Udaljenost (u poljima, po putu) do cilja polja; Infinity ako se ne stize.
+  // Udaljenost po putu do cilja (u poljima; trava i plicak se racunaju skuplje); Infinity ako se ne stize.
   function distTo(field, x, z) {
     const cx = Math.floor(x),
       cz = Math.floor(z);
@@ -267,7 +302,7 @@ export function createNav(map) {
   }
 
   // Oblasti: indeks po polju (0 = nijedna). Arene su takodje oblasti (svoja tema).
-  const areas = [...(map.regions ?? []), ...(map.arenas ?? [])],
+  const areas = [...(map.regions ?? []), ...(map.arenas ?? []), ...(map.rooms ?? [])],
     regionIdx = new Uint8Array(n);
   areas.forEach((a, k) => {
     const [rx, rz, rw, rh] = a.rect;
@@ -297,6 +332,9 @@ export function createNav(map) {
     flowTo,
     regionAt,
     themeAt,
+    setBlock,
+    clearBlock,
+    blockedAt,
   };
 }
 

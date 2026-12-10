@@ -275,38 +275,41 @@ test('kombinacija: munja na naelektrisanom je jaca i skace dalje', () => {
   assert.equal(evs.length, 0);
 });
 
-test('kombinacija: Vesnino korenje + Perunov grom (tag thunder) => bonus i omama', () => {
+test('kombinacija: Vesnin zid od trnja vezuje + Perunov grom (tag thunder) => bonus i omama', () => {
   const s = makeSiege({ heroes: ['vesna', 'perun'], quiet: true });
   const v = place(s.players.p1, 32, 18),
     p = place(s.players.p2, 32, 19);
   v.atkT = p.atkT = 1e9;
   const e = dummy(s, 32, 24, 1e6);
   run(s, 0.05);
-  siegeCommand(s, 'p1', { kind: 'cast', slot: 0 }); // korenje
-  assert.ok(e.statuses.some(x => x.id === 'root'));
-  const before = hurt(e);
-  const evs = [];
-  siegeCommand(s, 'p2', { kind: 'cast', slot: 0 }); // udar groma
-  evs.push(...run(s, 0.05));
-  const dealt = hurt(e) - before;
-  assert.ok(Math.abs(dealt - 110 * 1.6) < 1, `steta ${dealt}`);
+  siegeCommand(s, 'p1', { kind: 'cast', slot: 0 }); // zid od trnja na gomili
+  run(s, 0.1);
+  assert.ok(
+    e.statuses.some(x => x.id === 'root'),
+    'zid vezuje onog ko ga dodiruje',
+  );
+  siegeCommand(s, 'p2', { kind: 'cast', slot: 0 }); // udar groma (pada posle 0,5 s)
+  const evs = run(s, 0.7);
+  const strike = evs.find(x => x.e === 'hit' && x.id === e.id && x.src === p.id);
+  assert.ok(strike && Math.abs(strike.n - 100 * 1.6) <= 1, `steta ${strike?.n}`);
   assert.ok(evs.some(x => x.e === 'combo' && x.status === 'root'));
   assert.ok(e.statuses.some(x => x.id === 'stun'));
 });
 
-test('kombinacija: mravojedov jezik skupi gomilu, Markov zamah (aoe) jaci na skupljenima', () => {
+test('kombinacija: mravojedov jezik skupi metu, Markov skok (aoe) jaci na skupljenoj', () => {
   const s = makeSiege({ heroes: ['mravojed', 'marko'], quiet: true });
   const m = place(s.players.p1, 32, 18),
-    k = place(s.players.p2, 32, 18.5);
+    k = place(s.players.p2, 31, 18);
   m.atkT = k.atkT = 1e9;
-  const es = [23, 24, 24.5].map(z => dummy(s, 32, z, 1e6));
+  const e = dummy(s, 32, 24, 1e6);
   run(s, 0.05);
   siegeInput(s, 'p1', { mx: 0, my: 0, ax: 0, ay: 1 });
-  siegeCommand(s, 'p1', { kind: 'cast', slot: 0 });
-  assert.ok(es.every(e => e.statuses.some(x => x.id === 'gathered') && e.z < 21));
-  const before = es.map(hurt);
-  siegeCommand(s, 'p2', { kind: 'cast', slot: 2 }); // veliki zamah
-  const dealt = es.map((e, i) => hurt(e) - before[i]);
-  const expected = (60 + 1.2 * k.dmg) * 1.4;
-  for (const d of dealt) assert.ok(Math.abs(d - expected) < 1, `${d} vs ${expected}`);
+  siegeCommand(s, 'p1', { kind: 'cast', slot: 0 }); // jezik leti, pogodi i privuce
+  run(s, 0.4);
+  assert.ok(e.statuses.some(x => x.id === 'gathered') && e.z < 20.5, `z=${e.z}`);
+  siegeCommand(s, 'p2', { kind: 'cast', slot: 1 }); // skok sa buzdovanom na skupljenu metu
+  const evs = run(s, 0.7);
+  const smash = evs.find(x => x.e === 'hit' && x.id === e.id && x.src === k.id);
+  const expected = (80 + 1 * k.dmg) * 1.4;
+  assert.ok(smash && Math.abs(smash.n - expected) <= 1, `${smash?.n} vs ${expected}`);
 });

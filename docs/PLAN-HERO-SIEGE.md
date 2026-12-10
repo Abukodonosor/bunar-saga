@@ -203,3 +203,17 @@ Ugovori su u [ENGINE.md](ENGINE.md) 7.1-7.6 i 7.10, uputstvo u [KAKO-DODATI.md](
   kule se unapređuju do 3. nivoa.
 - **Težine** lako / normalno / teško / ekstrem množe i ustajanje (`respawn`), život kapija i cenu popravke.
 - Bot partije (1, 4, 8 igrača) i dalje traju 22-24 min; perf test u granici.
+
+## 14. Drugi mod: Tower Defense u kom junaci grade kule (posle stabilnog Hero Siege-a)
+
+Igra i engine imaju dva moda koja se biraju na početku: (1) **Hero Siege** (sadašnji) i (2) **Tower Defense sa
+junacima**. Mod je SADRŽAJ i pravila nad istim engine-om (novi `content/modes/<id>.js` + opšti mehanizmi), ne kopija
+koda. Oba moda dele junake, modele, mapu i zamak, telefone (oba prikaza), prodavnicu i mračni stil.
+
+- Junak hoda po mapi i gradi kulu tamo gde stoji ili nišani; gradnja traje i vidi se (animacija gradnje, skela).
+- Junak može i da se bori, ali slabije (modifikator moda).
+- Kule se unapređuju, prodaju i popravljaju; lavirint od kula je dozvoljen uz pravilo da put do bunara nikad ne sme da
+  se zatvori — logika `grid.canPlace` / flow field sa grane `main` (tower defense verzija) prenosi se u engine kao opšti
+  mehanizam nad navigacijom (dinamičke prepreke iz 7.10).
+- Svaki junak ima svoju posebnu kulu (podatak u junaku: `tower: { ... }`), uz zajedničke kule.
+- Redosled: prvo se završi tekući posao i Hero Siege bude stabilan i commitovan, tek onda ovaj mod.

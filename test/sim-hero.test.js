@@ -39,9 +39,9 @@ test('preobrazaj na 10. nivou: zastavica, drugi model, mnozioci i pojacane magij
   assert.ok(evs.some(e => e.e === 'transform' && e.model === 'marko-t'));
   const dmg10 = (h.def.base.dmg + h.def.grow.dmg * 9) * tr.mult.dmg;
   assert.ok(Math.abs(h.dmg - dmg10) < 1e-6 && h.dmg > dmg9);
-  // Sarcev jurisz: mnozilac stete i krace hladjenje iz upgrades
+  // Sarcev juris: rang na 7. nivou (cd 7.5) i krace hladjenje iz upgrades preobrazaja (x0.7)
   const v = viewFor(s, 'p1');
-  assert.equal(v.hero.abilities[0].cdMax, Math.round(9 * 0.7 * 10) / 10);
+  assert.equal(v.hero.abilities[0].cdMax, Math.round(7.5 * 0.7 * 10) / 10);
   assert.equal(v.hero.transformed, true);
 });
 

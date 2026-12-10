@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import map from '../public/content/maps/dolina-osam.js';
-import { createNav } from '../public/engine/world/nav.js';
+import map from '../../public/content/maps/dolina-osam.js';
+import { createNav } from '../../public/engine/world/nav.js';
 
 // 400 cudovista, 300 tikova (10 s igre na 30 tikova/s): smer + pomeraj + visina po cudovistu po tiku.
 // Granica je velikodusna (spore CI masine); stvarno vreme se ispisuje.

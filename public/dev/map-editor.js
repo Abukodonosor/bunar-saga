@@ -14,6 +14,12 @@ import {
 } from '../engine/world/format.js';
 import { createTerrain } from '../engine/render/terrain.js';
 import { createCamera, frameCamera, pickGround } from '../engine/render/camera.js';
+import { createVoxelRenderer } from '../engine/voxel/render.js';
+import { gateCells } from '../engine/world/castle.js';
+import contentIndex from '../content/index.js';
+import { createRegistry } from '../engine/content/registry.js';
+
+const content = createRegistry(contentIndex);
 
 const $ = id => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -35,6 +41,11 @@ const PLAN = {
   W: '#4ad0ff',
   S: '#f2c14e',
   _: '#11141a',
+  c: '#b8a07a',
+  f: '#e0b84a',
+  Z: '#4a4450',
+  X: '#8a5a9a',
+  k: '#ff4a4a',
 };
 const LANE_KEYS = ['spawn', 'barracks', 'iceTower'];
 
@@ -139,11 +150,12 @@ function drawPlan() {
     pc.font = '11px system-ui';
     pc.fillText(r.id, ...P(r.rect[0] + 1, r.rect[1] + 3));
   }
-  for (const a of map.arenas) {
+  for (const a of [...map.arenas, ...(map.rooms ?? [])]) {
     pc.strokeStyle = '#ff6ad5';
     pc.strokeRect(...P(a.rect[0], a.rect[1]), a.rect[2] * cell, a.rect[3] * cell);
     dot(a.entry, '#ff6ad5', 'u');
-    dot(a.bossSpawn, '#ff2d55', 'B');
+    if (a.bossSpawn) dot(a.bossSpawn, '#ff2d55', 'B');
+    for (const q of a.pillars ?? []) dot(q, '#ccc', 'S');
   }
   // putevi cudovista: od svakog spawn-a prati dirToWell
   if ($('show-flow').checked) {
@@ -154,7 +166,7 @@ function drawPlan() {
       pc.lineWidth = 2;
       pc.beginPath();
       pc.moveTo(...P(p.x, p.z));
-      for (let s = 0; s < 1200 && Math.hypot(p.x - map.well.x, p.z - map.well.z) > 3; s++) {
+      for (let s = 0; s < 4000 && Math.hypot(p.x - map.well.x, p.z - map.well.z) > 3; s++) {
         const d = nav.dirToWell(f, p.x, p.z);
         if (!d.x && !d.z) break;
         p = nav.move(p.x, p.z, d.x * 0.25, d.z * 0.25, 0.35);
@@ -173,7 +185,27 @@ function drawPlan() {
   pc.beginPath();
   pc.arc(...P(map.shop.x, map.shop.z), map.shop.r * cell, 0, Math.PI * 2);
   pc.stroke();
-  for (const p of map.props ?? []) dot(p, '#fff', '·', 3);
+  for (const p of map.props ?? []) dot(p, '#fff', '·', 2);
+  // zamak, prodavnice, teleporti, farme, orijentiri, kule
+  if (map.castle) {
+    pc.strokeStyle = '#ffffffaa';
+    pc.strokeRect(...P(map.castle.rect[0], map.castle.rect[1]), map.castle.rect[2] * cell, map.castle.rect[3] * cell);
+    for (const g of map.castle.gates) {
+      pc.fillStyle = '#ff4a4a';
+      for (const [x, z] of gateCells(g)) pc.fillRect(...P(x, z), cell, cell);
+    }
+  }
+  for (const s of map.shops ?? []) dot(s, '#f2c14e', '$');
+  for (const t of map.teleports ?? []) dot(t, '#7fd3ff', 'T');
+  for (const f of map.farms ?? []) {
+    pc.strokeStyle = '#9be35a';
+    pc.beginPath();
+    pc.arc(...P(f.x, f.z), f.r * cell, 0, Math.PI * 2);
+    pc.stroke();
+    dot(f, '#9be35a', String(f.tier));
+  }
+  for (const l of map.landmarks ?? []) dot(l, '#ffffff', '*');
+  for (const t of map.towers ?? []) dot(t, '#3d6fd1', 'o', Math.max(3, cell * 0.6));
   function dot(p, c, label, rad = Math.max(4, cell * 0.8)) {
     const [x, y] = P(p.x, p.z);
     pc.fillStyle = c;
@@ -271,11 +303,18 @@ addEventListener('resize', drawPlan);
 // ---- 3D prikaz
 const canvas = $('view'),
   r = createRenderer(canvas),
-  cam = createCamera();
+  cam = createCamera(),
+  vox = createVoxelRenderer(r);
+r.setPost({ outline: 1 });
+// props mape su voxel modeli iz registra sadrzaja (isto kao u igri)
+const drawProp = (rr, p, y, t) => {
+  const md = content.model(p.model);
+  if (md) vox.add(md, p.x, y, p.z, p.rot ?? 0, 'idle', t);
+};
 const view = { cx: 48, cz: 50, w: 60 };
 canvas.addEventListener('wheel', e => {
   e.preventDefault();
-  view.w = Math.min(160, Math.max(12, view.w * (e.deltaY > 0 ? 1.12 : 1 / 1.12)));
+  view.w = Math.min(420, Math.max(12, view.w * (e.deltaY > 0 ? 1.12 : 1 / 1.12)));
 });
 let drag = null;
 canvas.addEventListener('mousedown', e => (drag = { x: e.clientX, y: e.clientY }));
@@ -303,7 +342,7 @@ function frame(now) {
   const t = now / 1000;
   if (dirty3d) {
     terrain?.dispose();
-    terrain = createTerrain(r, map);
+    terrain = createTerrain(r, map, { drawProp });
     dirty3d = false;
   }
   const aspect = r.resize();
@@ -315,9 +354,12 @@ function frame(now) {
   for (const l of map.lanes) {
     const hb = nav.height(l.barracks.x, l.barracks.z),
       hi = nav.height(l.iceTower.x, l.iceTower.z);
-    r.shape('box', l.barracks.x, hb, l.barracks.z, 2.2, 1.6, 2.2, 0, [0.45, 0.12, 0.14]);
-    r.shape('box', l.barracks.x, hb + 1.6, l.barracks.z, 2.6, 0.3, 2.6, 0, [0.3, 0.08, 0.1]);
-    r.shape('box', l.iceTower.x, hi, l.iceTower.z, 0.9, 2.4, 0.9, 0, [0.7, 0.9, 1], 1, 0, 0, 0.3);
+    const kb = content.model('barracks'),
+      ki = content.model('icetower');
+    if (kb) vox.add(kb, l.barracks.x, hb, l.barracks.z, 0, 'idle', t);
+    else r.shape('box', l.barracks.x, hb, l.barracks.z, 2.2, 1.6, 2.2, 0, [0.45, 0.12, 0.14]);
+    if (ki) vox.add(ki, l.iceTower.x, hi, l.iceTower.z, 0, 'idle', t);
+    else r.shape('box', l.iceTower.x, hi, l.iceTower.z, 0.9, 2.4, 0.9, 0, [0.7, 0.9, 1], 1, 0, 0, 0.3);
     r.ring(l.spawn.x, l.spawn.z, 1.2, [1, 0.62, 0.1], 0.8, nav.height(l.spawn.x, l.spawn.z) + 0.03);
   }
   r.draw(cam);
@@ -326,6 +368,9 @@ function frame(now) {
   window.__editor = {
     ready: true,
     chunks: terrain.visibleChunks(),
+    terrain: terrain.stats(),
+    vox: vox.stats(),
+    view,
     cpuMs: frameTimes.reduce((s, v) => s + v, 0) / frameTimes.length,
   };
   requestAnimationFrame(frame);
