@@ -1,2 +1,4 @@
 // Modeli junaka druzina Vizionari i Cudni i pali.
-export default [];
+import tesla, { teslaT } from './tesla.js';
+
+export default [tesla, teslaT];
