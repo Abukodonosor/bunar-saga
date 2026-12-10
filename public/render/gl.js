@@ -58,7 +58,7 @@ void main() {
   float d = length(v_uv);
   // u_ring = 0: meka mrlja (senka); u_ring = 1: prsten (domet, talas leda, eksplozija)
   float blob = 1.0 - smoothstep(0.35, 1.0, d);
-  float ring = smoothstep(0.78, 0.9, d) * (1.0 - smoothstep(0.94, 1.0, d)) + 0.25 * (1.0 - smoothstep(0.9, 1.0, d));
+  float ring = smoothstep(0.78, 0.9, d) * (1.0 - smoothstep(0.94, 1.0, d)) + 0.1 * (1.0 - smoothstep(0.9, 1.0, d));
   o = vec4(v_c.rgb, v_c.a * mix(blob, ring, u_ring));
 }`;
 

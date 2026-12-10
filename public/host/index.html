@@ -9,6 +9,25 @@
   </head>
   <body>
     <canvas id="view"></canvas>
+    <div id="hud" hidden>
+      <div class="bar top">
+        <div id="hud-wave" class="pill"></div>
+        <div id="hud-wishes" class="pill wishes"></div>
+        <div class="pill clean">
+          <span data-i18n="hud.clean"></span>
+          <div class="meter"><div id="hud-clean"></div></div>
+        </div>
+        <div id="hud-phase" class="pill"></div>
+      </div>
+      <div id="hud-players" class="players"></div>
+      <div id="toast" class="toast" hidden></div>
+      <div id="hud-keys" class="bar bottom"></div>
+    </div>
+    <div id="end" class="panel" hidden>
+      <h1 id="end-title"></h1>
+      <p id="end-stats"></p>
+      <p class="hint" data-i18n="end.again"></p>
+    </div>
     <div id="error" hidden></div>
     <script type="module" src="main.js"></script>
   </body>

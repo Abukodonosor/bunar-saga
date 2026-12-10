@@ -8,6 +8,8 @@ import { createGame, command, tick, takeEvents } from '../logic/game.js';
 import { TOWER_TYPES } from '../logic/towers.js';
 import { PLAYER_COLORS } from '../logic/chars.js';
 import { createEffects } from './effects.js';
+import { createHud } from './hud.js';
+import { t, applyDom } from '../logic/i18n.js';
 
 const STEP = 1 / 60;
 const canvas = document.getElementById('view');
@@ -21,6 +23,9 @@ try {
   throw e;
 }
 r.setAtlas(sprite.buildAtlas());
+applyDom();
+const hud = createHud();
+hud.show(true);
 
 const HOST = 'host';
 const effects = createEffects(),
@@ -41,11 +46,12 @@ const KEYS = {
   Enter: { k: 'go' },
 };
 addEventListener('keydown', e => {
-  if (e.code === 'KeyR' && (game.phase === 'won' || game.phase === 'lost')) return (game = newGame());
+  if (e.code === 'Enter' && (game.phase === 'won' || game.phase === 'lost')) return (game = newGame());
   const cmd = KEYS[e.code];
   if (!cmd) return;
   e.preventDefault();
-  command(game, HOST, cmd);
+  const res = command(game, HOST, cmd);
+  if (!res.ok && cmd.k !== 'move') hud.toast(t(`reason.${res.reason}`), performance.now() / 1000);
 });
 
 // domet kule ispod kursora (da igrac vidi sta pokriva)
@@ -61,9 +67,14 @@ function frame(ms) {
   last = ms;
   for (let n = 0; acc >= STEP && n < 5; n++, acc -= STEP) tick(game, STEP);
   if (acc > STEP) acc = 0; // posle pauze taba ne sustizemo
-  for (const ev of takeEvents(game)) effects.add(ev, game.time);
+  for (const ev of takeEvents(game)) {
+    effects.add(ev, game.time);
+    if (ev.e === 'wave') hud.toast(t('msg.wave', { n: ev.wave }), ms / 1000);
+    if (ev.e === 'cleared') hud.toast(t('msg.cleared', { bonus: ev.bonus }), ms / 1000);
+  }
+  hud.update(game, ms / 1000, { localId: HOST, names: new Map([[HOST, t('lobby.host')]]) });
 
-  const t = game.time,
+  const gt = game.time,
     cam = fitCamera({ w: game.grid.w, h: game.grid.h, aspect: r.resize() });
   if (pathField !== game.field) {
     pathField = game.field;
@@ -73,8 +84,8 @@ function frame(ms) {
   scene.drawTerrain(r, game.grid, path);
   scene.drawGates(r, game.grid);
   scene.drawWell(r, game.grid, game.clean / game.cleanMax, ms / 1000);
-  scene.drawTowers(r, game, t, PLAYER_COLORS);
-  scene.drawMobs(r, game, t, sprite);
+  scene.drawTowers(r, game, gt, PLAYER_COLORS);
+  scene.drawMobs(r, game, gt, sprite);
   scene.drawShots(r, game);
   scene.drawCursors(r, game, ms / 1000, PLAYER_COLORS, sprite, rangeOf);
   effects.draw(r, game.time);

@@ -84,7 +84,7 @@ potpuno nezavisni do T15.
 - **Gotovo kada:** sve iz stanja partije se vidi i animira glatko; pixel atlas čuvara; bez grešaka.
 - **Zavisi od:** T02, T07
 
-### [ ] T09 HUD i tastatura domaćina
+### [x] T09 HUD i tastatura domaćina
 
 - **Problem:** igra mora da se igra i bez telefona (razvoj, solo).
 - **Gotovo kada:** strelice/1/2/3/X/Enter rade; HUD: želje, čistoća, talas, odbrojavanje, poruke; ekran pobede/poraza
