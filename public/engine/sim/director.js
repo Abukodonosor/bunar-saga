@@ -1,0 +1,452 @@
+// Reditelj partije: faze iz moda (staze -> ledene kule -> finalni talas -> arene bosova), talasi, kasarne,
+// dogadjaji (teleport u arenu, glavno bojiste miruje), timske zelje, nagrade, pobeda i poraz.
+// Vrste faza i dogadjaja su opsti mehanizmi; sve brojke i id-jevi dolaze iz podataka moda.
+import { emit, setAnim } from './units.js';
+import { spawnEnemy, spawnStructure } from './spawn.js';
+import { giveXp, giveGold, heroDied, recalc } from './heroes.js';
+import { giveItem } from './shop.js';
+
+export const PHASE_KINDS = ['lanes', 'towers', 'final', 'arenas'];
+export const EVENT_KINDS = ['survive', 'farm', 'guardian'];
+
+export function createDirector(s) {
+  const n = s.heroes.length,
+    lc = s.mode.lanes || { min: 2, max: 8 };
+  const open = Math.min(lc.max ?? 8, s.map.lanes.length, Math.max(lc.min ?? 2, n));
+  const lanes = [...s.map.lanes].sort((a, b) => a.order - b.order).slice(0, open);
+  s.dir = {
+    phase: -1,
+    phaseT: 0,
+    wave: 0,
+    waveT: 0,
+    lanes: lanes.map(l => ({ lane: l, barracks: null, tower: null })),
+    final: null,
+    arenas: null,
+    event: null,
+    done: [],
+    wishT: s.mode.wishes ? s.mode.wishes.first : Infinity,
+    calmT: Infinity,
+  };
+  nextPhase(s);
+}
+
+const phaseDef = s => s.mode.phases[s.dir.phase];
+
+function nextPhase(s) {
+  const d = s.dir;
+  d.phase++;
+  d.phaseT = 0;
+  const ph = phaseDef(s);
+  if (!ph) return;
+  emit(s, { e: 'phase', phase: ph.id, kind: ph.kind, text: ph.text });
+  if (ph.kind === 'lanes') {
+    d.waveT = ph.waves.first ?? 5;
+    for (const L of d.lanes) {
+      const b = L.lane.barracks;
+      L.barracks = spawnStructure(s, 'barracks', b.x, b.z, ph.barracks, { lane: L.lane.id });
+    }
+  } else if (ph.kind === 'towers') {
+    for (const L of d.lanes) {
+      const p = L.lane.iceTower || L.lane.barracks;
+      L.tower = spawnStructure(s, 'iceTower', p.x, p.z, ph.tower, { lane: L.lane.id });
+    }
+  } else if (ph.kind === 'final') {
+    d.final = { left: ph.batches ?? 1, t: 0, bossDone: false };
+  } else if (ph.kind === 'arenas') {
+    d.arenas = { idx: 0, state: 'pause', t: ph.pause ?? 10, boss: [] };
+  }
+}
+
+// Rast talasa: isti za staze, finalni talas i farmu (sve postaje jace kako vreme odmice).
+export function waveScale(s, w = s.dir.wave) {
+  const g = findPhase(s, 'lanes')?.waves.growth || {};
+  return {
+    hp: 1 + (g.hp || 0) * w,
+    dmg: 1 + (g.dmg || 0) * w,
+    gold: 1 + (g.gold || 0) * w,
+    xp: 1 + (g.xp || 0) * w,
+    count: 1 + (g.count || 0) * w,
+  };
+}
+
+// Bosovi rastu kao talasi, ali samo delom (`bossGrowth` iz moda): tim koji je duze farmovao dobija jaceg bosa,
+// a da sporiji tim (npr. sam igrac) ne zavrsi u beskonacnoj borbi.
+export function bossScale(s) {
+  const sc = waveScale(s),
+    k = s.mode.bossGrowth ?? 1;
+  return { hp: 1 + (sc.hp - 1) * k, dmg: 1 + (sc.dmg - 1) * k };
+}
+
+const findPhase = (s, kind) => s.mode.phases.find(p => p.kind === kind);
+
+function spotNear(s, p, spread) {
+  for (let k = 0; k < 8; k++) {
+    const x = p.x + (s.rng.next() * 2 - 1) * spread,
+      z = p.z + (s.rng.next() * 2 - 1) * spread;
+    if (s.nav.walkable(x, z)) return { x, z };
+  }
+  return { x: p.x, z: p.z };
+}
+
+function spawnGroup(s, units, at, opts, spread = 1.5) {
+  const sc = waveScale(s);
+  // manje junaka nego staza (npr. sam igrac na 2 staze): talasi su manji, po pravilu iz moda
+  const share = Math.min(1, s.heroes.length / s.dir.lanes.length) ** (s.mode.playerScale?.laneShare ?? 0);
+  for (const [kind, c] of units) {
+    const n = Math.max(1, Math.round(c * sc.count * share * (s.mods.count || 1)));
+    for (let i = 0; i < n; i++) {
+      const p = spotNear(s, at, spread);
+      spawnEnemy(s, kind, p.x, p.z, { scale: sc, ...opts });
+    }
+  }
+}
+
+function spawnWave(s, ph) {
+  const d = s.dir,
+    w = ph.waves;
+  const tier = [...w.tiers].reverse().find(t => d.wave >= t.from) || w.tiers[0];
+  const sup = w.superEvery && (d.wave + 1) % w.superEvery === 0;
+  for (const L of d.lanes) {
+    if (!L.barracks || L.barracks.dead) continue;
+    const sp = L.lane.spawn;
+    spawnGroup(s, tier.units, sp, { lane: L.lane.id }, w.spread ?? 1.5);
+    if (sup && w.super) spawnGroup(s, [[w.super, 1]], sp, { lane: L.lane.id, elite: true }, 0.5);
+  }
+  d.wave++;
+  emit(s, { e: 'wave', n: d.wave, lanes: d.lanes.filter(L => L.barracks && !L.barracks.dead).length, super: !!sup });
+}
+
+const allDead = list => list.every(u => !u || u.dead);
+const mainEnemiesLeft = s => s.enemies.some(e => !e.dead && e.area === 'main');
+
+function tickPhase(s, dt) {
+  const d = s.dir,
+    ph = phaseDef(s);
+  if (!ph) return;
+  d.phaseT += dt;
+  if (ph.kind === 'lanes') {
+    if (s.area === 'main' && (d.waveT -= dt) <= 0) {
+      d.waveT += (ph.waves.interval ?? 20) * (s.mods.interval || 1);
+      spawnWave(s, ph);
+    }
+    if (allDead(d.lanes.map(L => L.barracks))) nextPhase(s);
+  } else if (ph.kind === 'towers') {
+    if (allDead(d.lanes.map(L => L.tower))) nextPhase(s);
+  } else if (ph.kind === 'final') {
+    const f = d.final;
+    if (s.area !== 'main') return;
+    if (f.left > 0 && (f.t -= dt) <= 0) {
+      f.t = ph.every ?? 10;
+      f.left--;
+      for (const L of d.lanes) spawnGroup(s, ph.units, L.lane.spawn, { final: true, lane: L.lane.id }, 2);
+      if (!f.bossDone && ph.boss) {
+        f.bossDone = true;
+        const sp = d.lanes[0].lane.spawn;
+        for (let i = 0; i < bossCount(s); i++)
+          spawnEnemy(s, ph.boss, sp.x + i, sp.z, { final: true, aggroR: 8, scale: bossScale(s) });
+      }
+      emit(s, { e: 'wave', n: d.wave, final: true, left: f.left });
+    }
+    if (f.left === 0 && !mainEnemiesLeft(s)) nextPhase(s);
+  } else if (ph.kind === 'arenas') tickArenas(s, ph, dt);
+}
+
+const bossCount = s => Math.max(1, Math.round(s.mods.bossCount || 1));
+
+// --- arene ---------------------------------------------------------------------------------------------
+
+function arenaFor(s, id, idx) {
+  const as = s.map.arenas;
+  return (id && as.find(a => a.id === id)) || as[idx % as.length];
+}
+
+export function teleport(s, arena) {
+  s.area = arena.id;
+  s.areaRect = arena.rect;
+  s.areaEntry = arena.entry;
+  s.heroes.forEach((h, i) => {
+    const p = ring(arena.entry, i, s.heroes.length);
+    h.x = p.x;
+    h.z = p.z;
+    h.area = arena.id;
+    h.target = null;
+  });
+  emit(s, { e: 'teleport', to: arena.id });
+}
+
+export function returnMain(s) {
+  const from = s.area;
+  s.enemies = s.enemies.filter(e => e.area !== from);
+  s.summons = s.summons.filter(e => e.area !== from);
+  s.projectiles = s.projectiles.filter(e => e.area !== from);
+  s.zones = s.zones.filter(e => e.area !== from);
+  s.area = 'main';
+  s.areaRect = null;
+  s.areaEntry = null;
+  s.heroes.forEach((h, i) => {
+    const p = ring(s.well, i, s.heroes.length, (s.well.r || 1.5) + 1.2);
+    h.x = p.x;
+    h.z = p.z;
+    h.area = 'main';
+    h.target = null;
+  });
+  emit(s, { e: 'teleport', to: 'main' });
+}
+
+function ring(c, i, n, r = 1.2) {
+  if (n <= 1) return { x: c.x, z: c.z + (r > 1.2 ? r : 0) };
+  const a = (i / n) * Math.PI * 2;
+  return { x: c.x + Math.cos(a) * r, z: c.z + Math.sin(a) * r };
+}
+
+const allHeroesDead = s => s.heroes.every(h => h.dead);
+
+function spawnBosses(s, kind, arena, opts) {
+  const out = [];
+  for (let i = 0; i < bossCount(s); i++)
+    out.push(
+      spawnEnemy(s, kind, arena.bossSpawn.x + i * 1.5, arena.bossSpawn.z, { area: arena.id, aggroR: 40, ...opts }),
+    );
+  return out.filter(Boolean);
+}
+
+function tickArenas(s, ph, dt) {
+  const a = s.dir.arenas;
+  if (a.state === 'pause') {
+    if ((a.t -= dt) > 0) return;
+    const arena = arenaFor(s, ph.arenas?.[a.idx], a.idx);
+    if (s.area !== 'main') returnMainQuiet(s);
+    teleport(s, arena);
+    a.boss = spawnBosses(s, ph.bosses[a.idx], arena, { scale: bossScale(s) });
+    a.state = 'fight';
+    emit(s, { e: 'event', kind: 'boss', boss: ph.bosses[a.idx], n: a.idx + 1, of: ph.bosses.length });
+    return;
+  }
+  if (allDead(a.boss)) {
+    a.idx++;
+    if (a.idx >= ph.bosses.length) return win(s);
+    a.state = 'pause';
+    a.t = ph.pause ?? 10;
+    return;
+  }
+  if (allHeroesDead(s)) {
+    // tim je pao u areni: nazad kod bunara, bunar placa cenu, boss ceka sledeci pokusaj
+    const wipe = s.mode.arenaWipe || {};
+    returnMain(s);
+    s.well.hp = Math.max(0, s.well.hp - s.well.maxHp * (wipe.wellDamage ?? 0.25));
+    emit(s, { e: 'event', kind: 'wipe' });
+    a.state = 'pause';
+    a.t = wipe.retry ?? 15;
+    a.boss = [];
+  }
+}
+
+// izlaz iz arene bez premestanja junaka kroz glavno bojiste (sledeca arena odmah)
+function returnMainQuiet(s) {
+  const from = s.area;
+  s.enemies = s.enemies.filter(e => e.area !== from);
+  s.summons = s.summons.filter(e => e.area !== from);
+  s.projectiles = s.projectiles.filter(e => e.area !== from);
+  s.zones = s.zones.filter(e => e.area !== from);
+}
+
+// --- dogadjaji -----------------------------------------------------------------------------------------
+
+function calm(s) {
+  const ph = phaseDef(s);
+  const ok = s.mode.eventPhases || ['lanes', 'towers'];
+  // izmedju dva dogadjaja tim mora da provede bar `eventGap` s na glavnom bojistu (inace bi isli jedan za drugim)
+  const gap = s.dir.calmT >= (s.mode.eventGap ?? 0);
+  return s.area === 'main' && !s.dir.event && ph && ok.includes(ph.kind) && !s.vote && gap;
+}
+
+function tickEvents(s, dt) {
+  const d = s.dir;
+  if (!d.event) {
+    if (!calm(s)) return;
+    for (const ev of s.mode.events || []) {
+      if (d.done.includes(ev.id)) continue;
+      if ((ev.at !== undefined && s.t >= ev.at) || (ev.kills !== undefined && s.kills >= ev.kills)) {
+        startEvent(s, ev);
+        break;
+      }
+    }
+    return;
+  }
+  const E = d.event,
+    ev = E.def;
+  E.t += dt;
+  if (ev.kind === 'farm') {
+    if ((E.spawnT -= dt) <= 0 && E.t < ev.dur) {
+      E.spawnT = ev.every ?? 1.5;
+      const r = E.arena.rect;
+      for (let i = 0; i < (ev.batch ?? 3); i++) {
+        const kind = ev.units[s.rng.int(ev.units.length)];
+        const p = spotNear(s, { x: r[0] + r[2] / 2, z: r[1] + r[3] / 2 }, Math.min(r[2], r[3]) / 2 - 1);
+        spawnEnemy(s, kind, p.x, p.z, { area: E.arena.id, aggroR: 40, scale: farmScale(s, ev), event: ev.id });
+      }
+    }
+    if (E.t >= ev.dur) endEvent(s, true);
+  } else if (ev.kind === 'survive') {
+    if (allHeroesDead(s)) endEvent(s, false);
+    else if (E.t >= ev.dur) endEvent(s, true);
+  } else if (ev.kind === 'guardian') {
+    if (allDead(E.boss)) endEvent(s, true);
+    else if (allHeroesDead(s)) endEvent(s, false);
+  }
+}
+
+function farmScale(s, ev) {
+  const sc = waveScale(s),
+    m = ev.mult || {};
+  return { hp: sc.hp, dmg: sc.dmg, gold: sc.gold * (m.gold || 1), xp: sc.xp * (m.xp || 1) };
+}
+
+function startEvent(s, ev) {
+  const d = s.dir;
+  d.done.push(ev.id);
+  const arena = arenaFor(s, ev.arena, 0);
+  teleport(s, arena);
+  const E = { def: ev, arena, t: 0, spawnT: 0.5, boss: [] };
+  d.event = E;
+  if (ev.kind === 'survive' || ev.kind === 'guardian') {
+    const sc = bossScale(s);
+    E.boss = spawnBosses(s, ev.boss, arena, { event: ev.id, scale: { hp: sc.hp * (ev.hp || 1), dmg: sc.dmg } });
+  }
+  if (ev.kind === 'survive') s.noRespawn = true;
+  emit(s, { e: 'event', kind: ev.kind, id: ev.id, start: true, dur: ev.dur || 0, text: ev.text });
+}
+
+function endEvent(s, success) {
+  const E = s.dir.event,
+    ev = E.def,
+    rw = ev.reward || {};
+  if (ev.kind === 'survive') for (const h of s.heroes) giveGold(s, h, (h.dead ? rw.dead : rw.alive) || 0);
+  if (ev.kind === 'guardian' && success) {
+    const best = topDamage(s, E.boss);
+    for (const h of s.heroes) if (h !== best) giveGold(s, h, rw.gold || 0);
+    if (best && rw.item) giveItem(s, best, rw.item);
+  }
+  s.noRespawn = false;
+  for (const h of s.heroes) if (h.dead) h.respawnT = Math.min(h.respawnT, 1);
+  s.dir.event = null;
+  s.dir.calmT = 0;
+  returnMain(s);
+  emit(s, { e: 'event', kind: ev.kind, id: ev.id, end: true, success });
+}
+
+function topDamage(s, bosses) {
+  const tot = {};
+  for (const b of bosses) for (const id in b.dmgBy || {}) tot[id] = (tot[id] || 0) + b.dmgBy[id];
+  let best = null;
+  for (const h of s.heroes) if (!best || (tot[h.id] || 0) > (tot[best.id] || 0)) best = h;
+  return best;
+}
+
+// --- zelje -----------------------------------------------------------------------------------------------
+
+function tickWishes(s, dt) {
+  const W = s.mode.wishes;
+  if (!W) return;
+  if (s.vote) {
+    if ((s.vote.t -= dt) <= 0) closeVote(s);
+    return;
+  }
+  if ((s.dir.wishT -= dt) > 0) return;
+  s.dir.wishT = W.every;
+  const pool = W.pool.map(w => w.id),
+    options = [];
+  while (options.length < Math.min(W.offer ?? 3, pool.length)) {
+    const id = pool.splice(s.rng.int(pool.length), 1)[0];
+    options.push(id);
+  }
+  s.vote = { options, votes: {}, t: W.vote ?? 15, dur: W.vote ?? 15 };
+  emit(s, { e: 'event', kind: 'vote', options });
+}
+
+export function closeVote(s) {
+  const v = s.vote,
+    count = v.options.map(() => 0);
+  for (const pid in v.votes) count[v.votes[pid]]++;
+  const max = Math.max(...count);
+  const tied = v.options.map((_, i) => i).filter(i => count[i] === max);
+  const win = tied[s.rng.int(tied.length)];
+  applyWish(s, v.options[win]);
+  s.vote = null;
+}
+
+export function applyWish(s, id) {
+  const w = s.mode.wishes.pool.find(x => x.id === id);
+  if (!w) return;
+  for (const k in w.stats || {}) s.team[k] = (s.team[k] || 0) + w.stats[k];
+  if (w.well) {
+    s.well.maxHp += w.well.maxHp || 0;
+    s.well.hp = Math.min(s.well.maxHp, s.well.hp + (w.well.heal || 0) + (w.well.maxHp || 0));
+  }
+  s.wishes.push(id);
+  for (const h of s.heroes) recalc(s, h);
+  emit(s, { e: 'event', kind: 'wish', id });
+}
+
+// --- nagrade ---------------------------------------------------------------------------------------------
+
+export function onKill(s, u, killer) {
+  const eco = s.mode.economy;
+  if (u.type === 'hero') return heroDied(s, u);
+  if (u.type === 'summon') return;
+  if (u.type === 'structure') {
+    const rw = u.reward || {};
+    for (const h of s.heroes) {
+      giveGold(s, h, (rw.gold || 0) * (s.mods.gold || 1));
+      giveXp(s, h, (rw.xp || 0) * (s.mods.xp || 1));
+    }
+    emit(s, { e: 'event', kind: u.kind, id: u.id, destroyed: true, lane: u.lane });
+    return;
+  }
+  s.kills++;
+  if (killer && killer.type === 'hero') killer.kills++;
+  if (u.boss) {
+    for (const h of s.heroes) {
+      giveGold(s, h, u.gold);
+      giveXp(s, h, u.xp);
+    }
+  } else {
+    for (const h of s.heroes)
+      if (h === killer) giveGold(s, h, u.gold);
+      else giveGold(s, h, u.gold * (eco.goldShare ?? 0.25));
+    const r2 = (eco.xpRadius ?? 10) ** 2,
+      near = s.heroes.filter(h => !h.dead && h.area === u.area && (h.x - u.x) ** 2 + (h.z - u.z) ** 2 <= r2);
+    if (killer && killer.type === 'hero' && !near.includes(killer)) near.push(killer);
+    const share = near.length > 1 ? (eco.xpShare ?? 0.7) : 1;
+    for (const h of near) giveXp(s, h, u.xp * share);
+  }
+  const drops = u.def.drops;
+  if (drops && drops.length) {
+    const best = topDamage(s, [u]);
+    if (best) giveItem(s, best, drops[s.rng.int(drops.length)]);
+  }
+}
+
+function win(s) {
+  s.over = 'won';
+  emit(s, { e: 'won', t: Math.round(s.t) });
+}
+
+export function tickDirector(s, dt) {
+  if (s.over) return;
+  if (s.area === 'main') s.dir.calmT += dt;
+  tickPhase(s, dt);
+  if (s.over) return;
+  tickEvents(s, dt);
+  tickWishes(s, dt);
+  // poraz se proverava pre obnove bunara: srusen bunar se ne podize sam
+  if (s.well.hp <= 0) {
+    s.over = 'lost';
+    for (const h of s.heroes) setAnim(h, h.dead ? 'death' : 'idle');
+    emit(s, { e: 'lost', t: Math.round(s.t) });
+    return;
+  }
+  if (s.well.regen && s.area === 'main') s.well.hp = Math.min(s.well.maxHp, s.well.hp + s.well.regen * dt);
+}
+
+export const phaseOf = s => phaseDef(s);

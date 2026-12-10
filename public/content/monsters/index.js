@@ -1,2 +1,12 @@
-// Registar: svaki fajl iz ovog foldera se uvozi ovde i dodaje u niz (vidi docs/ENGINE.md).
-export default [];
+// Registar cudovista (horde). Novo cudoviste: fajl + red ovde.
+import drekavac from './drekavac.js';
+import bauk from './bauk.js';
+import vukodlak from './vukodlak.js';
+import vampir from './vampir.js';
+import psoglav from './psoglav.js';
+import todorac from './todorac.js';
+import ala from './ala.js';
+import rusalka from './rusalka.js';
+import oklopni_div from './oklopni-div.js';
+
+export default [drekavac, bauk, vukodlak, vampir, psoglav, todorac, ala, rusalka, oklopni_div];

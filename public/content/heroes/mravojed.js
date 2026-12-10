@@ -1,0 +1,105 @@
+// Covek mravojed: borac. Jezikom skupi gomilu (kombinacija sa magijama po povrsini), priziva mrave, guta slabe.
+export default {
+  id: 'mravojed',
+  name: 'Čovek mravojed',
+  group: 'cudni',
+  role: 'borac',
+  model: 'mravojed',
+  desc: 'Čudni junak dugog jezika. Privlači neprijatelje, guta slabe i priziva vojsku mrava.',
+  base: { hp: 640, dmg: 38, armor: 3, speed: 4.1, range: 1.8, atkCd: 1.0, regen: 2 },
+  grow: { hp: 68, dmg: 4.8, armor: 0.35, regen: 0.3 },
+  attack: { kind: 'melee', cleave: 1.3 },
+  abilities: [
+    {
+      id: 'mravojed-jezik',
+      name: 'Dugi jezik',
+      desc: 'Jezik zahvati sve u liniji i privuče ih pred mravojeda, skupljene na gomilu.',
+      cd: 8,
+      target: 'aim',
+      range: 7,
+      tags: ['aoe'],
+      effects: [
+        { type: 'damage', shape: 'line', length: 7, width: 2, amount: { base: 40, perLevel: 10 } },
+        { type: 'pull', shape: 'line', length: 7, width: 2, dist: 6, status: 'gathered', dur: 2.5 },
+      ],
+    },
+    {
+      id: 'mravojed-mravi',
+      name: 'Mravlja vojska',
+      desc: 'Priziva mrave koji grizu neprijatelje oko mravojeda.',
+      cd: 14,
+      target: 'self',
+      effects: [
+        {
+          type: 'summon',
+          count: { base: 3, perLevel: 0.1 },
+          unit: {
+            model: 'mrav',
+            hp: { base: 90, perLevel: 18 },
+            dmg: { base: 14, perLevel: 3.5 },
+            range: 1,
+            atkCd: 0.8,
+            speed: 4.5,
+            dur: 10,
+          },
+        },
+      ],
+    },
+    {
+      id: 'mravojed-gutljaj',
+      name: 'Gutljaj',
+      desc: 'Proguta slabog neprijatelja u celosti i izleči se; jakoj meti samo nanese štetu.',
+      cd: 10,
+      target: 'enemy',
+      range: 3,
+      effects: [
+        { type: 'execute', threshold: { base: 200, perLevel: 45 }, pct: 0.25, amount: { base: 80, perLevel: 18 } },
+        { type: 'heal', shape: 'self', amount: { base: 60, perLevel: 15 } },
+      ],
+    },
+    {
+      id: 'mravojed-mravinjak',
+      name: 'Mravinjak',
+      desc: 'Podigne mravinjak: neprijatelji u krugu su usporeni i ujedani, a iz njega izlaze mravi.',
+      cd: 55,
+      target: 'point',
+      range: 6,
+      tags: ['aoe'],
+      effects: [
+        {
+          type: 'zone',
+          radius: 4,
+          dur: 8,
+          tick: 1,
+          model: 'mravinjak',
+          effects: [
+            { type: 'damage', amount: { base: 45, perLevel: 10 } },
+            { type: 'status', status: 'slow', dur: 1.2, value: 0.35, scale: false },
+            {
+              type: 'summon',
+              unit: {
+                model: 'mrav',
+                hp: { base: 90, perLevel: 18 },
+                dmg: { base: 14, perLevel: 3.5 },
+                range: 1,
+                atkCd: 0.8,
+                speed: 4.5,
+                dur: 6,
+              },
+            },
+          ],
+        },
+      ],
+    },
+  ],
+  transform: {
+    level: 10,
+    name: 'Kralj mravojeda',
+    model: 'mravojed-t',
+    mult: { hp: 1.3, dmg: 1.3, armor: 2 },
+    upgrades: {
+      'mravojed-jezik': { radius: 1.3 },
+      'mravojed-mravinjak': { mult: 1.4 },
+    },
+  },
+};
