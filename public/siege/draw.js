@@ -120,7 +120,8 @@ export function createSiegeDraw(r, vox, content, sprite) {
     }
     const d = Math.hypot(u.x - m.px, u.z - m.pz),
       normal = (u.speed ?? 5) * dt * 1.6 + 0.12;
-    if (d > Math.max(0.45, normal) && d < 14 && dt > 0) {
+    // skok (leap) sim sam vodi kroz vazduh: to nije odbacivanje
+    if (!u.leap && d > Math.max(0.45, normal) && d < 14 && dt > 0) {
       // ako je jos u letu, nastavi od trenutne vidljive tacke
       const e = Math.min(1, (t - m.kt) / KNOCK_T),
         rest = 1 - (1 - (1 - e) ** 2);
@@ -136,7 +137,9 @@ export function createSiegeDraw(r, vox, content, sprite) {
   }
 
   // Jedna jedinica: model (ili zamena), senka, traka zivota, bljesak pogotka, boja statusa, let posle udarca.
-  function unit(u, t, nav, { lod = null, ring = null, barW = 0.8, showBar = true, scale = 1 } = {}) {
+  function unit(u, t, nav, { lod = null, ring = null, barW = 0.8, showBar = true, scale = 1, spirit = false } = {}) {
+    // preobrazaj (nivo 10): veci junak i kad nema poseban '-t' model
+    if (u.transformed && u.def?.transform?.scale) scale *= u.def.transform.scale;
     const dying = u.dead,
       dieT = dying ? (u.deadT ?? u.animT ?? 0) : 0;
     if (dying && dieT > 0.45 && u.type !== 'hero') return;
@@ -149,7 +152,7 @@ export function createSiegeDraw(r, vox, content, sprite) {
     if (kk >= 1) m.ox = m.oz = 0;
     const ground = nav.height(x, z),
       sink = dying ? Math.min(1, dieT / (u.type === 'hero' ? 1 : 0.45)) : 0,
-      y = ground + (u.fly ? FLY : 0) - (u.type === 'hero' ? sink * 0.8 : 0) + hop,
+      y = ground + (u.fly ? FLY : 0) - (u.type === 'hero' ? sink * 0.8 : 0) + hop + (u.air ?? 0) * 1.8,
       s = scale * (dying ? 1 - sink * (u.type === 'hero' ? 0.6 : 0.85) : 1);
     // boja: beli bljesak kad je pogodjen, pa boja statusa
     tint[0] = tint[1] = tint[2] = 1;
@@ -161,6 +164,8 @@ export function createSiegeDraw(r, vox, content, sprite) {
       else if (t - ht > 1) feel.hitT.delete(u.id);
     }
     if (dying) tint[3] = Math.max(tint[3], 0.8 * (1 - sink));
+    // prizvani u liku junaka (Enkidu, mamci, sestre vile...): utvarno plavicasti, da se ne mesaju sa pravim junacima
+    if (spirit) ((tint[0] *= 0.7), (tint[1] *= 0.85), (tint[2] *= 1.25));
     let stunned = false,
       marked = false,
       rooted = false;
@@ -211,6 +216,29 @@ export function createSiegeDraw(r, vox, content, sprite) {
     return { x, z, y, top };
   }
   const ROOT = hex('#6b4528');
+  // Velicina prizvanih: `scale` iz podataka magije (unit.scale), inace model junaka na ~0.75 + utvarna boja.
+  let summonIdx = null;
+  function summonScale(modelId) {
+    if (!summonIdx) {
+      summonIdx = new Map();
+      const heroModels = new Set(content.heroes.map(h => h.model ?? h.id));
+      const scan = list => {
+        for (const e of list ?? []) {
+          if (e.type === 'summon' && e.unit?.model && !summonIdx.has(e.unit.model)) {
+            const hm = heroModels.has(e.unit.model);
+            summonIdx.set(e.unit.model, { scale: e.unit.scale ?? (hm ? 0.75 : 1), spirit: hm });
+          }
+          scan(e.effects);
+        }
+      };
+      for (const h of content.heroes) {
+        for (const ab of h.abilities ?? []) scan(ab.effects);
+        for (const up of Object.values(h.transform?.upgrades ?? {})) scan(up.effects);
+        if (h.passive) scan(h.passive.effects);
+      }
+    }
+    return summonIdx.get(modelId) ?? { scale: 1, spirit: false };
+  }
 
   // Napad iz blizine: luk zamaha kroz metu (junaci, elitni i bosovi), boja po junaku iz VFX zapisa.
   function swing(u, pos, color, range, arcDeg) {
@@ -274,9 +302,15 @@ export function createSiegeDraw(r, vox, content, sprite) {
         );
       } else if (g.shape === 'cone') {
         r.decal(pos.x, y, pos.z, g.r, g.r, rot, 3, ((g.angle ?? 90) * Math.PI) / 360, color, a, true);
+      } else if (g.shape === 'wall') {
+        // zid: poprecno na nisan, na dometu magije
+        const d = Math.min(g.range || 6, 6),
+          px = pos.x + dx * d,
+          pz = pos.z + dz * d;
+        r.decal(px, nav.height(px, pz) + 0.09, pz, g.len / 2, g.w / 2, rot, 2, 0.3, color, a, true);
       } else if (g.shape === 'circle' || g.shape === 'point') {
-        // isto kao simulacija: nisanjena magija na tacku pada na 70% dometa u smeru nisana
-        const d = (g.range || 6) * 0.7,
+        // simulacija nisanjenu magiju na tacku spusta na gomilu u smeru nisana (ili na kraj dometa)
+        const d = (g.range || 6) * 0.85,
           px = pos.x + dx * d,
           pz = pos.z + dz * d,
           py = nav.height(px, pz) + 0.09;
@@ -358,7 +392,11 @@ export function createSiegeDraw(r, vox, content, sprite) {
         }
         if ((e.boss || e.elite) && pos && e.range < 3) swing(e, pos, e.boss ? BOSS : RED, (e.range ?? 1.5) + 0.6, 120);
       }
-      for (const m of s.summons ?? []) if (here(m)) unit(m, t, nav, { lod: HORDE_LOD, barW: 0.5 });
+      for (const m of s.summons ?? []) {
+        if (!here(m)) continue;
+        const sc = summonScale(m.model);
+        unit(m, t, nav, { lod: HORDE_LOD, barW: 0.5, scale: sc.scale, spirit: sc.spirit });
+      }
       for (const h of s.heroes ?? []) {
         if (!here(h) || (h.dead && (h.animT ?? 0) > 1.2)) continue;
         const hc = colorCached(h.color);

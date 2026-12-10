@@ -11,6 +11,8 @@ import {
   HERO_VFX,
   STYLES,
   PROJECTILES,
+  missileDefault,
+  wallDefault,
   PROJECTILE_DEFAULT,
   zoneDefault,
   abilityGeom,
@@ -51,6 +53,7 @@ const sr = () => {
   sseed = (sseed * 1103515245 + 12345) & 0x7fffffff;
   return sseed / 0x7fffffff;
 };
+const num = v => (typeof v === 'number' ? v : (v?.base ?? 0));
 const clamp01 = v => (v < 0 ? 0 : v > 1 ? 1 : v);
 const easeOut = k => 1 - (1 - k) * (1 - k) * (1 - k);
 const WHITE = [1, 1, 1];
@@ -822,24 +825,40 @@ export function createFx({ audio, content = null } = {}) {
   // ---------------- izgled po vrsti (zone, udari, prizvani): od podataka junaka ili opsti
   let index = null;
   function buildIndex() {
-    index = { zone: new Map(), boom: new Map(), summon: new Map(), ab: new Map() };
+    index = {
+      zone: new Map(),
+      boom: new Map(),
+      summon: new Map(),
+      ab: new Map(),
+      missile: new Map(),
+      wall: new Map(),
+      lag: new Map(), // id magije -> sekunde do udara (odlozen udar ili skok)
+    };
     const heroes = reg()?.heroes ?? [];
     for (const h of heroes) {
       const spec = HERO_VFX[h.id];
       const scan = (ab, effects) => {
         for (const e of effects ?? []) {
-          if (e.type === 'zone' || e.type === 'barrage') {
-            const kind = e.model || ab.id;
+          const kind = e.model || ab.id;
+          if (e.type === 'missile' && !index.missile.has(kind))
+            index.missile.set(kind, spec?.missiles?.[kind] ?? missileDefault(styleOf(ab)));
+          if (e.type === 'wall' && !index.wall.has(kind))
+            index.wall.set(kind, spec?.walls?.[kind] ?? wallDefault(styleOf(ab)));
+          if (e.type === 'zone' || e.type === 'barrage' || e.type === 'aura' || e.type === 'delay') {
             if (!index.zone.has(kind)) index.zone.set(kind, spec?.zones?.[kind] ?? zoneDefault(styleOf(ab)));
             if (e.type === 'barrage' && !index.boom.has(kind))
               index.boom.set(kind, spec?.booms?.[kind] ?? boomDefault(ab));
           }
           if (e.type === 'summon' && e.unit?.model && !index.summon.has(e.unit.model))
             index.summon.set(e.unit.model, spec?.summons?.[e.unit.model] ?? null);
+          scan(ab, e.effects);
         }
       };
       for (const ab of h.abilities ?? []) {
         index.ab.set(ab.id, { hero: h, ab });
+        // koraci magije se vide kad udar stvarno padne: posle odlozenog udara ili doskoka
+        const first = (ab.effects ?? []).find(e => e.type === 'delay' || e.type === 'leap');
+        if (first) index.lag.set(ab.id, first.type === 'delay' ? num(first.t ?? 0.6) : (first.air ?? 0.45));
         scan(ab, ab.effects);
         for (const up of Object.values(h.transform?.upgrades ?? {})) scan(ab, up.effects);
       }
@@ -1006,10 +1025,176 @@ export function createFx({ audio, content = null } = {}) {
   const SPARK = { mesh: 'box', size: 0.06, life: 0.35, gravity: 6, add: true, stretch: 0.04 };
 
   // ---------------- zone: ivica koja se okrece, ispuna, cestice, svetlo, povremeni udari
+  // projektil magije (skillshot): jezgro + rep + svetlo; `tether` = jezik/lanac od bacaca do vrha
+  function drawMissile(r, z) {
+    let look = index.missile.get(z.kind);
+    if (!look) index.missile.set(z.kind, (look = missileDefault('physical')));
+    const c = col(look.color),
+      core = col(look.core ?? look.color),
+      y = ground(z.x, z.z) + 0.95,
+      sz = (look.size ?? 0.4) * (0.75 + 0.25 * feel.zk),
+      dx = z.dx,
+      dz = z.dz;
+    if (look.tether) {
+      const u = z.ctx?.caster;
+      if (u && !u.dead) {
+        const L = Math.hypot(z.x - u.x, z.z - u.z),
+          y0 = ground(u.x, u.z) + 0.85;
+        if (L > 0.05) {
+          const rot = Math.atan2(z.x - u.x, z.z - u.z);
+          r.shape('box', u.x, y0, u.z, sz * 0.55, L, sz * 0.35, rot, c, 1, Math.atan2(L, y - y0 + 1e-6), 0, 0.15);
+        }
+      }
+      r.shape(look.mesh ?? 'ball', z.x, y - sz / 2, z.z, sz, sz, sz, 0, core, 1, 0, 0, 0.2);
+      return;
+    }
+    for (let i = 1; i <= (look.trail ?? 8); i++) {
+      const f = 1 - i / ((look.trail ?? 8) + 1),
+        wob = look.zig ? Math.sin(now * 45 + i * 2.3 + z.id) * 0.1 * (i / 4) : 0;
+      r.glow(
+        look.mesh ?? 'oct',
+        z.x - dx * i * 0.28 + dz * wob,
+        y - sz * f * 0.5,
+        z.z - dz * i * 0.28 - dx * wob,
+        sz * f,
+        sz * f,
+        sz * f,
+        now * 7 + i,
+        c,
+        0.6 * f,
+      );
+    }
+    if (look.bolt) {
+      sseed = z.id * 31 + Math.floor(now / 0.05);
+      zig(z.x - dx * 2.2, y, z.z - dz * 2.2, z.x, y, z.z, 6, 0.22, 0.07 * feel.zk, c, 0.9, 0, 0);
+    }
+    if (look.solid)
+      r.shape(look.mesh ?? 'box', z.x, y - sz / 2, z.z, sz, sz, sz, now * (look.spin ?? 4), c, 1, now * 3, 0, 0.1);
+    else {
+      r.glow(look.mesh ?? 'oct', z.x, y - sz * 0.9, z.z, sz * 1.8, sz * 1.8, sz * 1.8, now * 6, c, 0.6);
+      r.shape(look.mesh ?? 'oct', z.x, y - sz / 2, z.z, sz, sz, sz, now * 6, core, 1, 0, 0, 1);
+    }
+    if (look.spark && rnd() < look.spark * 0.016 * Q.parts)
+      particle(z.x, y, z.z, (rnd() - 0.5) * 2, rnd() * 1.5, (rnd() - 0.5) * 2, SPARK, c);
+    if (look.light) light(z.x, y + 0.3, z.z, 4, c, look.light);
+    r.decal(z.x, y - 0.88, z.z, 0.6 * feel.zk, 0.6 * feel.zk, 0, 0, 0, c, 0.45, true);
+  }
+  // odlozen udar: upozorenje na tlu koje se puni do trenutka udara (vidi se gde ce pasti)
+  function drawTelegraph(r, z, info) {
+    const k = clamp01(1 - (z.t - 0.1) / Math.max(0.05, z.dur - 0.1)),
+      y = ground(z.x, z.z) + 0.08,
+      c = col(info.color),
+      pulse = 0.75 + 0.25 * Math.sin(now * 22);
+    r.decal(z.x, y, z.z, z.r, z.r, 0, 1, 0.08 * feel.zk, c, 0.9 * pulse, true);
+    r.decal(z.x, y, z.z, z.r * k, z.r * k, 0, 1, 1, c, 0.22 + 0.25 * k, true);
+    r.decal(z.x, y + 0.01, z.z, z.r, z.r, 0, 4, now * 1.5, c, 0.5, true);
+  }
+  // zid: blokovi/koren/svetlo duz zida, izranja na pocetku, tone na kraju
+  function drawWalls(r) {
+    for (const w of s.walls ?? []) {
+      if ((w.area ?? 'main') !== s.area) continue;
+      let look = index.wall.get(w.kind);
+      if (!look) index.wall.set(w.kind, (look = wallDefault('earth')));
+      const len = Math.hypot(w.bx - w.ax, w.bz - w.az),
+        n = Math.max(2, Math.ceil(len / 0.55)),
+        rise = easeOut(clamp01((w.dur - w.t) / 0.25)),
+        sink = clamp01(w.t / 0.4),
+        g = rise * sink,
+        rot = Math.atan2(w.bx - w.ax, w.bz - w.az),
+        wd = w.w ?? 0.8;
+      for (let i = 0; i < n; i++) {
+        const t = (i + 0.5) / n,
+          x = w.ax + (w.bx - w.ax) * t,
+          z = w.az + (w.bz - w.az) * t,
+          hsh = Math.abs(Math.sin(i * 12.9898 + w.id * 78.233) * 43758.5453) % 1,
+          H = (look.h ?? 1.2) * (0.7 + 0.5 * hsh) * g,
+          gy = ground(x, z),
+          cc = pick(look.color ?? '#7c776e');
+        if (H < 0.02) continue;
+        if (look.add)
+          r.glow(
+            look.mesh ?? 'box',
+            x,
+            gy,
+            z,
+            wd * 0.9,
+            H,
+            (len / n) * 0.95,
+            rot,
+            cc,
+            (look.alpha ?? 0.5) * (0.7 + 0.3 * Math.sin(now * 4 + i)),
+          );
+        else if (look.mesh === 'cone')
+          r.shape(
+            'cone',
+            x,
+            gy - 0.05,
+            z,
+            wd * 0.7,
+            H,
+            wd * 0.7,
+            hsh * 6,
+            cc,
+            1,
+            (hsh - 0.5) * 0.5,
+            (0.5 - hsh) * 0.4,
+            look.glow ?? 0,
+          );
+        else
+          r.shape(
+            look.mesh ?? 'box',
+            x,
+            gy - 0.1,
+            z,
+            wd * (0.85 + 0.2 * hsh),
+            H,
+            (len / n) * 1.05,
+            rot + (hsh - 0.5) * 0.2,
+            cc,
+            look.alpha ?? 1,
+            0,
+            0,
+            look.glow ?? 0,
+          );
+        if (look.thorns && hsh > 0.5)
+          r.shape(
+            'cone',
+            x + (hsh - 0.75) * wd,
+            gy + H * 0.5,
+            z,
+            0.12,
+            0.35,
+            0.12,
+            0,
+            col(look.thorns),
+            1,
+            1.2,
+            0,
+            0.2,
+          );
+      }
+      const cx = (w.ax + w.bx) / 2,
+        cz = (w.az + w.bz) / 2,
+        c0 = pick(look.color ?? '#7c776e');
+      r.decal(cx, ground(cx, cz) + 0.06, cz, wd, len / 2 + 0.2, rot, 2, 0.5, c0, 0.45 * g, !!look.add);
+      if (look.add) light(cx, ground(cx, cz) + 1, cz, len * 0.8, c0, 1.2 * g);
+    }
+  }
+  const delayIds = new Map(); // id odlozenog udara -> { color }
   function drawZones(r, dt) {
+    if (!index) buildIndex();
+    if (s.walls?.length) drawWalls(r);
     for (const z of s.zones ?? []) {
       if ((z.area ?? 'main') !== s.area) continue;
-      if (!index) buildIndex();
+      if (z.missile) {
+        drawMissile(r, z);
+        continue;
+      }
+      const tg = delayIds.get(z.id);
+      if (tg) {
+        drawTelegraph(r, z, tg);
+        continue;
+      }
       let look = index.zone.get(z.kind);
       if (!look) index.zone.set(z.kind, (look = zoneDefault('physical')));
       let st = zoneState.get(z);
@@ -1196,7 +1381,10 @@ export function createFx({ audio, content = null } = {}) {
       steps = own ? (Array.isArray(own) ? own : own.steps) : genericSteps(info?.ab, !!ev.ult).steps;
     lastCast.set(ev.id, { ability: ev.ability, hero: ev.hero, t: now });
     telegraph(ctx);
-    run(steps, ctx);
+    if (!index) buildIndex();
+    const lag = index.lag.get(ev.ability) ?? 0;
+    if (lag > 0) for (const st of steps) step({ ...st, delay: (st.delay ?? 0) + lag }, ctx);
+    else run(steps, ctx);
     // svaki ultimate je dogadjaj: i bez posebnog zapisa dobija zatamnjenje, bljesak i drmanje
     if (ev.ult && own) {
       if (!steps.some(x => x.fx === 'dim')) step({ fx: 'dim', to: 0.65, dur: 1 }, ctx);
@@ -1558,6 +1746,105 @@ export function createFx({ audio, content = null } = {}) {
         }
         return;
       }
+      case 'telegraph': {
+        if (!index) buildIndex();
+        const look = index.zone.get(ev.kind);
+        delayIds.set(ev.id, { color: look?.color ?? '#ff6a4a' });
+        if (delayIds.size > 64) delayIds.delete(delayIds.keys().next().value);
+        return;
+      }
+      case 'missile': {
+        if (!index) buildIndex();
+        if (ev.phase === 'fire') return;
+        const zn = (s?.zones ?? []).find(z => z.id === ev.id),
+          look = (zn && index.missile.get(zn.kind)) || missileDefault('physical');
+        const ctx = { ...ctxBase, x: ev.x, z: ev.z, tx: ev.x, tz: ev.z, at: 'point', color: look.color };
+        if (ev.phase === 'hit')
+          run(
+            [
+              {
+                fx: 'burst',
+                n: 10,
+                mesh: 'box',
+                speed: 4,
+                up: 2.5,
+                size: 0.07,
+                life: 0.4,
+                gravity: 8,
+                add: !look.solid,
+                stretch: 0.05,
+                color: [look.color, look.core ?? '#ffffff'],
+              },
+              { fx: 'light', i: look.light ? 2.5 : 0, r: 4, dur: 0.25 },
+            ],
+            ctx,
+          );
+        else
+          run(
+            [
+              {
+                fx: 'burst',
+                n: 8,
+                mesh: 'ball',
+                speed: 1.5,
+                up: 1,
+                size: 0.25,
+                size1: 0.5,
+                life: 0.4,
+                alpha: 0.6,
+                color: look.color,
+              },
+            ],
+            ctx,
+          );
+        return;
+      }
+      case 'wall': {
+        if (ev.phase !== 'up') return;
+        const ctx = { ...ctxBase, x: ev.ax, z: ev.az, tx: ev.bx, tz: ev.bz, at: 'point' };
+        const L = Math.hypot(ev.bx - ev.ax, ev.bz - ev.az) || 1;
+        Object.assign(ctx, { dx: (ev.bx - ev.ax) / L, dz: (ev.bz - ev.az) / L, len: L, w: ev.w ?? 1 });
+        run(
+          [
+            { fx: 'burst', along: true, n: 18, ...DUST },
+            { fx: 'shake', amp: 0.12, dur: 0.2 },
+            { fx: 'sfx', name: 'slam' },
+          ],
+          ctx,
+        );
+        return;
+      }
+      case 'leap': {
+        const ctx = { ...ctxBase, x: ev.x, z: ev.z, tx: ev.tx ?? ev.x, tz: ev.tz ?? ev.z, at: 'caster', id: ev.id };
+        if (ev.phase === 'start')
+          run(
+            [
+              { fx: 'burst', at: 'caster', n: 14, ...DUST },
+              { fx: 'sfx', name: 'whoosh' },
+            ],
+            ctx,
+          );
+        else if (ev.phase === 'land')
+          run([{ fx: 'shock', at: 'caster', r: ev.r ?? 2.5, w: 0.3, dur: 0.4, dust: true, color: '#fff1c8' }], ctx);
+        return;
+      }
+      case 'aura':
+        if (ev.phase === 'start') {
+          if (!index) buildIndex();
+          const look = index.zone.get(ev.kind),
+            ctx = {
+              ...ctxBase,
+              x: ev.x,
+              z: ev.z,
+              tx: ev.x,
+              tz: ev.z,
+              at: 'caster',
+              id: ev.hero,
+              color: look?.color ?? '#ffffff',
+            };
+          run([{ fx: 'shock', at: 'self', r: ev.r ?? 4, w: 0.2, dur: 0.5 }], ctx);
+        }
+        return;
       case 'combo': {
         const ctx = {
           ...ctxBase,
@@ -1716,7 +2003,7 @@ export function createFx({ audio, content = null } = {}) {
       for (let i = 0; i < prims.length; i++) if (drawPrim(prims[i], dt)) prims[w++] = prims[i];
       prims.length = w;
       if (st.projectiles?.length) drawProjectiles(r);
-      if (st.zones?.length) drawZones(r, dt);
+      if (st.zones?.length || st.walls?.length) drawZones(r, dt);
       if (st.summons?.length) drawSummons(r);
       // odbacivanje (draw.js javlja skok jedinice): oblak prasine gde je pala
       for (const k of feel.knocks) burstAt(k.x, k.z, 3, DUST);
