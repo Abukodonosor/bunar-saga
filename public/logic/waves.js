@@ -3,7 +3,7 @@
 // gate je redni broj kapije po modulu broja kapija na mapi (pa isti talasi rade i na mapi sa 2 kapije);
 // 'all' = svaka kapija dobija `count` cudovista.
 export const WAVES = [
-  [{ type: 'mud', count: 6, gap: 1.4, delay: 0, gate: 'all' }],
+  [{ type: 'mud', count: 4, gap: 1.6, delay: 0, gate: 'all' }],
   [
     { type: 'mud', count: 6, gap: 1.2, delay: 0, gate: 'all' },
     { type: 'quick', count: 3, gap: 1.0, delay: 6, gate: 0 },
@@ -58,7 +58,8 @@ export function waveSchedule(wave, gateCount) {
   return out.sort((a, b) => a.time - b.time || a.gate - b.gate);
 }
 
-// Zivot cudovista raste sa talasom (0 = prvi) i brojem igraca (vise igraca = vise kula).
-export const hpMultiplier = (wave, players) => (1 + 0.1 * wave) * (1 + 0.25 * (Math.max(1, players) - 1));
+// Zivot cudovista raste sa talasom (0 = prvi) i brojem igraca. Zelje su zajednicke i rastu sa brojem igraca
+// (game.js), pa je rast po igracu blag: vise igraca = vise ruku i malo jaca cudovista.
+export const hpMultiplier = (wave, players) => (1 + 0.16 * wave) * (1 + 0.15 * (Math.max(1, players) - 1));
 // Bonus zelja posle preziveljenog talasa.
 export const waveBonus = wave => 8 + 2 * wave;

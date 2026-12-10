@@ -58,7 +58,7 @@ U sredini doline je Bunar dobrih želja. Čudovišta od blata, prašine i čađi
 
 ### 2.5 Ekonomija i život baze
 
-- Valuta su **želje** (početno 60). Dobijaju se za svako pobeđeno čudovište i kao bonus posle talasa.
+- Valuta su **želje** (početno 70, +25 za svakog igrača posle prvog, jer su želje zajedničke). Dobijaju se za svako pobeđeno čudovište i kao bonus posle talasa.
 - Prodaja kule vraća 70% cene (tokom faze gradnje 100%, da se greške lako ispravljaju).
 - **Čistoća bunara** je život baze (100). Čudovište koje stigne do bunara oduzima svoju „prljavštinu".
 - Želje su zajedničke za ceo tim (koop, bez svađe oko para). Otvoreno pitanje 9.1.
@@ -82,7 +82,9 @@ Kula zauzima tačno jedno polje (1×1). Ciljanje: „prvo čudovište" = najbli�
 | Oklopnik  | 130   | 0,7              | 15          | 6       | tenk       |
 | Čađavko   | 24    | 1,5              | 6           | 3       | leti       |
 
-Život čudovišta raste sa brojem igrača (+25% po igraču posle prvog) i sa rednim brojem talasa.
+Život čudovišta raste sa rednim brojem talasa (+16% po talasu) i blago sa brojem igrača (+15% po igraču posle
+prvog). Prvo odbrojavanje traje 40 s (vreme za prvi lavirint), ostala 25 s. Balans proverava test-bot
+(`test/bot.js`): mora da pobedi svih 10 talasa sa 1, 2 i 4 igrača.
 
 ### 2.8 Igrači, čuvari i kontrole
 

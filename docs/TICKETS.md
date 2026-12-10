@@ -71,7 +71,7 @@ potpuno nezavisni do T15.
 - **Gotovo kada:** najmanje 8 talasa; raspored je deterministički; život raste sa talasom i brojem igrača; testovi.
 - **Zavisi od:** T03
 
-### [ ] T07 Partija (`logic/game.js`)
+### [x] T07 Partija (`logic/game.js`)
 
 - **Problem:** spaja sve: faze, želje, čistoća, komande igrača, pobeda/poraz, događaji za render.
 - **Gotovo kada:** komande `move/build/sell/go` proveravaju fazu, želje i pravilo puta; tick vodi talase; pobeda
