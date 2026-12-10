@@ -25,6 +25,7 @@ export function createDirector(s) {
     event: null,
     done: [],
     wishT: s.mode.wishes ? s.mode.wishes.first : Infinity,
+    calmT: Infinity,
   };
   nextPhase(s);
 }
@@ -68,6 +69,14 @@ export function waveScale(s, w = s.dir.wave) {
   };
 }
 
+// Bosovi rastu kao talasi, ali samo delom (`bossGrowth` iz moda): tim koji je duze farmovao dobija jaceg bosa,
+// a da sporiji tim (npr. sam igrac) ne zavrsi u beskonacnoj borbi.
+export function bossScale(s) {
+  const sc = waveScale(s),
+    k = s.mode.bossGrowth ?? 1;
+  return { hp: 1 + (sc.hp - 1) * k, dmg: 1 + (sc.dmg - 1) * k };
+}
+
 const findPhase = (s, kind) => s.mode.phases.find(p => p.kind === kind);
 
 function spotNear(s, p, spread) {
@@ -81,8 +90,10 @@ function spotNear(s, p, spread) {
 
 function spawnGroup(s, units, at, opts, spread = 1.5) {
   const sc = waveScale(s);
+  // manje junaka nego staza (npr. sam igrac na 2 staze): talasi su manji, po pravilu iz moda
+  const share = Math.min(1, s.heroes.length / s.dir.lanes.length) ** (s.mode.playerScale?.laneShare ?? 0);
   for (const [kind, c] of units) {
-    const n = Math.max(1, Math.round(c * sc.count * (s.mods.count || 1)));
+    const n = Math.max(1, Math.round(c * sc.count * share * (s.mods.count || 1)));
     for (let i = 0; i < n; i++) {
       const p = spotNear(s, at, spread);
       spawnEnemy(s, kind, p.x, p.z, { scale: sc, ...opts });
@@ -131,7 +142,8 @@ function tickPhase(s, dt) {
       if (!f.bossDone && ph.boss) {
         f.bossDone = true;
         const sp = d.lanes[0].lane.spawn;
-        for (let i = 0; i < bossCount(s); i++) spawnEnemy(s, ph.boss, sp.x + i, sp.z, { final: true, aggroR: 8 });
+        for (let i = 0; i < bossCount(s); i++)
+          spawnEnemy(s, ph.boss, sp.x + i, sp.z, { final: true, aggroR: 8, scale: bossScale(s) });
       }
       emit(s, { e: 'wave', n: d.wave, final: true, left: f.left });
     }
@@ -205,7 +217,7 @@ function tickArenas(s, ph, dt) {
     const arena = arenaFor(s, ph.arenas?.[a.idx], a.idx);
     if (s.area !== 'main') returnMainQuiet(s);
     teleport(s, arena);
-    a.boss = spawnBosses(s, ph.bosses[a.idx], arena, {});
+    a.boss = spawnBosses(s, ph.bosses[a.idx], arena, { scale: bossScale(s) });
     a.state = 'fight';
     emit(s, { e: 'event', kind: 'boss', boss: ph.bosses[a.idx], n: a.idx + 1, of: ph.bosses.length });
     return;
@@ -243,7 +255,9 @@ function returnMainQuiet(s) {
 function calm(s) {
   const ph = phaseDef(s);
   const ok = s.mode.eventPhases || ['lanes', 'towers'];
-  return s.area === 'main' && !s.dir.event && ph && ok.includes(ph.kind) && !s.vote;
+  // izmedju dva dogadjaja tim mora da provede bar `eventGap` s na glavnom bojistu (inace bi isli jedan za drugim)
+  const gap = s.dir.calmT >= (s.mode.eventGap ?? 0);
+  return s.area === 'main' && !s.dir.event && ph && ok.includes(ph.kind) && !s.vote && gap;
 }
 
 function tickEvents(s, dt) {
@@ -296,7 +310,7 @@ function startEvent(s, ev) {
   const E = { def: ev, arena, t: 0, spawnT: 0.5, boss: [] };
   d.event = E;
   if (ev.kind === 'survive' || ev.kind === 'guardian') {
-    const sc = waveScale(s);
+    const sc = bossScale(s);
     E.boss = spawnBosses(s, ev.boss, arena, { event: ev.id, scale: { hp: sc.hp * (ev.hp || 1), dmg: sc.dmg } });
   }
   if (ev.kind === 'survive') s.noRespawn = true;
@@ -316,6 +330,7 @@ function endEvent(s, success) {
   s.noRespawn = false;
   for (const h of s.heroes) if (h.dead) h.respawnT = Math.min(h.respawnT, 1);
   s.dir.event = null;
+  s.dir.calmT = 0;
   returnMain(s);
   emit(s, { e: 'event', kind: ev.kind, id: ev.id, end: true, success });
 }
@@ -419,16 +434,19 @@ function win(s) {
 
 export function tickDirector(s, dt) {
   if (s.over) return;
+  if (s.area === 'main') s.dir.calmT += dt;
   tickPhase(s, dt);
   if (s.over) return;
   tickEvents(s, dt);
   tickWishes(s, dt);
-  if (s.well.regen && s.area === 'main') s.well.hp = Math.min(s.well.maxHp, s.well.hp + s.well.regen * dt);
+  // poraz se proverava pre obnove bunara: srusen bunar se ne podize sam
   if (s.well.hp <= 0) {
     s.over = 'lost';
     for (const h of s.heroes) setAnim(h, h.dead ? 'death' : 'idle');
     emit(s, { e: 'lost', t: Math.round(s.t) });
+    return;
   }
+  if (s.well.regen && s.area === 'main') s.well.hp = Math.min(s.well.maxHp, s.well.hp + s.well.regen * dt);
 }
 
 export const phaseOf = s => phaseDef(s);

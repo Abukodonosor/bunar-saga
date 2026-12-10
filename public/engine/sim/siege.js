@@ -118,6 +118,8 @@ export function createSiege({
     maxHp: wh,
     regen: mode.well.regen || 0,
     dmg: mode.well.dmg || 0,
+    armor: mode.well.armor || 0,
+    bossMult: mode.well.bossMult ?? 1, // boss udara bunar jace nego horda
     range: mode.well.range || 0,
     atkCd: mode.well.atkCd || 1,
     atkT: 0,

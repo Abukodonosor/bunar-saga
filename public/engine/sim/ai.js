@@ -1,6 +1,6 @@
 // Ponasanje neprijatelja, prizvanih saveznika i zgrada. Neprijatelji idu flow field-om ka bunaru, razmicu se
 // preko hesa, napadaju junake u blizini (aggro) i bunar; letaci idu pravo. U areni jure junake.
-import { setAnim, emit, damage, dist2, buffSum, tickStatuses, heal, kill, addStatus } from './units.js';
+import { setAnim, emit, damage, dist2, buffSum, tickStatuses, heal, kill, addStatus, armorMult } from './units.js';
 import { nearest } from './hash.js';
 import { fireProjectile } from './projectiles.js';
 import { cast } from './heroes.js';
@@ -56,7 +56,7 @@ function hitWell(s, u) {
   u.atkT = u.atkCd;
   u.face = Math.atan2(w.z - u.z, w.x - u.x);
   setAnim(u, 'attack', Math.min(0.5, u.atkT));
-  const amt = u.dmg * (1 + buffSum(u, 'dmg')) * (u.boss ? 3 : 1);
+  const amt = u.dmg * (1 + buffSum(u, 'dmg')) * (u.boss ? w.bossMult : 1) * armorMult(w.armor || 0);
   w.hp = Math.max(0, w.hp - amt);
   emit(s, { e: 'hit', id: w.id, x: w.x, z: w.z, n: Math.round(amt), src: u.id, well: true });
 }
