@@ -1732,6 +1732,15 @@ export function createFx({ audio, content = null } = {}) {
           light(L.x, L.y, L.z, L.r, L.c, L.i * f);
         }
       }
+      // sneg u noci (raspolozenje kaze): retke pahulje oko kamere, sporo padaju i nose ih vetar
+      if (r.mood?.snow && cam && dt > 0) {
+        snowAcc += dt * 26 * Q.parts * Math.min(2.5, cam.viewW / 30);
+        for (; snowAcc >= 1; snowAcc--) {
+          const x = cam.cx + (rnd() - 0.5) * cam.viewW * 1.1,
+            z = cam.cz + (rnd() - 0.6) * cam.viewW * 0.8;
+          particle(x, ground(x, z) + 5 + rnd() * 3, z, 0.5 + rnd() * 0.4, -1.1 - rnd() * 0.5, 0.15, SNOW, SNOW_C);
+        }
+      }
       // sjaj bunara: meko plavo svetlo koje pulsira (Bunar dobrih zelja je zivo srce mape)
       if (st.well && !st.well.dead) {
         const k = Math.max(0, st.well.hp / st.well.maxHp);
@@ -1764,6 +1773,9 @@ export function createFx({ audio, content = null } = {}) {
     },
   };
   const propLights = { map: null, list: [] };
+  let snowAcc = 0;
+  const SNOW = { mesh: 'box', size: 0.06, size1: 0.05, life: 5, gravity: 0, drag: 0, glow: 0.7, alpha: 0.85 },
+    SNOW_C = [0.85, 0.9, 1];
   function collectPropLights(st) {
     propLights.map = st.map;
     propLights.list = [];

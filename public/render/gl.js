@@ -305,6 +305,7 @@ export const MOODS = {
     light: [-0.5, -0.62, -0.6],
     sky: [0.035, 0.04, 0.06],
     autoMat: true,
+    snow: true, // fx.js pusta retke pahulje oko kamere
     fog: [0.06, 0.07, 0.1],
     grade: {
       tone: 1,
