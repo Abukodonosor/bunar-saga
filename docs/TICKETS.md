@@ -197,7 +197,7 @@ T26 (balans) posle T17-T19
   testirani; domaćin ih pušta iz događaja; `M` isključuje.
 - **Zavisi od:** T16
 
-### [ ] T24 Grafika i efekti (subagent)
+### [x] T24 Grafika i efekti (subagent)
 
 - **Problem:** scena je ravna i prazna.
 - **Gotovo kada:** teme zona, čestice, bolji modeli kula/čudovišta, modeli bosova, animirana voda; bez pada FPS-a;

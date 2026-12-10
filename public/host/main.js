@@ -6,6 +6,7 @@ import { fitCamera } from '../render/mat4.js';
 import * as scene from '../render/scene.js';
 import * as sprite from '../render/sprites.js';
 import { drawHub, hubGrid } from '../render/hub.js';
+import { themeOf } from '../render/themes.js';
 import { createGame, command, tick, takeEvents, cursorInfo, addPlayer } from '../logic/game.js';
 import { loadMap } from '../logic/maps.js';
 import { TOWER_TYPES } from '../logic/towers.js';
@@ -40,7 +41,8 @@ const audio = createAudio(),
   hud = createHud(),
   lobby = L.createLobby(),
   lobbyMap = loadMap('dolina'),
-  hubMapGrid = hubGrid(H.HUB_ROWS);
+  hubMapGrid = hubGrid(H.HUB_ROWS),
+  hubRenderRows = H.HUB_ROWS.map((row, y) => [...row].map((c, x) => (c === '#' && (x + y) % 3 ? 't' : c)).join(''));
 let mode = 'lobby',
   game = null,
   hub = null,
@@ -375,9 +377,10 @@ function lobbyView(sec) {
   const g = lobbyMap.grid,
     seats = L.seats(lobby);
   if (pathField !== lobbyMap) ((pathField = lobbyMap), (path = scene.pathCells(g)));
-  scene.drawTerrain(r, g, path);
-  scene.drawGates(r, g);
-  const w = scene.drawWell(r, g, 1, sec);
+  const theme = themeOf('dolina');
+  scene.drawTerrain(r, g, path, { theme, rows: lobbyMap.rows, t: sec });
+  scene.drawGates(r, g, theme, sec);
+  const w = scene.drawWell(r, g, 1, sec, theme);
   seats.forEach((s, i) => {
     const a = (i / Math.max(1, seats.length)) * Math.PI * 2 + sec * 0.15,
       x = w.x + Math.cos(a) * 3,
@@ -402,9 +405,11 @@ function gameView(ms) {
   const names = new Map(L.seats(lobby).map(s => [s.id, seatName(s)]));
   hud.update(game, ms / 1000, { localId: game.players.has(L.HOST_ID) ? L.HOST_ID : null, names });
   if (pathField !== game.field) ((pathField = game.field), (path = scene.pathCells(game.grid, game.field)));
-  scene.drawTerrain(r, game.grid, path);
-  scene.drawGates(r, game.grid);
-  scene.drawWell(r, game.grid, game.clean / game.cleanMax, ms / 1000);
+  const theme = themeOf(ZONES[game.zone].theme),
+    sec = ms / 1000;
+  scene.drawTerrain(r, game.grid, path, { theme, rows: game.map.rows, t: sec });
+  scene.drawGates(r, game.grid, theme, sec);
+  scene.drawWell(r, game.grid, game.clean / game.cleanMax, sec, theme);
   scene.drawTowers(r, game, game.time, PLAYER_COLORS);
   scene.drawMobs(r, game, game.time, sprite);
   scene.drawShots(r, game);
@@ -436,6 +441,8 @@ function frame(ms) {
       colors: PLAYER_COLORS,
       sprite,
       progressInfo: z => ({ unlocked: isUnlocked(progress, z), cleared: progress.cleared.includes(z) }),
+      // ivica livade su drveca (za logiku huba to je '#', zid)
+      terrainOpts: { theme: themeOf('hub'), rows: hubRenderRows, t: ms / 1000 },
     });
     g = hubMapGrid;
     sendStates(ms);
