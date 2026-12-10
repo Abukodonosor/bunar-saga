@@ -20,7 +20,8 @@ const RED = hex('#e2453c'),
   WHITE = [1, 1, 1],
   YELLOW = hex('#ffe066'),
   LOCK = hex('#ff3b30'),
-  ICE = hex('#9fe3ff');
+  ICE = hex('#9fe3ff'),
+  ENEMY_RING = hex('#c0302a');
 // boja tela po statusu (mnozi boju modela): citljivo i u gomili od 300
 const STATUS_TINT = {
   stun: [1.2, 1.12, 0.7],
@@ -36,6 +37,9 @@ const STATUS_TINT = {
 const KNOCK_T = 0.24; // trajanje leta posle odbacivanja
 
 export function createSiegeDraw(r, vox, content, sprite) {
+  // dark fantasy (ENGINE 7.11): noc, mesec, baklje; grading i senke radi renderer
+  r.setMood?.('night');
+  if (globalThis.window) globalThis.window.__render = r; // za alate (merenje, screenshotovi stila)
   const warned = new Set();
   const model = id => {
     const md = content.model(id);
@@ -153,7 +157,7 @@ export function createSiegeDraw(r, vox, content, sprite) {
     const ht = feel.hitT.get(u.id);
     if (ht !== undefined) {
       const f = 1 - (t - ht) / 0.14;
-      if (f > 0) tint[3] = (u.type === 'hero' ? 0.45 : 0.75) * f;
+      if (f > 0) tint[3] = (u.type === 'hero' ? 0.4 : 0.55) * f;
       else if (t - ht > 1) feel.hitT.delete(u.id);
     }
     if (dying) tint[3] = Math.max(tint[3], 0.8 * (1 - sink));
@@ -335,6 +339,23 @@ export function createSiegeDraw(r, vox, content, sprite) {
       for (const e of s.enemies ?? []) {
         if (!here(e)) continue;
         const pos = unit(e, t, nav, { lod: e.boss || e.elite ? null : HORDE_LOD, barW: e.elite ? 1.4 : 0.8 });
+        // tamnocrven krug ispod: neprijatelj se cita i na tamnom tlu
+        if (pos) {
+          const rr = (e.r ?? 0.4) + (e.boss ? 0.5 : 0.2);
+          r.decal(
+            pos.x,
+            nav.height(pos.x, pos.z) + 0.05,
+            pos.z,
+            rr,
+            rr,
+            0,
+            1,
+            0.22,
+            ENEMY_RING,
+            e.boss || e.elite ? 0.8 : 0.45,
+            true,
+          );
+        }
         if ((e.boss || e.elite) && pos && e.range < 3) swing(e, pos, e.boss ? BOSS : RED, (e.range ?? 1.5) + 0.6, 120);
       }
       for (const m of s.summons ?? []) if (here(m)) unit(m, t, nav, { lod: HORDE_LOD, barW: 0.5 });
@@ -346,7 +367,7 @@ export function createSiegeDraw(r, vox, content, sprite) {
         // svetionik u boji igraca: junak se nadje i kad je kamera daleko
         const zk = feel.zk,
           gy = nav.height(pos.x, pos.z) + 0.06;
-        r.decal(pos.x, gy, pos.z, 0.95 * zk, 0.95 * zk, 0, 0, 0, hc, 0.4, true);
+        r.decal(pos.x, gy, pos.z, 0.95 * zk, 0.95 * zk, 0, 0, 0, hc, 0.22, true);
         if (zk > 1.3) r.decal(pos.x, gy, pos.z, 1.1 * zk, 1.1 * zk, 0, 1, 0.12, hc, 0.7, true);
         const vfx = HERO_VFX[h.heroId],
           melee = (h.def?.class ?? h.def?.attack?.kind) === 'melee';

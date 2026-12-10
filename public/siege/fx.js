@@ -5,7 +5,7 @@
 // fiksni, bez rasta i bez alokacije po frejmu u vrucim petljama, pa 300+ cudovista ostaje glatko.
 // Manje efekata: localStorage 'tda.fx' = 'low' (ili taster F): bez bljeska i drmanja, manje cestica.
 import { createParticles, emit, updateParticles, drawParticles } from '../render/particles.js';
-import { hex } from '../render/gl.js';
+import { hex, MAX_LIGHTS } from '../render/gl.js';
 import { GLYPH_RECTS, GLYPH_W, GLYPH_H } from '../render/sprites.js';
 import {
   HERO_VFX,
@@ -110,8 +110,8 @@ export function createFx({ audio, content = null } = {}) {
   const lpos = new Float32Array(MAX_LIGHT_CAND * 4),
     lcol = new Float32Array(MAX_LIGHT_CAND * 3),
     lint = new Float32Array(MAX_LIGHT_CAND),
-    outPos = new Float32Array(48),
-    outCol = new Float32Array(36);
+    outPos = new Float32Array(MAX_LIGHTS * 4),
+    outCol = new Float32Array(MAX_LIGHTS * 3);
   let nl = 0;
 
   const ground = (x, z) => (s?.nav ? s.nav.height(x, z) : 0);
@@ -138,7 +138,7 @@ export function createFx({ audio, content = null } = {}) {
     lint[k] = i;
   }
   function flushLights(r) {
-    const n = Math.min(12, nl);
+    const n = Math.min(MAX_LIGHTS, nl);
     // izbor najjacih (n je mali, pa obican izbor bez sortiranja niza)
     for (let o = 0; o < n; o++) {
       let best = o;
@@ -769,7 +769,7 @@ export function createFx({ audio, content = null } = {}) {
         const env = clamp01(age / 0.04) * Math.pow(1 - k, 1.4),
           fl = st.flicker ?? 0;
         const f = fl ? 1 - fl + fl * (0.5 + 0.5 * Math.sin(age * 47 + p.seed) * Math.sin(age * 23 + p.seed * 0.3)) : 1;
-        light(p.x, p.y + (st.y ?? 1.5), p.z, (st.r ?? 6) * (0.8 + 0.2 * zk), c, (st.i ?? 2) * env * f);
+        light(p.x, p.y + (st.y ?? 1.5), p.z, (st.r ?? 6) * (0.8 + 0.2 * zk), c, (st.i ?? 2) * env * f * 0.6);
         return true;
       }
       case 'emit': {
@@ -1407,8 +1407,9 @@ export function createFx({ audio, content = null } = {}) {
     if (ev.well) return;
     const u = s?.byId?.get(ev.id);
     if (!u) return;
-    feel.hitT.set(ev.id, now);
+    // bljesak samo za pravu stetu (imun / stit bez stete ne treperi)
     if (!(ev.n > 0)) return;
+    feel.hitT.set(ev.id, now);
     const src = ev.src ? s.byId.get(ev.src) : null,
       hero = src?.type === 'hero' ? src : src?.owner?.type === 'hero' ? src.owner : null;
     if (hitBudget > 0) {
@@ -1720,6 +1721,17 @@ export function createFx({ audio, content = null } = {}) {
       // odbacivanje (draw.js javlja skok jedinice): oblak prasine gde je pala
       for (const k of feel.knocks) burstAt(k.x, k.z, 3, DUST);
       feel.knocks.length = 0;
+      // svetla sa mape (baklje, fenjeri): prop sa `light` (ili model sa delovima koji sami svetle)
+      if (st.map && cam) {
+        if (propLights.map !== st.map) collectPropLights(st);
+        const reach = cam.viewW * 0.85 + 6;
+        for (const L of propLights.list) {
+          if (Math.abs(L.x - cam.cx) > reach || Math.abs(L.z - cam.cz) > reach) continue;
+          const f =
+            1 - L.flicker + L.flicker * (0.6 + 0.4 * Math.sin(now * 11 + L.seed) * Math.sin(now * 7.3 + L.seed * 2));
+          light(L.x, L.y, L.z, L.r, L.c, L.i * f);
+        }
+      }
       // sjaj bunara: meko plavo svetlo koje pulsira (Bunar dobrih zelja je zivo srce mape)
       if (st.well && !st.well.dead) {
         const k = Math.max(0, st.well.hp / st.well.maxHp);
@@ -1751,6 +1763,29 @@ export function createFx({ audio, content = null } = {}) {
       };
     },
   };
+  const propLights = { map: null, list: [] };
+  function collectPropLights(st) {
+    propLights.map = st.map;
+    propLights.list = [];
+    const C = reg();
+    for (const p of st.map.props ?? []) {
+      const md = C?.model?.(p.model),
+        def = p.light ?? md?.light ?? md?.meta?.light ?? (md?.glow?.length ? {} : null);
+      if (!def) continue;
+      if (st.well && Math.hypot(p.x - st.well.x, p.z - st.well.z) < 2) continue; // bunar ima svoje svetlo
+      const h = md ? (md.meta?.height ?? 30) * md.voxel : 1.5;
+      propLights.list.push({
+        x: p.x,
+        y: ground(p.x, p.z) + (def.y ?? h * 0.8),
+        z: p.z,
+        r: def.r ?? 6.5,
+        c: col(def.color ?? '#ffa850'),
+        i: def.i ?? 1.5,
+        flicker: def.flicker ?? 0.25,
+        seed: (p.x * 13.7 + p.z * 7.1) % 100,
+      });
+    }
+  }
   function burstAt(x, z, n, o) {
     const g = ground(x, z);
     for (let i = 0; i < Math.round(n * Q.parts); i++) {
