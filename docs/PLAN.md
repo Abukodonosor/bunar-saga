@@ -65,22 +65,22 @@ U sredini doline je Bunar dobrih želja. Čudovišta od blata, prašine i čađi
 
 ### 2.6 Kule (prva verzija: 3)
 
-| Kula       | Cena | Domet | Šta radi                                   | Pogađa         |
-| ---------- | ---- | ----- | ------------------------------------------ | -------------- |
-| Praćka     | 10   | 3,0   | brzo, jedna meta                           | zemlja + vazduh |
-| Kamenomet  | 25   | 3,5   | sporo, šteta u krugu (splash)              | samo zemlja    |
-| Ledeni izvor | 20 | 2,5   | puls: mala šteta + usporavanje svih u dometu | zemlja + vazduh |
+| Kula         | Cena | Domet | Šta radi                                     | Pogađa          |
+| ------------ | ---- | ----- | -------------------------------------------- | --------------- |
+| Praćka       | 10   | 3,0   | brzo, jedna meta                             | zemlja + vazduh |
+| Kamenomet    | 25   | 3,5   | sporo, šteta u krugu (splash)                | samo zemlja     |
+| Ledeni izvor | 20   | 2,5   | puls: mala šteta + usporavanje svih u dometu | zemlja + vazduh |
 
 Kula zauzima tačno jedno polje (1×1). Ciljanje: „prvo čudovište" = najbliže bunaru.
 
 ### 2.7 Čudovišta (prva verzija: 4)
 
-| Čudovište | Život | Brzina (polja/s) | Prljavština | Nagrada | Napomena          |
-| --------- | ----- | ---------------- | ----------- | ------- | ----------------- |
-| Blatnjak  | 30    | 1,2              | 5           | 2       | osnovno           |
-| Brzac     | 18    | 2,2              | 4           | 2       | brz, krhak        |
-| Oklopnik  | 130   | 0,7              | 15          | 6       | tenk              |
-| Čađavko   | 24    | 1,5              | 6           | 3       | leti              |
+| Čudovište | Život | Brzina (polja/s) | Prljavština | Nagrada | Napomena   |
+| --------- | ----- | ---------------- | ----------- | ------- | ---------- |
+| Blatnjak  | 30    | 1,2              | 5           | 2       | osnovno    |
+| Brzac     | 18    | 2,2              | 4           | 2       | brz, krhak |
+| Oklopnik  | 130   | 0,7              | 15          | 6       | tenk       |
+| Čađavko   | 24    | 1,5              | 6           | 3       | leti       |
 
 Život čudovišta raste sa brojem igrača (+25% po igraču posle prvog) i sa rednim brojem talasa.
 
@@ -169,70 +169,70 @@ requestAnimationFrame: akumulator -> game.tick(1/60) x N -> scene.build(state) -
 
 Omotač (server, isti kao Adventure Pack):
 
-| Smer             | Poruka                                         | Značenje                               |
-| ---------------- | ---------------------------------------------- | -------------------------------------- |
-| host → server    | `{t:'to', pid, data}` / `{t:'all', data}`       | poruka jednom telefonu / svima         |
-| host → server    | `{t:'kick', pid}`, `{t:'close'}`               | izbaci telefon / zatvori sobu          |
-| server → host    | `{t:'room', code, token, resumed?}`            | soba otvorena / preuzeta               |
-| server → host    | `{t:'join'\|'away'\|'leave', pid}`             | telefon ušao / pao / otišao            |
-| server → host    | `{t:'from', pid, data}`                        | poruka sa telefona                     |
-| server → telefon | `{t:'hello', pid, room, token, resumed}`       | ušao si                                |
+| Smer             | Poruka                                                                  | Značenje                                                  |
+| ---------------- | ----------------------------------------------------------------------- | --------------------------------------------------------- |
+| host → server    | `{t:'to', pid, data}` / `{t:'all', data}`                               | poruka jednom telefonu / svima                            |
+| host → server    | `{t:'kick', pid}`, `{t:'close'}`                                        | izbaci telefon / zatvori sobu                             |
+| server → host    | `{t:'room', code, token, resumed?}`                                     | soba otvorena / preuzeta                                  |
+| server → host    | `{t:'join'\|'away'\|'leave', pid}`                                      | telefon ušao / pao / otišao                               |
+| server → host    | `{t:'from', pid, data}`                                                 | poruka sa telefona                                        |
+| server → telefon | `{t:'hello', pid, room, token, resumed}`                                | ušao si                                                   |
 | server → telefon | `{t:'data', data}`, `{t:'wait'}`, `{t:'error', reason}`, `{t:'resync'}` | relej / domaćin se vraća / greška / ponovo pošalji stanje |
-| telefon → server | `{t:'leave'}`, ostalo se prosleđuje domaćinu   |                                        |
+| telefon → server | `{t:'leave'}`, ostalo se prosleđuje domaćinu                            |                                                           |
 
 Sadržaj (`data`) telefon → domaćin (validira `parsePhoneMsg`, nepoznato se odbacuje):
 
-| `k`     | Polja                     | Značenje                          |
-| ------- | ------------------------- | --------------------------------- |
-| `name`  | `v` (string ≤ 12)         | nadimak                           |
-| `char`  | `i` (indeks čuvara)       | izbor čuvara                      |
-| `ready` | `v` (bool)                | spreman u lobiju                  |
-| `move`  | `dx`, `dy` ∈ {-1,0,1}, jedna osa | pomeri kursor jedno polje   |
-| `build` | `tower` ∈ id-jevi kula    | sagradi na kursoru                |
-| `sell`  | —                         | prodaj kulu na kursoru            |
-| `go`    | —                         | počni talas odmah                 |
+| `k`     | Polja                            | Značenje                  |
+| ------- | -------------------------------- | ------------------------- |
+| `name`  | `v` (string ≤ 12)                | nadimak                   |
+| `char`  | `i` (indeks čuvara)              | izbor čuvara              |
+| `ready` | `v` (bool)                       | spreman u lobiju          |
+| `move`  | `dx`, `dy` ∈ {-1,0,1}, jedna osa | pomeri kursor jedno polje |
+| `build` | `tower` ∈ id-jevi kula           | sagradi na kursoru        |
+| `sell`  | —                                | prodaj kulu na kursoru    |
+| `go`    | —                                | počni talas odmah         |
 
 Domaćin → telefon:
 
-| `k`      | Polja                                              | Značenje                       |
-| -------- | -------------------------------------------------- | ------------------------------ |
-| `slot`   | `n`, `color`                                       | tvoj broj i boja               |
-| `lobby`  | `taken: [i...]`, `phase`                           | zauzeti čuvari, faza (lobby/game) |
-| `state`  | `phase`, `wishes`, `clean`, `wave`, `waves`, `timer`, `can: {towerId: bool}`, `sell` | HUD telefona |
-| `end`    | `won`, `wave`                                      | kraj partije                   |
+| `k`     | Polja                                                                                | Značenje                          |
+| ------- | ------------------------------------------------------------------------------------ | --------------------------------- |
+| `slot`  | `n`, `color`                                                                         | tvoj broj i boja                  |
+| `lobby` | `taken: [i...]`, `phase`                                                             | zauzeti čuvari, faza (lobby/game) |
+| `state` | `phase`, `wishes`, `clean`, `wave`, `waves`, `timer`, `can: {towerId: bool}`, `sell` | HUD telefona                      |
+| `end`   | `won`, `wave`                                                                        | kraj partije                      |
 
 Bezbednost: server ograničava veličinu poruke (2 KB) i broj poruka (token bucket), ime se validira i na serveru.
 Domaćin nikad ne veruje telefonu: komanda se uvek proverava u `game.js` (želje, pravilo puta, faza).
 
 ## 5. Šta se preuzima iz Adventure Pack-a
 
-| Odakle                         | Šta                                                          | Kako                         |
-| ------------------------------ | ------------------------------------------------------------ | ---------------------------- |
-| `rooms.cjs`                    | sobe, tokeni, povratak posle prekida, istek, rate limiter    | kopija, skraćeno (bez javne liste soba i meta podešavanja) |
-| `server.cjs`                   | statički server, `/qr`, `/info`, `/health`, ws relej, gašenje | kopija, skraćeno             |
-| `public/engine/net.js`         | `hostRoom` (ponovno povezivanje, sesija), `parseRoomCode`    | prilagođeno: nove poruke     |
-| `public/engine/qrlink.js`      | `joinUrl` (LAN IP kad je host na localhost)                  | kopija, putanja `/pad/`      |
-| `public/engine/names.js`       | pravila nadimka                                              | pojednostavljeno             |
-| `public/engine/lobby.js`       | ideja: brojevi mesta, boje, spremnost                        | nova implementacija          |
-| `public/engine/i18n.js`        | `t()`, sr/en, detekcija jezika                               | pojednostavljeno (bez množine u v1) |
-| `characters.js`, `pixels.js`   | ideja: pixel likovi crtani kodom                             | novi likovi, isti pristup    |
-| `overworld.js`                 | ideja za hub (kasnije)                                       | nije u v1                    |
-| testovi                        | `node:test` + `assert/strict`, ubrizgano vreme/RNG           | isti stil                    |
+| Odakle                       | Šta                                                           | Kako                                                       |
+| ---------------------------- | ------------------------------------------------------------- | ---------------------------------------------------------- |
+| `rooms.cjs`                  | sobe, tokeni, povratak posle prekida, istek, rate limiter     | kopija, skraćeno (bez javne liste soba i meta podešavanja) |
+| `server.cjs`                 | statički server, `/qr`, `/info`, `/health`, ws relej, gašenje | kopija, skraćeno                                           |
+| `public/engine/net.js`       | `hostRoom` (ponovno povezivanje, sesija), `parseRoomCode`     | prilagođeno: nove poruke                                   |
+| `public/engine/qrlink.js`    | `joinUrl` (LAN IP kad je host na localhost)                   | kopija, putanja `/pad/`                                    |
+| `public/engine/names.js`     | pravila nadimka                                               | pojednostavljeno                                           |
+| `public/engine/lobby.js`     | ideja: brojevi mesta, boje, spremnost                         | nova implementacija                                        |
+| `public/engine/i18n.js`      | `t()`, sr/en, detekcija jezika                                | pojednostavljeno (bez množine u v1)                        |
+| `characters.js`, `pixels.js` | ideja: pixel likovi crtani kodom                              | novi likovi, isti pristup                                  |
+| `overworld.js`               | ideja za hub (kasnije)                                        | nije u v1                                                  |
+| testovi                      | `node:test` + `assert/strict`, ubrizgano vreme/RNG            | isti stil                                                  |
 
 Referentni repo se ne menja.
 
 ## 6. Rizici
 
-| Rizik                                                    | Uticaj  | Ublažavanje                                                     |
-| -------------------------------------------------------- | ------- | --------------------------------------------------------------- |
-| WebGL2 nije dostupan (stari telefon/TV browser)          | srednji | Host je računar; jasna poruka greške. Telefon ne koristi WebGL. |
-| Vlastiti engine pojede vreme                             | visok   | Samo instancirani oblici + sprite-ovi; bez senki iz mape svetla, bez modela iz fajlova. |
-| Dva igrača grade istovremeno i zatvore put               | visok   | Domaćin obrađuje komande redom; svaka proverava pravilo puta nad trenutnim stanjem. |
-| Čudovište zaglavi kad se kula postavi ispred njega       | visok   | Zabrana gradnje na polju gde jeste ili ka kom ide zemaljsko čudovište; test. |
-| Performanse na integrisanoj grafici                      | srednji | Instancing, ~5 draw poziva po frejmu, mala mreža.               |
-| Balans (prelako / preteško)                              | srednji | Brojke u jednom fajlu; test „bot" kasnije (kao `bot.js`).       |
-| Telefon gubi vezu (zaključan ekran)                      | srednji | Token + povratak na isto mesto (iz `rooms.cjs`).                |
-| Kontrola kursora strelicama je spora na velikoj mapi     | srednji | Ponavljanje dok se drži; kasnije džojstik ili tap-na-mapu.      |
+| Rizik                                                | Uticaj  | Ublažavanje                                                                             |
+| ---------------------------------------------------- | ------- | --------------------------------------------------------------------------------------- |
+| WebGL2 nije dostupan (stari telefon/TV browser)      | srednji | Host je računar; jasna poruka greške. Telefon ne koristi WebGL.                         |
+| Vlastiti engine pojede vreme                         | visok   | Samo instancirani oblici + sprite-ovi; bez senki iz mape svetla, bez modela iz fajlova. |
+| Dva igrača grade istovremeno i zatvore put           | visok   | Domaćin obrađuje komande redom; svaka proverava pravilo puta nad trenutnim stanjem.     |
+| Čudovište zaglavi kad se kula postavi ispred njega   | visok   | Zabrana gradnje na polju gde jeste ili ka kom ide zemaljsko čudovište; test.            |
+| Performanse na integrisanoj grafici                  | srednji | Instancing, ~5 draw poziva po frejmu, mala mreža.                                       |
+| Balans (prelako / preteško)                          | srednji | Brojke u jednom fajlu; test „bot" kasnije (kao `bot.js`).                               |
+| Telefon gubi vezu (zaključan ekran)                  | srednji | Token + povratak na isto mesto (iz `rooms.cjs`).                                        |
+| Kontrola kursora strelicama je spora na velikoj mapi | srednji | Ponavljanje dok se drži; kasnije džojstik ili tap-na-mapu.                              |
 
 ## 7. Testiranje
 

@@ -23,7 +23,7 @@ potpuno nezavisni do T15.
 
 ## Faza 0 — temelj
 
-### [ ] T01 Mreža i flow field (`logic/grid.js`)
+### [x] T01 Mreža i flow field (`logic/grid.js`)
 
 - **Problem:** svaka dalja logika (kretanje, gradnja) zavisi od mreže i puta do bunara.
 - **Gotovo kada:** ASCII mapa -> mreža; BFS od bunara daje udaljenost i sledeće polje; `canPlace` odbija polje
