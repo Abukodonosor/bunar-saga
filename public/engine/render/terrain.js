@@ -19,12 +19,13 @@ const STRIDE = 14;
 const BOTTOM = -1.6; // dno "ostrva" (vidi se kod arena i ivice mape)
 const CAP = 0.14; // debljina gornjeg sloja polja (trava/kamen), ispod je zemlja
 const PATH_SINK = 0.06; // putevi su malo utisnuti: ivica trave se vidi kao tanka stepenica
-export const FAR_VIEW = 88; // sirina pogleda (polja) od koje se crta grubi sloj
-const BUILD_PER_FRAME = 6; // koliko bliskih komada se najvise napravi u jednom frejmu
+export const FAR_VIEW = 64; // sirina pogleda (polja) od koje se crta grubi sloj
+const BUILD_MS = 5; // najvise ms po frejmu za gradnju bliskih komada (bar jedan po frejmu)
 const WATER_CAP = 2600; // najvise animiranih polja vode po frejmu
 const PROP_CAP = 2200; // najvise voxel props-a po frejmu (sitni ukrasi otpadaju prvi)
 
 const C = CODE;
+const FOG = [0.72, 0.8, 0.74];
 // Materijal po instanci (ENGINE.md 7.11): shader iz njega pravi teksturu tla iz pozicije u svetu.
 export const MAT = {
   flat: 0,
@@ -315,11 +316,11 @@ export function buildChunk(P, qx, qz) {
       ao = (1 - Math.min(0.34, ao)) * shadow[i];
       // ton bez sahovnice: blage mrlje (sum) + mali pomak po polju
       const patch = vnoise(x, z, 6, 2),
-        tone = (0.95 + r * 0.08) * ao;
+        tone = (0.97 + r * 0.04) * ao;
       let capC;
       if (k === C['.'] || k === C.T || k === C.X) {
         capC = mix(col('grassA', t), col('grassB', t), patch);
-        if (vnoise(x, z, 3, 7) > 0.72) capC = shade(capC, 1.08); // svetle mrlje (cvetna livada)
+        if (vnoise(x, z, 3, 7) > 0.75) capC = shade(capC, 1.04); // blage svetlije mrlje
         if (k === C.T || k === C.X) capC = shade(capC, 0.82);
       } else if (k === C[',']) capC = mix(col('path', t), col('pathDark', t), patch * 0.6 + r * 0.25);
       else if (k === C.f) capC = mix(col('soil', t), col('wheat', t), 0.35);
@@ -539,7 +540,8 @@ export function buildFarChunk(P, qx, qz) {
     if (WATERY.has(k) && k !== C.b) c = mix(t.waterDeep, t.water, k === C.s ? 0.75 : 0.4);
     else if (k === C.b) c = t.plank;
     else if (k === C[',']) c = t.path;
-    else if (k === C.c || k === C.k || k === C['='] || k === C.W || k === C.S) c = t.stone;
+    else if (k === C.c || k === C.k) c = t.cobble;
+    else if (k === C['='] || k === C.W || k === C.S) c = t.stone;
     else if (k === C.f) c = t.wheat;
     else if (k === C['#']) c = y >= 2.8 && t.snow ? t.snow : t.cliff;
     else if (k === C.Z) c = t.wall;
@@ -758,18 +760,34 @@ export function createTerrain(r, map, opts = {}) {
       mode = viewW > FAR_VIEW * (mode === 'far' ? 0.92 : 1) ? 'far' : 'near';
     }
     const [x0, z0, x1, z1] = rect;
+    const t0 = performance.now(),
+      want = new Uint8Array(cw * ch),
+      fallback = new Uint8Array(farLayers.length),
+      fcw = Math.ceil(P.w / FAR_CHUNK),
+      farOf = k => {
+        const qx = k % cw,
+          qz = (k - qx) / cw;
+        return Math.floor((qz * CHUNK) / FAR_CHUNK) * fcw + Math.floor((qx * CHUNK) / FAR_CHUNK);
+      };
     let nb = 0;
     for (let k = 0; k < cw * ch; k++) {
       const qx = k % cw,
-        qz = (k - qx) / cw,
-        vis =
-          mode === 'near' &&
-          qx * CHUNK + CHUNK >= x0 - 2 &&
-          qx * CHUNK <= x1 + 2 &&
-          qz * CHUNK + CHUNK >= z0 - 2 &&
-          qz * CHUNK <= z1 + 2;
-      if (vis && !near[k] && nb < BUILD_PER_FRAME) (ensure(k), nb++);
-      visible[k] = vis && near[k] ? 1 : 0;
+        qz = (k - qx) / cw;
+      want[k] =
+        mode === 'near' &&
+        qx * CHUNK + CHUNK >= x0 - 2 &&
+        qx * CHUNK <= x1 + 2 &&
+        qz * CHUNK + CHUNK >= z0 - 2 &&
+        qz * CHUNK <= z1 + 2
+          ? 1
+          : 0;
+      // gradnja vidljivih komada sa vremenskim budzetom (bar jedan po frejmu)
+      if (want[k] && !near[k] && (nb === 0 || performance.now() - t0 < BUILD_MS)) (ensure(k), nb++);
+      if (want[k] && !near[k]) fallback[farOf(k)] = 1;
+    }
+    // komad koji jos nije napravljen: ceo njegov grubi komad se crta umesto bliskih (bez rupa pri brzom pomeranju)
+    for (let k = 0; k < cw * ch; k++) {
+      visible[k] = want[k] && near[k] && !fallback[farOf(k)] ? 1 : 0;
       if (near[k]) near[k].layer.visible = !!visible[k];
     }
     // u slobodnim frejmovima dogradi jos po jedan komad (da kasnije nema zastoja)
@@ -780,12 +798,17 @@ export function createTerrain(r, map, opts = {}) {
           break;
         }
     let nf = 0;
-    for (const f of farLayers) {
+    farLayers.forEach((f, q) => {
       const vis =
-        mode === 'far' && f.x0 + FAR_CHUNK >= x0 - 2 && f.x0 <= x1 + 2 && f.z0 + FAR_CHUNK >= z0 - 2 && f.z0 <= z1 + 2;
-      f.layer.visible = vis;
-      nf += vis;
-    }
+        fallback[q] ||
+        (mode === 'far' &&
+          f.x0 + FAR_CHUNK >= x0 - 2 &&
+          f.x0 <= x1 + 2 &&
+          f.z0 + FAR_CHUNK >= z0 - 2 &&
+          f.z0 <= z1 + 2);
+      f.layer.visible = !!vis;
+      nf += vis ? 1 : 0;
+    });
     stats.mode = mode;
     stats.nearChunks = visible.reduce((s, v) => s + v, 0);
     stats.farChunks = nf;
@@ -945,12 +968,14 @@ export function createTerrain(r, map, opts = {}) {
         if (i < 0 || P.isVoid(i)) continue;
         const id = P.th(i).id,
           hsh = hash(gx, gz, 61);
-        if (id === 'mocvara' && hsh < 0.45) {
-          // magla: siroke providne ploce koje lagano plove
-          const y = P.waterY(i) + 0.35 + hsh * 0.4,
-            dx = Math.sin(t * 0.08 + hsh * 20) * 2;
-          r.shape('box', cx + dx, y, cz, 5 + hsh * 3, 0.5, 3 + hsh * 2, hsh * 3, [0.85, 0.92, 0.85], 0.12);
-          budget--;
+        if (id === 'mocvara' && hsh < 0.6 && WATERY.has(P.kind[i]) && P.kind[i] !== C.b) {
+          // magla: meke mrlje (mekana ivica u shaderu senki) u dva sloja, lagano plove i dise
+          const y = P.waterY(i) + 0.25 + hsh * 0.3,
+            dx = Math.sin(t * 0.08 + hsh * 20) * 2,
+            a = 0.07 + 0.03 * Math.sin(t * 0.3 + hsh * 9);
+          r.blob(cx + dx * 0.5, cz, 2.5 + hsh * 2, a, y, FOG);
+          r.blob(cx - dx * 0.4 + 1, cz + 1, 2 + hsh * 1.5, a * 0.8, y + 0.35, FOG);
+          budget -= 2;
         }
         if ((id === 'suma' || id === 'mocvara') && hsh > 0.55) {
           // svici: male svetle tacke koje krivudaju

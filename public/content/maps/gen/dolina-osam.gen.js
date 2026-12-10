@@ -419,9 +419,9 @@ export default function generate() {
   for (let i = 0; i < 8; i++) {
     const cx = LANE_X(i);
     road(cx, kz + 2, cx, kz + 7);
-    road(cx, kz + 7, WELL.x + (cx - WELL.x) * 0.45, WELL.z - 14);
+    road(cx, kz + 7, WELL.x + (cx - WELL.x) * 0.4, WELL.z - 11);
   }
-  disc(WELL.x, WELL.z, 16.5, (x, z, d) => carve(x, z, d > 15.5 ? 'c' : '=', 1, true));
+  disc(WELL.x, WELL.z, 12.5, (x, z, d) => carve(x, z, d > 11.5 ? 'c' : '=', 1, true));
   for (let z = WELL.z - 2; z < WELL.z + 2; z++) for (let x = WELL.x - 2; x < WELL.x + 2; x++) carve(x, z, 'W', 1, true);
   prop('well', WELL.x, WELL.z, 0, { far: 1 });
   const SHOP_KINDS = [
@@ -434,6 +434,8 @@ export default function generate() {
   for (const [k, dx, dz] of SHOP_KINDS) {
     const x = WELL.x + dx,
       z = WELL.z + dz;
+    disc(x, z, 3.4, (cx, cz) => carve(cx, cz, '=', 1, true));
+    road(x - Math.sign(dx) * 2, z, WELL.x + Math.sign(dx) * 11, WELL.z + Math.sign(dz) * 3, 1.2);
     block(Math.floor(x - 1.5), Math.floor(z - 1.5), 3, 3, 'S');
     prop(`kula-${k}`, x, z, dz < 0 ? 0 : 0, { far: 1 });
     shops.push({ id: `prodavnica-${k}`, kind: k, x, z, r: 3.5 });
@@ -449,17 +451,25 @@ export default function generate() {
     prop(hash(hx, 1) < 0.5 ? 'kuca' : 'kuca-mala', hx + 2, kz + kh - 6.5, 0, { far: 1 });
     for (let x = hx - 1; x < hx + 5; x++) carve(x, kz + kh - 4, 'f', 1, true);
   }
-  for (const [x, z] of [
-    [60, 306],
-    [72, 309],
-    [150, 308],
-    [138, 305],
-    [20, 290],
-    [212, 290],
-    [24, 300],
-    [208, 300],
-  ])
-    carve(x, z, 'T', 1, true);
+  // vocnjaci i bastice u juznim uglovima dvorista (ograde, stogovi), cvetne leje uz trg
+  for (const [ox, oz] of [
+    [34, 298],
+    [66, 306],
+    [166, 306],
+    [198, 298],
+  ]) {
+    disc(ox, oz, 5, (x, z) => {
+      if (!lock[at(x, z)] && (x + z) % 3 === 0 && hash(x, z, 51) < 0.7) carve(x, z, 'T', 1, true);
+    });
+    prop('stog', ox + 6.5, oz - 3.5, hash(ox, oz) * 3);
+  }
+  for (const [gx, gz] of [
+    [80, 304],
+    [146, 304],
+  ]) {
+    for (let z = gz; z < gz + 5; z++) for (let x = gx; x < gx + 8; x++) carve(x, z, 'f', 1, true);
+    for (let x = gx; x < gx + 8; x++) (prop('ograda', x + 0.5, gz - 0.4, 0), prop('ograda', x + 0.5, gz + 5.4, 0));
+  }
   // baklje na juznom zidu (zid je nizi prema kameri, baklje ga oznacavaju)
   for (let x = kx + 10; x < kx + kw - 8; x += 14) prop('baklja', x + 0.5, kz + kh - 1.5, 0);
 
@@ -623,10 +633,25 @@ export default function generate() {
     prop('zar', x + 0.5, z + 0.5, 0);
   }
   for (let x = ax + 12; x < ax + aw - 10; x += 16) prop('barjak', x + 0.5, az + 2.5, 0, { far: 1 });
+  // podijum za bosa (nivo vise, stepenik), rusevine uz zidove, kamenje po podu
+  disc(ax + aw / 2, az + 16, 7.5, (x, z, d) => set(x, z, d > 6.6 ? 'c' : '=', 2));
+  for (let k = 0; k < 14; k++) {
+    const side = k % 2,
+      x = side ? ax + 3 + Math.floor(hash(k, 1) * 3) : ax + aw - 4 - Math.floor(hash(k, 2) * 3),
+      z = az + 6 + Math.floor((k / 14) * (ah - 12));
+    if (get(x, z) !== '=') continue;
+    set(x, z, 'X', 1);
+    prop(['stub-srusen', 'kamen-mahovina', 'stub', 'kamen'][k % 4], x + 0.5, z + 0.5, hash(x, z) * 6);
+  }
   const arenas = [
     {
       id: 'arena-bosova',
       theme: 'rusevine',
+      trees: ['suvo-drvo'],
+      decor: [
+        ['kamen-mahovina', '.=', 0.012],
+        ['kosti', '=', 0.006],
+      ],
       rect: ARENA,
       entry: { x: ax + aw / 2, z: az + ah - 4.5 },
       bossSpawn: { x: ax + aw / 2, z: az + 16 },
@@ -636,6 +661,18 @@ export default function generate() {
 
   // 12) mreza soba ispod zamka (dogadjaji: farma, prezivljavanje, retki predmet, dvoboj), samo teleportom
   const ROOM_KINDS = ['farma', 'prezivljavanje', 'retko', 'dvoboj'];
+  const ROOM_FLORA = {
+    farma: {
+      trees: ['hrast', 'bor', 'breza', 'hrast-mali'],
+      decor: [
+        ['pecurke', '.', 0.05],
+        ['paprat', '.', 0.06],
+      ],
+    },
+    prezivljavanje: { trees: ['suvo-drvo'], decor: [['kosti', '=', 0.03]] },
+    retko: { trees: ['suvo-drvo'], decor: [['kamen-mahovina', '=', 0.02]] },
+    dvoboj: { trees: ['hrast-mali'], decor: [['cvece', '.', 0.05]] },
+  };
   const ROOM_THEME = { farma: 'suma', prezivljavanje: 'tabor', retko: 'rusevine', dvoboj: 'polje' };
   const rooms = [];
   for (let row = 0; row < 2; row++)
@@ -678,6 +715,7 @@ export default function generate() {
         id: `soba-${n}`,
         kind: kindR,
         theme: ROOM_THEME[kindR],
+        ...ROOM_FLORA[kindR],
         rect: [x0, z0, rw, rh],
         entry: { x: cxr, z: z0 + rh - 3.5 },
       });
