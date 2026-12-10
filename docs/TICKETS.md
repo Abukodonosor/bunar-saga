@@ -106,13 +106,13 @@ potpuno nezavisni do T15.
   `/health`; testovi soba i dim-test servera (ws).
 - **Zavisi od:** T01 (samo repo)
 
-### [ ] T12 Klijent mreže i validacija (`logic/net.js`)
+### [x] T12 Klijent mreže i validacija (`logic/net.js`)
 
 - **Problem:** domaćin mora da validira svaku poruku telefona; host/pad treba ponovno povezivanje.
 - **Gotovo kada:** `parsePhoneMsg`/`parseHostMsg` sa testovima; `hostRoom`, `joinRoom` (sesija, povratak).
 - **Zavisi od:** T11
 
-### [ ] T13 Lobby logika (`logic/lobby.js`, `logic/names.js`)
+### [x] T13 Lobby logika (`logic/lobby.js`, `logic/names.js`)
 
 - **Problem:** ko je u sobi, ime, čuvar, boja, spremnost, kad može start.
 - **Gotovo kada:** jedinstvena imena, slobodan čuvar, `allReady`, slot brojevi; testovi.
