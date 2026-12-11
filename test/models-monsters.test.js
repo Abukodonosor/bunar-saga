@@ -42,6 +42,10 @@ test('registri: svi modeli su tu, jedinstveni id-jevi, ime i grupa', () => {
       ...['osmatracnica', 'palisada', 'panj', 'paprat', 'pecurke', 'portal', 'sator', 'shop', 'skrinja'],
       ...['stari-hrast', 'stog', 'stub', 'stub-arena', 'stub-srusen', 'suvo-drvo', 'teleport-kamen', 'trska'],
       ...['trupac', 'vetrenjaca', 'vocka', 'vrba', 'well', 'zar', 'zid-rusevina'],
+      // TD kule (mod 'Odbrana kulama'): 5 vrsta x 3 nivoa
+      ...['kamenomet', 'moranin-kamen', 'perunov-hrast', 'strelara', 'svarogova-vatra'].flatMap(k =>
+        [1, 2, 3].map(l => `td-${k}-${l}`),
+      ),
     ].sort(),
   );
   for (const md of monsters) assert.ok(md.meta.name && md.meta.group === 'monsters', md.id);
