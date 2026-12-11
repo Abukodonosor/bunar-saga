@@ -2,7 +2,7 @@
 // pojavu modela racuna samo matrica svakog dela iz animacije. Isti deo kod 300 cudovista = jedan instancirani poziv,
 // pa horde ostaju jeftine. Kace se na postojeci renderer kao dodatni prolaz (deli dubinu, svetlo i izmaglicu).
 import { meshPart, STRIDE } from './mesh.js';
-import { evalPose } from './anim.js';
+import { evalPoseCached } from './anim.js';
 import { SCENE_GLSL, DEPTH_FS } from '../../render/shaders.js';
 
 const VS = `#version 300 es
@@ -244,7 +244,7 @@ export function createVoxelRenderer(r) {
     add(md, x, y, z, rot, anim, animT, opts = {}) {
       const use = (opts.lod && md.lods[opts.lod]) || md;
       if (!canMesh(use)) return;
-      const pose = evalPose(use, anim, animT),
+      const pose = evalPoseCached(use, anim, animT),
         s = use.voxel * (opts.scale ?? 1),
         rootM = root(scratch.root, x, y, z, rot, s),
         tint = opts.tint ?? NO_TINT;

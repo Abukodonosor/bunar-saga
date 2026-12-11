@@ -180,3 +180,26 @@ test('voxel: budzet mreza po frejmu - prvi frejm ne pravi sve modele odjednom, o
   assert.equal(all.pending, 0);
   assert.equal(all.stats().meshes, 40);
 });
+
+test('voxel: kesirana poza je ista kao evalPose u zaokruzenom trenutku i deli se izmedju istih modela', async () => {
+  const { evalPoseCached } = await import('../public/engine/voxel/anim.js');
+  const md = model('kes', { palette: { a: '#887766' } }, m => {
+    m.part('telo', { size: [4, 6, 4], fill: 'a' });
+    m.anim('idle', {
+      dur: 1,
+      keys: {
+        telo: [
+          [0, { ry: 0 }],
+          [0.5, { ry: 90 }],
+        ],
+      },
+    });
+  });
+  const a = evalPoseCached(md, 'idle', 0.25),
+    b = evalPoseCached(md, 'idle', 1.2501); // isti korak u sledecem ciklusu
+  assert.equal(a, b, 'isti objekat (kes)');
+  assert.deepEqual(a, evalPose(md, 'idle', 0.25));
+  const c = evalPoseCached(md, 'idle', 0.26);
+  assert.ok(Math.abs(c.telo.ry - evalPose(md, 'idle', 0.26).telo.ry) < 6, 'greska zaokruzivanja je mala');
+  assert.deepEqual(evalPoseCached(md, 'nema', 0.1), evalPoseCached(md, 'idle', 0.1), 'nepoznata animacija = idle');
+});

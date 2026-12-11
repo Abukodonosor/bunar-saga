@@ -51,3 +51,22 @@ export const animDone = (md, animName, time) => {
   const a = md.anims[animName];
   return !a || (!a.loop && time >= a.dur);
 };
+
+// Isto kao evalPose, ali sa poze zaokruzenom na `steps` koraka po ciklusu i zapamcenom po (model, animacija, korak):
+// horda od 300 istih cudovista racuna ~48 poza po animaciji umesto 300 po frejmu. Za oko se ne razlikuje (48 koraka
+// po ciklusu je brze od frejma i kod najbrzeg zamaha). Vracena poza je deljena: samo za citanje.
+const POSE_STEPS = 48;
+const poseCache = new WeakMap();
+export function evalPoseCached(md, animName, time, steps = POSE_STEPS) {
+  const a = md.anims[animName] ?? md.anims.idle;
+  if (!a) return evalPose(md, animName, time);
+  let u = time / a.dur;
+  u = a.loop ? u - Math.floor(u) : Math.max(0, Math.min(1, u));
+  const k = Math.min(steps, Math.round(u * steps));
+  let byModel = poseCache.get(md);
+  if (!byModel) poseCache.set(md, (byModel = new Map()));
+  const key = (animName in md.anims ? animName : 'idle') + '|' + k;
+  let pose = byModel.get(key);
+  if (!pose) byModel.set(key, (pose = evalPose(md, animName, (k / steps) * a.dur)));
+  return pose;
+}
