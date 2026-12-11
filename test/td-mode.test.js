@@ -88,12 +88,16 @@ test('modeli kula: tri nivoa po vrsti, svaki visi, top puca (attack), budzet lic
   }
 });
 
-test('staze: slot igraca dobija svoju stazu, manje od 2 igraca = zajednicka staza po redu otvaranja', () => {
+test('staze: slot igraca dobija svoju stazu; sam igrac jednu, a sa lanes.min 2 dobija i zajednicku', () => {
   const s = makeTd({ slots: [0] });
-  assert.equal(s.td.lanes.length, 2);
+  assert.equal(s.td.lanes.length, 1, 'sam igrac: jedna staza');
   assert.equal(s.td.lanes[0].lane.id, 'staza-istok-dno');
   assert.equal(s.td.lanes[0].owner, s.players.p1);
-  assert.equal(s.td.lanes[1].owner, null, 'druga staza je zajednicka');
+  const m = content.mode('td');
+  const two = { ...m, td: { ...m.td, lanes: { ...m.td.lanes, min: 2 } } };
+  const shared = makeTd({ slots: [0], registry: createRegistry({ ...index, modes: [content.mode('opsada'), two] }) });
+  assert.equal(shared.td.lanes.length, 2);
+  assert.equal(shared.td.lanes[1].owner, null, 'druga staza je zajednicka');
   // junak krece iz svoje sobe
   const st = map.starts.find(p => p.slot === 0);
   assert.deepEqual([s.players.p1.x, s.players.p1.z], [st.x, st.z]);

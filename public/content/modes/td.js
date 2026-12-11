@@ -56,8 +56,9 @@ export default {
   td: {
     // gradnja: kula je `size` x `size` polja, junak gradi do `reach` polja od sebe; prodaja vraca `refund` ulozenog
     build: { size: 2, reach: 3.5, refund: 0.7 },
-    // staze: aktivne su staze slotova igraca; dok ih ima manje od `min`, dodaju se staze po `order` (zajednicke)
-    lanes: { min: 2, max: 8 },
+    // staze: aktivne su staze slotova igraca; dok ih ima manje od `min`, dodaju se staze po `order` (zajednicke).
+    // min 1: sam igrac ima jednu stazu (sa dve je bot gubio oko 10. talasa: dva lavirinta za jedno zlato)
+    lanes: { min: 1, max: 8 },
     // cudoviste koje stigne do bunara: steta bunaru (puta `boss` / `elite`) i nestaje bez zlata
     leak: { dmg: 50, elite: 3, boss: 10 },
     waves: {
