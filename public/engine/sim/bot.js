@@ -201,8 +201,16 @@ function tdGoal(s, b, h, near) {
 export function createBots(s, pids, { plan = botPlan(s.content), recall = false, push = false } = {}) {
   return pids.map((pid, i) => ({ pid, i, mode: 'fight', plan, recall, push }));
 }
+const RECALL_SAFE = 6; // polja: bez povratka dok je neprijatelj ovoliko blizu
 const RECALL_FAR = 30; // polja od bunara: dalje od ovoga bot se vraca povratkom umesto peske
 
+const FAR_SHOP = 60; // polja od bunara
+const FAR_SHOP_GOLD = 4000;
+const SOLO_ALARM = 25; // polja od bunara: sam junak se vraca kad je horda ovoliko blizu (i bunar strada)
+const KEEP_LEVEL = 18; // cuvar bunara (push) ide i on u napad od ovog nivoa
+const PUSH_LEVEL = 8; // slabiji junak ne ide na kasarnu/kulu (pogine usput i ne skuplja iskustvo), nego brani
+const HOME_R = 60; // ... i bije hordu u ovom krugu oko bunara (na velikoj mapi to su i kapije zamka)
+const SHOP_REST = 45; // s posle kupovine pre sledece (osim kad je pri kraju zivota): bez vrtnje oko prodavnice
 // Jedan korak odluke za sve botove (zove se svakih THINK_EVERY koraka). opts.fieldBudget: najvise novih flow
 // field-ova po pozivu (Infinity u testovima; pregledac daje malo, da partija na 4x ne secka).
 export function botsThink(s, bots, { fieldBudget = Infinity } = {}) {
@@ -226,16 +234,21 @@ export function botsThink(s, bots, { fieldBudget = Infinity } = {}) {
     }
     // u prodavnicu kad ima za bar dve knjige (ili kad je pri kraju zivota)
     const cheapest = b.plan.books.length ? Math.min(...b.plan.books.map(id => costOf(s, h, id))) : Infinity;
+    // daleko od bunara (velika mapa: kasarna je ~200 polja od prodavnica) ne vredi pesaciti nazad za dve knjige:
+    // tamo ide tek sa puno zlata, inace bi se vrteo izmedju kapije i prodavnice i nikad ne bi stigao do kasarne.
     // TD: zlato prvo ide na kule (prodavnica tek kad su sve sagradjene i na najvisem nivou)
-    const rich = s.td ? (tdBuilding(s, h) ? Infinity : 1500) : 700;
-    if (s.area === 'main' && (h.gold > Math.max(rich, cheapest * 2) || h.hp < h.maxHp * 0.25)) b.mode = 'shop';
+    const farOut = Math.hypot(h.x - s.well.x, h.z - s.well.z) > FAR_SHOP;
+    const floor = s.td ? (tdBuilding(s, h) ? Infinity : 1500) : 700;
+    const rich = h.gold > (farOut && !s.td ? FAR_SHOP_GOLD : Math.max(floor, cheapest * 2));
+    const rested = s.t - (b.shopT ?? -Infinity) > SHOP_REST;
+    if (s.area === 'main' && ((rich && rested) || h.hp < h.maxHp * 0.25)) b.mode = 'shop';
     if (b.mode === 'shop') {
       shopping(s, b, h);
       // izlaz kad je kod kule i nema vise druge kule sa necim sto zeli (vise kula: knjige su u jednoj, oruzje u
       // drugoj, pa bot obidje one koje mu trebaju)
       if (shopOffer(s, h).inReach && h.hp > h.maxHp * 0.6) {
         const g = shopGoal(s, b, h);
-        if (!g.wanted || shopsInReach(s, h).includes(g.shop)) b.mode = 'fight';
+        if (!g.wanted || shopsInReach(s, h).includes(g.shop)) ((b.mode = 'fight'), (b.shopT = s.t));
       }
     }
     // povratak: stoji dok kanalise (magija ili palica bi ga prekinuli); pokrece ga kad krene u kupovinu izdaleka
@@ -243,18 +256,20 @@ export function botsThink(s, bots, { fieldBudget = Infinity } = {}) {
       siegeInput(s, b.pid, { mx: 0, my: 0 });
       continue;
     }
-    if (
+    // magije: cim su spremne i ima neprijatelja u blizini
+    const near = nearestOf(foes, h.x, h.z);
+    // povratak ima smisla samo daleko od bunara i kad niko ne udara (steta prekida kanalisanje, a bot bi ga
+    // ponovo pokretao i stajao pod udarcima)
+    const canRecall =
       b.recall &&
-      b.mode === 'shop' &&
       s.area === 'main' &&
       !(h.recallCd > 0) &&
-      Math.hypot(h.x - s.well.x, h.z - s.well.z) > RECALL_FAR
-    ) {
+      !(near && near.d < RECALL_SAFE) &&
+      Math.hypot(h.x - s.well.x, h.z - s.well.z) > RECALL_FAR;
+    if (canRecall && b.mode === 'shop') {
       siegeInput(s, b.pid, { mx: 0, my: 0 });
       if (siegeCommand(s, b.pid, { kind: 'recall' }).ok) continue;
     }
-    // magije: cim su spremne i ima neprijatelja u blizini
-    const near = nearestOf(foes, h.x, h.z);
     if (near && near.d < 8)
       for (let slot = 0; slot < 4; slot++) if (h.cds[slot] <= 0) siegeCommand(s, b.pid, { kind: 'cast', slot });
     let goal,
@@ -280,10 +295,22 @@ export function botsThink(s, bots, { fieldBudget = Infinity } = {}) {
       // i kasnije ide na kasarnu samo kad se nijedna horda ne primice bunaru
       // push (velika mapa sa zamkom: horda stalno stoji pred kapijama): jak junak ne ceka da bunar bude miran
       const guard = bots.length < open.length && (h.level < 12 || (!b.push && atWell && atWell.d < 20));
-      const defend = b.push ? b.i % 2 === 1 && bots.length > 1 : b.i % 2 === 0 || bots.length === 1;
-      if (atWell && atWell.d < (guard ? 14 : 9) && (defend || (b.push && guard))) goal = atWell.e;
+      // push: neparni cuvaju bunar dok ne ojacaju (KEEP_LEVEL) ili dok bunar strada, pa se i oni pridruze napadu
+      const keep = h.level < KEEP_LEVEL || s.well.hp < s.well.maxHp * 0.75;
+      const defend = b.push ? b.i % 2 === 1 && bots.length > 1 && keep : b.i % 2 === 0 || bots.length === 1;
+      // sam junak (niko ne cuva bunar): kad horda udje do bunara i bunar strada, vraca se (povratkom ako je daleko)
+      const solo = bots.length === 1 && atWell && atWell.d < SOLO_ALARM && s.well.hp < s.well.maxHp * 0.75;
+      if (solo && canRecall) {
+        siegeInput(s, b.pid, { mx: 0, my: 0 });
+        if (siegeCommand(s, b.pid, { kind: 'recall' }).ok) continue;
+      }
+      if (solo) goal = atWell.e;
+      else if (atWell && atWell.d < (guard ? 14 : 9) && (defend || (b.push && guard))) goal = atWell.e;
       else if (guard && phase?.kind === 'lanes') goal = { x: s.well.x, z: s.well.z - 3 };
-      else if (phase?.kind === 'lanes') {
+      else if (bots.length > 1 && h.level < PUSH_LEVEL && (phase?.kind === 'lanes' || phase?.kind === 'towers')) {
+        const home = nearestOf(foes, s.well.x, s.well.z);
+        goal = home && home.d < HOME_R ? home.e : { x: s.well.x, z: s.well.z - 3 };
+      } else if (phase?.kind === 'lanes') {
         const live = open.filter(L => L.barracks && !L.barracks.dead);
         const L = live[b.i % Math.max(1, live.length)];
         goal = L ? L.barracks : null;
@@ -296,13 +323,21 @@ export function botsThink(s, bots, { fieldBudget = Infinity } = {}) {
         );
         goal = t ? t.e : null;
         structure = !!t;
+      } else if (phase?.kind === 'final') {
+        // poslednji talas juri pravo na bunar: svi se vracaju i brane ga (povratkom ako su daleko)
+        if (canRecall) {
+          siegeInput(s, b.pid, { mx: 0, my: 0 });
+          if (siegeCommand(s, b.pid, { kind: 'recall' }).ok) continue;
+        }
+        goal = atWell && atWell.d < HOME_R ? atWell.e : s.well;
       } else goal = near ? near.e : s.well;
     }
     let mx = 0,
       my = 0;
     // push: zdrav bot ide na kasarnu/kulu i kroz hordu (napada u hodu); inace stoji i bije najblizeg
     const pushing = b.push && structure && h.hp > h.maxHp * 0.5;
-    const busy = near && near.d < h.range + 3 && b.mode !== 'shop' && !pushing && !rush;
+    // poslednji talas: ne zaustavlja se kod svakog cudovista usput, nego zuri do bunara
+    const busy = near && near.d < h.range + 3 && b.mode !== 'shop' && !pushing && !rush && phase?.kind !== 'final';
     if (goal && !busy) {
       const l = Math.hypot(goal.x - h.x, goal.z - h.z);
       if (l > (direct ? 0.4 : 1.5)) {

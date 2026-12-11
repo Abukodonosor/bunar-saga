@@ -14,7 +14,8 @@ export const EVENT_KINDS = ['survive', 'farm', 'guardian', 'hunt'];
 export function createDirector(s) {
   const n = s.heroes.length,
     lc = s.mode.lanes || { min: 2, max: 8 };
-  const open = Math.min(lc.max ?? 8, s.map.lanes.length, Math.max(lc.min ?? 2, n));
+  // perPlayer: koliko staza po igracu (0.5 = dva junaka po stazi: jedan brani, drugi napada); podrazumevano 1
+  const open = Math.min(lc.max ?? 8, s.map.lanes.length, Math.max(lc.min ?? 2, Math.ceil(n * (lc.perPlayer ?? 1))));
   const lanes = [...s.map.lanes].sort((a, b) => a.order - b.order).slice(0, open);
   s.dir = {
     phase: -1,
@@ -93,7 +94,10 @@ function spotNear(s, p, spread) {
 function spawnGroup(s, units, at, opts, spread = 1.5) {
   const sc = waveScale(s);
   // manje junaka nego staza (npr. sam igrac na 2 staze): talasi su manji, po pravilu iz moda
-  const share = Math.min(1, s.heroes.length / s.dir.lanes.length) ** (s.mode.playerScale?.laneShare ?? 0);
+  // perPlayer < 1: na stazi se ocekuje vise junaka (1 / perPlayer), pa je sam junak na stazi "manje junaka nego
+  // staza" i dobija manje talase (on i brani i napada, u timu to rade dvojica)
+  const per = s.mode.lanes?.perPlayer ?? 1;
+  const share = Math.min(1, (s.heroes.length * per) / s.dir.lanes.length) ** (s.mode.playerScale?.laneShare ?? 0);
   for (const [kind, c] of units) {
     const n = Math.max(1, Math.round(c * sc.count * share * (s.mods.count || 1)));
     for (let i = 0; i < n; i++) {

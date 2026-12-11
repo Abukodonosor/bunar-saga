@@ -10,7 +10,9 @@ export default {
   statuses,
   combos,
   well: { hp: 12000, armor: 10, r: 1.6, regen: 8, dmg: 60, range: 7, atkCd: 0.4, bossMult: 1.5 }, // bunar gadja sam, steta ne raste
-  lanes: { min: 2, max: 8 },
+  // Staze po broju igraca (mapa dolina-osam): sam igrac 1 staza, inace jedna staza na dva junaka (jedan brani
+  // kapiju, drugi napada kasarnu). Kasarna je ~200 polja od bunara, pa sam junak ne moze da cuva dve kapije.
+  lanes: { min: 1, max: 8, perPlayer: 0.5 },
   economy: {
     startGold: 200,
     goldShare: 0.25, // ostali junaci dobijaju 25% zlata od tudjeg ubistva
@@ -80,20 +82,21 @@ export default {
   // zamak (ENGINE 7.10): kapije i nase kule; mnozioci tezine `gateHp` i `repairCost`
   castle: {
     reach: 3.5,
-    gate: { hp: 6000, armor: 10, model: 'kapija' },
+    // kapije i kule drze zamak dok junaci napadaju kasarne (bez toga bunar padne cim junak ode)
+    gate: { hp: 18000, armor: 10, model: 'kapija' },
     tower: {
       model: 'kula-odbrana',
       projectile: 'strela',
       levels: [
-        { hp: 2500, armor: 6, dmg: 45, range: 7, atkCd: 1 },
-        { hp: 3500, armor: 8, dmg: 85, range: 8, atkCd: 0.85, cost: 400 },
-        { hp: 5000, armor: 10, dmg: 140, range: 9, atkCd: 0.7, cost: 900 },
+        { hp: 2500, armor: 6, dmg: 110, range: 7, atkCd: 1 },
+        { hp: 3500, armor: 8, dmg: 210, range: 8, atkCd: 0.85, cost: 400 },
+        { hp: 5000, armor: 10, dmg: 350, range: 9, atkCd: 0.7, cost: 900 },
       ],
     },
     repair: { cost: 120, dur: 4, pct: 0.6 },
     rebuild: { cost: 300, dur: 6, pct: 0.5, safeR: 7 },
   },
-  playerScale: { bossHp: 0.8, structureHp: 0.1, laneShare: 1.5 },
+  playerScale: { bossHp: 0.8, structureHp: 0.05, laneShare: 1.5 },
   bossGrowth: 0.5, // bosovi rastu upola sporije od talasa
   phases: [
     {
@@ -161,7 +164,8 @@ export default {
           },
         ],
       },
-      barracks: { hp: 68000, armor: 12, radius: 1.2, reward: { gold: 600, xp: 1500 } },
+      // jak junak (nivo 20) sam sruši kasarnu za ~1 min; partija na pravoj mapi traje 20-30 min (test/sim-bot-*)
+      barracks: { hp: 22000, armor: 12, radius: 1.2, reward: { gold: 600, xp: 1500 } },
     },
     {
       id: 'kule',
@@ -169,7 +173,7 @@ export default {
       text: 'phase.towers',
       objective: 'obj.towers',
       tower: {
-        hp: 46000,
+        hp: 23000,
         armor: 12,
         radius: 1,
         dmg: 120,

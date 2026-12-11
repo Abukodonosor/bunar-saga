@@ -1,4 +1,4 @@
-// Balans (8 igraca, 8 staza): botovi pobede za ~20-30 min na normalnoj tezini, a junaci bez akcije izgube.
+// Balans (8 igraca, 4 staze, prava mapa dolina-osam): botovi pobede za 20-30 min na normalnoj tezini, a junaci bez akcije izgube.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { botMatch } from './helpers/match.js';

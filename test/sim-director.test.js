@@ -11,14 +11,15 @@ const killAll = (s, list) => list.filter(u => u && !u.dead).forEach(u => kill(s,
 // dalje od svega, da junaci ne diraju bojiste dok test gura faze
 const park = s => s.heroes.forEach(h => place(h, s.well.x + 1, s.well.z + 1));
 
-test('otvorene staze: min 2, po jedna za igraca, najvise 8, redom po `order`', () => {
+// mod: lanes { min: 1, perPlayer: 0.5 } - sam igrac jedna staza, inace jedna staza na dva junaka
+test('otvorene staze: min 1, jedna na dva igraca (perPlayer), najvise 8, redom po `order`', () => {
   for (const [n, want] of [
-    [1, 2],
-    [2, 2],
-    [3, 3],
-    [5, 5],
-    [8, 8],
-    [10, 8],
+    [1, 1],
+    [2, 1],
+    [3, 2],
+    [5, 3],
+    [8, 4],
+    [10, 5],
   ]) {
     const s = makeSiege({ heroes: HEROES.slice(0, n) });
     assert.equal(s.dir.lanes.length, want, `${n} igraca`);
@@ -30,8 +31,10 @@ test('otvorene staze: min 2, po jedna za igraca, najvise 8, redom po `order`', (
   }
 });
 
+const FOUR = ['marko', 'perun', 'vesna', 'tesla']; // 4 junaka = 2 staze
+
 test('talasi: prvi posle `first` s pa na `interval`; jacaju; svaki 4. ima super-creepa', () => {
-  const s = makeSiege({ heroes: ['marko', 'perun'] });
+  const s = makeSiege({ heroes: FOUR });
   park(s);
   s.heroes.forEach(h => (h.atkT = 1e9));
   s.well.dmg = 0;
@@ -53,7 +56,7 @@ test('talasi: prvi posle `first` s pa na `interval`; jacaju; svaki 4. ima super-
 });
 
 test('srusena kasarna gasi svoju stazu i nagradjuje ceo tim', () => {
-  const s = makeSiege({ heroes: ['marko', 'perun'] });
+  const s = makeSiege({ heroes: FOUR });
   park(s);
   const [L0, L1] = s.dir.lanes;
   const g = s.heroes.map(h => h.gold);
@@ -66,7 +69,7 @@ test('srusena kasarna gasi svoju stazu i nagradjuje ceo tim', () => {
 });
 
 test('faze: kasarne -> ledene kule (gadjaju junake) -> finalni talas sa bosom -> arene', () => {
-  const s = makeSiege({ heroes: ['marko', 'perun'] });
+  const s = makeSiege({ heroes: FOUR });
   park(s);
   let ev;
   killAll(
@@ -303,4 +306,19 @@ test('tezina i modifikatori su mnozioci iz moda', () => {
   h.hp = 10;
   run(nb, 2);
   assert.equal(h.hp, 10, 'bez lecenja: ni obnova');
+});
+
+test('perPlayer: sam junak na svojoj stazi dobija manje talase nego dvojica na jednoj stazi (on i brani i napada)', () => {
+  const firstWave = heroes => {
+    const s = makeSiege({ heroes });
+    park(s);
+    s.heroes.forEach(h => (h.atkT = 1e9));
+    s.well.dmg = 0;
+    run(s, s.mode.phases[0].waves.first + 0.1);
+    assert.equal(s.dir.lanes.length, 1);
+    return s.enemies.filter(e => !e.dead).length;
+  };
+  const solo = firstWave(['marko']),
+    pair = firstWave(['marko', 'perun']);
+  assert.ok(solo < pair, `sam ${solo}, dvojica ${pair}`);
 });

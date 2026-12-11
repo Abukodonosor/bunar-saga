@@ -1,5 +1,5 @@
-// Balans (1 igrac, 2 staze): botovi (napadaju, kupuju knjige, bacaju magije) pobede za ~20-30 min na normalnoj
-// tezini, a junak koji ne radi nista izgubi (bunar padne). Brojke za trajanje su u modu, ne u engine-u.
+// Balans (1 igrac, 1 staza, prava mapa dolina-osam): botovi pobede za 20-30 min na normalnoj tezini, a junak
+// koji ne radi nista izgubi (bunar padne). Brojke za trajanje su u modu, ne u engine-u.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { botMatch } from './helpers/match.js';
