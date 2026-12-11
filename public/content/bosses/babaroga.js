@@ -1,7 +1,9 @@
-// Baba Roga: boss druge arene (prizivanje i otrovni kazan).
+// Baba Roga: boss druge arene, vestica iz Mracne gore. Priziva drekavce i kuva otrov; posle uzjase metlu i
+// skace na junake, a pred kraj baca kotlove otrova. Svaki udarac ima upozorenje na tlu.
 export default {
   id: 'babaroga',
   name: 'Baba Roga',
+  title: 'Veštica iz Mračne gore',
   model: 'babaroga',
   boss: true,
   desc: 'Veštica iz Mračne gore; priziva drekavce i kuva otrov.',
@@ -31,19 +33,84 @@ export default {
       range: 8,
       effects: [
         {
-          type: 'zone',
+          type: 'delay',
           radius: 2.8,
-          dur: 4,
-          tick: 0.5,
-          model: 'kazan',
+          t: 0.9,
           effects: [
-            { type: 'damage', atk: 0.35 },
-            { type: 'status', status: 'slow', dur: 1 },
+            {
+              type: 'zone',
+              radius: 2.8,
+              dur: 4,
+              tick: 0.5,
+              model: 'kazan',
+              effects: [
+                { type: 'damage', atk: 0.35 },
+                { type: 'status', status: 'slow', dur: 1 },
+              ],
+            },
+          ],
+        },
+      ],
+    },
+    // metla: skok na junaka (upozorenje je mesto doskoka)
+    {
+      id: 'babaroga-metla',
+      cd: 10,
+      target: 'enemy',
+      range: 12,
+      from: 1,
+      effects: [
+        {
+          type: 'delay',
+          radius: 3,
+          t: 1.1,
+          hold: true,
+          effects: [
+            {
+              type: 'leap',
+              dist: 12,
+              radius: 3,
+              effects: [
+                { type: 'damage', atk: 1.5 },
+                { type: 'knock', dist: 2 },
+              ],
+            },
+          ],
+        },
+      ],
+    },
+    // gnev: kotlovi otrova padaju jedan za drugim
+    {
+      id: 'babaroga-kotao',
+      cd: 7,
+      target: 'point',
+      range: 12,
+      from: 2,
+      effects: [
+        {
+          type: 'barrage',
+          count: 3,
+          interval: 0.4,
+          spread: 3,
+          effects: [
+            {
+              type: 'delay',
+              shape: 'circle',
+              radius: 2,
+              t: 1,
+              effects: [
+                { type: 'damage', atk: 1.1 },
+                { type: 'status', status: 'poison', dur: 3, value: 40 },
+              ],
+            },
           ],
         },
       ],
     },
   ],
-  phases: [{ below: 0.5, mult: { atkCd: 0.7 }, cast: 0 }],
+  phases: [
+    { below: 0.6, name: 'Metla', title: 'Baba Roga leti na metli', cast: 2 },
+    { below: 0.3, name: 'Gnev Babe Roge', title: 'Kotlovi otrova', mult: { atkCd: 0.7 }, cast: [0, 3] },
+  ],
   drops: ['metla-babe-roge'],
 };

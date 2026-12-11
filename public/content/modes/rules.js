@@ -8,6 +8,7 @@ export const statuses = [
   { id: 'charged', name: 'Naelektrisan', vuln: 0.05 },
   { id: 'wet', name: 'Mokar' },
   { id: 'burning', name: 'Gori', dot: true },
+  { id: 'poison', name: 'Otrovan', dot: true }, // otrovna glava zmaja, kotao Babe Roge
   { id: 'blind', name: 'Zaslepljen', miss: 0.5 },
   { id: 'marked', name: 'Obelezen', vuln: 0.25 },
   { id: 'gathered', name: 'Skupljen' },
