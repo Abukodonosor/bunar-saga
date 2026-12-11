@@ -77,6 +77,8 @@ export function initTdPhase(s) {
     ver: 0, // menja se sa svakom gradnjom/prodajom (kes provere gradnje)
     global: null,
     preview: new Map(),
+    can: new Map(), // kes provere puta po polju (pregled), vazi za verziju `canVer`
+    canVer: -1,
   };
   s.td = T;
   s.enemyMask = MASK_ENEMY;
@@ -348,7 +350,13 @@ function spotRules(s, h, cx, cz, occupied = []) {
     L = zl;
   }
   if (L.owner && L.owner !== h) return fail('owner');
-  return canBuildCells(g, cells, { occupied });
+  if (occupied.length) return canBuildCells(g, cells, { occupied });
+  // bez cudovista (pregled): BFS se kesira po polju dok se mreza ne promeni (vise junaka, 60 frejmova u sekundi)
+  if (T.canVer !== T.ver) ((T.canVer = T.ver), T.can.clear());
+  const key = cz * g.w + cx;
+  let r = T.can.get(key);
+  if (!r) T.can.set(key, (r = canBuildCells(g, cells)));
+  return r;
 }
 
 // Polja ispod zivih cudovista na zemlji (gradnja ne sme da zazida cudoviste).
