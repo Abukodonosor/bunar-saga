@@ -49,13 +49,36 @@ function themeLookup(map) {
   };
 }
 
-// RGBA piksel po polju (CISTO): { w, h, data }. Visina blago posvetljava (brda i zidine se vide).
+// Zone igraca (CISTO): staze koje imaju vlasnika i boju (TD mapa: `lanes[].owner/color/build`). Opste, ne zavisi
+// od id-a mape: mapa bez vlasnika vraca [].
+export function laneZones(map) {
+  return (map.lanes || [])
+    .filter(l => Number.isInteger(l.owner) && /^#[0-9a-f]{6}$/i.test(l.color || '') && Array.isArray(l.build))
+    .map(l => ({
+      id: l.id,
+      owner: l.owner,
+      color: l.color,
+      rects: l.build.filter(r => Array.isArray(r) && r.length === 4),
+    }));
+}
+const ZONE_MIX = 0.5; // koliko boja igraca pokriva pod njegove zone
+
+// RGBA piksel po polju (CISTO): { w, h, data }. Visina blago posvetljava (brda i zidine se vide). Pod zone igraca
+// (laneZones) je obojen bojom vlasnika, pa se na prvi pogled vidi cija je koja soba.
 export function terrainPixels(map) {
   const [w, h] = map.size;
   const rows = map.terrain?.ground || [],
     hts = map.terrain?.height || [];
   const theme = themeLookup(map);
   const data = new Uint8ClampedArray(w * h * 4);
+  const zoneOf = new Int16Array(w * h).fill(-1),
+    zones = laneZones(map),
+    zoneRgb = zones.map(zn => rgb(zn.color));
+  zones.forEach((zn, k) => {
+    for (const [rx, rz, rw, rh] of zn.rects)
+      for (let z = Math.max(0, rz); z < Math.min(h, rz + rh); z++)
+        for (let x = Math.max(0, rx); x < Math.min(w, rx + rw); x++) zoneOf[z * w + x] = k;
+  });
   for (let z = 0; z < h; z++) {
     const row = rows[z] || '',
       hr = hts[z] || '';
@@ -66,6 +89,8 @@ export function terrainPixels(map) {
       if (g === '') continue; // praznina ostaje providna
       const grass = rgb(THEME_GRASS[theme(x + 0.5, z + 0.5)] || DEFAULT_GRASS);
       let c = g === null ? grass : g === 'tree' ? shade(grass, 0.62) : rgb(g);
+      const zk = zoneOf[z * w + x];
+      if (zk >= 0) c = c.map((v, q) => Math.round(v * (1 - ZONE_MIX) + zoneRgb[zk][q] * ZONE_MIX));
       const lv = +hr[x] || 0;
       c = shade(c, 0.9 + lv * 0.06);
       data[i] = c[0];
@@ -121,6 +146,64 @@ export function viewPolygon(cam) {
     [x1, z1],
     [x0, z1],
   ];
+}
+
+// Putevi TD staza (racvanje i spajanje) u boji vlasnika, portali i pocetne tacke igraca (X u boji slota).
+// Crta se samo ako mapa ima `paths` / `starts` (opste, bez id-a mape).
+function drawLaneOwners(g, map, X, Z, u) {
+  const color = new Map(laneZones(map).map(zn => [zn.id, zn.color]));
+  if (!color.size) return;
+  g.lineWidth = Math.max(1.5, u * 0.35);
+  g.lineJoin = 'round';
+  for (const p of map.paths || []) {
+    const pts = (p.points || []).filter(q => Array.isArray(q));
+    if (pts.length < 2) continue;
+    g.beginPath();
+    pts.forEach(([x, z], i) => (i ? g.lineTo(X(x), Z(z)) : g.moveTo(X(x), Z(z))));
+    g.strokeStyle = (color.get(p.lane) || '#ffffff') + 'd0';
+    g.stroke();
+  }
+  for (const l of map.lanes || []) {
+    if (!color.has(l.id) || !l.spawn) continue;
+    // portal: tamni romb sa okvirom u boji vlasnika
+    const r = u * 0.9,
+      x = X(l.spawn.x),
+      y = Z(l.spawn.z);
+    g.beginPath();
+    g.moveTo(x, y - r);
+    g.lineTo(x + r, y);
+    g.lineTo(x, y + r);
+    g.lineTo(x - r, y);
+    g.closePath();
+    g.fillStyle = '#2a1238';
+    g.fill();
+    g.strokeStyle = color.get(l.id);
+    g.lineWidth = 2;
+    g.stroke();
+  }
+  for (const s of map.starts || []) {
+    const lane = (map.lanes || []).find(l => l.owner === s.slot);
+    const c = lane && color.get(lane.id);
+    if (!c) continue;
+    const r = u * 0.9,
+      x = X(s.x),
+      y = Z(s.z);
+    for (const [lw, st] of [
+      [Math.max(4, u * 0.9), '#0b0e1c'],
+      [Math.max(2, u * 0.5), c],
+    ]) {
+      g.beginPath();
+      g.moveTo(x - r, y - r);
+      g.lineTo(x + r, y + r);
+      g.moveTo(x + r, y - r);
+      g.lineTo(x - r, y + r);
+      g.lineWidth = lw;
+      g.strokeStyle = st;
+      g.lineCap = 'round';
+      g.stroke();
+    }
+  }
+  g.lineCap = 'butt';
 }
 
 // Tacke iz podatka koji moze biti {x, z} ili [x, z].
@@ -225,6 +308,7 @@ export function createMinimap({ map, content = null, parent = document.body } = 
       else if (c?.rect) strokeRect(c.rect, '#00000040', 1);
     }
     if (map.castle?.rect) strokeRect(map.castle.rect, '#f2ead6', Math.max(2, u * 0.6));
+    drawLaneOwners(g, map, X, Z, u);
 
     if (!s) return;
     const mk = mapMarkers(s);
