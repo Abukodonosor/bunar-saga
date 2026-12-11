@@ -3,6 +3,9 @@
 import { joinRoom } from '../net/rooms.js';
 import { parseRoomCode } from '../logic/net.js';
 import { createPhoneUI } from './ui.js';
+import { blockZoom } from './no-zoom.js';
+
+blockZoom();
 
 let conn = null;
 const ui = createPhoneUI(document.getElementById('app'), {

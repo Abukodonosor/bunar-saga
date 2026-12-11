@@ -7,6 +7,9 @@ import { CHARS, PLAYER_COLORS, SPRITE_W, SPRITE_H, guardianPixels } from '../log
 import { TOWER_TYPES } from '../logic/towers.js';
 import { t, applyDom, getLang, setLang, onLang } from '../logic/i18n.js';
 import { paintPixels } from '../render/sprites.js';
+import { blockZoom } from '../phone/no-zoom.js';
+
+blockZoom();
 
 const $ = id => document.getElementById(id);
 const NAME_KEY = 'tda.name';

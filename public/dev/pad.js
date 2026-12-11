@@ -5,6 +5,9 @@ import { createPhoneUI } from '../phone/ui.js';
 import { mockView, mockWorld, MOCK_STATES } from './pad-mock.js';
 import { parsePhoneMsg } from '../engine/net/protocol.js';
 import { setLang } from '../logic/i18n.js';
+import { blockZoom } from '../phone/no-zoom.js';
+
+blockZoom();
 
 const q = new URLSearchParams(location.search);
 if (q.get('lang')) setLang(q.getAll('lang').at(-1)); // poslednji pobedjuje (test dodaje svoj)

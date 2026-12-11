@@ -39,6 +39,8 @@ body {
   user-select: none;
   -webkit-user-select: none;
   overscroll-behavior: none;
+  -webkit-touch-callout: none;
+  -webkit-text-size-adjust: 100%;
 }
 [hidden] {
   display: none !important;
@@ -213,6 +215,7 @@ button.big {
   width: 100%;
   overflow-y: auto;
   touch-action: pan-y;
+  overscroll-behavior: contain; /* skrol liste ne povlaci stranicu (pull-to-refresh) */
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
   grid-auto-rows: max-content; /* dugme u gridu bez ovoga dobije samo min-height */
@@ -424,6 +427,7 @@ button.big {
   list-style: none;
   overflow-y: auto;
   touch-action: pan-y;
+  overscroll-behavior: contain; /* skrol liste ne povlaci stranicu (pull-to-refresh) */
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -1080,6 +1084,7 @@ button.big {
 .item-card {
   overflow-y: auto;
   touch-action: pan-y;
+  overscroll-behavior: contain; /* skrol liste ne povlaci stranicu (pull-to-refresh) */
   padding: 8px 10px;
   background: var(--panel2);
   border: 3px solid var(--ink);
@@ -1132,6 +1137,7 @@ button.sell {
   min-height: 0;
   overflow-y: auto;
   touch-action: pan-y;
+  overscroll-behavior: contain; /* skrol liste ne povlaci stranicu (pull-to-refresh) */
   display: grid;
   grid-template-columns: 1fr 1fr;
   align-items: start;
@@ -1423,6 +1429,7 @@ button.sell {
   max-height: calc(100% - 16px);
   overflow-y: auto;
   touch-action: pan-y;
+  overscroll-behavior: contain; /* skrol liste ne povlaci stranicu (pull-to-refresh) */
   z-index: 20;
   gap: 6px;
 }
