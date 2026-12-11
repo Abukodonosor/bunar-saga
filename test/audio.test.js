@@ -1,9 +1,8 @@
-// Zvuk: note i lestvice, muzicke petlje, mapa dogadjaj -> efekat i ogranicavac glasova (sve bez WebAudio).
+// Zvuk: note i lestvice, mapa dogadjaj -> efekat i ogranicavac glasova (sve bez WebAudio). Muzika: audio-music.test.js.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { midiToFreq, noteToMidi, noteToFreq, scaleNote, inScale, SCALES } from '../public/audio/notes.js';
-import { MUSIC, MUSIC_IDS, notesAt, parseTrack, patternLength, stepSeconds } from '../public/audio/patterns.js';
-import { EVENT_SFX, SFX, SFX_NAMES, INSTRUMENTS, sfxForEvent } from '../public/audio/sfx.js';
+import { EVENT_SFX, SFX, SFX_NAMES, sfxForEvent } from '../public/audio/sfx.js';
 import { createThrottle } from '../public/audio/throttle.js';
 import { createAudio } from '../public/audio/audio.js';
 
@@ -32,60 +31,6 @@ test('lestvice: stepeni prelaze oktavu, pripadnost lestvici', () => {
   for (const [name, s] of Object.entries(SCALES)) {
     for (let d = -10; d < 20; d++) assert.ok(inScale(scaleNote('D4', name, d), 'D4', s), `${name} ${d}`);
   }
-});
-
-test('parseTrack: broj, drzanje i pauza', () => {
-  assert.deepEqual(parseTrack('0 - - . -1 . x o'), [
-    { deg: 0, steps: 3 },
-    null,
-    null,
-    null,
-    { deg: -1, steps: 1 },
-    null,
-    { hit: 1 },
-    { hit: 0.55 },
-  ]);
-  assert.throws(() => parseTrack('0 q'));
-});
-
-test('muzika: svaki id ima ispravnu petlju, note su u lestvici i imaju instrument', () => {
-  for (const id of ['hub', 'dolina', 'mocvara', 'suma', 'planina', 'lobby']) assert.ok(MUSIC[id], id);
-  for (const id of MUSIC_IDS) {
-    const p = MUSIC[id],
-      len = patternLength(id);
-    assert.ok(len > 0 && len % 16 === 0, `${id}: duzina ${len}`);
-    for (const v of ['lead', 'bass', 'pad', 'perc'])
-      if (p[v]) {
-        assert.equal(parseTrack(p[v]).length, len, `${id}.${v} nije iste duzine`);
-        assert.ok(INSTRUMENTS[p.inst[v]], `${id}.${v}: nema instrumenta`);
-      }
-    assert.ok(stepSeconds(id) > 0.05 && stepSeconds(id) < 0.3, id);
-    let notes = 0;
-    for (let n = 0; n < len * 4; n++) {
-      for (const nt of notesAt(id, n)) {
-        notes++;
-        assert.ok(nt.steps >= 1 && nt.vel > 0 && nt.vel <= 1);
-        if (nt.midi === null) continue;
-        assert.ok(inScale(nt.midi, p.root, p.scale), `${id} korak ${n}: ${nt.midi} van lestvice`);
-        assert.ok(nt.midi > 24 && nt.midi < 108, `${id}: ${nt.midi} van opsega`);
-      }
-    }
-    assert.ok(notes > len, `${id}: previse tiho`);
-  }
-});
-
-test('muzika: sekvencer je deterministicki, a drugi prolaz petlje se malo razlikuje', () => {
-  for (const id of MUSIC_IDS) {
-    const len = patternLength(id);
-    for (let n = 0; n < len * 2; n++) assert.deepEqual(notesAt(id, n), notesAt(id, n));
-    assert.deepEqual(notesAt(id, 3), notesAt(id, 3 + len * 2)); // parni prolazi su isti
-  }
-  const lead = (id, c) =>
-    Array.from({ length: patternLength(id) }, (_, s) => notesAt(id, c * patternLength(id) + s))
-      .flat()
-      .filter(n => n.voice === 'lead')
-      .map(n => n.midi);
-  assert.ok(MUSIC_IDS.some(id => lead(id, 1).join() !== lead(id, 0).join()));
 });
 
 test('efekti: svaki dogadjaj igre ima zvuk, nepoznati se ignorisu', () => {
@@ -144,11 +89,6 @@ test('efekti: svaki recept svira, frekvencije i jacine su razumne', () => {
       assert.ok(end <= def.len + 0.05, `${name}: traje ${end}, len ${def.len}`);
     }
   }
-  for (const [name, inst] of Object.entries(INSTRUMENTS)) {
-    const s = recorder();
-    inst(s, { t: 1, f: 220, dur: 0.5, vel: 1 });
-    assert.ok(s.calls.length > 0 && s.calls.every(c => c.t === 1 && c.vol <= 0.2), name);
-  }
 });
 
 test('throttle: najvise N istih u prozoru, globalna granica, prio prolazi', () => {
@@ -170,7 +110,7 @@ test('throttle: najvise N istih u prozoru, globalna granica, prio prolazi', () =
 
 test('audio: bez AudioContext-a (node) sve je tihi no-op', () => {
   assert.equal(globalThis.AudioContext, undefined);
-  const a = createAudio();
+  const a = createAudio({ storage: null });
   a.unlock();
   a.music('suma');
   a.event({ e: 'shot', kind: 'sling' });

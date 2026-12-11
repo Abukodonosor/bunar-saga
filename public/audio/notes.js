@@ -9,6 +9,14 @@ export const SCALES = {
   dorian: [0, 2, 3, 5, 7, 9, 10],
   lydian: [0, 2, 4, 6, 7, 9, 11],
   mixolydian: [0, 2, 4, 5, 7, 9, 10],
+  // tamni modusi za muziku opsade (themes.js)
+  aeolian: [0, 2, 3, 5, 7, 8, 10],
+  phrygian: [0, 1, 3, 5, 7, 8, 10],
+  harmonicMinor: [0, 2, 3, 5, 7, 8, 11],
+  // "ukrajinski dorski" (povisena kvarta): prizvuk balkanskih i karpatskih napeva za gusle i frulu
+  ukrDorian: [0, 2, 3, 6, 7, 9, 10],
+  // frigijski dominantni (hidzaz): istocni, preteci prizvuk za bosa
+  phrygianDom: [0, 1, 4, 5, 7, 8, 10],
 };
 
 export const midiToFreq = midi => 440 * Math.pow(2, (midi - 69) / 12);
