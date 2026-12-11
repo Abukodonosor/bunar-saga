@@ -18,7 +18,48 @@ const findChrome = () =>
     }
   });
 
+// Svi Chrome procesi koje je ovaj proces pokrenuo: gase se i kad skripta padne ili je prekinu (Ctrl+C, kill),
+// da posle provere ne ostane nijedan pozadinski Chrome (korisnik je cuo muziku igre bez ijednog prozora).
+const live = new Set();
+function killAll() {
+  for (const c of live) {
+    try {
+      c.proc.kill('SIGKILL');
+    } catch {
+      /* vec ugasen */
+    }
+    try {
+      fs.rmSync(c.profile, { recursive: true, force: true });
+    } catch {
+      /* profil ce obrisati sledece pokretanje */
+    }
+  }
+  live.clear();
+}
+let hooked = false;
+function hookExit() {
+  if (hooked) return;
+  hooked = true;
+  process.on('exit', killAll);
+  for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP'])
+    process.on(sig, () => {
+      killAll();
+      process.exit(130);
+    });
+  process.on('uncaughtException', e => {
+    killAll();
+    console.error(e);
+    process.exit(1);
+  });
+  process.on('unhandledRejection', e => {
+    killAll();
+    console.error(e);
+    process.exit(1);
+  });
+}
+
 async function launch() {
+  hookExit();
   const bin = findChrome();
   if (!bin) throw new Error('Chrome/Chromium nije pronadjen (postavi CHROME=putanja).');
   const port = 9300 + Math.floor(Math.random() * 600),
@@ -27,6 +68,7 @@ async function launch() {
     bin,
     [
       '--headless=new',
+      '--mute-audio', // provere nikad ne smeju da se cuju
       `--remote-debugging-port=${port}`,
       '--use-angle=swiftshader',
       '--enable-unsafe-swiftshader',
@@ -36,6 +78,8 @@ async function launch() {
     ],
     { stdio: 'ignore' },
   );
+  const entry = { proc, profile };
+  live.add(entry);
   for (let i = 0; i < 50; i++) {
     try {
       await fetch(`http://127.0.0.1:${port}/json/version`);
@@ -98,6 +142,8 @@ async function launch() {
     const exited = new Promise(r => proc.once('exit', r));
     proc.kill();
     await Promise.race([exited, sleep(3000)]);
+    if (proc.exitCode === null && proc.signalCode === null) proc.kill('SIGKILL'); // nije poslusao: silom
+    live.delete(entry);
     fs.rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
   }
   return { tab, close, problems };

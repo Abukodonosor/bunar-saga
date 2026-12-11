@@ -93,6 +93,7 @@ test(
       chromeBin,
       [
         '--headless=new',
+        '--mute-audio', // provere nikad ne smeju da se cuju
         `--remote-debugging-port=${cdpPort}`,
         '--no-first-run',
         `--user-data-dir=${profile}`,
@@ -100,6 +101,9 @@ test(
       ],
       { stdio: 'ignore' },
     );
+    // i kad provera padne ili je prekinu: Chrome se gasi zajedno sa procesom (bez zaostalih pozadinskih prozora)
+    const killChrome = () => chrome.exitCode === null && chrome.kill('SIGKILL');
+    process.once('exit', killChrome);
     const problems = [];
     try {
       for (let i = 0; i < 50; i++) {

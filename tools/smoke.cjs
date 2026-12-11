@@ -81,6 +81,7 @@ async function main() {
     chromeBin,
     [
       '--headless=new',
+      '--mute-audio', // provere nikad ne smeju da se cuju
       `--remote-debugging-port=${cdpPort}`,
       '--use-angle=swiftshader',
       '--enable-unsafe-swiftshader',
@@ -90,6 +91,9 @@ async function main() {
     ],
     { stdio: 'ignore' },
   );
+  // i kad provera padne ili je prekinu: Chrome se gasi zajedno sa procesom (bez zaostalih pozadinskih prozora)
+  const killChrome = () => chrome.exitCode === null && chrome.kill('SIGKILL');
+  process.once('exit', killChrome);
   try {
     for (let i = 0; i < 50; i++) {
       try {
