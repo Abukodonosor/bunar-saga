@@ -1,15 +1,21 @@
-/* global URL, console */
-// Pravi public/content/maps/dolina-osam.js iz generatora (posle: npx prettier --write na izlazni fajl).
-// Upotreba: node public/content/maps/gen/build.mjs
+/* global URL, console, process */
+// Pravi public/content/maps/<id>.js iz generatora (posle: npx prettier --write na izlazni fajl).
+// Upotreba: node public/content/maps/gen/build.mjs [dolina-osam | td-hodnici]   (bez argumenta: dolina-osam)
 import { writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import generate from './dolina-osam.gen.js';
 import { mapToModule } from '../../../engine/world/format.js';
 
-const out = fileURLToPath(new URL('../dolina-osam.js', import.meta.url));
+const NOTES = {
+  'dolina-osam': 'Dolina osam staza (raspored siege-v3, docs/MAPA.md).',
+  'td-hodnici': 'Hodnici osam zastava (TD mapa, raspored td-v1, docs/MAPA.md odeljak 10).',
+};
+const id = process.argv[2] || 'dolina-osam';
+if (!NOTES[id]) throw new Error(`nepoznata mapa '${id}' (${Object.keys(NOTES).join(', ')})`);
+const { default: generate } = await import(`./${id}.gen.js`);
+const out = fileURLToPath(new URL(`../${id}.js`, import.meta.url));
 const text = mapToModule(
   generate(),
-  'Dolina osam staza (raspored siege-v3, docs/MAPA.md).\nNapravljeno generatorom gen/dolina-osam.gen.js (node public/content/maps/gen/build.mjs).',
+  `${NOTES[id]}\nNapravljeno generatorom gen/${id}.gen.js (node public/content/maps/gen/build.mjs ${id}).`,
 );
 writeFileSync(out, text);
 console.log(`${out}: ${(text.length / 1024).toFixed(0)} KB`);
