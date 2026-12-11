@@ -3,6 +3,7 @@
 // stisaju muziku. Pravi zvuk se proverava renderom (tools/render-music.cjs), ovde samo ugovor sa WebAudio API-jem.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { DEFAULT_PREFS } from '../public/audio/prefs.js';
 import { createAudio } from '../public/audio/audio.js';
 import { THEME_IDS } from '../public/audio/themes.js';
 import { createInstruments, INSTRUMENT_NAMES } from '../public/audio/instruments.js';
@@ -157,9 +158,16 @@ test('audio: jacine muzike i efekata se pamte u tda.audio, onChange javlja, nemo
   off();
   a.volume(0.5);
   assert.equal(seen.length, 3);
-  assert.deepEqual(JSON.parse(st.m.get('tda.audio')), { music: 0.25, sfx: 1, volume: 0.5, muted: true });
+  assert.deepEqual(JSON.parse(st.m.get('tda.audio')), {
+    music: 0.25,
+    sfx: 1,
+    volume: 0.5,
+    muted: true,
+    musicOn: true,
+    sfxOn: true,
+  });
   const b = createAudio({ storage: st, context: fakeContext() });
-  assert.deepEqual(b.settings, { music: 0.25, sfx: 1, volume: 0.5, muted: true });
+  assert.deepEqual(b.settings, { music: 0.25, sfx: 1, volume: 0.5, muted: true, musicOn: true, sfxOn: true });
   b.unlock();
   assert.equal(b.sfx('ult', 1), false, 'nemo');
   b.setMuted(false);
@@ -173,6 +181,26 @@ test('audio: jacine muzike i efekata se pamte u tda.audio, onChange javlja, nemo
   };
   const c = createAudio({ storage: bad });
   assert.equal(c.musicVolume(0.3), 0.3);
+});
+
+test('audio: muzika i efekti se gase posebno (dugmad), izbor se pamti posle osvezavanja', () => {
+  const st = memStorage();
+  const a = createAudio({ storage: st, context: fakeContext() });
+  a.unlock();
+  a.setMusicOn(false);
+  assert.equal(a.musicOn, false);
+  assert.equal(a.sfx('ult', 1), true, 'efekti i dalje sviraju kad je muzika iskljucena');
+  assert.equal(a.musicVolume(), DEFAULT_PREFS.music, 'jacina muzike ostaje zapamcena');
+  // "osvezavanje": nov audio iz istog storage-a
+  const b = createAudio({ storage: st, context: fakeContext() });
+  assert.equal(b.musicOn, false);
+  assert.equal(b.sfxOn, true);
+  b.unlock();
+  b.setSfxOn(false);
+  assert.equal(b.sfx('ult', 1), false, 'efekti iskljuceni');
+  b.setMusicOn(true);
+  const c = createAudio({ storage: st, context: fakeContext() });
+  assert.deepEqual([c.musicOn, c.sfxOn], [true, false]);
 });
 
 test('audio: velike magije stisaju muziku, sitni efekti ne', () => {

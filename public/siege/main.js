@@ -16,6 +16,8 @@ import { pickGround } from '../engine/render/camera.js';
 import { hostRoom } from '../net/rooms.js';
 import { fetchJoinUrl } from '../net/qrlink.js';
 import { createAudio } from '../audio/audio.js';
+import { combatIntensity, musicThemeFor } from '../audio/intensity.js';
+import { mountAudioSliders } from '../audio/ui.js';
 import { PLAYER_COLORS } from '../logic/chars.js';
 import { createSiegeDraw } from './draw.js';
 import { toPhoneView } from './phone-view.js';
@@ -27,6 +29,7 @@ import { createFx } from './fx.js';
 import { createHud } from './hud.js';
 import { createLobbyScene } from './lobby-scene.js';
 import { pickView } from './pick-view.js';
+import { createSoundButtons } from './sound-buttons.js';
 
 const $ = id => document.getElementById(id);
 const content = createRegistry(contentIndex);
@@ -59,6 +62,8 @@ const terrain = createTerrain(r, map, {
 });
 const sdraw = createSiegeDraw(r, vox, content, sprite);
 const audio = createAudio();
+const soundBtns = createSoundButtons(document, audio);
+if ($('settings')) mountAudioSliders($('settings'), audio);
 const fx = createFx({ audio });
 const director = createDirector({ map }),
   cam = director.cam;
@@ -232,7 +237,7 @@ function startGame() {
   mode = 'game';
   net.meta({ status: 'playing' });
   hud.show('game');
-  audio.music('dolina');
+  audio.music(musicThemeFor(s));
   for (const id of players.keys()) sendView(id, true);
 }
 function backToLobby() {
@@ -276,6 +281,7 @@ addEventListener('pointerdown', () => audio.unlock());
 addEventListener('keydown', e => {
   audio.unlock();
   if (e.code === 'KeyM') return audio.setMuted(!audio.muted);
+  if (soundBtns.key(e.code)) return;
   if (mode === 'lobby') {
     if (e.code === 'Enter') startGame();
     if (e.code === 'KeyT') ((hostPlays = !hostPlays), lobbyChanged());
@@ -296,6 +302,9 @@ function frame(ms) {
   if (mode === 'game' && s) {
     if (!s.over) siegeTick(s, dt);
     for (const ev of takeEvents(s)) (fx.event(ev, s), hud.event(ev, s, ms));
+    // tema po fazi (staze / napad / boss / pobeda / poraz; ista tema = nista) i jacina borbe za slojeve muzike
+    audio.music(musicThemeFor(s));
+    audio.setIntensity(combatIntensity(s));
     director.game(s, dt, aspect);
     terrain.draw(cam, t, Math.max(0, s.well.hp / s.well.maxHp));
     sdraw.draw(s, s.t, nav);

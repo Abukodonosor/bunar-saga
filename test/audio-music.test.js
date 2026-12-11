@@ -303,13 +303,17 @@ test('podesavanja: spoljni zapis se proverava i ogranicava', () => {
   assert.deepEqual(parsePrefs('{los json'), DEFAULT_PREFS);
   assert.deepEqual(parsePrefs('[1,2]').music, DEFAULT_PREFS.music);
   const p = parsePrefs('{"music":2,"sfx":-1,"volume":"glasno","muted":true,"x":1}');
-  assert.deepEqual(p, { music: 1, sfx: 0, volume: DEFAULT_PREFS.volume, muted: true });
+  assert.deepEqual(p, { music: 1, sfx: 0, volume: DEFAULT_PREFS.volume, muted: true, musicOn: true, sfxOn: true });
   assert.deepEqual(parsePrefs(serializePrefs({ music: 0.25, sfx: 0.5, volume: 0.3, muted: false })), {
     music: 0.25,
     sfx: 0.5,
     volume: 0.3,
     muted: false,
+    musicOn: true,
+    sfxOn: true,
   });
+  assert.equal(parsePrefs('{"musicOn":false,"sfxOn":"ne"}').musicOn, false);
+  assert.equal(parsePrefs('{"musicOn":false,"sfxOn":"ne"}').sfxOn, true, 'samo pravi boolean');
 });
 
 test('korisnikova muzika: manifest, bezbedna imena, slotovi i tihi pad na sintezu', async () => {

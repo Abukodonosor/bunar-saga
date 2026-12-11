@@ -115,7 +115,7 @@ export function createAudio({
 
     duck = ctx.createGain();
     musicVol = ctx.createGain();
-    musicVol.gain.value = MUSIC_LEVEL * prefs.music;
+    musicVol.gain.value = prefs.musicOn ? MUSIC_LEVEL * prefs.music : 0;
     duck.connect(musicVol);
     musicVol.connect(master);
     const musicWet = ctx.createGain();
@@ -124,7 +124,7 @@ export function createAudio({
     musicWet.connect(reverb);
 
     sfxVol = ctx.createGain();
-    sfxVol.gain.value = SFX_LEVEL * prefs.sfx;
+    sfxVol.gain.value = prefs.sfxOn ? SFX_LEVEL * prefs.sfx : 0;
     sfxVol.connect(master);
     const sfxWet = ctx.createGain();
     sfxWet.gain.value = SFX_WET;
@@ -145,8 +145,8 @@ export function createAudio({
   const applyLevels = () => {
     if (!ctx) return;
     ramp(master.gain, prefs.muted ? 0 : prefs.volume);
-    ramp(musicVol.gain, MUSIC_LEVEL * prefs.music);
-    ramp(sfxVol.gain, SFX_LEVEL * prefs.sfx);
+    ramp(musicVol.gain, prefs.musicOn ? MUSIC_LEVEL * prefs.music : 0);
+    ramp(sfxVol.gain, prefs.sfxOn ? SFX_LEVEL * prefs.sfx : 0);
     music.setMuted(prefs.muted);
   };
 
@@ -166,7 +166,7 @@ export function createAudio({
   // when: apsolutno vreme WebAudio sata (render); izostavljeno = sada.
   function sfx(name, when) {
     const def = SFX[name];
-    if (!def || !live() || prefs.muted) return false;
+    if (!def || !live() || prefs.muted || !prefs.sfxOn) return false;
     const t = when ?? ctx.currentTime;
     if (!throttle.allow(name, t, def)) return false;
     // Mala slucajna promena visine: deset istih pucnjeva ne zvuci kao mitraljez.
@@ -270,6 +270,23 @@ export function createAudio({
         save();
       }
       return prefs.sfx;
+    },
+    // Posebno muzika i posebno efekti (dugmad na velikom ekranu); jacina ostaje zapamcena.
+    setMusicOn(on) {
+      prefs.musicOn = !!on;
+      applyLevels();
+      save();
+    },
+    get musicOn() {
+      return prefs.musicOn;
+    },
+    setSfxOn(on) {
+      prefs.sfxOn = !!on;
+      applyLevels();
+      save();
+    },
+    get sfxOn() {
+      return prefs.sfxOn;
     },
     get settings() {
       return { ...prefs };
