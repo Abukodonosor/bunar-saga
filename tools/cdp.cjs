@@ -58,6 +58,20 @@ function hookExit() {
   });
 }
 
+const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json' };
+function fromDisk(root, { requestId, request }) {
+  const rel = decodeURIComponent(new URL(request.url).pathname).replace(/\/$/, '/index.html');
+  const file = path.join(root, path.normalize(rel));
+  if (!fs.existsSync(file) || !fs.statSync(file).isFile()) return { requestId, responseCode: 404 };
+  const type = MIME[path.extname(file)] ?? 'application/octet-stream';
+  return {
+    requestId,
+    responseCode: 200,
+    responseHeaders: [{ name: 'content-type', value: type }],
+    body: fs.readFileSync(file).toString('base64'),
+  };
+}
+
 async function launch() {
   hookExit();
   const bin = findChrome();
@@ -91,7 +105,8 @@ async function launch() {
     }
   }
   const problems = [];
-  async function tab(url, { width = 1280, height = 720, mobile = false, label = 'tab' } = {}) {
+  // files: folder iz kog se citaju svi zahtevi (http://tda.local/...), bez ijednog servera i porta
+  async function tab(url, { width = 1280, height = 720, mobile = false, label = 'tab', files = null, dpr = 1 } = {}) {
     const t = await (await fetch(`http://127.0.0.1:${port}/json/new?about:blank`, { method: 'PUT' })).json();
     const ws = new WebSocket(t.webSocketDebuggerUrl);
     await new Promise(r => ws.on('open', r));
@@ -108,7 +123,8 @@ async function launch() {
       if (d.id && pend.has(d.id)) {
         pend.get(d.id)(d.result ?? d);
         pend.delete(d.id);
-      } else if (d.method === 'Runtime.exceptionThrown')
+      } else if (d.method === 'Fetch.requestPaused') send('Fetch.fulfillRequest', fromDisk(files, d.params));
+      else if (d.method === 'Runtime.exceptionThrown')
         problems.push(
           `${label}: ${d.params.exceptionDetails.exception?.description ?? d.params.exceptionDetails.text}`,
         );
@@ -117,7 +133,8 @@ async function launch() {
     });
     await send('Runtime.enable');
     await send('Page.enable');
-    await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile });
+    await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: dpr, mobile });
+    if (files) await send('Fetch.enable', { patterns: [{ urlPattern: 'http://tda.local/*' }] });
     const go = async u => {
       await send('Page.navigate', { url: u });
     };
