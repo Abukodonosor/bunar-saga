@@ -143,8 +143,8 @@ export default {
   },
   // pojacani talasi za tezine od 2 navise (sim/surge.js): na svaku granu staze ide druga ceta
   surge: {
-    size: 2.5, // ceta se deli na grane staze
-    ramp: 8, // prvih talasa cete su manje (jos nema kula)
+    size: 2, // ceta se deli na grane staze
+    ramp: 14, // prvih talasa cete su manje (jos nema kula)
     late: 0.1, // kasni talasi su zilaviji: kule inace rastu brze od njih
     cap: 350,
     super: 'oklopni-div',

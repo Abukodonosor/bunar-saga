@@ -63,6 +63,8 @@ Botovi, opsada, sa talentima (`tools/bot-balance.mjs`, seme 7; W = pobeda, L = p
 | 7      | L 23,7  | W 22,6   | W 24,2   |
 | 10     | L 5,0   | L 3,3    | W 21,9   |
 
+TD (1 / 4 igrača, semena 3 i 4): težina 1 W 13,8 / 13,6; 2 W 14,0 / 14,0; 5 W 14,2-14,4 / 14,6-15,0; 7 i 10 poraz.
+
 Na težini 1 sa semenima 1, 2, 3: sam igrač 21,6 / 22,6 / poraz, 4 igrača 22,5 / 21,5 / 21,2 (sam bot i dalje gubi 1 od 4
 partije, kao i pre). Najviše živih čudovišta: 504 (8 igrača, težina 10), prosečan korak simulacije ispod 1 ms.
 
