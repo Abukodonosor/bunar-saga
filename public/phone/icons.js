@@ -93,6 +93,17 @@ function bitmap(id, px) {
   return b;
 }
 
+// <canvas> sa gotovom ikonicom (podatak u ruci, bez ucitavanja): ikonice trake telefona (hud-icons.js)
+export function glyphEl(icon, size = 24) {
+  const c = document.createElement('canvas');
+  const px = Math.round(size * Math.min(2, globalThis.devicePixelRatio || 1));
+  c.width = c.height = px;
+  c.className = 'glyph';
+  c.style.width = c.style.height = `${size}px`;
+  paintIcon(c.getContext('2d'), normalizeIcon(icon), px);
+  return c;
+}
+
 // <canvas> sa ikonicom (odmah opsta, zameni se kad stigne prava); rarity boji okvir (CSS klasa)
 export function iconEl(id, { size = 32, rarity = 'obican' } = {}) {
   const c = document.createElement('canvas');

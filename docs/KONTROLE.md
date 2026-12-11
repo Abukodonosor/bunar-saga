@@ -5,22 +5,37 @@ odeljak 11. Kod: `public/engine/input/`, `public/engine/net/protocol.js`, `publi
 
 ## 1. Telefon kao kontroler (glavni način)
 
-Telefon se drži **položeno (landscape)**, sa dva palca. Uspravno takođe radi (traka gore, mapa, magije u redu, palice
-dole), ali je položeno glavni raspored.
+Telefon se drži **položeno (landscape)**, sa dva palca. Uspravno takođe radi (traka gore u dva reda, palice i luk
+magija dole). Raspored je **jednostavan i isti u A i B**: na ekranu su samo dve palice, četiri velike magije oko desnog
+palca i jedna traka gore (život, iskustvo, zlato + red malih ikonica, ≥ 36 px). Sve ostalo je iza ikonica.
 
-| Šta                | Kako                                                                                                         |
-| ------------------ | ------------------------------------------------------------------------------------------------------------ |
-| Hodanje            | **leva palica**: palac spusti bilo gde na levoj polovini ekrana, tu je centar palice; vuci u smeru hoda      |
-| Nišan              | **desna palica**: palac na desnoj polovini; junak puca u tom smeru dok držiš                                 |
-| Automatski napad   | pusti desnu palicu: junak sam bira najbližeg neprijatelja (ili zaključanu metu)                              |
-| Magije             | 4 dugmeta desno (u uspravnom: red iznad palica); ako desna palica nišani, magija ide u taj smer              |
-| Napitak            | dugme ispod mini-mape (pokazuje koliko ih ima)                                                               |
-| Zaključavanje mete | **dodir na mini-mapu**: domaćin zaključa najbližeg neprijatelja toj tački; meta je uokvirena žuto            |
-| Otključavanje      | crveno ✕ u okviru „Meta"; meta se otključa i sama kad padne ili kad preuzmeš desnom palicom                  |
-| Torba (6 mesta)    | dugme **Torba**: dodir na predmet otvara karticu (šta daje, čitljivim tekstom) sa **Upotrebi** i **Prodaj**  |
-| Radnja             | dugme **Radnja** (žuto trepće kad si kod bunara); predmeti i knjige sa cenom, siva dugmad kažu zašto ne može |
-| Želja tima         | preko celog ekrana: 3 želje, odbrojavanje, tvoj glas je uokviren                                             |
-| Smrt               | natpis „Pao si! Ustaješ za N s"; torba i radnja i dalje rade                                                 |
+![A položeno](img/phone-simple-a-landscape.png) ![A uspravno](img/phone-simple-a-portrait.png)
+![B](img/phone-simple-b.png) (pre: `img/phone-simple-before-*.png`)
+
+| Šta                | Kako                                                                                                                 |
+| ------------------ | -------------------------------------------------------------------------------------------------------------------- |
+| Hodanje            | **leva palica**: palac spusti bilo gde na levoj polovini ekrana, tu je centar palice; vuci u smeru hoda              |
+| Nišan              | **desna palica**: palac na desnoj polovini (levo od luka magija); junak puca u tom smeru dok držiš                   |
+| Automatski napad   | pusti desnu palicu: junak sam bira najbližeg neprijatelja (ili zaključanu metu)                                      |
+| Magije             | 4 velika kruga u luku u donjem desnom uglu (ultimate u samom uglu); ako desna palica nišani, magija ide u taj smer   |
+| Ikonice gore       | redom: **AUTO**, napici (ikonica predmeta + broj, 1 dodir = popij), **Kući**, alat (samo kad ima šta da se popravi), |
+|                    | **Prodavnica** (bleda; zlatna i trepće kad je kula u dometu), **Torba**, **Mapa** (traka = bunar), prikaz A/B, ⚙     |
+| Zaključavanje mete | ikonica **Mapa** → dodir na mapu: domaćin zaključa najbližeg neprijatelja; u B i kratak dodir na neprijatelja u 3D   |
+| Meta               | mala kartica ispod trake, samo dok je meta zaključana; crveno ✕ je otključa                                          |
+| Torba (6 mesta)    | ikonica **Torba**: dodir na predmet otvara karticu (šta daje, čitljivim tekstom) sa **Upotrebi** i **Prodaj**        |
+| Radnja             | ikonica **Prodavnica**: nikad se ne otvara sama; daleko od kule kaže „zatvorena”                                     |
+| Želja tima, izbor  | i dalje iskaču sami (traže odgovor): 3 želje sa odbrojavanjem; 3 kartice poboljšanja na novom nivou                  |
+| Smrt               | natpis „Pao si! Ustaješ za N s"; torba i radnja i dalje rade                                                         |
+| Jezik, prikaz      | u ⚙ (jezik, A/B, palice, grafika); uspravno se A/B menja samo tu (B traži položeno)                                  |
+
+Paneli (torba, radnja, mapa, alat) počinju ispod trake, pa ista ikonica i zatvara panel. Mesta magija i centri
+nepokretnih palica dolaze iz istog čistog modula (`public/phone/layout.js`: `abilityArc`, `stickAnchors`,
+test `test/phone-layout.test.js`), pa se nišan i magije ne preklapaju ni na jednom ekranu, ni za levake (sve se ogleda).
+Pixel ikonice trake su u `public/phone/hud-icons.js` (isti oblik kao ikonice predmeta).
+
+**Auto**: ikonica **AUTO** šalje `{ k: 'auto', v: true | false }`. Dok domaćin javlja `view.auto: true`, ikonica je
+zelena sa zlatnim prstenom, a u statusu trepće **AUTO** (i u B, preko sveta). Dodir palice, magije ili akcije vraća
+kontrolu igraču: domaćin sam gasi auto, telefon samo prikazuje pogled.
 
 Palice: mrtva zona 18% poluprečnika; centar „klizi" za palcem kad ode dalje od poluprečnika (palac nikad ne ispadne
 iz palice); svaka palica ima svoj `pointerId`, pa obe rade istovremeno; treći prst na istoj polovini se ignoriše.
@@ -71,6 +86,7 @@ Sve što stigne sa telefona prolazi `parsePhoneMsg(d, { bounds: { w, h } })`: vr
 | `choose`  | `option` (indeks 0..3 ili id poboljšanja) — izbor poboljšanja na nivou                                                    |
 | `repair`  | tačno jedno: `gate` ili `tower` (id) — popravka / podizanje srušene kapije ili kule                                       |
 | `upgrade` | `tower` (id) — unapređenje naše kule (nivo 1-3)                                                                           |
+| `auto`    | `v: true \| false` (samo pravi boolean) — junak igra sam; domaćin javlja stanje u `view.auto` (bez polja: `false`)        |
 
 `in` se šalje samo pri promeni posle kvantizacije, najviše 20×/s; `seq` raste. Domaćin odbacuje staro sa
 `newerSeq(seq, last)` (veliki skok nazad = osvežen telefon, prihvata se). Posle `hello` telefon ponovo pošalje trenutni
@@ -142,15 +158,14 @@ Provera u pravom browseru (dva istovremena dodira preko CDP-a, screenshot-ovi u 
 
 ### 7.1 Prikazi A i B (jedno dugme)
 
-Dugme u traci gore (**3D** / **Kontroler**) menja prikaz usred partije; telefon javlja `{ k: 'mode', v: 'A' | 'B' }`
+Ikonica u traci gore (kocka = u 3D, džojped = u kontroler; uspravno samo u ⚙) menja prikaz usred partije; telefon javlja `{ k: 'mode', v: 'A' | 'B' }`
 (i posle svakog ponovnog ulaska, posle `hello`). U istoj partiji jedni mogu biti u A, drugi u B. Izbor se pamti
 (`localStorage 'tda.phone.view'`).
 
 - **A = kontroler** (gleda se veliki ekran): kao do sada (odeljak 1) + dopune ispod.
 - **B = igra na telefonu**: položeno, ceo ekran je 3D svet (isti modeli, teren i renderer kao veliki ekran,
-  `public/phone/game3d.js` + `draw-snap.js`), kamera prati **tvog** junaka. Leva palica dole levo, desna dole desno,
-  magije u luku u donjem desnom uglu (ultimate u samom uglu, pod palcem), napici i **Kući** iznad luka, mini-mapa i
-  meta gore desno, život/iskustvo/zlato gore levo. **Kratak dodir na neprijatelja** (< 250 ms, bez pomeranja):
+  `public/phone/game3d.js` + `draw-snap.js`), kamera prati **tvog** junaka. Raspored isti kao A (odeljak 1): palice,
+  luk magija i traka sa ikonicama; traka je providnija. **Kratak dodir na neprijatelja** (< 250 ms, bez pomeranja):
   `pickGround` + najbliži živ neprijatelj u krugu 2,2 polja → `target { id }`; bez neprijatelja `target { tap }`.
   Uspravno: natpis „Okreni telefon” (iOS Safari ne da zaključavanje); gde browser dozvoljava (Android Chrome) prelazak
   u B traži ceo ekran i `screen.orientation.lock('landscape')`. Kapije zamka se crtaju (žive: vrata sa trakom života,
@@ -176,10 +191,41 @@ Opcije su u čistom jezgru palica (`createSticks({ mode, radius, swap, aim, anch
 `bindSticks(..., { mode, swap, aim, size, anchors })` → `setOptions`, `relayout`. Bez nišana `output()` nikad nema
 `ax/ay`. Testovi: `test/phone-sticks.test.js`.
 
-### 7.3 Izbor junaka hodanjem
+### 7.3 Izbor junaka (kartice, filteri, detalj sa 3D)
 
-Na izboru junaka telefon prikazuje levu palicu (po podešavanjima; bez nišana) i šalje `in { mx, my, seq }` kao u
-igri: duh igrača hoda do junaka oko fontane na velikom ekranu. Spisak junaka (dodir = `pick`) i **Spreman?** ostaju.
+Telefon prikazuje **sve junake** (20) kao kartice: **portret** (voxel model iz igre, nacrtan jednom u malo platno i
+zapamćen kao slika u `sessionStorage`; dok se crta: inicijali u boji družine), ime, uloga i oznaka **BLIZU / DALEKO**.
+Filteri: družina (Predanja, Bogovi i vile, Vizionari, Čudni i pali) i blizu/daleko. Junak kog je uzeo drugi igrač ima
+oznaku „P2 Mile” (i dalje može da se izabere). Dodir na karticu otvara **detalj**: veliki 3D model koji se okreće
+prstom (i sam polako), pasiva i 4 magije sa opisom (ultimate označen) i veliko dugme **Izaberi** (`pick { hero }`).
+Dole: izabrani junak, „Spremno: n/m”, **Nasumično** (među vidljivim, slobodnim) i **Spreman?**. Radi i uspravno.
+Duh se više ne vodi palicom (nema `in` na izboru). Izbor se pamti (`localStorage 'tda.pick'`) i posle ponovnog ulaska
+telefon ga sam pošalje (`pick` posle `hello`; domaćin ga prihvata samo na ekranu izbora). Po završetku izbora telefon
+oslobađa WebGL portreta (memorija ostaje igri).
+
+![izbor](img/phone-pick-grid.png) ![filteri](img/phone-pick-filters.png) ![detalj](img/phone-pick-detail.png)
+(i `img/phone-pick-grid-landscape.png`, `img/phone-pick-detail-landscape.png`)
+
+Podaci (domaćin, čisto: `public/siege/pick-view.js` → `pickView(content, players, me, { full })`):
+
+```js
+heroes: [{ id, name, role, cls: 'melee'|'ranged', group, model, color, takenBy: slot|null, takenName }],
+heroInfo: [{ id, abilities: [{ name, desc, ult }], passive: { name, desc } }], // samo kad je full
+```
+
+Tekstovi magija (`heroInfo`, ~17 KB za 20 junaka) idu **jednom** po ekranu izbora i posle ponovnog ulaska telefona,
+lak spisak (~3 KB) ide u svakom pogledu; telefon pamti tekstove po id-u. `parseView` sve ograničava (opis do 260 znakova,
+najviše 24 junaka, 4 magije). Test: `test/phone-pick.test.js` (svih 20 junaka, po 4 magije, zauzeti, veličina).
+
+**Integrator, `public/siege/main.js`** (bez drugih izmena):
+
+```js
+import { pickView } from './pick-view.js';
+// viewOf(), grana za lobi: umesto linije `heroes: HEROES.map(...)`
+      ...pickView(HEROES, players, id, { full: !p.pickInfo && (p.pickInfo = true) }),
+// onMessage, posle `if (l.k === 'hello') lastSeq.delete(id);` - ponovni ulazak dobija tekstove ponovo
+    if (l.k === 'hello') p.pickInfo = false;
+```
 
 ### 7.4 Prodavnice-kule, napici, povratak, izbor, kapije i kule zamka
 
@@ -197,16 +243,16 @@ towers: [{ id, name?, hp, maxHp?, level, near, upgradeCost, repairCost }],
 // recipe: [id | { id, name }]
 ```
 
-| Šta                      | Telefon (oba prikaza)                                                                                                                                                     | Poruka                                  |
-| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------- |
-| Kula-prodavnica u dometu | dugme **Prodavnica: ime** (trepće; NE otvara se samo); panel se zatvara ručno ili sam kad se udaljiš (poruka „zatvorena”). U B je panel u sredini, palice ostaju slobodne | `buy { item, shop }`                    |
-| Brzi napici              | do 3 dugmeta sa ikonicom i brojem (A: ispod mape; B: iznad luka magija), rade u borbi                                                                                     | `item { slot, act: 'use' }`             |
-| Povratak                 | **Kući** (hlađenje kao senka, „Vraćam se… N” dok kanališe)                                                                                                                | `recall`                                |
-| Izbor na nivou           | prozor sa 3 kartice u sredini; posle dodira se skriva do sledećeg izbora                                                                                                  | `choose { option }`                     |
-| Kapija blizu, oštećena   | **Popravi kapiju ● cena** (srušena: **Podigni kapiju**)                                                                                                                   | `repair { gate }`                       |
-| Kula zamka blizu         | **Popravi kulu ● cena** (kad je oštećena), **Unapredi (nivo) ● cena**; sivo bez zlata                                                                                     | `repair { tower }`, `upgrade { tower }` |
+| Šta                      | Telefon (oba prikaza)                                                                                                                                                                  | Poruka                                  |
+| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------- |
+| Kula-prodavnica u dometu | ikonica **Prodavnica** postane zlatna i trepće (NE otvara se sama); panel se zatvara ručno ili sam kad se udaljiš (poruka „zatvorena”). U B je panel u sredini, palice ostaju slobodne | `buy { item, shop }`                    |
+| Brzi napici              | do 3 male ikonice predmeta sa brojem u traci gore, 1 dodir, rade u borbi                                                                                                               | `item { slot, act: 'use' }`             |
+| Povratak                 | **Kući** (hlađenje kao senka, „Vraćam se… N” dok kanališe)                                                                                                                             | `recall`                                |
+| Izbor na nivou           | prozor sa 3 kartice u sredini; posle dodira se skriva do sledećeg izbora                                                                                                               | `choose { option }`                     |
+| Kapija blizu, oštećena   | **Popravi kapiju ● cena** (srušena: **Podigni kapiju**)                                                                                                                                | `repair { gate }`                       |
+| Kula zamka blizu         | **Popravi kulu ● cena** (kad je oštećena), **Unapredi (nivo) ● cena**; sivo bez zlata                                                                                                  | `repair { tower }`, `upgrade { tower }` |
 
-Dugmad za blizinu su u A kolona levo ispod trake (levak: desno), u B red gore u sredini. Predmeti u prodavnici i torbi
+Popravke i unapređenja su iza ikonice alata (čekić, broj = koliko akcija), koja se vidi samo kad je nešto blizu. Predmeti u prodavnici i torbi
 imaju **pixel ikonicu** (`content/icons/<id>.js`, redovi + paleta; učitava se kad zatreba i crta jednom; bez nje opšta
 kesa), **okvir u boji retkosti** i red „iz: Mač ✓, Čizme” (✓ = deo je već u torbi). Izgled: tamna fantastika
 (prigušene boje, okviri od stare bronze), tekst ostaje kontrastan.

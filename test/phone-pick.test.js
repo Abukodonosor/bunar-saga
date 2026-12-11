@@ -1,0 +1,120 @@
+// Izbor junaka na telefonu: domacin (pickView) salje svih 20 junaka sa po 4 magije, oznaku ko je koga uzeo i
+// tekstove samo kad treba; parseView ih cisti i ogranicava, a pogled ostaje mali.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import index from '../public/content/index.js';
+import { createRegistry } from '../public/engine/content/registry.js';
+import { pickView } from '../public/siege/pick-view.js';
+import { parseView, PICK_GROUPS } from '../public/engine/net/protocol.js';
+import { filterHeroes, randomHero, initials, mergeHeroInfo } from '../public/phone/pick-logic.js';
+import { loadPick, savePick } from '../public/phone/prefs.js';
+
+const content = createRegistry(index);
+const players = new Map([
+  [7, { hero: 'tesla', name: 'Ana' }],
+  [9, { hero: 'marko', name: 'Mile' }],
+  [11, { hero: null, name: 'Ja' }],
+]);
+const view = extra => parseView({ k: 'view', phase: 'pick', ...extra });
+
+test('svih 20 junaka, svaki sa 4 magije (poslednja je ultimate) i pasivom, posle parseView', () => {
+  const v = view(pickView(content, players, 11, { full: true }));
+  assert.equal(v.heroes.length, 20);
+  assert.equal(v.heroInfo.length, 20);
+  for (const h of v.heroes) {
+    assert.ok(h.name && h.role, h.id);
+    assert.ok(['melee', 'ranged'].includes(h.cls), h.id);
+    assert.ok(PICK_GROUPS.includes(h.group), h.id);
+    assert.ok(content.model(h.model), `${h.id}: model ${h.model} postoji`);
+  }
+  for (const i of v.heroInfo) {
+    assert.equal(i.abilities.length, 4, i.id);
+    assert.deepEqual(
+      i.abilities.map(a => a.ult),
+      [false, false, false, true],
+    );
+    assert.ok(
+      i.abilities.every(a => a.name && a.desc.length > 20),
+      i.id,
+    );
+    assert.ok(i.passive?.name && i.passive.desc, i.id);
+  }
+  // sve cetiri druzine i obe vrste napada imaju junake (filteri nisu prazni)
+  for (const g of PICK_GROUPS)
+    assert.ok(
+      v.heroes.some(h => h.group === g),
+      g,
+    );
+  for (const c of ['melee', 'ranged'])
+    assert.ok(
+      v.heroes.some(h => h.cls === c),
+      c,
+    );
+});
+
+test('zauzeti junaci: oznaka sa slotom i imenom drugog igraca, moj izbor nije "zauzet"', () => {
+  const v = view(pickView(content, players, 7));
+  const by = id => v.heroes.find(h => h.id === id);
+  assert.deepEqual([by('marko').takenBy, by('marko').takenName], [2, 'Mile']);
+  assert.equal(by('tesla').takenBy, null, 'tesla je moj');
+  assert.equal(by('perun').takenBy, null);
+});
+
+test('velicina: lak pogled bez tekstova; pun staje daleko ispod 64 KB', () => {
+  const light = JSON.stringify(pickView(content, players, 11));
+  const full = JSON.stringify(pickView(content, players, 11, { full: true }));
+  assert.ok(!('heroInfo' in pickView(content, players, 11)));
+  assert.ok(light.length < 5000, `lak ${light.length}`);
+  assert.ok(full.length < 40000, `pun ${full.length}`);
+});
+
+test('parseView: lose vrednosti se odbacuju, dugi tekstovi seku, stari domacin radi', () => {
+  const v = view({
+    heroes: [{ id: 'x', name: 'X', cls: 'laser', group: 'vanzemaljci', model: '../a', takenBy: 99 }],
+    heroInfo: [
+      { id: 'x', abilities: Array(9).fill({ name: 'a'.repeat(99), desc: 'b'.repeat(999), ult: 1 }) },
+      { id: '<script>' },
+    ],
+  });
+  const [h] = v.heroes;
+  assert.deepEqual([h.cls, h.group, h.model, h.takenBy], [null, null, null, null]);
+  assert.equal(v.heroInfo.length, 1);
+  assert.equal(v.heroInfo[0].abilities.length, 4);
+  assert.equal(v.heroInfo[0].abilities[0].name.length, 24);
+  assert.equal(v.heroInfo[0].abilities[0].desc.length, 260);
+  assert.equal(v.heroInfo[0].abilities[0].ult, false);
+  assert.equal(v.heroInfo[0].passive, null);
+  const old = view({ heroes: [{ id: 'marko', name: 'Marko', role: 'tenk' }] });
+  assert.equal(old.heroes[0].cls, null);
+  assert.deepEqual(old.heroInfo, []);
+});
+
+test('filteri, nasumicno (bez zauzetih), inicijali i pamcenje izbora', () => {
+  const hs = view(pickView(content, players, 11)).heroes;
+  const bogovi = filterHeroes(hs, { group: 'bogovi' });
+  assert.ok(bogovi.length && bogovi.every(h => h.group === 'bogovi'));
+  const far = filterHeroes(hs, { group: 'bogovi', cls: 'ranged' });
+  assert.ok(far.length && far.every(h => h.group === 'bogovi' && h.cls === 'ranged'));
+  assert.equal(filterHeroes(hs).length, 20);
+  for (let i = 0; i < 20; i++) {
+    const id = randomHero(hs, () => i / 20);
+    assert.ok(!['tesla', 'marko'].includes(id), 'zauzete preskace');
+  }
+  assert.notEqual(
+    randomHero(hs, () => 0, hs[2].id),
+    hs[2].id,
+    'ne vraca isti',
+  );
+  assert.equal(randomHero([], Math.random), null);
+  assert.deepEqual(['Marko Kraljević', 'Perun', '', 'Čovek mravojed'].map(initials), ['MK', 'PE', '?', 'ČM']);
+  const cache = mergeHeroInfo(new Map(), [{ id: 'a' }]);
+  mergeHeroInfo(cache, [{ id: 'b' }]);
+  assert.deepEqual([...cache.keys()], ['a', 'b']);
+  const mem = new Map();
+  const store = { getItem: k => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, v) };
+  assert.equal(loadPick(store), null);
+  savePick('tesla', store);
+  assert.equal(loadPick(store), 'tesla');
+  mem.set('tda.pick', '<bad>');
+  assert.equal(loadPick(store), null);
+});

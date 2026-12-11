@@ -172,79 +172,342 @@ button.big {
   }
 }
 
-/* ---------- izbor junaka */
+/* ---------- izbor junaka: kartice sa portretom, filteri, dno sa Nasumicno i Spreman; detalj preko svega */
 .scr-pick {
   justify-content: flex-start;
-  gap: 10px;
+  gap: 8px;
+  padding: 8px 10px 10px;
 }
 .pick-top {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
   width: 100%;
-  max-width: 820px;
 }
 .pick-top .logo {
   flex: 1;
   font-size: 22px;
 }
+.pick-top .gear {
+  min-width: 44px;
+  padding: 4px 6px;
+  font-size: 20px;
+}
+.pick-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  width: 100%;
+}
+.pick-filters .seg {
+  flex-wrap: wrap;
+}
+.pick-filters .seg button {
+  flex: none;
+  min-height: 40px;
+  padding: 2px 10px;
+}
 .heroes {
   flex: 1;
   min-height: 0;
   width: 100%;
-  max-width: 820px;
   overflow-y: auto;
   touch-action: pan-y;
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  grid-auto-rows: minmax(64px, auto);
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  grid-auto-rows: max-content; /* dugme u gridu bez ovoga dobije samo min-height */
   align-content: start;
-  gap: 10px;
-  padding: 4px 2px 8px;
+  gap: 8px;
+  padding: 2px 2px 8px;
 }
-.hero {
+.hero-card {
+  position: relative;
   display: grid;
-  grid-template-columns: auto 1fr;
-  grid-template-rows: auto auto;
-  align-items: center;
-  column-gap: 10px;
+  grid-template-columns: 64px 1fr;
+  grid-template-rows: auto auto 1fr;
+  column-gap: 8px;
+  align-items: start;
+  min-height: 84px;
+  padding: 6px;
   text-align: left;
-  border-left: 10px solid var(--hc);
+  background: var(--panel2);
 }
-.hero-dot {
-  grid-row: span 2;
-  width: 22px;
-  height: 22px;
-  background: var(--hc);
-  border: 3px solid var(--ink);
+.hero-card .pt {
+  grid-row: span 3;
 }
-.hero b {
-  font-size: 16px;
-  line-height: 1.15;
+.hero-card b {
+  font-size: 15px;
+  line-height: 1.1;
+  color: var(--gold);
 }
-.hero small {
+.hero-card small {
   color: var(--dim);
-  font-size: 13px;
+  font-size: 12px;
 }
-.hero.sel {
-  background: #3a4a8a;
+.hero-card .cls {
+  justify-self: start;
+  align-self: end;
+}
+.hero-card.sel {
+  background: #3a2f22;
   outline: 4px solid var(--gold);
   outline-offset: -1px;
+}
+.hero-card.is-taken .pt {
+  filter: grayscale(0.7) brightness(0.7);
+}
+.taken {
+  font-style: normal;
+  font-size: 12px;
+  color: #ffb4a8;
+}
+.hero-card .taken {
+  position: absolute;
+  left: 4px;
+  top: 4px;
+  padding: 0 4px;
+  background: #4a1a1aee;
+  border: 2px solid var(--ink);
+  border-radius: 5px;
+}
+/* portret: slika voxel modela; dok se ne nacrta, inicijali u boji druzine */
+.pt {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  overflow: hidden;
+  background: radial-gradient(circle at 50% 35%, color-mix(in srgb, var(--hc) 45%, #1a141e), #120e15);
+  border: 2px solid var(--ink);
+  border-radius: 8px;
+  box-shadow: inset 0 0 0 1px var(--bronze);
+}
+.pt img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  image-rendering: auto;
+}
+.ini {
+  font-size: 22px;
+  color: var(--text);
+  text-shadow: 2px 2px 0 var(--ink);
+}
+.cls {
+  padding: 0 5px;
+  font-size: 11px;
+  line-height: 16px;
+  text-transform: uppercase;
+  border: 2px solid var(--ink);
+  border-radius: 5px;
+  color: var(--ink);
+  background: #c0705a;
+}
+.cls.ranged {
+  background: #6fa0d8;
 }
 .pick-bottom {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 10px;
   width: 100%;
-  max-width: 820px;
 }
-.pick-bottom p {
+.pick-who {
   flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.pick-who b {
+  color: var(--gold);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pick-who p {
   margin: 0;
+  font-size: 13px;
+}
+.pick-bottom .random {
+  min-height: 56px;
+  background: #4a3a5c;
 }
 .pick-bottom .big {
   width: auto;
-  min-width: 220px;
+  min-width: 160px;
+}
+
+/* detalj junaka: preko celog ekrana izbora, 3D pregled levo (uspravno: gore), magije desno */
+.pick-detail {
+  position: absolute;
+  inset: 0;
+  z-index: 8;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  background: var(--panel);
+  box-shadow:
+    inset 0 0 0 2px var(--bronze),
+    inset 0 0 0 4px var(--ink);
+}
+.pd-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.pd-head > div {
+  flex: 1;
+  min-width: 0;
+}
+.pd-head h2 {
+  color: var(--gold);
+  font-size: 22px;
+  text-shadow: 2px 2px 0 var(--ink);
+}
+.pd-head small {
+  color: var(--dim);
+  font-size: 13px;
+}
+.pd-body {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  gap: 10px;
+}
+.pv3d {
+  position: relative;
+  min-height: 0;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: #1a141e;
+  border: 3px solid var(--ink);
+  border-radius: 12px;
+  touch-action: none;
+}
+.pv3d .pt.big {
+  width: 70%;
+  height: auto;
+  aspect-ratio: 1;
+}
+.pv3d .pt.big .ini {
+  font-size: 48px;
+}
+.pv3d small {
+  position: absolute;
+  bottom: 4px;
+  font-size: 11px;
+  color: var(--dim);
+  pointer-events: none;
+}
+.portrait-gl {
+  position: fixed;
+  left: -400px;
+  top: 0;
+  pointer-events: none;
+}
+.portrait-gl.big {
+  position: absolute;
+  inset: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: auto;
+  touch-action: none;
+}
+.pd-abils {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-y: auto;
+  touch-action: pan-y;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.pd-abils li {
+  padding: 6px 8px;
+  background: var(--panel2);
+  border: 2px solid var(--ink);
+  border-left: 5px solid #5a6e96;
+  border-radius: 8px;
+}
+.pd-abils li.passive {
+  border-left-color: #6a9a50;
+}
+.pd-abils li.ult {
+  border-left-color: var(--gold);
+}
+.pd-abils b {
+  font-size: 15px;
+}
+.pd-abils em {
+  margin-left: 6px;
+  padding: 0 4px;
+  font-style: normal;
+  font-size: 11px;
+  text-transform: uppercase;
+  color: var(--ink);
+  background: #6a9a50;
+  border-radius: 4px;
+}
+.pd-abils .ult em {
+  background: var(--gold);
+}
+.pd-abils p {
+  margin: 3px 0 0;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--text);
+}
+.pd-foot {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.pd-foot .taken {
+  flex: 1;
+  font-size: 14px;
+}
+.pd-foot .choose {
+  flex: 1;
+  background: var(--green);
+}
+@media (orientation: portrait) {
+  .heroes {
+    grid-template-columns: 1fr 1fr;
+  }
+  .hero-card {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto;
+    justify-items: center;
+    text-align: center;
+    row-gap: 2px;
+  }
+  .hero-card .pt {
+    grid-row: auto;
+    width: 96px;
+    height: 96px;
+  }
+  .hero-card .cls {
+    justify-self: center;
+  }
+  .pick-bottom .big {
+    min-width: 0;
+    flex: 1;
+  }
+  .pd-body {
+    grid-template-columns: 1fr;
+    grid-template-rows: minmax(200px, 42%) 1fr;
+  }
+  .pv3d .pt.big {
+    width: auto;
+    height: 80%;
+  }
 }
 
 /* ---------- igra: palice */
@@ -314,56 +577,47 @@ button.big {
   transform: translateX(-50%);
 }
 .hint-r {
-  left: 64%;
+  left: 57%;
   transform: translateX(-50%);
 }
 
-/* ---------- igra: HUD (landscape) */
+/* ---------- igra: jednostavno. Traka gore (status + male ikonice), meta ispod nje samo kad je zakljucana, magije
+   u luku oko desnog palca (mesta racuna layout.js), sve ostalo su paneli iza ikonica. Isto u A i B. */
 .hud {
   position: absolute;
   inset: 0;
   pointer-events: none;
-  display: grid;
-  grid-template-columns: 1fr auto 1fr auto;
-  grid-template-rows: auto 1fr;
-  grid-template-areas:
-    'top top top top'
-    '. mid . abil';
-  gap: 6px;
-  padding: 6px 8px 8px;
 }
 .hud button,
 .hud canvas {
   pointer-events: auto;
 }
 .top {
-  grid-area: top;
-  pointer-events: auto; /* traka nije polje palice */
+  position: absolute;
+  top: 4px;
+  left: 6px;
+  right: 6px;
+  height: 44px;
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 8px;
-  padding: 4px 6px;
-  background: var(--panel);
-  border: 3px solid var(--ink);
-  border-radius: 12px;
-  box-shadow: 0 4px 0 var(--ink);
+  pointer-events: none; /* prazno mesto trake ostaje polje palice */
 }
-.who {
+.stat {
+  pointer-events: auto;
   display: flex;
   align-items: center;
   gap: 6px;
   min-width: 0;
-  max-width: 30%;
-}
-.hname {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  color: var(--gold);
-  text-shadow: 2px 2px 0 var(--ink);
+  padding: 3px 8px 3px 4px;
+  background: #18141dd9;
+  border: 2px solid var(--ink);
+  border-radius: 10px;
+  box-shadow: inset 0 0 0 1px #7a5a3299;
 }
 .chip {
-  padding: 2px 6px;
+  padding: 1px 5px;
   border: 2px solid var(--ink);
   border-radius: 6px;
   color: var(--ink);
@@ -374,11 +628,11 @@ button.big {
   background: var(--gold);
 }
 .bars {
-  flex: 1;
-  min-width: 120px;
+  width: clamp(90px, 24vw, 210px);
+  flex-shrink: 1;
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 2px;
 }
 .bar {
   position: relative;
@@ -398,7 +652,7 @@ button.big {
 .bar span {
   position: relative;
   display: block;
-  font-size: 13px;
+  font-size: 12px;
   line-height: 14px;
   text-align: center;
   text-shadow:
@@ -411,13 +665,14 @@ button.big {
   background: var(--red);
 }
 .bar.xp {
-  height: 16px;
+  height: 13px;
 }
 .bar.xp i {
   background: var(--xp);
 }
 .bar.xp span {
-  line-height: 12px;
+  font-size: 10px;
+  line-height: 9px;
 }
 .bar.tg-hp i {
   background: var(--red);
@@ -428,56 +683,161 @@ button.big {
 .gold {
   color: var(--gold);
   white-space: nowrap;
+  font-size: 15px;
   text-shadow: 2px 2px 0 var(--ink);
 }
-.tb {
-  font-size: 14px;
-  padding: 4px 8px;
+
+/* male ikonice: 40px (dovoljno za palac, ne krade mesto palicama); pixel slicica, broj u uglu */
+.icons {
+  --ico: clamp(36px, 5.8vw, 40px);
+  pointer-events: auto;
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+}
+.quick {
+  display: contents;
+}
+.ico {
+  position: relative;
+  width: var(--ico);
+  height: var(--ico);
+  min-width: var(--ico);
+  min-height: var(--ico);
+  padding: 0;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: #262029e6;
+  border: 2px solid var(--ink);
+  border-radius: 9px;
+  box-shadow:
+    0 2px 0 var(--ink),
+    inset 0 0 0 1px #7a5a3299;
+}
+.ico > canvas {
+  position: relative;
+  image-rendering: pixelated;
+}
+.ico .icon {
+  border-width: 1px;
+}
+.ico.on {
+  background: #4a3a2c;
+  box-shadow:
+    0 2px 0 var(--ink),
+    inset 0 0 0 2px var(--gold);
+}
+.nb {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  min-width: 15px;
+  padding: 0 2px;
+  font-size: 11px;
+  font-style: normal;
+  line-height: 13px;
+  text-align: center;
+  background: var(--gold);
+  color: var(--ink);
+  border: 1px solid var(--ink);
+  border-radius: 4px;
+}
+.sweep {
+  position: absolute;
+  inset: 0;
+  background: conic-gradient(#000000b0 calc(var(--p, 0) * 360deg), transparent 0);
+  pointer-events: none;
+}
+.qb {
+  background: #5a1a34e6;
+}
+.recall.chan {
+  background: #5ac8ff;
+}
+/* prodavnica: bleda dok je daleko, zlatna i trepce kad je kula u dometu (nikad se ne otvara sama) */
+.shop-btn > canvas {
+  opacity: 0.45;
 }
 .shop-btn.near {
   background: var(--gold);
-  color: var(--ink);
   animation: pulse 1s steps(2) infinite;
+}
+.shop-btn.near > canvas {
+  opacity: 1;
 }
 @keyframes pulse {
   50% {
-    background: #ffa53f; /* tamni tekst ostaje citljiv u oba koraka */
+    background: #ffa53f;
   }
 }
-.top .lang {
-  min-width: 44px;
-  padding: 4px 6px;
+.auto-btn {
+  font-size: 10px;
+  letter-spacing: -0.5px;
+  color: var(--dim);
+}
+/* auto ukljucen: zeleno dugme sa zlatnim prstenom i natpis AUTO u statusu (vidi se i u B preko sveta) */
+.auto-btn.on {
+  color: var(--ink);
+  background: #6ac06a;
+  box-shadow:
+    0 2px 0 var(--ink),
+    inset 0 0 0 2px var(--gold);
+}
+.chip.auto-chip {
+  background: #6ac06a;
+  animation: pulse-auto 1.2s steps(2) infinite;
+}
+@keyframes pulse-auto {
+  50% {
+    background: #a8e07a;
+  }
+}
+.tools-btn {
+  background: #3c5a3a;
+}
+/* bunar na ikonici mape */
+.meter {
+  position: absolute;
+  left: 4px;
+  right: 4px;
+  bottom: 2px;
+  height: 5px;
+  background: #000c;
+  border-radius: 2px;
+}
+.meter i {
+  display: block;
+  height: 100%;
+  background: #5ac8ff;
+}
+.map-btn.low {
+  border-color: var(--red);
+}
+.map-btn.low .meter i {
+  background: var(--red);
 }
 
-.mid {
-  grid-area: mid;
-  width: min(220px, 56vh);
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  min-height: 0;
-}
+/* zakljucana meta: mala kartica ispod trake */
 .tgt {
+  position: absolute;
+  top: 52px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(300px, 46vw);
   pointer-events: auto;
   display: flex;
   align-items: center;
   gap: 6px;
-  min-height: 44px;
-  padding: 2px 4px 2px 8px;
-  background: var(--panel);
-  border: 3px solid var(--ink);
+  min-height: 38px;
+  padding: 1px 2px 1px 8px;
+  background: #4a1a1ae6;
+  border: 2px solid var(--gold);
   border-radius: 10px;
   font-size: 13px;
 }
-.tgt.locked {
-  background: #4a1a1a;
-  border-color: var(--gold);
-  box-shadow: 0 0 0 2px var(--ink);
-}
 .tg-label {
-  color: var(--dim);
-}
-.tgt.locked .tg-label {
   color: var(--gold);
 }
 .tg-name {
@@ -491,88 +851,34 @@ button.big {
   height: 12px;
 }
 .tg-off {
-  min-height: 40px;
-  min-width: 40px;
+  min-height: 32px;
+  min-width: 32px;
   padding: 0;
   background: var(--red);
-  font-size: 18px;
-}
-.map-wrap {
-  position: relative;
-  flex: 1;
-  min-height: 0;
-}
-.minimap {
-  width: 100%;
-  height: 100%;
-  display: block;
-  touch-action: none;
-}
-.map-hint {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 4px;
-  text-align: center;
-  font-size: 11px;
-  color: #ffffffaa;
-  text-shadow: 1px 1px 0 var(--ink);
-  pointer-events: none;
-}
-.bar.well {
-  height: 16px;
-  flex: none;
-}
-.bar.well span {
-  font-size: 12px;
-  line-height: 12px;
-}
-.potion {
-  flex: none;
-  min-height: 48px;
-  background: #c0306a;
-  font-size: 15px;
+  font-size: 16px;
 }
 
+/* magije: veliki krugovi u luku (left/top/width/height postavlja ui.js iz layout.js) */
 .abils {
-  grid-area: abil;
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-end;
-  gap: 8px;
-  min-height: 0;
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
 }
 .abil {
-  position: relative;
-  width: 92px;
-  height: clamp(52px, 17vh, 72px);
-  padding: 4px;
+  position: absolute;
+  min-width: 0;
+  min-height: 0;
+  padding: 3px;
   overflow: hidden;
-  background: var(--blue);
+  border-radius: 50%;
   display: flex;
   align-items: center;
   justify-content: center;
 }
-.abil.a1 {
-  background: #2a9d8f;
-}
-.abil.a2 {
-  background: #8a5cd8;
-}
-.abil.ult {
-  background: #c8501e;
-  border-color: var(--gold);
-}
-.sweep {
-  position: absolute;
-  inset: 0;
-  background: conic-gradient(#000000b0 calc(var(--p, 0) * 360deg), transparent 0);
-  pointer-events: none;
-}
 .aname {
   position: relative;
-  font-size: 13px;
-  line-height: 1.1;
+  font-size: 11px;
+  line-height: 1.05;
   text-align: center;
   text-shadow:
     1px 1px 0 var(--ink),
@@ -588,7 +894,7 @@ button.big {
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 24px;
+  font-size: 22px;
   color: #fff;
   text-shadow:
     2px 2px 0 var(--ink),
@@ -597,23 +903,24 @@ button.big {
 }
 .badge {
   position: absolute;
-  top: 1px;
-  min-width: 20px;
-  height: 20px;
-  padding: 0 3px;
-  font-size: 13px;
-  line-height: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  min-width: 16px;
+  height: 15px;
+  padding: 0 2px;
+  font-size: 11px;
+  line-height: 11px;
   border: 2px solid var(--ink);
   border-radius: 5px;
   pointer-events: none;
 }
 .badge.lvl {
-  right: 1px;
+  bottom: 1px;
   background: var(--gold);
   color: var(--ink);
 }
 .badge.star {
-  left: 1px;
+  top: 1px;
   background: #fff;
   color: #c8501e;
 }
@@ -621,7 +928,7 @@ button.big {
 /* smrt: siva igra, natpis preko polja palica (radnja i torba i dalje rade) */
 .scr-play.is-dead .sticks,
 .scr-play.is-dead .abils,
-.scr-play.is-dead .potion {
+.scr-play.is-dead .qb {
   filter: grayscale(1) brightness(0.6);
 }
 .ov.dead {
@@ -644,6 +951,61 @@ button.big {
 .ov.dead p {
   margin: 6px 0 0;
   font-size: 18px;
+}
+
+/* paneli igre pocinju ispod trake: ikonice ostaju vidljive i istim dodirom zatvaraju panel */
+.scr-play .panel,
+.scr-play .ov.vote {
+  top: 52px;
+}
+.panel.mapp {
+  inset: 52px auto 6px 50%;
+  transform: translateX(-50%);
+  width: min(440px, 52vw);
+}
+.map-wrap {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+.minimap {
+  width: 100%;
+  height: 100%;
+  display: block;
+  touch-action: none;
+}
+.map-hint {
+  text-align: center;
+  font-size: 12px;
+}
+.bar.well {
+  flex: none;
+}
+.panel.actsp {
+  inset: 52px 6px auto auto;
+  width: auto;
+  padding: 10px;
+}
+.acts {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+}
+.act {
+  white-space: nowrap;
+  font-size: 14px;
+  color: var(--ink);
+  background: var(--gold);
+}
+.act-repair {
+  background: #6a9a50;
+}
+.act-upgrade {
+  background: #5a8ab0;
+}
+.abil.ult {
+  border-color: var(--gold);
 }
 
 /* ---------- paneli */
@@ -919,76 +1281,57 @@ button.sell {
   pointer-events: none;
 }
 
-/* ---------- portrait: traka gore, mapa, magije u redu, palice dole */
+/* ---------- uspravno: traka u dva reda (status, pa ikonice), luk magija ostaje dole desno */
 @media (orientation: portrait) {
-  .hud {
-    grid-template-columns: 1fr;
-    grid-template-rows: auto auto auto 1fr;
-    grid-template-areas: 'top' 'mid' 'abil' '.';
-  }
   .top {
-    flex-wrap: wrap;
-  }
-  .who {
-    max-width: none;
-    flex: 1 1 100%;
+    height: 96px;
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: flex-start;
+    gap: 4px;
   }
   .bars {
-    flex: 1 1 100%;
-    order: 5;
-  }
-  .gold {
-    margin-right: auto;
-  }
-  .mid {
-    width: 100%;
-    display: grid;
-    grid-template-columns: 1fr auto;
-    grid-template-rows: auto auto auto;
-    grid-template-areas: 'tgt tgt' 'map pot' 'well well';
-  }
-  .tgt {
-    grid-area: tgt;
-  }
-  .map-wrap {
-    grid-area: map;
-    height: min(42vw, 30vh);
-  }
-  .bar.well {
-    grid-area: well;
-  }
-  .potion {
-    grid-area: pot;
-    align-self: center;
-    width: 110px;
-    min-height: 64px;
-  }
-  .abils {
-    flex-direction: row;
-  }
-  .abil {
     flex: 1;
     width: auto;
-    height: 64px;
   }
-  .hint {
-    bottom: 14%;
+  /* najvise deset ikonica (auto, tri napitka, ...) staje u 360px sirine */
+  /* uspravno je prikaz A (B trazi polozeno): prikaz se menja u podesavanjima, pa ikonica ne treba */
+  .mode-btn {
+    display: none;
+  }
+  .icons {
+    --ico: 36px;
+    justify-content: flex-end;
+    gap: 2px;
+  }
+  .scr-play {
+    background:
+      radial-gradient(circle at 25% 84%, #3c5a8c1c 0 22%, transparent 23%),
+      radial-gradient(circle at 70% 64%, #a8402f1c 0 16%, transparent 17%), var(--bg);
+  }
+  .tgt {
+    top: 106px;
+    width: min(340px, 90vw);
+  }
+  .scr-play .panel,
+  .scr-play .ov.vote {
+    top: 104px;
+  }
+  .panel.mapp {
+    inset: 104px 6px 38% 6px;
+    transform: none;
+    width: auto;
+  }
+  .panel.actsp {
+    inset: 104px 6px auto auto;
   }
   .hint-l {
     left: 25%;
+    bottom: 14%;
   }
   .hint-r {
-    left: 75%;
-  }
-  .heroes {
-    grid-template-columns: repeat(2, 1fr);
-  }
-  .pick-bottom {
-    flex-direction: column;
-    align-items: stretch;
-  }
-  .pick-bottom .big {
-    width: 100%;
+    left: 70%;
+    bottom: 34%;
   }
   .pbody {
     grid-template-columns: 1fr;
@@ -1004,67 +1347,13 @@ button.sell {
     grid-template-columns: 1fr;
   }
   .ov.dead {
-    top: 60%;
+    top: 40%;
   }
 }
 
 /* =====================================================================================================
-   v2: hodanje na izboru junaka, podesavanja palica, stvari u blizini, brza dugmad, izbor, prikaz B (3D)
+   v2: podesavanja palica, stvari u blizini, brza dugmad, izbor, prikaz B (3D)
    ===================================================================================================== */
-
-/* ---------- izbor junaka: leva strana je palica za duha, spisak junaka desno (levak: obrnuto) */
-.scr-pick {
-  padding: 0;
-}
-.pick-sticks .hint-walk {
-  left: 25%;
-  bottom: 40%;
-  transform: translateX(-50%);
-}
-.pick-sticks.walking .hint-walk {
-  display: none;
-}
-.pick-side {
-  position: absolute;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  width: 56%;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 8px 10px;
-  background: #141830ee;
-  border-left: 3px solid var(--ink);
-  pointer-events: none;
-}
-.pick-side > * {
-  pointer-events: auto;
-}
-.scr-pick.swap .pick-side {
-  right: auto;
-  left: 0;
-  border-left: 0;
-  border-right: 3px solid var(--ink);
-}
-.scr-pick.swap .pick-sticks .hint-walk {
-  left: 75%;
-}
-.pick-side .heroes {
-  grid-template-columns: repeat(2, 1fr);
-  gap: 6px;
-}
-.pick-side .hero {
-  min-height: 48px;
-  padding: 4px 8px;
-}
-.pick-side .pick-bottom .big {
-  min-width: 160px;
-}
-.or-tap {
-  margin: 0;
-  font-size: 13px;
-}
 
 /* ---------- palice: nepokretna se vidi i kad miruje */
 .stick-ring.idle {
@@ -1079,96 +1368,6 @@ button.sell {
 }
 .swap .hint-r {
   left: 22%;
-}
-
-/* ---------- dugmad gore */
-.tb.gear {
-  min-width: 44px;
-  padding: 4px 6px;
-  font-size: 20px;
-}
-.mode-btn {
-  background: #2a6f8f;
-}
-
-/* ---------- stvari u blizini (prodavnica-kula, kapija, kula zamka): gore u sredini, ne otvaraju se same */
-/* A: kolona levo ispod trake (sredina je mapa i meta); levak: desno */
-.acts {
-  position: absolute;
-  top: 64px;
-  left: 8px;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 8px;
-  pointer-events: none;
-  z-index: 3;
-}
-.act {
-  pointer-events: auto;
-  white-space: nowrap;
-  font-size: 14px;
-  background: var(--gold);
-  color: var(--ink);
-}
-.act-shop {
-  animation: pulse 1s steps(2) infinite;
-}
-.act-repair {
-  background: #8fd16a;
-}
-.act-upgrade {
-  background: #5ac8ff;
-}
-
-/* ---------- brzi napici i povratak */
-.qrow {
-  display: flex;
-  gap: 6px;
-  flex: none;
-}
-.quick {
-  display: flex;
-  gap: 6px;
-  flex: 1;
-  min-width: 0;
-}
-.qb {
-  flex: 1;
-  min-width: 0;
-  padding: 2px 4px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  background: #c0306a;
-  line-height: 1.1;
-}
-/* ikonica + broj su dovoljni u borbi; ime (skraceno bi bilo necitljivo) ostaje samo za citace ekrana */
-.qb b {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-}
-.qb small {
-  font-size: 12px;
-}
-.recall {
-  position: relative;
-  overflow: hidden;
-  flex: none;
-  padding: 2px 8px;
-  background: #3a8f6a;
-  font-size: 13px;
-}
-.recall span {
-  position: relative;
-}
-.recall.chan {
-  background: #5ac8ff;
-  color: var(--ink);
 }
 
 /* ---------- izbor poboljsanja: tri kartice u sredini, palice ostaju slobodne */
@@ -1276,150 +1475,13 @@ button.sell {
 .scr-play.vb .stick-ring {
   background: #1a225055;
 }
-.scr-play.vb .hud {
-  display: block;
-  padding: 0;
-}
-/* traka gore: providna, samo zivot, iskustvo, zlato i dugmad */
-.scr-play.vb .top {
-  position: absolute;
-  top: 4px;
-  left: 6px;
-  right: 168px;
-  padding: 2px 4px;
-  gap: 6px;
+/* B: isti raspored kao A, samo providnija traka i paneli u sredini (svet i palci ostaju vidljivi) */
+.scr-play.vb .stat {
   background: #14183099;
-  box-shadow: none;
 }
-.scr-play.vb .top .tb,
-.scr-play.vb .top .lang {
-  min-height: 36px;
-  min-width: 36px;
-  padding: 2px 6px;
-  box-shadow: 0 2px 0 var(--ink);
-}
-.scr-play.vb .bars {
-  min-width: 90px;
-}
-.scr-play.vb .bar {
-  height: 15px;
-}
-.scr-play.vb .bar span {
-  font-size: 11px;
-  line-height: 11px;
-}
-.scr-play.swap .acts {
-  left: auto;
-  right: 8px;
-  align-items: flex-end;
-}
-/* B: red gore u sredini (junak je u sredini ekrana, palci dole) */
-.scr-play.vb .acts {
-  top: 48px;
-  left: 50%;
-  right: auto;
-  transform: translateX(-50%);
-  flex-direction: row;
-}
-/* mini-mapa i meta: desno gore */
-.scr-play.vb .mid {
-  position: absolute;
-  top: 4px;
-  right: 6px;
-  width: 156px;
-  gap: 3px;
-}
-.scr-play.vb .map-wrap {
-  flex: none;
-  height: 104px;
-}
-.scr-play.vb .map-hint,
-.scr-play.vb .bar.well span {
-  display: none;
-}
-.scr-play.vb .bar.well {
-  height: 8px;
-}
-.scr-play.vb .tgt {
-  min-height: 34px;
-  font-size: 11px;
-  padding: 0 2px 0 6px;
-}
-.scr-play.vb .tg-off {
-  min-height: 30px;
-  min-width: 30px;
-}
-/* napitak i povratak: red iznad luka magija (desni palac) */
-.scr-play.vb .potion,
-.scr-play.vb .qrow {
-  position: fixed;
-  right: 10px;
-  bottom: 214px;
-  width: 210px;
-  min-height: 42px;
-}
-/* stari domacin (jedno dugme napitka): u istom redu kao povratak; prazno se ne vidi da ne pokriva mapu */
-.scr-play.vb .potion {
-  right: 84px;
-  width: 136px;
-  z-index: 1;
-}
-.scr-play.vb .potion:disabled {
-  display: none;
-}
-.scr-play.vb.swap .potion {
-  left: 84px;
-}
-.scr-play.vb .qrow button {
-  min-height: 42px;
-}
-/* magije: luk u donjem desnom uglu, ultimate u samom uglu */
-.scr-play.vb .abils {
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  width: 212px;
-  height: 212px;
-  display: block;
-}
-.scr-play.vb .abil {
-  position: absolute;
-  width: 64px;
-  height: 64px;
-  border-radius: 50%;
-  padding: 2px;
-}
-.scr-play.vb .abil.ult {
-  width: 84px;
-  height: 84px;
-  right: 10px;
-  bottom: 10px;
-}
-.scr-play.vb .abil.a0 {
-  right: 120px;
-  bottom: 18px;
-}
-.scr-play.vb .abil.a1 {
-  right: 100px;
-  bottom: 100px;
-}
-.scr-play.vb .abil.a2 {
-  right: 18px;
-  bottom: 120px;
-}
-.scr-play.vb .aname {
-  font-size: 10px;
-}
-.scr-play.vb .acd {
-  font-size: 20px;
-}
-.scr-play.vb .badge {
-  display: none;
-}
-/* prodavnica u B: bocni panel u sredini, palice levo i desno ostaju slobodne */
 .scr-play.vb .panel.shop,
 .scr-play.vb .panel.inv {
-  inset: 46px auto 6px 50%;
+  inset: 52px auto 6px 50%;
   transform: translateX(-50%);
   width: min(460px, 50vw);
 }
@@ -1428,54 +1490,18 @@ button.sell {
   grid-template-columns: 1fr;
 }
 .scr-play.vb .ov.vote {
-  inset: 46px 22% 6px;
+  inset: 52px 22% 6px;
 }
 .scr-play.vb .ov.dead {
   left: 30%;
   right: 30%;
   top: 30%;
 }
-
-/* levak u B: sve sto je desno ide levo */
-.scr-play.vb.swap .top {
-  left: 168px;
-  right: 6px;
+.scr-play.vb .aname {
+  font-size: 10px;
 }
-.scr-play.vb.swap .mid {
-  right: auto;
-  left: 6px;
-}
-.scr-play.vb.swap .potion,
-.scr-play.vb.swap .qrow {
-  right: auto;
-  left: 10px;
-}
-.scr-play.vb.swap .abils {
-  right: auto;
-  left: 0;
-}
-.scr-play.vb.swap .abil.ult {
-  right: auto;
-  left: 10px;
-}
-.scr-play.vb.swap .abil.a0 {
-  right: auto;
-  left: 120px;
-}
-.scr-play.vb.swap .abil.a1 {
-  right: auto;
-  left: 100px;
-}
-.scr-play.vb.swap .abil.a2 {
-  right: auto;
-  left: 18px;
-}
-/* levak u A: magije levo */
-.scr-play.swap:not(.vb) .hud {
-  grid-template-columns: auto 1fr auto 1fr;
-  grid-template-areas:
-    'top top top top'
-    'abil . mid .';
+.scr-play.vb .acd {
+  font-size: 20px;
 }
 
 .ov.loading3d {
@@ -1526,26 +1552,6 @@ button.sell {
     border-radius: 10px;
     animation: turn 1.6s ease-in-out infinite;
   }
-  .mid {
-    grid-template-areas: 'tgt tgt' 'map pot' 'well well' 'q q';
-  }
-  .qrow {
-    grid-area: q;
-  }
-  .pick-side,
-  .scr-pick.swap .pick-side {
-    left: 0;
-    right: 0;
-    width: auto;
-    bottom: 42%;
-    border: 0;
-    border-bottom: 3px solid var(--ink);
-  }
-  .pick-sticks .hint-walk,
-  .scr-pick.swap .pick-sticks .hint-walk {
-    left: 50%;
-    bottom: 18%;
-  }
   .panel.settings {
     width: auto;
     left: 8px;
@@ -1570,17 +1576,11 @@ button.sell {
 .card,
 .panel,
 .ov.vote,
-.ov.choice,
-.top,
-.tgt,
-.pick-side {
+.ov.choice {
   box-shadow:
     inset 0 0 0 2px var(--bronze),
     inset 0 0 0 4px var(--ink),
     0 5px 0 var(--ink);
-}
-.scr-play.vb .top {
-  box-shadow: inset 0 0 0 1px #7a5a3277;
 }
 .panel::before,
 .ov.choice::before {
@@ -1616,8 +1616,8 @@ button.sell {
 }
 .scr-play {
   background:
-    radial-gradient(circle at 22% 72%, #3c5a8c1c 0 18%, transparent 19%),
-    radial-gradient(circle at 70% 72%, #a8402f1c 0 18%, transparent 19%), var(--bg);
+    radial-gradient(circle at 20% 72%, #3c5a8c1c 0 16%, transparent 17%),
+    radial-gradient(circle at 62% 74%, #a8402f1c 0 13%, transparent 14%), var(--bg);
 }
 .abil {
   background: #2e4a78;
@@ -1630,25 +1630,6 @@ button.sell {
 }
 .abil.ult {
   background: #8a3a1c;
-}
-.potion,
-.qb {
-  background: #7a2244;
-}
-.recall {
-  background: #2f5e48;
-}
-.mode-btn {
-  background: #2c4c5e;
-}
-.act {
-  background: var(--gold);
-}
-.act-repair {
-  background: #6a9a50;
-}
-.act-upgrade {
-  background: #5a8ab0;
 }
 .stick-ring {
   border-color: #b0a59677;
@@ -1664,8 +1645,7 @@ button.sell {
 .stick-right .stick-knob {
   background: var(--red);
 }
-.seg button.on,
-.hero.sel {
+.seg button.on {
   outline-color: var(--gold);
 }
 
@@ -1764,11 +1744,4 @@ button.sell {
 }
 .recipe .own {
   color: var(--hp);
-}
-.qb {
-  flex-direction: row;
-  gap: 4px;
-}
-.qb .icon {
-  border-width: 1px;
 }

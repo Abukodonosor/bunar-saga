@@ -10,4 +10,4 @@ const fill = (s, p) => String(s).replace(/\{(\w+)\}/g, (m, k) => (p[k] === undef
 export const tr = (key, params = {}) =>
   fill(PHONE_DICTS[getLang()]?.[key] ?? PHONE_DICTS.sr[key] ?? key, params).trim();
 export const toggleLang = () => setLang(LANGS[(LANGS.indexOf(getLang()) + 1) % LANGS.length]);
-export { getLang, onLang };
+export { getLang, setLang, onLang, LANGS };
