@@ -134,27 +134,28 @@ Natpis u traci partije (desno gore) uvek kaže ko je računar („GLEDALAC" / �
 
 Sve što stigne sa telefona prolazi `parsePhoneMsg(d, { bounds: { w, h } })`: vraća nov, očišćen objekat ili `null`.
 
-| `k`       | Polja                                                                                                                     |
-| --------- | ------------------------------------------------------------------------------------------------------------------------- |
-| `in`      | `mx, my` ∈ [-1, 1] u koracima 0,05 (dužina ≤ 1; `y` raste nadole kao na ekranu), opciono `ax, ay` (jedinični smer), `seq` |
-| `target`  | `{ id }` (ceo broj ili kratak id), `{ id: null }` (otključaj) ili `{ tap: { x, z } }` u granicama mape                    |
-| `cast`    | `slot` 0..3, opciono `ax, ay` (smer baš za tu magiju)                                                                     |
-| `item`    | `slot` 0..5, `act: 'use' \| 'sell'`                                                                                       |
-| `buy`     | `item` (id do 32 znaka `[A-Za-z0-9_.-]`, bez imena iz prototipa)                                                          |
-| `vote`    | `option` (indeks 0..3 ili id)                                                                                             |
-| `pick`    | `hero` (id junaka) — **novo**                                                                                             |
-| `ready`   | `v: true \| false` — **novo**                                                                                             |
-| `hello`   | `name` (očišćeno, do 12 znakova; može prazno)                                                                             |
-| `buy`     | + opciono `shop` (id kule-prodavnice); bez njega domaćin bira kulu u dometu koja ima predmet — **gameplay v2**            |
-| `recall`  | bez polja: povratak do bunara (kanalisanje; na kamenoj ploči odmah)                                                       |
-| `choose`  | `option` (indeks 0..3 ili id poboljšanja) — izbor poboljšanja na nivou                                                    |
-| `repair`  | tačno jedno: `gate` ili `tower` (id) — popravka / podizanje srušene kapije ili kule                                       |
-| `upgrade` | `tower` (id) — unapređenje naše kule (nivo 1-3)                                                                           |
-<<<<<<< HEAD
-| `auto`    | `v: true \| false` (samo pravi boolean) — junak igra sam; domaćin javlja stanje u `view.auto` (bez polja: `false`)        |
-=======
-| `auto`    | `v: true \| false` — bot domaćina vodi mog junaka dok ne dodirnem kontrole (odeljak 2.5); `view.auto` vraća stanje        |
->>>>>>> worktree-agent-ab662e50b33434fbc
+| `k`          | Polja                                                                                                                     |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------- |
+| `in`         | `mx, my` ∈ [-1, 1] u koracima 0,05 (dužina ≤ 1; `y` raste nadole kao na ekranu), opciono `ax, ay` (jedinični smer), `seq` |
+| `target`     | `{ id }` (ceo broj ili kratak id), `{ id: null }` (otključaj) ili `{ tap: { x, z } }` u granicama mape                    |
+| `cast`       | `slot` 0..3, opciono `ax, ay` (smer baš za tu magiju)                                                                     |
+| `item`       | `slot` 0..5, `act: 'use' \| 'sell'`                                                                                       |
+| `buy`        | `item` (id do 32 znaka `[A-Za-z0-9_.-]`, bez imena iz prototipa)                                                          |
+| `vote`       | `option` (indeks 0..3 ili id)                                                                                             |
+| `pick`       | `hero` (id junaka) — **novo**                                                                                             |
+| `ready`      | `v: true \| false` — **novo**                                                                                             |
+| `hello`      | `name` (očišćeno, do 12 znakova; može prazno)                                                                             |
+| `buy`        | + opciono `shop` (id kule-prodavnice); bez njega domaćin bira kulu u dometu koja ima predmet — **gameplay v2**            |
+| `recall`     | bez polja: povratak do bunara (kanalisanje; na kamenoj ploči odmah)                                                       |
+| `choose`     | `option` (indeks 0..3 ili id poboljšanja) — izbor poboljšanja na nivou                                                    |
+| `repair`     | tačno jedno: `gate` ili `tower` (id) — popravka / podizanje srušene kapije ili kule                                       |
+| `upgrade`    | `tower` (id) — unapređenje naše kule (nivo 1-3)                                                                           |
+| <<<<<<< HEAD |
+| `auto`       | `v: true \| false` (samo pravi boolean) — junak igra sam; domaćin javlja stanje u `view.auto` (bez polja: `false`)        |
+| =======      |
+| `auto`       | `v: true \| false` — bot domaćina vodi mog junaka dok ne dodirnem kontrole (odeljak 2.5); `view.auto` vraća stanje        |
+
+> > > > > > > worktree-agent-ab662e50b33434fbc
 
 `in` se šalje samo pri promeni posle kvantizacije, najviše 20×/s; `seq` raste. Domaćin odbacuje staro sa
 `newerSeq(seq, last)` (veliki skok nazad = osvežen telefon, prihvata se). Posle `hello` telefon ponovo pošalje trenutni
