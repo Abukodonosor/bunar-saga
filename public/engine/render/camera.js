@@ -233,7 +233,9 @@ export function growToFit(cam, x, z, viewW, aspect, points, { safe = 0.9, maxW =
 }
 
 // Zrak kroz tacku ekrana (NDC, -1..1, y nagore): pocetak i smer u svetu.
+// Kamera jos bez matrice (pre prvog kadra) ili singularna matrica: nema zraka (null), umesto izuzetka.
 export function screenRay(cam, ndcX, ndcY) {
+  if (!cam?.inv) return null;
   const a = unproject(cam.inv, ndcX, ndcY, -1),
     b = unproject(cam.inv, ndcX, ndcY, 1);
   return { o: a, d: [b[0] - a[0], b[1] - a[1], b[2] - a[2]] };
@@ -243,7 +245,9 @@ export function screenRay(cam, ndcX, ndcY) {
 // Nekoliko iteracija: preseci ravan na visini, procitaj visinu tamo, ponovi (dovoljno za blage stepenike).
 // Vraca { x, z } ili null ako zrak ne gleda ka tlu.
 export function pickGround(cam, ndcX, ndcY, heightFn = null) {
-  const { o, d } = screenRay(cam, ndcX, ndcY);
+  const ray = screenRay(cam, ndcX, ndcY);
+  if (!ray) return null;
+  const { o, d } = ray;
   if (d[1] > -1e-6) return null;
   let y = 0,
     x = 0,
@@ -262,6 +266,7 @@ export function pickGround(cam, ndcX, ndcY, heightFn = null) {
 
 // Deo tla koji se vidi (za crtanje samo vidljivih komada mape): [minX, minZ, maxX, maxZ] izmedju ravni y0 i y1.
 export function groundRect(cam, y0 = 0, y1 = 3) {
+  if (!cam?.inv) return [cam?.cx ?? 0, cam?.cz ?? 0, cam?.cx ?? 0, cam?.cz ?? 0]; // pre prvog kadra: tacka, ne izuzetak
   let minX = Infinity,
     minZ = Infinity,
     maxX = -Infinity,

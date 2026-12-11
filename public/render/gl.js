@@ -300,21 +300,21 @@ export const MOODS = {
   day: { grade: GRADE_NEUTRAL },
   // dark fantasy (ENGINE 7.11): sumrak/noc, hladan mesec sa dugim senkama, prigusena paleta, topla svetla baklji
   night: {
-    sun: [0.85, 0.92, 1.2],
-    amb: [0.2, 0.23, 0.34],
+    sun: [0.95, 1.0, 1.25],
+    amb: [0.36, 0.39, 0.52],
     light: [-0.5, -0.62, -0.6],
-    sky: [0.035, 0.04, 0.06],
+    sky: [0.06, 0.07, 0.1],
     autoMat: true,
     snow: true, // fx.js pusta retke pahulje oko kamere
     fog: [0.06, 0.07, 0.1],
     grade: {
       tone: 1,
-      expo: 1.0,
-      sat: 0.72,
+      expo: 1.3,
+      sat: 0.78,
       con: 0.22,
       shadow: [0.82, 0.92, 1.12],
       high: [1.08, 1.0, 0.9],
-      vig: 0.55,
+      vig: 0.4,
       vigColor: [0.01, 0.012, 0.02],
       bloom: 0.55,
       bloomThr: 0.88,

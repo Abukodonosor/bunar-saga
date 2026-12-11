@@ -13,7 +13,7 @@ import {
 } from '../engine/render/camera.js';
 
 export const TUNING = Object.freeze({
-  minView: [38, 21], // najblizi pogled (polja): ~38 sirine na 16:9, dubina drzi isto na sirim ekranima
+  minView: [30, 17], // najblizi pogled (polja): ~30 sirine na 16:9 (blizi start; kamera se sama odaljava po potrebi)
   limitMargin: 3, // najdalji pogled = ceo bojiste + ovoliko polja
   edgeMargin: 5, // koliko sme da se vidi van bojista
   edgeSafe: 0.86, // uz ivicu mape junak sme blize rubu ekrana (inace bi kamera bezala van mape)

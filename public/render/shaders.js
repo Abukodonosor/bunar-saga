@@ -187,7 +187,8 @@ vec3 shade(vec3 base, vec3 n, vec3 wp, float glow, float ao, float rim, float sp
   }
   if (rim > 0.0) {
     float r = pow(1.0 - max(dot(n, view), 0.0), 2.5);
-    c += rim * r * (u_sun * 0.9 + u_ambSky * 0.6);
+    // hladno belo svetlo sa ivice ne zavisi samo od meseca: silueta se vidi i u senci
+    c += rim * r * (u_sun * 0.9 + u_ambSky * 0.6 + vec3(0.28, 0.31, 0.38));
   }
   c = mix(c, base * 1.1 + 0.04, glow);
   // izmaglica samo van mape: dekor u daljini se stapa sa noci, igraliste ostaje ostro

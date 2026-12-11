@@ -49,7 +49,7 @@ void main() {
   vec3 n = normalize(v_nrm);
   float var = 0.92 + 0.14 * h31(floor(v_cell) + 0.5);
   vec3 base = v_col * v_tint.rgb * var;
-  vec3 c = shade(base, n, v_world, v_glow, 1.0, 0.24, 0.0);
+  vec3 c = shade(base, n, v_world, v_glow, 1.0, 0.6, 0.0); // jak rim: jedinice se odvajaju od tamnog tla
   c = mix(c, vec3(1.0), v_tint.a);
   o = vec4(c, 1.0);
 }`;

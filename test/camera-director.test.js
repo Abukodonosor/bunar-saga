@@ -229,3 +229,20 @@ test('izduzena mapa (baza dole, arena gore): krajnji junaci u kadru, najdalji po
     assert.ok(d1.cam.viewW < lim.maxW / 3, `${d1.cam.viewW} / ${lim.maxW}`);
   }
 });
+
+test('klik pre prvog kadra ne puca: kamera bez matrice nema tacku na tlu (regresija)', async () => {
+  const { pickGround: pg, screenRay: sr } = await import('../public/engine/render/camera.js');
+  const cam = createCamera();
+  assert.equal(cam.inv, null);
+  assert.equal(
+    pg(cam, 0, 0, () => 0),
+    null,
+  );
+  assert.equal(sr(cam, 0, 0), null);
+});
+
+test('mini-mapa i okvir tla pre prvog kadra ne pucaju (regresija)', async () => {
+  const { groundRect: gr } = await import('../public/engine/render/camera.js');
+  const cam = createCamera({ x: 5, z: 7 });
+  assert.deepEqual(gr(cam, 0, 0), [5, 7, 5, 7]);
+});
