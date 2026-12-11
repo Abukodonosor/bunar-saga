@@ -186,6 +186,9 @@ export function parsePhoneMsg(d, opts = {}) {
     case 'mode':
       // prikaz telefona: A = kontroler, B = igra na telefonu (domacin mu salje i `snap`, engine/net/snapshot.js)
       return VIEW_MODES.includes(d.v) ? { k: 'mode', v: d.v } : null;
+    case 'auto':
+      // junak igra sam (domacin ga vodi) dok igrac ne dodirne palicu ili magiju; samo pravi boolean
+      return typeof d.v === 'boolean' ? { k: 'auto', v: d.v } : null;
     default:
       return null;
   }
@@ -382,6 +385,7 @@ export function parseView(d) {
     }),
     pick: safeId(d.pick),
     ready: d.ready === true,
+    auto: d.auto === true, // junak igra sam (stari domacin ne salje: false)
     count: Math.round(numIn(d.count, 0, 8, 0)), // koliko igraca je spremno / ukupno (za ekran izbora)
     total: Math.round(numIn(d.total, 0, 8, 0)),
     hero: {
