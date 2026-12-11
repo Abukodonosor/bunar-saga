@@ -8,7 +8,7 @@ export default {
   model: 'zmaj',
   boss: true,
   desc: 'Tri glave, tri muke: vatra, led i otrov.',
-  hp: 60000,
+  hp: 50000, // tri glave udaraju jace nego ranije (vise daha), pa je borba kraca po zivotu da partija traje isto
   dmg: 260,
   armor: 12,
   speed: 2.6,

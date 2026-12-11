@@ -8,11 +8,11 @@ export default {
   model: 'ala-oluja',
   boss: true,
   desc: 'Demon oluje koji tera grad na polja. Munja ide pravo, grad pada svuda.',
-  hp: 60000,
+  hp: 38000, // botovi je skidaju sporije nego zmaja (izmereno), pa ima manje zivota: partija traje kao ranije
   dmg: 240,
   armor: 10,
   speed: 3.0,
-  range: 5,
+  range: 3, // prilazi blizu (munjom iz ruke): izdaleka bi je skidali samo junaci na daljinu
   atkCd: 1.5,
   gold: 400,
   xp: 1400,
