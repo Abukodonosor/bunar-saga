@@ -18,7 +18,10 @@ export const LIMITS = Object.freeze({
   shops: 6, // kula-prodavnica u dometu odjednom
   defenses: 24, // kapije i kule zamka
   recipe: 4,
+  desc: 260, // opis magije na ekranu izbora junaka
 });
+// izbor junaka (public/siege/pick-view.js): druzine i blizu/daleko
+export const PICK_GROUPS = Object.freeze(['predanja', 'bogovi', 'vizionari', 'cudni']);
 export const INV_SLOTS = 6;
 export const VIEW_MODES = Object.freeze(['A', 'B']);
 export const CAST_SLOTS = 4;
@@ -381,6 +384,24 @@ export function parseView(d) {
         name: safeText(x.name, LIMITS.name) || id,
         role: safeText(x.role, LIMITS.name),
         color: typeof x.color === 'string' && COLOR_RE.test(x.color) ? x.color : null,
+        // prosiren izbor (sve opciono; stari domacin ih ne salje)
+        cls: x.cls === 'ranged' ? 'ranged' : x.cls === 'melee' ? 'melee' : null,
+        group: PICK_GROUPS.includes(x.group) ? x.group : null,
+        model: safeId(x.model),
+        takenBy: intIn(x.takenBy, 1, 8),
+        takenName: safeText(x.takenName, 12),
+      };
+    }),
+    // tekstovi magija za ekran izbora: salju se jednom (ne svaki pogled); telefon ih pamti po id-u
+    heroInfo: list(d.heroInfo, LIMITS.heroes, x => {
+      const id = isObj(x) ? safeId(x.id) : null;
+      if (!id) return null;
+      const text = a =>
+        isObj(a) ? { name: safeText(a.name, LIMITS.name), desc: safeText(a.desc, LIMITS.desc) } : null;
+      return {
+        id,
+        abilities: list(x.abilities, LIMITS.abilities, a => (isObj(a) ? { ...text(a), ult: a.ult === true } : null)),
+        passive: text(x.passive),
       };
     }),
     pick: safeId(d.pick),
