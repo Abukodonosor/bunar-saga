@@ -2228,3 +2228,145 @@ button.sell {
 .recipe .own {
   color: var(--hp);
 }
+
+/* =====================================================================================================
+   talenti: ekran stabla (5 grana), izbor prve magije i zakljucane magije
+   ===================================================================================================== */
+.tal-btn > canvas {
+  opacity: 0.6;
+}
+.tal-btn.near {
+  background: #3f7a46;
+  animation: pulse-auto 1s steps(2) infinite;
+}
+.tal-btn.near > canvas {
+  opacity: 1;
+}
+.scr-play .panel.tal {
+  inset: 52px auto auto 50%;
+  transform: translateX(-50%);
+  width: min(620px, calc(100vw - 16px));
+  max-height: calc(100% - 56px);
+  gap: 4px;
+  padding: 4px 6px 6px;
+  z-index: 7;
+}
+.panel.tal .ph h2 {
+  font-size: 15px;
+}
+.panel.tal .close {
+  min-width: 36px;
+  min-height: 32px;
+}
+.tal-p {
+  font-size: 13px;
+}
+.tal-p.on {
+  color: var(--gold);
+}
+.tal-cols {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 5px;
+}
+.tal-col {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.tal-n {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 0;
+  min-height: 38px;
+  padding: 2px 3px;
+  background: #1d1a24;
+  border: 2px solid #4a4250;
+  border-radius: 8px;
+  color: #8d8696;
+  font-size: 11px;
+  line-height: 1.05;
+}
+.tal-n b {
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.tal-n small {
+  font-size: 10px;
+  white-space: nowrap;
+}
+.tal-n.t-rank b,
+.tal-n.t-transform b {
+  font-size: 15px;
+}
+.tal-n.can {
+  color: #f2ead8;
+  border-color: #6ac06a;
+  background: #24402a;
+}
+.tal-n.part {
+  color: #d9c08a;
+  border-color: #8a6f3a;
+}
+.tal-n.done {
+  color: var(--ink);
+  text-shadow: none;
+  background: var(--gold);
+  border-color: var(--ink);
+}
+.tal-n.sel {
+  outline: 3px solid #fff;
+}
+.tal-info {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 46px;
+  padding: 4px 8px;
+  background: var(--panel2);
+  border-radius: 8px;
+  font-size: 12px;
+}
+.tal-info div {
+  flex: 1;
+  min-width: 0;
+}
+.tal-info b {
+  display: block;
+  color: var(--gold);
+  font-size: 13px;
+}
+.tal-info .go {
+  min-height: 40px;
+  min-width: 74px;
+  font-size: 14px;
+}
+.ov.vote.first .vote-opt span {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 5;
+  overflow: hidden;
+  font-size: 10px;
+}
+.abil.locked {
+  filter: grayscale(1);
+  opacity: 0.45;
+}
+.abil.locked .lvl,
+.abil.locked .star {
+  display: none;
+}
+@media (orientation: portrait) {
+  .scr-play .panel.tal {
+    top: 104px;
+    max-height: calc(100% - 108px);
+  }
+  .tal-n {
+    min-height: 48px;
+    flex-direction: column;
+    gap: 1px;
+  }
+}

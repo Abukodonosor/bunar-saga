@@ -33,6 +33,8 @@ export function route(m) {
       };
     case 'sell':
       return { cmd: { kind: 'sell', tower: m.tower } };
+    case 'talent':
+      return { cmd: { kind: 'talent', node: m.node } };
     case 'vote':
       return { cmd: { kind: 'vote', option: m.option } };
     case 'pick':
@@ -55,6 +57,6 @@ export function takesControl(rt) {
     const i = rt.input;
     return !!(i.mx || i.my || Number.isFinite(i.ax) || Number.isFinite(i.ay));
   }
-  if (rt.cmd) return rt.cmd.kind !== 'vote' && rt.cmd.kind !== 'choose';
+  if (rt.cmd) return !['vote', 'choose', 'talent'].includes(rt.cmd.kind);
   return false;
 }

@@ -16,6 +16,8 @@ for (const [w, h] of [
     ['glasanje', 's=vote'],
     ['izbor-nivoa', 's=choice'],
     ['kartica', 's=full&panel=inv&item=1'],
+    ['prva-magija', 's=first'],
+    ['talenti', 's=talents&panel=tal&node=2'],
   ])
     SHOTS.push({ name: `phone-B-${name}-${w}x${h}`, w, h, q: `${q}&view=B` });
 for (const [w, h] of [
@@ -25,6 +27,8 @@ for (const [w, h] of [
   for (const [name, q] of [
     ['igra', 's=full'],
     ['glasanje', 's=vote'],
+    ['prva-magija', 's=first'],
+    ['talenti', 's=talents&panel=tal&node=2'],
     ['izbor-nivoa', 's=choice'],
   ])
     SHOTS.push({ name: `phone-A-${name}-${w}x${h}`, w, h, q: `${q}&view=A` });

@@ -4,7 +4,9 @@
 import { encodeSnap, createStringTable, FLAG } from '../engine/net/snapshot.js';
 import contentIndex from '../content/index.js';
 import { createRegistry } from '../engine/content/registry.js';
-import { pickView } from '../siege/pick-view.js';
+import { pickView, abilityIcon } from '../siege/pick-view.js';
+import { createHero } from '../engine/sim/heroes.js';
+import { initTalents, take, talentsView, treeView } from '../engine/sim/talents.js';
 export const MOCK_STATES = [
   'pick',
   'picked',
@@ -18,7 +20,26 @@ export const MOCK_STATES = [
   'tower',
   'choice',
   'auto',
+  'first',
+  'talents',
 ];
+
+// Pravo stablo Tesle na zadatom nivou sa uzetim cvorovima (isti kod kao u partiji)
+function teslaTalents(level, nodes) {
+  const content = createRegistry(contentIndex);
+  const s = { content, mode: content.mode('opsada'), team: {}, hooks: {}, events: [], nextId: 1 };
+  const h = createHero(s, { id: 'p' }, content.hero('tesla'), 0, 0);
+  h.level = level;
+  h.bonus = [];
+  initTalents(s, h);
+  for (const id of nodes) take(s, h, id);
+  const t = talentsView(h);
+  return {
+    open: h.tal.open,
+    tal: { p: t.points, got: t.got, can: t.can, need: t.need, first: t.first, left: t.left },
+    tree: treeView(h).map(n => (n.type === 'unlock' ? { ...n, ...abilityIcon(h.def.abilities[n.slot]) } : n)),
+  };
+}
 
 // Dopune v2 (docs/ENGINE.md 7.1-7.4, 7.10; polja koja pravi GAMEPLAY): kula-prodavnica u dometu, brzi napici,
 // povratak, izbor poboljsanja, kapija i kula zamka. UI mora da radi i kad ih nema (stari domacin).
@@ -254,6 +275,15 @@ export function mockView(state = 'play') {
       return v2(v);
     case 'choice':
       return v2(v, { choice: true });
+    case 'first':
+    case 'talents': {
+      const first = state === 'first';
+      const nodes = ['magija-1', 'magija-2', 'magija-1-rang-1', 'magija-1-moc', 'visoki-napon'];
+      const { open, tal, tree } = teslaTalents(first ? 1 : 7, first ? [] : nodes);
+      v.hero.lvl = first ? 1 : 7;
+      v.abil = v.abil.map((a, i) => ({ ...a, cd: 0, lvl: 0, on: open[i], lock: !open[i] }));
+      return Object.assign(v2(v), { tal, tree });
+    }
     case 'auto':
       return Object.assign(v2(v), { auto: true });
     case 'won':

@@ -99,7 +99,7 @@ export default {
     rebuild: { cost: 300, dur: 6, pct: 0.5, safeR: 7 },
   },
   playerScale: { bossHp: 0.8, structureHp: 0.05, laneShare: 1.5 },
-  bossGrowth: 0.5, // bosovi rastu upola sporije od talasa
+  bossGrowth: 0.8, // bosovi rastu nesto sporije od talasa
   phases: [
     {
       id: 'staze',
@@ -167,7 +167,7 @@ export default {
         ],
       },
       // jak junak (nivo 20) sam sruši kasarnu za ~1 min; partija na pravoj mapi traje 16-24 min (test/sim-bot-*)
-      barracks: { hp: 22000, armor: 12, radius: 1.2, reward: { gold: 600, xp: 1500 } },
+      barracks: { hp: 30000, armor: 12, radius: 1.2, reward: { gold: 600, xp: 1500 } },
     },
     {
       id: 'kule',
@@ -175,7 +175,7 @@ export default {
       text: 'phase.towers',
       objective: 'obj.towers',
       tower: {
-        hp: 23000,
+        hp: 27000,
         armor: 12,
         radius: 1,
         dmg: 120,
@@ -206,7 +206,7 @@ export default {
       kind: 'arenas',
       text: 'phase.arenas',
       objective: 'obj.bosses',
-      pause: 12,
+      pause: 15,
       bosses: ['humbaba', 'babaroga', 'bascelik'],
     },
   ],

@@ -222,6 +222,10 @@ export function parsePhoneMsg(d, opts = {}) {
       const tower = safeId(d.tower);
       return tower ? { k: 'sell', tower } : null;
     }
+    case 'talent': {
+      const node = safeId(d.node);
+      return node ? { k: 'talent', node } : null;
+    }
     case 'vote': {
       const option = intIn(d.option, 0, LIMITS.opts - 1) ?? safeId(d.option);
       return option === null ? null : { k: 'vote', option };
@@ -372,6 +376,41 @@ function parseRecall(r) {
   };
 }
 
+const TREE_MAX = 60;
+const ints = (a, hi) => (Array.isArray(a) ? a.slice(0, TREE_MAX).map(v => intIn(v, 0, hi) ?? 0) : []);
+function parseTalents(t) {
+  if (!isObj(t)) return null;
+  return {
+    p: Math.round(numIn(t.p, 0, 99, 0)),
+    got: ints(t.got, 9),
+    can: ints(t.can, TREE_MAX - 1),
+    need: ints(t.need, 99),
+    first: t.first === true,
+    left: numIn(t.left, 0, 999, 0),
+  };
+}
+
+function parseTree(t) {
+  if (!Array.isArray(t) || !t.length) return null;
+  // redni brojevi iz `tal` pokazuju na ovaj niz: los cvor se ne izbacuje, nego odbija celo stablo
+  const out = t.slice(0, TREE_MAX).map(n => {
+    const id = isObj(n) ? safeId(n.id) : null;
+    if (!id) return null;
+    return {
+      id,
+      branch: intIn(n.branch, 0, 4) ?? 4,
+      type: safeId(n.type) ?? 'stats',
+      slot: intIn(n.slot, 0, CAST_SLOTS - 1) ?? -1,
+      max: intIn(n.max, 1, 9) ?? 1,
+      name: safeText(n.name, LIMITS.name) || id,
+      desc: safeText(n.desc, LIMITS.desc),
+      icon: ABILITY_ICONS.includes(n.icon) ? n.icon : null,
+      el: ABILITY_ELEMENTS.includes(n.el) ? n.el : null,
+    };
+  });
+  return out.includes(null) ? null : out;
+}
+
 function parseChoice(c) {
   if (!isObj(c)) return null;
   const opts = list(c.opts, LIMITS.opts, o => {
@@ -498,6 +537,7 @@ export function parseView(d) {
         cdMax,
         lvl: Math.round(numIn(a.lvl, 0, 99, 0)),
         on: a.on !== false, // false = jos nije nauceno ili blokirano
+        lock: a.lock === true, // zakljucana u talent stablu
       };
     }),
     inv,
@@ -512,6 +552,8 @@ export function parseView(d) {
       : [],
     recall: parseRecall(d.recall),
     choice: parseChoice(d.choice),
+    tal: parseTalents(d.tal),
+    tree: parseTree(d.tree), // tekst stabla, samo u prvoj poruci partije (inace null)
     gates: list(d.gates, LIMITS.defenses, parseDefense),
     towers: list(d.towers, LIMITS.defenses, parseDefense),
     job: isObj(d.job) && safeId(d.job.id) ? { id: safeId(d.job.id), left: numIn(d.job.left, 0, 999, 0) } : null,

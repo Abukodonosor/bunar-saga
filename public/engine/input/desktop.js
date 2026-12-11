@@ -19,7 +19,7 @@ const MOVE = {
 // donji red: Z X C V (V = ultimate); Q E R F ostaju kao zamena (isti prst, gornji red)
 const CAST = { KeyZ: 0, KeyX: 1, KeyC: 2, KeyV: 3, KeyQ: 0, KeyE: 1, KeyR: 2, KeyF: 3 };
 const QUICK = { KeyB: 0, KeyN: 1 }; // brza mesta torbe (napici), redom kao u pogledu (quick)
-const PANEL = { Tab: 'shop', KeyI: 'inv', KeyH: 'build' };
+const PANEL = { Tab: 'shop', KeyI: 'inv', KeyH: 'build', KeyU: 'talents' };
 export const KEYS = Object.freeze({ MOVE, CAST, QUICK, PANEL, RECALL: 'KeyM', UNLOCK: 'Escape' });
 // Oznake za HUD (magija i brzo mesto -> slovo na tasteru)
 export const CAST_LABELS = Object.freeze(['Z', 'X', 'C', 'V']);

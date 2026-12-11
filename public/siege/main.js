@@ -40,7 +40,8 @@ import { createMinimap } from './minimap.js';
 import { createFx } from './fx.js';
 import { createHud } from './hud.js';
 import { createLobbyScene } from './lobby-scene.js';
-import { pickView } from './pick-view.js';
+import { pickView, abilityIcon } from './pick-view.js';
+import { treeView } from '../engine/sim/talents.js';
 import { createSoundButtons } from './sound-buttons.js';
 import { createAutoQuality, createFrameStats } from '../engine/render/autoquality.js';
 
@@ -253,7 +254,7 @@ function onMessage(id, raw) {
     if (l.k === 'pick' && mode === 'lobby' && HEROES.some(h => h.id === l.hero)) ((p.hero = l.hero), (p.ready = false));
     if (l.k === 'ready' && mode === 'lobby') p.ready = l.v;
     if (l.k === 'hello' && l.name) p.name = l.name;
-    if (l.k === 'hello') (lastSeq.delete(id), (p.pickInfo = false));
+    if (l.k === 'hello') (lastSeq.delete(id), (p.pickInfo = false), (p.treeOf = null));
     lobbyChanged();
     return sendView(id, true);
   }
@@ -307,16 +308,23 @@ function viewOf(id, { full = false } = {}) {
     stageText: hud.stage,
     msgText: f && f.until > performance.now() ? f.reason : hud.banner,
     auto: auto.has(id),
+    tree: full ? treeOf(s.players[id]) : null,
   });
 }
+// tekst talent stabla junaka, sa ikonicom svake magije
+const treeOf = h =>
+  treeView(h)?.map(n => (n.type === 'unlock' ? { ...n, ...abilityIcon(h.def.abilities[n.slot]) } : n)) ?? null;
 function sendView(id, force = false) {
   const p = players.get(id);
   if (!p || p.pid === null || p.pid === undefined) return;
   // tekstovi magija idu jednom po ekranu izbora (i posle ponovnog 'hello'); telefon ih pamti po junaku
-  const full = mode === 'lobby' && !p.pickInfo;
+  // tekst talent stabla ide isto jednom, na pocetku partije
+  const inGame = mode === 'game' && !!s?.players[id];
+  const full = inGame ? p.treeOf !== s : mode === 'lobby' && !p.pickInfo;
   const v = viewOf(id, { full }),
     str = JSON.stringify(v);
-  if (full) p.pickInfo = true;
+  if (full && inGame) p.treeOf = s;
+  else if (full) p.pickInfo = true;
   if (!force && lastView.get(id) === str) return;
   lastView.set(id, str);
   net.to(p.pid, v);

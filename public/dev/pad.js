@@ -69,6 +69,7 @@ if (q.get('bare')) dev.hidden = log.hidden = true;
 go(q.get('s') ?? 'play');
 if (q.get('view') === 'B') ui.setMode('B', { tell: false });
 if (q.get('panel')) ui.openPanel(q.get('panel'));
+if (q.get('node')) ui.selectTalent(Number(q.get('node')));
 if (q.get('item')) ui.selectItem(Number(q.get('item')));
 if (q.get('set')) ui.toggleSettings(true);
 if (q.get('hero')) ui.openHero(q.get('hero')); // izbor junaka: ovaj junak na pozornici

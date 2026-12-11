@@ -1,6 +1,14 @@
 // Dodatni tekstovi telefona (prikaz B, podesavanja palica, prodavnice-kule, povratak, izbor, kapije i kule zamka).
 // Odvojeno od engine/input/lang-*.js da se oba recnika menjaju bez sukoba; i18n.js ih spaja. Isti kljucevi sr/en.
 export const extraSr = {
+  'tal.title': 'Talenti',
+  'tal.points': 'poena: {n}',
+  'tal.first': 'Izaberi prvu magiju',
+  'tal.firstHint': 'Dodirni magiju, pa OK (ili dupli dodir). Ostale otključavaš nivoima.',
+  'tal.take': 'Uzmi',
+  'tal.no': 'Još ne',
+  'tal.lvl': 'nv {n}',
+  'tal.hint': 'Dodirni čvor za opis. Svaki nivo daje jedan poen.',
   'view.toB': '3D',
   'view.toA': 'Kontroler',
   'view.rotate': 'Okreni telefon',
@@ -87,6 +95,14 @@ export const extraSr = {
 };
 
 export const extraEn = {
+  'tal.title': 'Talents',
+  'tal.points': 'points: {n}',
+  'tal.first': 'Pick your first ability',
+  'tal.firstHint': 'Tap an ability, then OK (or double tap). Levels unlock the rest.',
+  'tal.take': 'Take',
+  'tal.no': 'Not yet',
+  'tal.lvl': 'lv {n}',
+  'tal.hint': 'Tap a node to read it. Every level gives one point.',
   'view.toB': '3D',
   'view.toA': 'Controller',
   'view.rotate': 'Rotate your phone',

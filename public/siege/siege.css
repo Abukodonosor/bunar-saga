@@ -1560,6 +1560,104 @@ kbd {
   font-size: 0.65rem;
 }
 
+/* ---------------- talenti (U): stablo od 5 grana i izbor prve magije */
+.hp-first,
+.hp-tal {
+  z-index: 2;
+  left: 50%;
+  top: 6.4rem;
+  transform: translateX(-50%);
+  width: 34rem;
+}
+.hp-tal .x {
+  margin-left: auto;
+  background: none;
+  border: 0;
+}
+.hp-first .vt-time {
+  margin-left: auto;
+  font-size: 1.4rem;
+  font-weight: 900;
+  color: var(--gold);
+}
+.hp-first .choice.on {
+  box-shadow:
+    0 0 0 0.16rem var(--gilt-hi),
+    0 0 0.8rem #e8c36a88;
+}
+.tal-cols {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 0.3rem;
+}
+.tal-col {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+.panel-box .tal-n {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 2rem;
+  padding: 0.15rem 0.2rem;
+  font-size: 0.62rem;
+  line-height: 1.1;
+  color: #8d8696;
+  background: #17151c;
+  border: 0.1rem solid #3c3642;
+  border-radius: 0.15rem;
+}
+.tal-n small {
+  font-size: 0.55rem;
+}
+.panel-box .tal-n.can {
+  color: var(--cream);
+  background: #23402a;
+  border-color: #6ac06a;
+}
+.panel-box .tal-n.part {
+  color: #d9c08a;
+  border-color: #8a6f3a;
+}
+.panel-box .tal-n.done {
+  color: var(--ink);
+  text-shadow: none;
+  background: linear-gradient(180deg, var(--gilt-hi), var(--gilt));
+  border-color: var(--ink);
+}
+.tal-n.sel {
+  outline: 0.12rem solid var(--cream);
+}
+.tal-info {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.6rem;
+  margin-top: 0.35rem;
+  font-size: 0.7rem;
+}
+.tal-info p {
+  margin: 0;
+}
+.tal-info b {
+  color: var(--gold);
+}
+.tal-chip {
+  padding: 0 0.25rem;
+  font-size: 0.65rem;
+  font-weight: 900;
+  color: var(--ink);
+  text-shadow: none;
+  background: #8fe07a;
+  border-radius: 0.12rem;
+}
+.ab.locked {
+  filter: grayscale(1);
+  opacity: 0.35;
+}
+
 /* ---------------- kraj partije */
 .endscreen {
   position: fixed;

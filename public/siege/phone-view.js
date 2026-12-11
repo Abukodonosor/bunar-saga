@@ -87,7 +87,14 @@ export function toPhoneView(v, ctx) {
       respawn: h.respawn,
       transformed: h.transformed,
     },
-    abil: h.abilities.map(a => ({ name: a.name, cd: a.cd, cdMax: a.cdMax, lvl: h.level, on: a.ready })),
+    abil: h.abilities.map(a => ({
+      name: a.name,
+      cd: a.cd,
+      cdMax: a.cdMax,
+      lvl: a.rank ?? h.level,
+      on: a.ready,
+      lock: a.locked,
+    })),
     inv,
     potion: (() => {
       const i = v.inventory.findIndex(POTION);
@@ -141,6 +148,18 @@ export function toPhoneView(v, ctx) {
           })),
         }
       : null,
+    // talent stablo: stanje u svakom pogledu, a tekst (ctx.tree) samo u prvoj poruci partije
+    tal: v.talents
+      ? {
+          p: v.talents.points,
+          got: v.talents.got,
+          can: v.talents.can,
+          need: v.talents.need,
+          first: v.talents.first,
+          left: v.talents.left,
+        }
+      : null,
+    ...(ctx.tree ? { tree: ctx.tree } : {}),
     gates: (v.gates || []).map(defense),
     towers: (v.towers || []).map(defense),
     job: v.job ? { id: v.job.id, left: v.job.t } : null,

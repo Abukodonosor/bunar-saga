@@ -158,5 +158,23 @@ export const HUD_ICONS = Object.freeze({
     ],
     palette: { k: K, s: '#8c867c', r: '#c03e3e' },
   },
+  // talenti: zvezda
+  star: {
+    rows: [
+      '.....kk.....',
+      '....kggk....',
+      '....kggk....',
+      'kkkkgggykkkk',
+      'kggggggggggk',
+      '.kgggggggyk.',
+      '..kggggyyk..',
+      '..kgggggyk..',
+      '.kggggggyyk.',
+      '.kggkkkkyyk.',
+      'kgkk....kkyk',
+      'kk........kk',
+    ],
+    palette: { k: K, g: '#f0d070', y: '#c08a2c' },
+  },
   gear: { rows: gearRows(), palette: P },
 });

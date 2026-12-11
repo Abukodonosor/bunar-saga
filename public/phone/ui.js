@@ -15,6 +15,7 @@ import { createPickScreen } from './pick-screen.js';
 import { HUD_ICONS } from './hud-icons.js';
 import { h, press } from './dom.js';
 import { abilityArc, stickAnchors, inventoryGrid } from './layout.js';
+import { createTalents } from './talents.js';
 import { createDouble } from '../engine/ui/double.js';
 import {
   loadStickPrefs,
@@ -171,6 +172,8 @@ export function createPhoneUI(root, opts = {}) {
     send({ k: 'recall' });
     buzz(20);
   });
+  // talenti: zasvetli kad ima poen koji moze da se potrosi
+  const talBtn = ico('tal-btn', 'star', 'tal.title', () => openPanel('tal'));
   const gear = ico('gear', 'gear', 'set.title', () => toggleSettings());
   // auto: junak igra sam dok igrac ne dodirne palicu ili magiju (tada domacin sam gasi auto); telefon samo
   // prikazuje view.auto, a do sledeceg pogleda odmah pokaze novo stanje
@@ -181,7 +184,7 @@ export function createPhoneUI(root, opts = {}) {
     render();
   });
   const autoChip = h('span', { class: 'chip auto-chip', text: 'AUTO', hidden: '' });
-  const icons = h('div', { class: 'icons' }, autoBtn, recallBtn, toolsBtn, shopBtn, mapBtn, modeBtn, gear);
+  const icons = h('div', { class: 'icons' }, autoBtn, recallBtn, talBtn, toolsBtn, shopBtn, mapBtn, modeBtn, gear);
   const top = h(
     'div',
     { class: 'top' },
@@ -404,6 +407,8 @@ export function createPhoneUI(root, opts = {}) {
     h('small', { class: 'dim', 'data-t': 'choice.auto' }),
   );
 
+  const talents = createTalents({ send, buzz, close: closeBtn() });
+
   // podesavanja: mali panel, igra tece i palice rade dok je otvoren
   const setBody = h('div', { class: 'set-body' });
   const setPanel = h(
@@ -424,7 +429,21 @@ export function createPhoneUI(root, opts = {}) {
   );
   const loadingOv = h('div', { class: 'ov loading3d', hidden: '' }, h('div', { class: 'spinner' }), h('p'));
 
-  scr.play.append(layer, hud, deadOv, invPanel, shopPanel, mapPanel, actsPanel, voteOv, choiceOv, loadingOv, rotateOv);
+  scr.play.append(
+    layer,
+    hud,
+    deadOv,
+    invPanel,
+    shopPanel,
+    mapPanel,
+    actsPanel,
+    talents.panel,
+    talents.first,
+    voteOv,
+    choiceOv,
+    loadingOv,
+    rotateOv,
+  );
   root.append(setPanel);
 
   // kraj
@@ -726,7 +745,7 @@ export function createPhoneUI(root, opts = {}) {
     const key = c ? `${c.level}:${c.options.map(o => o.id).join(',')}` : null;
     // prvo zelja (krace traje), pa izbor nivoa: dva prozora se nikad ne preklapaju
     const voting = view.vote && (view.vote.mine ?? myVote) === null;
-    choiceOv.hidden = !c || choiceSent === key || !!voting;
+    choiceOv.hidden = !c || choiceSent === key || !!voting || talents.picking || panel === 'tal';
     if (choiceOv.hidden) return;
     choiceTitle.textContent = tr('choice.title', { n: c.level });
     choiceOpts.replaceChildren(
@@ -778,6 +797,10 @@ export function createPhoneUI(root, opts = {}) {
     renderRecall();
     renderBag();
     renderActs();
+    talents.render(panel === 'tal', { hideFirst: !!view.vote });
+    talBtn.hidden = !view.tal;
+    talBtn.classList.toggle('near', talents.ready);
+    badge(talBtn, talents.points ? String(talents.points) : '');
     renderChoice();
     // magije
     view.abil.forEach((a, i) => {
@@ -786,6 +809,7 @@ export function createPhoneUI(root, opts = {}) {
       u.b.style.setProperty('--p', f);
       u.b.classList.toggle('cooling', f > 0);
       u.b.disabled = !a.on;
+      u.b.classList.toggle('locked', a.lock);
       u.name.textContent = a.name || (i === 3 ? tr('abil.ult') : `${i + 1}`);
       u.cd.textContent = a.cd > 0 ? fmtSec(a.cd) : '';
       u.lvl.textContent = a.lvl ? String(a.lvl) : '';
@@ -1145,6 +1169,7 @@ export function createPhoneUI(root, opts = {}) {
     for (const [p, b] of [
       ['map', mapBtn],
       ['acts', toolsBtn],
+      ['tal', talBtn],
     ])
       b.classList.toggle('on', panel === p);
     if (panel === 'inv') renderInv();
@@ -1162,6 +1187,7 @@ export function createPhoneUI(root, opts = {}) {
     ext = parseViewExt(raw);
     if (v.phase === 'pick' && v.pick) savePick(v.pick);
     meta = itemMeta(raw);
+    talents.setView(v);
     if (!ext.choice) choiceSent = null;
     if (v.wish && v.wish.name !== prevWish)
       showToast(`${tr('wish.done', { name: v.wish.name })}: ${v.wish.desc}`, 4500);
@@ -1207,6 +1233,7 @@ export function createPhoneUI(root, opts = {}) {
       codeIn.value = code ?? '';
     },
     openPanel: p => ((panel = null), openPanel(p)),
+    selectTalent: i => (talents.select(i), render()),
     selectItem: i => ((invSel = i), render()),
     resendInput: () => input.resend(),
     // posle (ponovnog) ulaska: domacin mora znati prikaz (B = salje snimke, celu tabelu niski iznova)
