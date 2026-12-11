@@ -1,6 +1,7 @@
 // Pravljenje jedinica iz podataka. Brojke dolaze iz sadrzaja i moda (tezina, modifikatori), nikad iz koda.
 import { num } from './effects.js';
 import { emit } from './units.js';
+import { bossEnter, tickBossArmor } from './bosses.js';
 
 const base = (s, extra) => ({
   id: s.nextId++,
@@ -65,20 +66,27 @@ export function spawnEnemy(s, kind, x, z, opts = {}) {
     event: opts.event || null,
     camp: opts.camp || null, // logor farme (camps.js): ne ide ka bunaru
     cds: (d.abilities || []).map(a => a.cd * 0.5),
-    rage: 0,
+    rage: 0, // predjene faze bosa (bosses.js)
+    age: 0,
+    holdT: 0, // zamah pred odlozen udar (delay.hold)
     dmgBy: boss || d.drops ? {} : null,
     wanderT: 0,
     deadT: 0,
   });
   s.enemies.push(e);
   s.byId.set(e.id, e);
-  if (boss) emit(s, { e: 'spawn', id: e.id, kind, x, z, boss: true });
+  if (boss) {
+    emit(s, { e: 'spawn', id: e.id, kind, x, z, boss: true });
+    bossEnter(s, e);
+  }
   // pratioci bosa (npr. ptica u kojoj je snaga bosa) su podatak bosa
   for (const mn of d.minions || [])
     for (let i = 0; i < (mn.count || 1); i++) {
       const p = minionSpot(s, e, mn);
       spawnEnemy(s, mn.unit, p.x, p.z, { area: e.area, aggroR: opts.aggroR, scale: opts.scale, event: opts.event });
     }
+  // oklop vazi od prvog trenutka (junaci u istom koraku ne smeju da ga rane pre prvog tika bosa)
+  if (d.invulnerableWhile) tickBossArmor(s, e);
   return e;
 }
 

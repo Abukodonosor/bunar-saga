@@ -7,6 +7,7 @@ import { choiceView } from './upgrades.js';
 import { campsView } from './camps.js';
 import { defensesView, jobView, minimapDefenses } from './castle.js';
 import { tdView } from './td.js';
+import { bossesView } from './bosses.js';
 
 export const MINIMAP = 64; // mini-mapa je mreza 64x64 (kvantizovano, da poruka bude mala)
 
@@ -258,6 +259,8 @@ export function viewFor(s, pid) {
       : null,
     phase: ph ? { id: ph.id, kind: ph.kind, text: ph.text, objective: ph.objective } : null,
     event: E ? eventView(s, E) : null,
+    // zivi bosovi u oblasti (traka zivota, faza, oklop); najvise 4 (dupli bosovi, vise glava)
+    bosses: bossesView(s),
     well: { hp: Math.ceil(s.well.hp), maxHp: Math.ceil(s.well.maxHp) },
     kills: s.kills,
     wave: s.dir.wave,

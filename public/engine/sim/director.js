@@ -7,6 +7,7 @@ import { giveXp, giveGold, heroDied, recalc } from './heroes.js';
 import { giveItem } from './shop.js';
 import { onHeroKill } from './upgrades.js';
 import { initTdPhase, tickTdPhase } from './td.js';
+import { bossDown } from './bosses.js';
 
 export const PHASE_KINDS = ['lanes', 'towers', 'final', 'arenas', 'maze'];
 export const EVENT_KINDS = ['survive', 'farm', 'guardian', 'hunt'];
@@ -482,10 +483,13 @@ export function onKill(s, u, killer) {
     for (const h of near) giveXp(s, h, u.xp * share);
   }
   const drops = u.def.drops;
+  let item = null,
+    best = null;
   if (drops && drops.length) {
-    const best = topDamage(s, [u]);
-    if (best) giveItem(s, best, drops[s.rng.int(drops.length)]);
+    best = topDamage(s, [u]);
+    if (best) giveItem(s, best, (item = drops[s.rng.int(drops.length)]));
   }
+  if (u.boss) bossDown(s, u, killer, item, best);
 }
 
 function win(s) {

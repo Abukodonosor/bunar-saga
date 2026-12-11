@@ -44,6 +44,8 @@ export const EFFECT_TYPES = [
 // efekti koji nose svoje pod-efekte (`effects`): validator ih proverava rekurzivno
 export const NESTED = ['zone', 'barrage', 'aura', 'missile', 'delay', 'leap', 'dash', 'wall'];
 export const SHAPES = ['circle', 'line', 'cone', 'self', 'allies', 'target'];
+// oblici upozorenja odlozenog udara (delay.shape); event `telegraph` ih nosi da ih crtaju veliki ekran i telefon
+export const TELEGRAPH_SHAPES = ['circle', 'cone', 'line'];
 
 // Broj iz podataka: obican broj ili { base, perLevel } po nivou junaka.
 export function num(v, level = 1) {
@@ -228,7 +230,7 @@ const RUN = {
   },
   dash(s, ctx, eff) {
     const u = ctx.caster;
-    if (u.root || u.stun) return;
+    if (u.dead || u.root || u.stun) return; // odlozen juris (delay) ne pomera palog bacaca
     const total = num(eff.dist ?? 5, ctx.level) * ctx.rmult,
       from = { x: u.x, z: u.z };
     for (let d = 0; d < total - 1e-6; d += 0.25) {
@@ -383,7 +385,7 @@ const RUN = {
   // skok u luku: junak je `air` s u vazduhu (ne hoda, ne napada), pa pri doskoku pod-efekti deluju oko tacke
   leap(s, ctx, eff) {
     const u = ctx.caster;
-    if (u.root || u.stun || u.leap) return;
+    if (u.dead || u.root || u.stun || u.leap) return;
     const max = num(eff.dist ?? 6, ctx.level) * ctx.rmult;
     const p = ctx.point && ctx.point !== ctx.origin ? ctx.point : null;
     const l = p ? Math.min(max, Math.hypot(p.x - u.x, p.z - u.z)) : max;
@@ -523,21 +525,46 @@ const RUN = {
       w: round1(zn.r * 2),
     });
   },
-  // odlozen udar: na tacki se odmah vidi upozorenje (telegraph), pod-efekti deluju posle `t` s
+  // odlozen udar: na tlu se odmah vidi upozorenje (telegraph), pod-efekti deluju posle `t` s. Oblik upozorenja je
+  // `shape` (circle | cone | line) i pod-efekti bez oblika dobijaju bas taj oblik (sta se vidi, to i pogadja); kupa i
+  // linija krecu iz tacke bacanja u smeru magije. `hold: true` = bacac (cudoviste) stoji dok udar ne padne.
   delay(s, ctx, eff) {
-    const c = eff.at === 'self' ? ctx.origin : ctx.point || ctx.origin,
-      t = num(eff.t ?? 0.6, ctx.level);
-    const r = num(eff.radius ?? 2, ctx.level) * ctx.rmult;
-    const zn = addZone(s, ctx, eff, c, { r, t: t + 0.1, tick: t, first: t });
+    const L = ctx.level,
+      c = eff.at === 'self' ? ctx.origin : ctx.point || ctx.origin,
+      t = num(eff.t ?? 0.6, L);
+    const shape = TELEGRAPH_SHAPES.includes(eff.shape) ? eff.shape : 'circle';
+    const r = num(eff.radius ?? 2, L) * ctx.rmult;
+    const tg = { shape, dx: round2(ctx.dir.x), dz: round2(ctx.dir.z) };
+    let def = { shape: 'circle', radius: r };
+    if (shape === 'cone') {
+      tg.angle = eff.angle ?? 90;
+      def = { shape: 'cone', radius: r, angle: tg.angle };
+    } else if (shape === 'line') {
+      tg.len = round1(num(eff.length ?? 6, L) * ctx.rmult);
+      tg.w = round1(num(eff.width ?? 1.2, L) * ctx.rmult);
+      def = { shape: 'line', length: tg.len, width: tg.w };
+    }
+    const zn = addZone(s, ctx, { ...eff, effects: shaped(eff.effects, def) }, c, {
+      r: shape === 'line' ? tg.len : r,
+      t: t + 0.1,
+      tick: t,
+      first: t,
+    });
+    zn.tg = tg;
+    const u = ctx.caster;
+    if (eff.hold && u.type === 'enemy' && !u.dead) u.holdT = Math.max(u.holdT || 0, t);
     emit(s, {
       e: 'telegraph',
       id: zn.id,
-      hero: ctx.caster.id,
+      hero: u.id,
+      src: u.id,
+      boss: !!u.boss,
       kind: zn.kind,
       x: round1(c.x),
       z: round1(c.z),
       r: round1(r),
       t,
+      ...tg,
     });
   },
   // vraca pale saveznike (junake) pored bacaca sa `pct` zivota; `radius` = samo oni koji su pali u blizini
@@ -600,6 +627,7 @@ export function tickLeap(s, u, dt) {
 }
 
 const round1 = v => Math.round(v * 10) / 10;
+const round2 = v => Math.round(v * 100) / 100;
 
 function nearestIn(hash, x, z, r, skip) {
   let best = null,
