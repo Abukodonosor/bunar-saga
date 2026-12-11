@@ -217,3 +217,22 @@ koda. Oba moda dele junake, modele, mapu i zamak, telefone (oba prikaza), prodav
   mehanizam nad navigacijom (dinamičke prepreke iz 7.10).
 - Svaki junak ima svoju posebnu kulu (podatak u junaku: `tower: { ... }`), uz zajedničke kule.
 - Redosled: prvo se završi tekući posao i Hero Siege bude stabilan i commitovan, tek onda ovaj mod.
+
+### 14.1 Status (2026-12-11): MVP igriv — „Odbrana kulama" (mod `td`, mapa `td-hodnici`)
+
+Ugovor je u `docs/ENGINE.md` (odeljak 8), kontrole u `docs/KONTROLE.md` (2.6), mapa u `docs/MAPA.md` (10).
+
+- **Urađeno:** izbor moda u lobiju (dugme Mod, taster Y; lobi ostaje na mapi opsade, partija prelazi na mapu moda
+  bez ponovnog učitavanja stranice, pa telefoni ostaju u sobi); 5 kula (Strelara, Moranin kamen, Svarogova vatra,
+  Perunov hrast, Kamenomet) × 3 nivoa sa voxel modelima; gradnja 2x2 u sobi svoje staze sa razlozima odbijanja i
+  pravilom da put nikad nije zatvoren; lavirint (čudovišta idu oko kula, prelaze na drugu granu kad je jedna
+  zatvorena); 20 talasa sa bosom svaki 5. (Musa, Humbaba, Baba Roga, Zmaj); curenje u bunar; pobeda/poraz; zlato i
+  iskustvo za graditelja; HUD (talas, odbrojavanje, natpisi), efekti i zvuk; čekić na telefonu (oba prikaza) i panel
+  H na računaru (klik na tlo gradi); kule u prikazu B; botovi grade i unapređuju (Auto play ide do kraja: test
+  `test/td-mode.test.js`, ručno merenje: 2 bota na „normalno" pobede posle ~17 min).
+- **Odluke:** manje od 2 igrača = druga staza je zajednička (svako gradi i prodaje); junaci prolaze kroz kule (ne
+  mogu se zazidati); prodaje samo graditelj; unapređuje svako; letači prate rutu preko kula; kapije i kule zamka su
+  isključene u ovom modu (`castle: { gates: false, towers: false }`).
+- **Nije urađeno (sledeće):** posebna kula po junaku (`tower` u junaku), popravka kula (kule nemaju život), animacija
+  gradnje/skela, prikaz dometa kule pre gradnje, telefonska mini-mapa sa zonama i kulama, balans za 4-8 igrača
+  (provereno samo 1-2 junaka i botovi).

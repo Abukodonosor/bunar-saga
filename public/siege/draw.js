@@ -6,6 +6,7 @@
 import { hex } from '../render/gl.js';
 import { feel, abilityGeom } from './fx.js';
 import { HERO_VFX } from '../content/vfx/index.js';
+import { buildPreview } from '../engine/sim/td.js';
 
 const HORDE_LOD = 'horde';
 const FLY = 1.3; // visina letaca iznad tla
@@ -21,7 +22,11 @@ const RED = hex('#e2453c'),
   YELLOW = hex('#ffe066'),
   LOCK = hex('#ff3b30'),
   ICE = hex('#9fe3ff'),
-  ENEMY_RING = hex('#c0302a');
+  ENEMY_RING = hex('#c0302a'),
+  BUILD_OK = hex('#7be07b'),
+  BUILD_NO = hex('#e2453c');
+// TD: razlozi zbog kojih se mesto ispred junaka boji crveno (van zone i daleko: nista se ne crta)
+const BUILD_SHOWN = new Set(['occupied', 'owner', 'blocks', 'mob']);
 // boja tela po statusu (mnozi boju modela): citljivo i u gomili od 300
 const STATUS_TINT = {
   stun: [1.2, 1.12, 0.7],
@@ -369,6 +374,25 @@ export function createSiegeDraw(r, vox, content, sprite) {
         else r.shape('box', st.x, y, st.z, 2.4, 3, 2.4, 0, hex(st.kind === 'iceTower' ? '#9fe3ff' : '#5a3a2a'));
         bar(st.x, y + 4.2, st.z, Math.max(0, st.hp / st.maxHp), 2.6, st.kind === 'iceTower' ? ICE : RED, 0.16);
       }
+      // kule igraca (TD rezim): model po nivou, krug u boji vlasnika ispod
+      for (const tw of s.td?.towers ?? []) {
+        const md = model(tw.model),
+          y = nav.height(tw.x, tw.z);
+        if (md) vox.add(md, tw.x, y, tw.z, 0, tw.anim ?? 'idle', tw.animT ?? t);
+        else r.shape('box', tw.x, y, tw.z, 1.6, 2, 1.6, 0, hex('#5a4a3a'));
+        r.decal(tw.x, y + 0.05, tw.z, 1.05, 1.05, 0, 1, 0.12, colorCached(tw.owner?.color), 0.55, true);
+      }
+      // TD: mesto za kulu ispred svakog junaka (zeleno = moze, crveno = zauzeto, tudje, zatvorilo bi put)
+      if (s.td && !s.over)
+        for (const h of s.heroes ?? []) {
+          if (h.dead || !here(h)) continue;
+          const p = buildPreview(s, h);
+          if (!p || (!p.ok && !BUILD_SHOWN.has(p.reason))) continue;
+          const n = s.mode?.td?.build?.size ?? 2,
+            cx = p.cx + n / 2,
+            cz = p.cz + n / 2;
+          r.decal(cx, nav.height(cx, cz) + 0.08, cz, n / 2, n / 2, 0, 2, 0.25, p.ok ? BUILD_OK : BUILD_NO, 0.5, true);
+        }
       // neprijatelji: horde u jednostavnijem LOD-u (300+ na ekranu), bosovi i elitni u punom
       for (const e of s.enemies ?? []) {
         if (!here(e)) continue;

@@ -63,6 +63,8 @@ O) važe u oba konteksta i ne preklapaju se ni sa jednim od njih (test: `test/in
 | **M**                       | povratak do bunara (kanalisanje)                                         |
 | Tab                         | radnja (prodavnica)                                                      |
 | I                           | torba                                                                    |
+| **H**                       | TD: panel gradnje (vrste kula, kula u blizini: unapredi / prodaj)        |
+| klik na tlo (panel gradnje) | TD: gradi izabranu kulu na tom mestu (2x2, do 3,5 polja od junaka)       |
 | 7 / 8 / 9                   | izbor poboljšanja na nivou                                               |
 | F2                          | **Auto**: bot vodi mog junaka dok ne pritisnem bilo koji taster igre     |
 | Esc                         | otključaj metu i zatvori panel                                           |
@@ -103,6 +105,7 @@ Natpis u traci partije (desno gore) uvek kaže ko je računar („GLEDALAC" / �
 | T         | igram ↔ samo gledam                                                                   |
 | WASD      | duh računara (kad igra) bira junaka stajanjem pored njega                             |
 | L / G / F | jezik / težina / efekti                                                               |
+| Y         | mod igre: „Opsada bunara" ↔ „Odbrana kulama" (TD, mapa `td-hodnici`); pamti se        |
 | O         | zvuk                                                                                  |
 
 ### 2.5 Botovi, Auto i ulazak usred partije
@@ -120,6 +123,20 @@ Natpis u traci partije (desno gore) uvek kaže ko je računar („GLEDALAC" / �
   stižu kao ponude redom (`joinMidMatch`; kombinacije magija novog junaka se ne dodaju jer se prave na početku).
 - Brzina 2x/4x radi samo bez telefona u partiji (telefonima bi igra pobegla); pauza radi uvek.
 
+### 2.6 TD rezim („Odbrana kulama")
+
+- **Računar:** **H** otvara panel gradnje. Vrste kula su pločice (zlatna = izabrana, siva = nema zlata); dugme
+  „Gradi ispred" gradi izabranu kulu na mestu ispred junaka (ili piše zašto ne može: van sobe, predaleko, tuđa soba,
+  zauzeto, zatvorilo bi put, čudovište na mestu, nema zlata). Dok je panel otvoren, **levi klik na tlo** gradi
+  izabranu kulu na tom mestu (kula je 2x2, sredina pod mišem). Kula u dometu: „Unapredi" i „Prodaj" (samo svoju).
+  Esc ili H zatvara panel. Na tlu ispred svakog junaka je kvadrat: zelen = može, crven = ne može.
+- **Telefon (oba prikaza):** čekić (alat) se pojavi kad je junak u svojoj sobi. Nudi **„Gradi: ime ● cena"** za
+  svaku vrstu (mesto ispred junaka; junak se okrene palicom), **„Unapredi ime (nivo) ● cena"** i **„Prodaj ime
+  +zlato"** za kulu u blizini, ili sivo obaveštenje zašto se ovde ne gradi. Talas i odbrojavanje gradnje su u
+  natpisu faze (`stage`).
+- Poruke: `{ k: 'build', type, cx?, cz? }` (polje samo uz granice mape; bez njega ispred junaka),
+  `{ k: 'upgrade', tower: 'td-N' }`, `{ k: 'sell', tower: 'td-N' }`. Botovi (Auto) grade i unapređuju sami.
+
 ## 3. Samo telefon (plan, za integratora)
 
 3D prikaz i dodirne kontrole na istom uređaju: iste dve palice (`bindSticks` preko platna igre), magije desno, a
@@ -134,28 +151,25 @@ Natpis u traci partije (desno gore) uvek kaže ko je računar („GLEDALAC" / �
 
 Sve što stigne sa telefona prolazi `parsePhoneMsg(d, { bounds: { w, h } })`: vraća nov, očišćen objekat ili `null`.
 
-| `k`          | Polja                                                                                                                     |
-| ------------ | ------------------------------------------------------------------------------------------------------------------------- |
-| `in`         | `mx, my` ∈ [-1, 1] u koracima 0,05 (dužina ≤ 1; `y` raste nadole kao na ekranu), opciono `ax, ay` (jedinični smer), `seq` |
-| `target`     | `{ id }` (ceo broj ili kratak id), `{ id: null }` (otključaj) ili `{ tap: { x, z } }` u granicama mape                    |
-| `cast`       | `slot` 0..3, opciono `ax, ay` (smer baš za tu magiju)                                                                     |
-| `item`       | `slot` 0..5, `act: 'use' \| 'sell'`                                                                                       |
-| `buy`        | `item` (id do 32 znaka `[A-Za-z0-9_.-]`, bez imena iz prototipa)                                                          |
-| `vote`       | `option` (indeks 0..3 ili id)                                                                                             |
-| `pick`       | `hero` (id junaka) — **novo**                                                                                             |
-| `ready`      | `v: true \| false` — **novo**                                                                                             |
-| `hello`      | `name` (očišćeno, do 12 znakova; može prazno)                                                                             |
-| `buy`        | + opciono `shop` (id kule-prodavnice); bez njega domaćin bira kulu u dometu koja ima predmet — **gameplay v2**            |
-| `recall`     | bez polja: povratak do bunara (kanalisanje; na kamenoj ploči odmah)                                                       |
-| `choose`     | `option` (indeks 0..3 ili id poboljšanja) — izbor poboljšanja na nivou                                                    |
-| `repair`     | tačno jedno: `gate` ili `tower` (id) — popravka / podizanje srušene kapije ili kule                                       |
-| `upgrade`    | `tower` (id) — unapređenje naše kule (nivo 1-3)                                                                           |
-| <<<<<<< HEAD |
-| `auto`       | `v: true \| false` (samo pravi boolean) — junak igra sam; domaćin javlja stanje u `view.auto` (bez polja: `false`)        |
-| =======      |
-| `auto`       | `v: true \| false` — bot domaćina vodi mog junaka dok ne dodirnem kontrole (odeljak 2.5); `view.auto` vraća stanje        |
-
-> > > > > > > worktree-agent-ab662e50b33434fbc
+| `k`       | Polja                                                                                                                     |
+| --------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `in`      | `mx, my` ∈ [-1, 1] u koracima 0,05 (dužina ≤ 1; `y` raste nadole kao na ekranu), opciono `ax, ay` (jedinični smer), `seq` |
+| `target`  | `{ id }` (ceo broj ili kratak id), `{ id: null }` (otključaj) ili `{ tap: { x, z } }` u granicama mape                    |
+| `cast`    | `slot` 0..3, opciono `ax, ay` (smer baš za tu magiju)                                                                     |
+| `item`    | `slot` 0..5, `act: 'use' \| 'sell'`                                                                                       |
+| `buy`     | `item` (id do 32 znaka `[A-Za-z0-9_.-]`, bez imena iz prototipa)                                                          |
+| `vote`    | `option` (indeks 0..3 ili id)                                                                                             |
+| `pick`    | `hero` (id junaka) — **novo**                                                                                             |
+| `ready`   | `v: true \| false` — **novo**                                                                                             |
+| `hello`   | `name` (očišćeno, do 12 znakova; može prazno)                                                                             |
+| `buy`     | + opciono `shop` (id kule-prodavnice); bez njega domaćin bira kulu u dometu koja ima predmet — **gameplay v2**            |
+| `recall`  | bez polja: povratak do bunara (kanalisanje; na kamenoj ploči odmah)                                                       |
+| `choose`  | `option` (indeks 0..3 ili id poboljšanja) — izbor poboljšanja na nivou                                                    |
+| `repair`  | tačno jedno: `gate` ili `tower` (id) — popravka / podizanje srušene kapije ili kule                                       |
+| `upgrade` | `tower` (id) — unapređenje naše kule (zamak: nivo 1-3; TD: kula igrača `td-N`)                                            |
+| `build`   | TD: `type` (vrsta kule) + opciono `cx, cz` (celi brojevi u granicama mape); bez polja gradi se ispred junaka              |
+| `sell`    | TD: `tower` (id `td-N`) — prodaja svoje kule u dometu (vraća deo uloženog)                                                |
+| `auto`    | `v: true \| false` (samo pravi boolean) — bot domaćina vodi mog junaka dok ne dodirnem kontrole (2.5); `view.auto`        |
 
 `in` se šalje samo pri promeni posle kvantizacije, najviše 20×/s; `seq` raste. Domaćin odbacuje staro sa
 `newerSeq(seq, last)` (veliki skok nazad = osvežen telefon, prihvata se). Posle `hello` telefon ponovo pošalje trenutni
@@ -193,6 +207,10 @@ Sve što stigne sa telefona prolazi `parsePhoneMsg(d, { bounds: { w, h } })`: vr
   gates:  [{ id, hp /* 0..1 */, broken, lvl: 0, near, busy, repair /* cena | null */, upgrade: null }],
   towers: [{ id, hp, broken, lvl /* 1..3 */, near, busy, repair /* cena | null */, upgrade /* cena | null = max */ }],
   job: null | { id, left },             // popravka u toku (prekida je palica ili šteta)
+  // TD rezim (null u opsadi); telefon ga cita kroz parseViewExt (granice, najvise 8 vrsta)
+  td: null | { state: 'build'|'wave'|'done', t /* s do talasa */, wave, of, boss /* sledeci je boss */,
+               spot: { ok, reason } /* mesto ispred junaka */, types: [{ id, name, cost, can }],
+               here: null | { id, name, level, max, up /* cena | null */, sell /* povrat | null */ } },
 ```
 
 - „Prodavnica": prikaži dugme dok je `shops` neprazan; panel se otvara/zatvara lokalno (bez poruke domaćinu); kupovina

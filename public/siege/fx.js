@@ -1924,6 +1924,31 @@ export function createFx({ audio, content = null } = {}) {
           );
         return;
       }
+      case 'maze': {
+        // TD: gradnja i unapredjenje (stub svetla i prasina), prodaja (iverje), curenje (udar u bunar)
+        audio?.event?.({ ...ev, e: ev.kind === 'upgrade' ? 'build' : ev.kind });
+        if (ev.x === undefined) return;
+        const leak = ev.kind === 'leak',
+          ctx = { ...ctxBase, x: ev.x, z: ev.z, tx: ev.x, tz: ev.z, at: 'point', color: leak ? '#ff5a4a' : '#ffd34e' };
+        if (ev.kind === 'build' || ev.kind === 'upgrade')
+          run(
+            [
+              { fx: 'column', r: 1, h: ev.kind === 'upgrade' ? 6 : 4, dur: 0.6 },
+              { fx: 'burst', n: 14, ...DUST },
+            ],
+            ctx,
+          );
+        else if (ev.kind === 'sell') run([{ fx: 'burst', n: 16, ...CUBE }], ctx);
+        else if (leak)
+          run(
+            [
+              { fx: 'shock', r: 2.5, w: 0.3, dur: 0.5 },
+              { fx: 'shake', amp: 0.25, dur: 0.25 },
+            ],
+            ctx,
+          );
+        return;
+      }
       case 'drop': {
         const ctx = { ...ctxBase, x: ev.x, z: ev.z, tx: ev.x, tz: ev.z, at: 'point', color: '#ffd34e' };
         run(

@@ -17,6 +17,40 @@ const hpOf = o => {
   return { hp, maxHp: maxHp ?? 1 };
 };
 
+const TD_STATES = ['build', 'wave', 'done'];
+const level = v => Math.round(num(v, 1, 9, 1));
+// TD rezim (docs/KONTROLE.md 5): talas, mesto ispred junaka, vrste kula (najvise 8), kula u blizini
+function parseTd(t) {
+  if (!isObj(t)) return null;
+  const sp = isObj(t.spot) ? t.spot : null,
+    hr = isObj(t.here) ? t.here : null;
+  return {
+    state: TD_STATES.includes(t.state) ? t.state : 'wave',
+    t: num(t.t, 0, 999, 0),
+    wave: Math.round(num(t.wave, 0, 999, 0)),
+    of: Math.round(num(t.of, 1, 999, 1)),
+    boss: t.boss === true,
+    spot: sp ? { ok: sp.ok === true, reason: safeId(sp.reason) } : null,
+    types: list(t.types, 8, x => {
+      const id = isObj(x) ? safeId(x.id) : null;
+      return id
+        ? { id, name: safeText(x.name, LIMITS.name) || id, cost: cost(x.cost) ?? 0, can: x.can === true }
+        : null;
+    }),
+    here:
+      hr && safeId(hr.id)
+        ? {
+            id: safeId(hr.id),
+            name: safeText(hr.name, LIMITS.name),
+            level: level(hr.level),
+            max: level(hr.max),
+            up: cost(hr.up),
+            sell: cost(hr.sell),
+          }
+        : null,
+  };
+}
+
 export function parseViewExt(d) {
   const v = isObj(d) ? d : {};
   const ch = isObj(v.choice) ? v.choice : null;
@@ -58,6 +92,7 @@ export function parseViewExt(d) {
       const { hp, maxHp } = hpOf(g);
       return { id, hp, maxHp, near: g.near === true, broken: g.broken === true || hp <= 0, cost: cost(g.cost) };
     }),
+    td: parseTd(v.td),
     towers: list(v.towers, 16, t => {
       const id = isObj(t) ? (safeId(t.id) ?? (Number.isInteger(t.id) ? t.id : null)) : null;
       if (id === null) return null;
@@ -117,9 +152,36 @@ export function shopInReach(ext, selId = null) {
   return near.find(s => s.id === selId) ?? near[0] ?? null;
 }
 
-// Dugmad za ono sto je blizu junaka (kapija, kula zamka): [{ key, params, msg, off? }]. gold = zlato junaka.
+// Razlozi zbog kojih se ispred junaka ne gradi, a vredi ih reci (van zone i daleko: alat se samo ne prikazuje).
+const TD_WHY = ['occupied', 'owner', 'blocks', 'mob'];
+
+// Dugmad za ono sto je blizu junaka (kapija, kula zamka; TD: gradnja, unapredjenje i prodaja kule):
+// [{ key, params, msg, off? }] (msg null = samo obavestenje). gold = zlato junaka.
 export function contextActions(ext, gold = Infinity) {
   const out = [];
+  const td = ext.td;
+  if (td) {
+    const t = td.here;
+    if (t && t.up !== null)
+      out.push({
+        key: 'act.tdUp',
+        params: { name: t.name, lvl: t.level + 1, cost: t.up },
+        msg: { k: 'upgrade', tower: t.id },
+        off: gold < t.up,
+      });
+    if (t && t.sell !== null)
+      out.push({ key: 'act.tdSell', params: { name: t.name, gold: t.sell }, msg: { k: 'sell', tower: t.id } });
+    if (td.spot?.ok)
+      for (const ty of td.types)
+        out.push({
+          key: 'act.tdBuild',
+          params: { name: ty.name, cost: ty.cost },
+          msg: { k: 'build', type: ty.id },
+          off: gold < ty.cost,
+        });
+    else if (td.spot && TD_WHY.includes(td.spot.reason))
+      out.push({ key: `td.why.${td.spot.reason}`, params: {}, msg: null, off: true });
+  }
   for (const g of ext.gates)
     if (g.near && g.hp < g.maxHp)
       out.push({
@@ -145,7 +207,7 @@ export function contextActions(ext, gold = Infinity) {
         off: gold < t.upgradeCost,
       });
   }
-  return out.slice(0, 4);
+  return out.slice(0, td ? 10 : 4);
 }
 
 // brza dugmad: mesta iz `quick` (7.2), a sa starim domacinom jedno dugme za `potion`

@@ -6,6 +6,7 @@ import { recallView } from './recall.js';
 import { choiceView } from './upgrades.js';
 import { campsView } from './camps.js';
 import { defensesView, jobView, minimapDefenses } from './castle.js';
+import { tdView } from './td.js';
 
 export const MINIMAP = 64; // mini-mapa je mreza 64x64 (kvantizovano, da poruka bude mala)
 
@@ -33,21 +34,24 @@ export function mapMarkers(s) {
   const dirLanes = s.dir?.lanes || [];
   const open = new Map(dirLanes.map(L => [L.lane.id, L]));
   const enemyBase = (kind, key) =>
-    (map.lanes || []).map(l => {
+    (map.lanes || []).flatMap(l => {
       const p = kind === 'iceTower' ? l.iceTower || l.barracks : l.barracks;
+      if (!p) return []; // staza bez kasarne (npr. TD mapa bez portala kao zgrade)
       const L = open.get(l.id);
       // kasarna/kula koju je direktor napravio cuva `dead` i posle ciscenja liste
       const st = L?.[key] || structAt(s, [kind], null, p.x, p.z, 1.5);
-      return { x: p.x, z: p.z, lane: l.id, state: stateOf(st) ?? (L ? 'idle' : 'closed') };
+      return [{ x: p.x, z: p.z, lane: l.id, state: stateOf(st) ?? (L ? 'idle' : 'closed') }];
     });
   const anyGate = (s.structures || []).some(st => st.kind === 'gate');
-  const gates = (map.castle?.gates || []).map(g => {
+  // mod bez kapija i kula zamka (TD): mapa ih ima, ali ih nema ni na mini-mapi
+  const C = s.mode?.castle || {};
+  const gates = (C.gates === false ? [] : map.castle?.gates || []).map(g => {
     const st = structAt(s, ['gate'], g.id, g.x, g.z, Math.max(2, (g.w || 2) / 2 + 1));
     // dok simulacija nema kapije, kapija je cela; kad ih ima, nestala kapija je srusena
     const state = stateOf(st) ?? (anyGate ? 'dead' : 'alive');
     return { id: g.id, x: g.x, z: g.z, w: g.w || 3, rot: g.rot || 0, state, hp: st ? st.hp / (st.maxHp || 1) : 1 };
   });
-  const towers = (map.towers || []).map(t => {
+  const towers = (C.towers === false ? [] : map.towers || []).map(t => {
     const st = structAt(s, ['tower', 'odbrana', t.kind].filter(Boolean), t.id, t.x, t.z, 1.5);
     return { id: t.id, x: t.x, z: t.z, state: stateOf(st) ?? 'alive', level: st?.level ?? t.level ?? 1 };
   });
@@ -61,6 +65,8 @@ export function mapMarkers(s) {
     towers,
     shops,
     well: s.well ? { x: s.well.x, z: s.well.z, hp: s.well.hp / (s.well.maxHp || 1) } : null,
+    // kule igraca (TD rezim): polozaj, nivo i boja vlasnika
+    td: (s.td?.towers || []).map(t => ({ x: t.x, z: t.z, level: t.level, color: t.owner?.color ?? null })),
   };
 }
 
@@ -182,6 +188,8 @@ export function viewFor(s, pid) {
     choice: choiceView(s, h),
     ...defensesView(s, h),
     job: jobView(s, h),
+    // TD rezim: talas, gradnja ispred junaka, vrste kula, kula u blizini (null u opsadi)
+    td: s.td ? tdView(s, h) : null,
     mode: { difficulty: s.difficulty, modifiers: s.modifiers },
     target:
       lock && !lock.dead
@@ -221,6 +229,8 @@ export function viewFor(s, pid) {
       farms: s.area === 'main' ? campsView(s, q) : [],
       keys,
       teleports: s.area === 'main' ? (s.map.teleports || []).map(p => q(p.x, p.z)) : [],
+      // kule igraca (TD) [qx, qz, nivo]
+      tdTowers: s.area === 'main' && s.td ? s.td.towers.map(t => [...q(t.x, t.z), t.level]) : [],
       // kapije i kule iz simulacije; dok ih simulacija nema (stara mapa), iz podataka mape (oznake iznad)
       ...(() => {
         const d = s.area === 'main' ? minimapDefenses(s, q) : { gates: [], towers: [] };

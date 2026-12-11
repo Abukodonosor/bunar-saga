@@ -234,9 +234,12 @@ export function createTdGrid(map) {
   return { w, h, walk, level, zone, blocked, well: map.well, spawns };
 }
 
-// BFS od bunara (4 pravca, stepenik <= 1) preko prohodnih, nezauzetih polja; `extra` = polje koje se proverava.
-// Vraca Uint8Array posecenih polja.
-function reachFromWell(g, extra = -1) {
+// BFS od bunara (4 pravca, stepenik <= 1) preko prohodnih, nezauzetih polja; `extra` = polje (ili niz polja) koje
+// se proverava kao da je vec zauzeto. Vraca Uint8Array posecenih polja.
+function reachFromWell(g, extraIn = -1) {
+  const many = Array.isArray(extraIn) && extraIn.length > 1,
+    extra = Array.isArray(extraIn) ? (extraIn.length === 1 ? extraIn[0] : -1) : extraIn;
+  const isExtra = many ? new Set(extraIn) : null;
   const { w, h, walk, level, blocked } = g,
     seen = new Uint8Array(w * h),
     queue = new Int32Array(w * h);
@@ -249,7 +252,7 @@ function reachFromWell(g, extra = -1) {
       for (let cx = Math.floor(wx - r); cx <= wx + r; cx++) {
         if (cx < 0 || cz < 0 || cx >= w || cz >= h) continue;
         const i = cz * w + cx;
-        if (seen[i] || !walk[i] || blocked[i] || i === extra) continue;
+        if (seen[i] || !walk[i] || blocked[i] || i === extra || isExtra?.has(i)) continue;
         if (Math.hypot(cx + 0.5 - wx, cz + 0.5 - wz) <= r) ((seen[i] = 1), (queue[tail++] = i));
       }
   while (head < tail) {
@@ -259,6 +262,7 @@ function reachFromWell(g, extra = -1) {
       const ax = x + (d === 0 ? 1 : d === 1 ? -1 : 0),
         j = d < 2 ? i + (ax - x) : i + (d === 2 ? w : -w);
       if (ax < 0 || ax >= w || j < 0 || j >= w * h || seen[j] || !walk[j] || blocked[j] || j === extra) continue;
+      if (isExtra?.has(j)) continue;
       if (Math.abs(level[j] - level[i]) > MAX_STEP) continue;
       seen[j] = 1;
       queue[tail++] = j;
@@ -301,4 +305,174 @@ export function unbuild(g, cx, cz) {
 export function allSpawnsReach(g) {
   const seen = reachFromWell(g);
   return g.spawns.every(s => seen[s] === 1);
+}
+
+// ---- kule vece od jednog polja i putanje cudovista kroz lavirint
+
+// Kao canBuild, ali za vise polja odjednom (kula 2x2): sva polja u zoni (i svojoj), slobodna, bez cudovista, i
+// posle gradnje SVIH svaki spawn i svako cudoviste i dalje stize do bunara. cells: [[cx, cz], ...].
+export function canBuildCells(g, cells, { owner, occupied = [] } = {}) {
+  const idx = [];
+  for (const c of cells) {
+    const [cx, cz] = c;
+    if (!Number.isInteger(cx) || !Number.isInteger(cz) || cx < 0 || cz < 0 || cx >= g.w || cz >= g.h)
+      return { ok: false, reason: 'bounds' };
+    idx.push(cz * g.w + cx);
+  }
+  if (!idx.length) return { ok: false, reason: 'bounds' };
+  for (const i of idx) if (!g.zone[i]) return { ok: false, reason: 'zone' };
+  if (owner !== undefined) for (const i of idx) if (g.zone[i] !== owner + 1) return { ok: false, reason: 'owner' };
+  for (const i of idx) if (g.blocked[i]) return { ok: false, reason: 'occupied' };
+  for (const i of idx) if (occupied.includes(i)) return { ok: false, reason: 'mob' };
+  const seen = reachFromWell(g, idx);
+  for (const s of [...g.spawns, ...occupied]) if (!seen[s]) return { ok: false, reason: 'blocks' };
+  return { ok: true };
+}
+
+const SQ = Math.SQRT1_2;
+const DX = [1, -1, 0, 0, 1, 1, -1, -1],
+  DZ = [0, 0, 1, -1, 1, -1, 1, -1];
+
+// Polje puta ka bunaru nad TD mrezom (kule su prepreke), u obliku nav polja { dist, dirX, dirZ } koje cita
+// nav.dirToWell. Dial (kante) sa celobrojnom cenom 2 pravo / 3 dijagonalno: ~2 ms na celoj TD mapi, pa se sme
+// racunati posle svake gradnje. deny: Uint8Array polja kojima ova ruta ne sme (tudja grana), ili null.
+export function routeField(g, deny = null) {
+  const { w, h, walk, level, blocked } = g,
+    n = w * h,
+    D = new Int32Array(n).fill(-1),
+    free = new Uint8Array(n);
+  for (let i = 0; i < n; i++) free[i] = walk[i] === 1 && !blocked[i] && !(deny && deny[i]) ? 1 : 0;
+  // 4 kante (cena koraka je 2 ili 3, pa se kanta koja se prazni ne puni dok se prazni)
+  const cap = n * 2,
+    bq = [new Int32Array(cap), new Int32Array(cap), new Int32Array(cap), new Int32Array(cap)],
+    bn = [0, 0, 0, 0];
+  const wx = g.well.x,
+    wz = g.well.z;
+  let left = 0;
+  for (let r = 2.5; !left && r < 8; r += 1)
+    for (let cz = Math.floor(wz - r); cz <= wz + r; cz++)
+      for (let cx = Math.floor(wx - r); cx <= wx + r; cx++) {
+        if (cx < 0 || cz < 0 || cx >= w || cz >= h) continue;
+        const i = cz * w + cx;
+        if (D[i] >= 0 || !free[i]) continue;
+        if (Math.hypot(cx + 0.5 - wx, cz + 0.5 - wz) <= r) ((D[i] = 0), (bq[0][bn[0]++] = i), left++);
+      }
+  // prelaz a -> b: b slobodno i bez litice
+  const pass = (a, b) => free[b] === 1 && Math.abs(level[b] - level[a]) <= MAX_STEP;
+  for (let d = 0; left > 0; d++) {
+    const k4 = d & 3,
+      q = bq[k4],
+      qn = bn[k4];
+    bn[k4] = 0;
+    left -= qn;
+    for (let k = 0; k < qn; k++) {
+      const i = q[k];
+      if (D[i] !== d) continue; // zastareo unos (kasnije nadjen kraci put)
+      const x = i % w,
+        z = (i - x) / w;
+      for (let e = 0; e < 8; e++) {
+        const ax = x + DX[e],
+          az = z + DZ[e];
+        if (ax < 0 || az < 0 || ax >= w || az >= h) continue;
+        const j = az * w + ax;
+        if (!pass(i, j)) continue;
+        if (e >= 4 && (!pass(i, z * w + ax) || !pass(i, az * w + x))) continue; // bez secenja uglova
+        const nd = d + (e < 4 ? 2 : 3);
+        if (D[j] >= 0 && D[j] <= nd) continue;
+        D[j] = nd;
+        const kb = nd & 3;
+        if (bn[kb] < cap) ((bq[kb][bn[kb]++] = j), left++);
+      }
+    }
+  }
+  const dist = new Float32Array(n).fill(Infinity),
+    dirX = new Float32Array(n),
+    dirZ = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    const di = D[i];
+    if (di < 0) continue;
+    dist[i] = di / 2;
+    const x = i % w,
+      z = (i - x) / w;
+    if (di === 0) {
+      const vx = wx - (x + 0.5),
+        vz = wz - (z + 0.5),
+        l = Math.hypot(vx, vz) || 1;
+      dirX[i] = vx / l;
+      dirZ[i] = vz / l;
+      continue;
+    }
+    let best = di,
+      be = -1;
+    for (let e = 0; e < 8; e++) {
+      const ax = x + DX[e],
+        az = z + DZ[e];
+      if (ax < 0 || az < 0 || ax >= w || az >= h) continue;
+      const j = az * w + ax;
+      if (D[j] < 0 || D[j] >= best || !pass(i, j)) continue;
+      if (e >= 4 && (!pass(i, z * w + ax) || !pass(i, az * w + x))) continue;
+      best = D[j];
+      be = e;
+    }
+    if (be >= 0) {
+      const k = be >= 4 ? SQ : 1;
+      dirX[i] = DX[be] * k;
+      dirZ[i] = DZ[be] * k;
+    }
+  }
+  return { w, h, tx: wx, tz: wz, dist, dirX, dirZ };
+}
+
+// Udaljenost kvadrata tacke od odsecka.
+function segD2(px, pz, a, b) {
+  const vx = b[0] - a[0],
+    vz = b[1] - a[1],
+    L = vx * vx + vz * vz,
+    t = L > 0 ? Math.max(0, Math.min(1, ((px - a[0]) * vx + (pz - a[1]) * vz) / L)) : 0;
+  const x = a[0] + vx * t - px,
+    z = a[1] + vz * t - pz;
+  return x * x + z * z;
+}
+
+const JOINT_R = 3.5; // poluprecnik zajednickog prostora oko racvanja i spajanja (polja)
+
+// Zabrane za rute staze: svako polje zone staze pripada najblizem delu puta; ruta ne sme na polja delova koji
+// nisu u njoj (druga grana oko ostrva). Vraca { routes: [[id, ...]], deny: [Uint8Array | null] } istim redom kao
+// allRoutes. Polja van zone (prolazi, grla, dvoriste) su dozvoljena svima.
+export function laneDeny(map, g, laneId) {
+  const lane = list(map.lanes).find(l => l.id === laneId);
+  const routes = allRoutes(map, laneId);
+  const segs = list(map.paths).filter(p => p.lane === laneId && list(p.points).length >= 2);
+  const owned = new Map(); // indeks polja -> id najblizeg dela puta
+  // racvanja i spajanja: tacke gde se delovi puta dodiruju su zajednicke (inace bi jednake udaljenosti od vise
+  // grana zatvorile prolaz kroz samo racvanje)
+  const joints = [];
+  for (const p of segs) {
+    if (p.id !== lane?.path) joints.push(p.points[0]);
+    if (list(p.next).length) joints.push(p.points[p.points.length - 1]);
+  }
+  for (const r of list(lane?.build))
+    if (isRect(r))
+      for (let z = Math.max(0, r[1]); z < Math.min(g.h, r[1] + r[3]); z++)
+        for (let x = Math.max(0, r[0]); x < Math.min(g.w, r[0] + r[2]); x++) {
+          const i = z * g.w + x;
+          if (!g.walk[i]) continue;
+          if (joints.some(q => (q[0] - x - 0.5) ** 2 + (q[1] - z - 0.5) ** 2 <= JOINT_R * JOINT_R)) continue;
+          let best = Infinity,
+            id = null;
+          for (const p of segs)
+            for (let k = 0; k + 1 < p.points.length; k++) {
+              const d = segD2(x + 0.5, z + 0.5, p.points[k], p.points[k + 1]);
+              if (d < best) ((best = d), (id = p.id));
+            }
+          if (id) owned.set(i, id);
+        }
+  const deny = routes.map(ids => {
+    const set = new Set(ids);
+    let any = false;
+    const a = new Uint8Array(g.w * g.h);
+    for (const [i, id] of owned) if (!set.has(id)) ((a[i] = 1), (any = true));
+    return any ? a : null;
+  });
+  return { routes, deny };
 }

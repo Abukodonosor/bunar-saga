@@ -285,9 +285,10 @@ ne stigne tekstura po materijalu.
 
 ## 10. TD mapa „Hodnici osam zastava“ (`td-hodnici`, raspored `td-v1`)
 
-Mapa za **TD režim** (junaci grade kule i prave lavirint), odvojena od hero siege mape: `dolina-osam` ostaje kakva je i
-`siege/main.js` i dalje učitava nju. TD mapa je za sada podatak + provera + crtanje (teren, mini-mapa) + editor;
-pravila TD režima (talasi, gradnja kula u simulaciji) dolaze kasnije kao sadržaj preko istog engine-a. Pregled:
+Mapa za **TD režim** (junaci grade kule i prave lavirint), odvojena od hero siege mape: `dolina-osam` ostaje kakva je.
+**Sada je igriva:** mod „Odbrana kulama" (`content/modes/td.js`, `map: 'td-hodnici'`) se bira u lobiju (dugme Mod,
+taster Y) i `siege/main.js` tada pravi svet ove mape (teren bez kapija zamka, nav, kamera, mini-mapa). Pravila
+(talasi po rutama, gradnja kula u zonama, curenje u bunar) su u `docs/ENGINE.md`, odeljak 8. Pregled:
 `/dev/map-editor.html?map=td-hodnici` (plan + 3D, TD alati, vidi [KAKO-DODATI.md](KAKO-DODATI.md), „TD mapa u
 editoru“). Mapa: `public/content/maps/td-hodnici.js`, generator `gen/td-hodnici.gen.js`
 (`node public/content/maps/gen/build.mjs td-hodnici && npx prettier --write public/content/maps/td-hodnici.js`).
@@ -378,7 +379,11 @@ polja (lavirint ima mesta), prolazi (5 polja) i dvorište baze nisu za gradnju.
 - **Pravilo gradnje** (kao `grid.canPlace` sa `main` grane, ali nad TD mapom): samo u zoni (i svojoj, ako je dat
   `owner`), ne na zauzetom polju ni ispod čudovišta, i posle gradnje SVAKI spawn i svako čudovište i dalje stiže do
   bunara bar jednom granom (BFS od bunara, ~0,8 ms po proveri). Jedna grana sme da se zatvori kulama; čudovišta te
-  rute tada prelaze na drugu granu (posao TD simulacije: sledeća ruta iste staze ili flow field). Sve grane ne smeju.
+  rute tada prelaze na drugu granu (`sim/td.js`: sledeća otvorena ruta iste staze, inače najkraći put). Sve grane ne
+  smeju. Kula je 2x2 polja (`canBuildCells`: isto pravilo za više polja odjednom).
+- **Put kroz lavirint** (`routeField(g, deny)`): polje puta do bunara nad TD mrežom (kule su prepreke), Dial sa cenom
+  2 pravo / 3 dijagonalno (~2-10 ms). `laneDeny(map, g, lane)` deli polja zone po najbližem delu puta (oko racvanja i
+  spajanja je zajednički prostor), pa ruta jedne grane ne sme na polja druge grane.
 
 **Validator** za TD: svaki spawn stiže do bunara i do svoje kapije, svaki deo puta je ceo na prohodnim poljima,
 delovi se nastavljaju (≤ 1,5 polja), nema petlji, svaka ruta se završava kod bunara, svaka TD staza se grana, `weights`
@@ -388,7 +393,7 @@ u zoni svog slota. Zidine baze kao kod zamka (7.10): kad su sve kapije zatvorene
 **Mini-mape:** velika mini-mapa (`siege/minimap.js`) boji pod svake zone bojom vlasnika (`laneZones(map)`, 50%),
 crta puteve u boji staze (vidi se racvanje i spajanje), portale (tamni romb sa okvirom u boji) i početne tačke (X u
 boji slota) — samo ako mapa ima vlasnike, pa `dolina-osam` izgleda isto kao pre. Telefonska mini-mapa (`view.js`,
-`phone-view.js`, `parseView`) za sada ne nosi zone: TD režim će poslati svoje markere kad bude simulacija.
+`phone-view.js`, `parseView`) za sada ne nosi zone; velika mini-mapa crta i kule igrača (kvadrat u boji vlasnika).
 
 ### Poređenje sa uzorom
 

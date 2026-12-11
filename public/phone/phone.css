@@ -1008,6 +1008,21 @@ button.big {
 .act-upgrade {
   background: #5a8ab0;
 }
+/* TD: vise dugmadi (vrste kula) - panel se skroluje umesto da izadje sa ekrana */
+.acts {
+  max-height: calc(100vh - 80px);
+  overflow-y: auto;
+}
+.act-build {
+  background: #c8a24a;
+}
+.act-sell {
+  background: #a0604a;
+}
+.act-info {
+  background: #3a3f52;
+  color: #e8eefc;
+}
 .abil.ult {
   border-color: var(--gold);
 }

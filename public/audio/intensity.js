@@ -59,5 +59,7 @@ export function musicThemeFor(s) {
   if (s.over) return s.over === 'won' ? 'pobeda' : 'poraz';
   if (bossAlive(s)) return 'boss';
   const kind = s.mode?.phases?.[s.dir?.phase]?.kind;
+  // TD: dok se gradi izmedju talasa svira mirnija tema
+  if (s.td?.state === 'build') return 'staze';
   return !kind || CALM.has(kind) ? 'staze' : 'napad';
 }

@@ -55,7 +55,10 @@ export function createGame3D(parent, opts = {}) {
     if (!map) return;
     terrain?.dispose();
     mapId = id;
+    // kao na velikom ekranu: mapa ciji mod nema kapije zamka (TD) ih ne crta
+    const noGates = content.modes.some(m => m.map === id && m.castle?.gates === false);
     terrain = createTerrain(r, map, {
+      castleStructures: !noGates,
       drawProp: (rr, p, y, t) => {
         const md = content.model(p.model);
         if (md) vox.add(md, p.x, y, p.z, p.rot ?? 0, 'idle', t);
