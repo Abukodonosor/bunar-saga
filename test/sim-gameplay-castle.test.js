@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { siegeCommand, siegeInput, viewFor } from '../public/engine/sim/siege.js';
 import { hitDefense, ENEMY_MASK } from '../public/engine/sim/castle.js';
 import { damage } from '../public/engine/sim/units.js';
-import { makeSiege, place, run, spawn } from './helpers/world.js';
+import { makeSiege, place, run, spawn, content } from './helpers/world.js';
 
 const gate = (s, i = 0) => s.gates[i];
 const noTowers = s => s.towers.forEach(t => ((t.broken = true), (t.hp = 0))); // da kule ne ubijaju test jedinice
@@ -146,11 +146,17 @@ test('nase kule gadjaju neprijatelje, primaju udarce, unapredjuju se do 3. nivoa
   assert.equal(siegeCommand(s, 'p1', { kind: 'upgrade', tower: t.id }).reason, 'broken');
 });
 
-test('tezina: zivot kapija i cena popravke iz moda', () => {
-  const hard = makeSiege({ v3: true, quiet: true, difficulty: 'extreme' });
+test('mnozioci: zivot kapija i cena popravke', () => {
+  const mode = { ...content.mode('opsada'), modifiers: [{ id: 'tesko', mult: { gateHp: 0.75, repairCost: 1.5 } }] };
+  const hard = makeSiege({ v3: true, quiet: true, mode, modifiers: ['tesko'] });
   const normal = makeSiege({ v3: true, quiet: true });
   assert.ok(Math.abs(hard.gates[0].maxHp - normal.gates[0].maxHp * 0.75) < 1e-6);
   hard.gates[0].hp = 1;
   const v = viewFor(hard, 'p1').gates[0];
   assert.equal(v.repairCost, Math.round(120 * 1.5));
 });
+const normal = makeSiege({ v3: true, quiet: true });
+assert.ok(Math.abs(hard.gates[0].maxHp - normal.gates[0].maxHp * 0.75) < 1e-6);
+hard.gates[0].hp = 1;
+const v = viewFor(hard, 'p1').gates[0];
+assert.equal(v.repairCost, Math.round(120 * 1.5));

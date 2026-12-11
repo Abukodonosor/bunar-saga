@@ -8,6 +8,7 @@ import { giveItem } from './shop.js';
 import { onHeroKill } from './upgrades.js';
 import { initTdPhase, tickTdPhase } from './td.js';
 import { bossDown } from './bosses.js';
+import { surgeOf, squadFor, roomLeft, nextChampion, superEvery, flankLanes } from './surge.js';
 
 export const PHASE_KINDS = ['lanes', 'towers', 'final', 'arenas', 'maze'];
 export const EVENT_KINDS = ['survive', 'farm', 'guardian', 'hunt'];
@@ -92,18 +93,19 @@ function spotNear(s, p, spread) {
   return { x: p.x, z: p.z };
 }
 
-function spawnGroup(s, units, at, opts, spread = 1.5) {
-  const sc = waveScale(s);
+// opts.size: velicina grupe (dodatne cete visih tezina); opts.max: najvise cudovista u grupi
+function spawnGroup(s, units, at, { size = 1, max = Infinity, scale, ...opts }, spread = 1.5) {
+  const sc = scale || waveScale(s);
   // manje junaka nego staza (npr. sam igrac na 2 staze): talasi su manji, po pravilu iz moda
   // perPlayer < 1: na stazi se ocekuje vise junaka (1 / perPlayer), pa je sam junak na stazi "manje junaka nego
   // staza" i dobija manje talase (on i brani i napada, u timu to rade dvojica)
   const per = s.mode.lanes?.perPlayer ?? 1;
   const share = Math.min(1, (s.heroes.length * per) / s.dir.lanes.length) ** (s.mode.playerScale?.laneShare ?? 0);
   for (const [kind, c] of units) {
-    const n = Math.max(1, Math.round(c * sc.count * share * (s.mods.count || 1)));
-    for (let i = 0; i < n; i++) {
+    const n = Math.max(1, Math.round(c * sc.count * share * size * (s.mods.count || 1)));
+    for (let i = 0; i < n && max > 0; i++, max--) {
       const p = spotNear(s, at, spread);
-      spawnEnemy(s, kind, p.x, p.z, { scale: sc, ...opts });
+      spawnEnemy(s, kind, p.x, p.z, { scale: sc, champion: !opts.elite && nextChampion(s), ...opts });
     }
   }
 }
@@ -112,15 +114,39 @@ function spawnWave(s, ph) {
   const d = s.dir,
     w = ph.waves;
   const tier = [...w.tiers].reverse().find(t => d.wave >= t.from) || w.tiers[0];
-  const sup = w.superEvery && (d.wave + 1) % w.superEvery === 0;
-  for (const L of d.lanes) {
+  const S = surgeOf(s);
+  const sup = w.superEvery && (d.wave + 1) % superEvery(s, w.superEvery) === 0;
+  for (const [i, L] of d.lanes.entries()) {
     if (!L.barracks || L.barracks.dead) continue;
     const sp = L.lane.spawn;
     spawnGroup(s, tier.units, sp, { lane: L.lane.id }, w.spread ?? 1.5);
-    if (sup && w.super) spawnGroup(s, [[w.super, 1]], sp, { lane: L.lane.id, elite: true }, 0.5);
+    if (sup && w.super) {
+      const sc = waveScale(s);
+      spawnGroup(
+        s,
+        [[w.super, 1]],
+        sp,
+        { lane: L.lane.id, elite: true, scale: { ...sc, hp: sc.hp * (S?.superHp ?? 1) } },
+        0.5,
+      );
+    }
+    const q = S && squadFor(s, d.wave, i);
+    if (q) spawnGroup(s, q.units, sp, { lane: L.lane.id, size: S.squad, max: roomLeft(s) }, 2);
+  }
+  // horda sa strane: ide pravo na kapije i bunar (slabo je zanimaju junaci), pa ne moze samo da se farmira
+  const flank = S ? flankLanes(s, d.wave) : [];
+  for (const [i, lane] of flank.entries()) {
+    const q = squadFor(s, d.wave, i + 1);
+    if (q) spawnGroup(s, q.units, lane.spawn, { lane: lane.id, size: S.flank, max: roomLeft(s), aggroR: 2 }, 2);
   }
   d.wave++;
-  emit(s, { e: 'wave', n: d.wave, lanes: d.lanes.filter(L => L.barracks && !L.barracks.dead).length, super: !!sup });
+  emit(s, {
+    e: 'wave',
+    n: d.wave,
+    lanes: d.lanes.filter(L => L.barracks && !L.barracks.dead).length,
+    super: !!sup,
+    flank: flank.length,
+  });
 }
 
 const allDead = list => list.every(u => !u || u.dead);
@@ -383,6 +409,12 @@ function endEvent(s, success) {
   emit(s, { e: 'event', kind: ev.kind, id: ev.id, end: true, success, kills: E.kills });
 }
 
+// junaci po naneotoj steti bosu, najveca prva
+function byDamage(s, u) {
+  const of = h => u.dmgBy?.[h.id] || 0;
+  return [...s.heroes].sort((a, b) => of(b) - of(a));
+}
+
 function topDamage(s, bosses) {
   const tot = {};
   for (const b of bosses) for (const id in b.dmgBy || {}) tot[id] = (tot[id] || 0) + b.dmgBy[id];
@@ -419,7 +451,8 @@ function tickWishes(s, dt) {
     const id = pool.splice(s.rng.int(pool.length), 1)[0];
     options.push(id);
   }
-  s.vote = { options, votes: {}, skip: {}, t: W.vote ?? 15, dur: W.vote ?? 15 };
+  const time = (W.vote ?? 15) * (s.mods.vote ?? 1);
+  s.vote = { options, votes: {}, skip: {}, t: time, dur: time };
   emit(s, { e: 'event', kind: 'vote', options });
 }
 
@@ -501,6 +534,12 @@ export function onKill(s, u, killer) {
   if (drops && drops.length) {
     best = topDamage(s, [u]);
     if (best) giveItem(s, best, (item = drops[s.rng.int(drops.length)]));
+    // visa tezina: predmet dobija jos nekoliko junaka po naneotoj steti
+    if (u.boss && best)
+      for (const h of byDamage(s, u)
+        .filter(x => x !== best)
+        .slice(0, s.level?.loot || 0))
+        giveItem(s, h, drops[s.rng.int(drops.length)]);
   }
   if (u.boss) bossDown(s, u, killer, item, best);
 }

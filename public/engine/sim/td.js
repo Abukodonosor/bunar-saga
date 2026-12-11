@@ -11,6 +11,7 @@ import { spawnEnemy } from './spawn.js';
 import { giveGold } from './heroes.js';
 import { fail } from './shop.js';
 import { realSec } from './tempo.js';
+import { surgeOf, squadFor, roomLeft, nextChampion, superEvery } from './surge.js';
 
 export const TD_EFFECTS = ['single', 'slow', 'burn', 'chain', 'splash'];
 // maska dinamicke prepreke (nav.setBlock): kula zaustavlja neprijatelje, junaci prolaze (nikad nisu zarobljeni)
@@ -213,12 +214,51 @@ export function waveUnits(s, n) {
   return out;
 }
 
+// Visa tezina: na svaku granu staze ide jos jedna ceta (svaka grana drugu), super-creep na svakih N talasa i elitna
+// cudovista, pa racvanje mora da se brani na svim putevima. Vraca niz kao waveUnits, sa `route` gde je grana odredjena.
+export function surgeUnits(s, L, n) {
+  const S = surgeOf(s),
+    W = cfg(s).waves || {};
+  if (!S) return [];
+  const out = [],
+    sc = waveScale(s, n - 1);
+  let room = Math.floor(roomLeft(s) / Math.max(1, s.td.lanes.length));
+  for (let r = 0; r < L.routes.length; r++) {
+    const q = squadFor(s, n - 1, L.idx + r);
+    for (const [kind, c] of q?.units || []) {
+      const k = Math.max(1, Math.round((c * S.squad * sc.count * (s.mods.count || 1) * 1.5) / L.routes.length));
+      for (let i = 0; i < k && room > 0; i++, room--) out.push({ kind, boss: false, route: r });
+    }
+  }
+  const sup = s.mode.surge?.super;
+  const boss = W.bossEvery && n % W.bossEvery === 0;
+  if (sup && !boss && n > 4 && n % superEvery(s, 4) === 0)
+    out.push({ kind: sup, boss: false, super: true, hp: S.superHp * 0.6, route: n % L.routes.length });
+  return out;
+}
+
+// dve grupe ravnomerno isprepletane (dodatna ceta ne dolazi tek kad obicna prodje)
+function weave(a, b) {
+  const out = [];
+  for (let i = 0, j = 0; i < a.length || j < b.length;)
+    if (j >= b.length || (i < a.length && i * b.length <= j * a.length)) out.push(a[i++]);
+    else out.push(b[j++]);
+  return out;
+}
+
 function startWave(s) {
   const T = s.td,
     W = cfg(s).waves || {};
   T.wave++;
   const units = waveUnits(s, T.wave);
-  for (const L of T.lanes) L.queue.push(...units.map(u => ({ ...u, wave: T.wave })));
+  let longest = units.length;
+  for (const L of T.lanes) {
+    const all = weave(units, surgeUnits(s, L, T.wave));
+    longest = Math.max(longest, all.length);
+    L.queue.push(...all.map(u => ({ ...u, wave: T.wave })));
+  }
+  // vise cudovista izlazi gusce, ne duze: talas traje skoro kao na tezini 1
+  T.every = (W.every ?? 0.8) * Math.max(0.5, (units.length / longest) ** 0.8);
   T.open.push(T.wave);
   T.state = 'wave';
   T.gapT = W.gap ?? 35;
@@ -227,9 +267,18 @@ function startWave(s) {
   emit(s, { e: 'wave', n: T.wave, of: W.count ?? 1, td: true, boss: boss ? boss.kind : null, lanes: T.lanes.length });
 }
 
+// Redni broj cudovista na stazi (bira granu po pravilu mape). Sa zadatom granom: najmanji broj koji vodi u nju, a
+// brojac staze stoji, pa obicna cudovista i dalje idu granama istim redom.
+function routeIndex(s, L, want) {
+  if (want === undefined) return L.k++;
+  const key = L.routes[want].join('>');
+  for (let k = 0; k < 24; k++) if (routeFor(s.map, L.lane.id, k).ids.join('>') === key) return k;
+  return L.k++;
+}
+
 function spawnOne(s, L, u) {
   const sc = waveScale(s, u.wave - 1),
-    k = L.k++;
+    k = routeIndex(s, L, u.route);
   const ids = routeFor(s.map, L.lane.id, k).ids.join('>');
   const r = Math.max(
     0,
@@ -243,8 +292,13 @@ function spawnOne(s, L, u) {
       nz = p.z + (s.rng.next() * 2 - 1) * 1.2;
     if (s.nav.walkable(nx, nz)) ((x = nx), (z = nz), (a = 6));
   }
-  const scale = u.boss ? { hp: sc.hp * u.hp, dmg: sc.dmg, gold: sc.gold, xp: sc.xp } : sc;
-  const e = spawnEnemy(s, u.kind, x, z, { scale, lane: L.lane.id, aggroR: u.boss ? 5 : 3.5 });
+  const scale = u.hp ? { hp: sc.hp * u.hp, dmg: sc.dmg, gold: sc.gold, xp: sc.xp } : sc;
+  const e = spawnEnemy(s, u.kind, x, z, {
+    scale,
+    lane: L.lane.id,
+    aggroR: u.boss ? 5 : 3.5,
+    champion: !u.boss && !u.super && nextChampion(s),
+  });
   if (e) e.td = { lane: L.idx, route: r, wave: u.wave, k };
   return e;
 }
@@ -280,7 +334,7 @@ export function tickTdPhase(s, ph, dt) {
     return false;
   }
   if ((T.spawnT -= dt) <= 0) {
-    T.spawnT += W.every ?? 0.8;
+    T.spawnT += T.every ?? W.every ?? 0.8;
     for (const L of T.lanes) if (L.queue.length) spawnOne(s, L, L.queue.shift());
   }
   if (s.tick % 10 === 0) clearWaves(s);

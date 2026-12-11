@@ -6,6 +6,7 @@ import bosses from './bosses/index.js';
 import items from './items/index.js';
 import maps from './maps/index.js';
 import modes from './modes/index.js';
+import levels from './levels/index.js';
 import shops from './shops/index.js';
 import upgrades from './upgrades/index.js';
 import icons from './icons/index.js';
@@ -21,6 +22,7 @@ export default {
   items,
   maps,
   modes,
+  levels,
   shops,
   upgrades,
   icons,

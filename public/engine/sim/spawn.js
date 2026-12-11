@@ -2,6 +2,7 @@
 import { num } from './effects.js';
 import { emit } from './units.js';
 import { bossEnter, tickBossArmor } from './bosses.js';
+import { championScale } from './surge.js';
 
 const base = (s, extra) => ({
   id: s.nextId++,
@@ -25,15 +26,19 @@ const base = (s, extra) => ({
   ...extra,
 });
 
-// opts: { area, scale: { hp, dmg, gold, xp }, lane, final, aggroR, elite, summoned, event, camp }
+// opts: { area, scale: { hp, dmg, gold, xp }, lane, final, aggroR, elite, summoned, event, camp,
+//         champion: elitno cudoviste visih tezina (mnozioci iz moda) }
 export function spawnEnemy(s, kind, x, z, opts = {}) {
   const d = s.content.unit(kind);
   if (!d) return null;
   const m = s.mods,
-    sc = opts.scale || {};
+    sc = opts.champion ? championScale(s, opts.scale || {}) : opts.scale || {};
   const boss = !!d.boss;
   const hpMult = (sc.hp || 1) * (boss ? (m.bossHp || 1) * s.bossScale : m.hp || 1);
   const hp = Math.max(1, d.hp * hpMult);
+  // visa tezina: svi bosovi dobijaju jos magija (posle svojih, pa `phases[].cast` i dalje gadja iste)
+  const extra = boss ? s.level?.boss?.abilities : null;
+  const abilities = extra?.length ? [...(d.abilities || []), ...extra] : d.abilities || [];
   const e = base(s, {
     type: 'enemy',
     side: 1,
@@ -54,7 +59,10 @@ export function spawnEnemy(s, kind, x, z, opts = {}) {
     xp: (d.xp || 0) * (sc.xp || 1) * (m.xp || 1),
     fly: !!d.fly,
     boss,
-    elite: !!(d.elite || opts.elite),
+    elite: !!(d.elite || opts.elite || opts.champion),
+    champion: !!opts.champion,
+    abilities,
+    cdMult: boss ? (s.level?.boss?.cd ?? 1) : 1,
     heavy: !!d.heavy,
     immune: !!d.invulnerable,
     behavior: d.behavior || 'fight',
@@ -65,7 +73,7 @@ export function spawnEnemy(s, kind, x, z, opts = {}) {
     final: !!opts.final,
     event: opts.event || null,
     camp: opts.camp || null, // logor farme (camps.js): ne ide ka bunaru
-    cds: (d.abilities || []).map(a => a.cd * 0.5),
+    cds: abilities.map(a => a.cd * 0.5),
     rage: 0, // predjene faze bosa (bosses.js)
     age: 0,
     holdT: 0, // zamah pred odlozen udar (delay.hold)

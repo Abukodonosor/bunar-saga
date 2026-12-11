@@ -49,8 +49,8 @@ export const MOD_KEYS = [
   'respawn',
   'gateHp',
   'repairCost',
+  'vote',
 ];
-export const DIFFICULTIES = ['easy', 'normal', 'hard', 'extreme'];
 export const HERO_BASE = {
   hp: [1, 1e5],
   dmg: [0, 1e4],
@@ -512,15 +512,20 @@ export function validate(input) {
       }
       if ((m.wishes.pool || []).length < (m.wishes.offer ?? 3)) err(w, 'premalo zelja za ponudu');
     }
-    if (!isObj(m.difficulty)) err(w, 'nema difficulty');
-    else
-      for (const d of DIFFICULTIES) {
-        if (!isObj(m.difficulty[d])) err(w, `tezina ${d} nedostaje`);
-        else
-          for (const k in m.difficulty[d])
-            if (!MOD_KEYS.includes(k)) err(w, `tezina ${d}: nepoznat mnozilac ${k}`);
-            else num(w, `tezina ${d}.${k}`, m.difficulty[d][k], 0, 20);
+    if (m.surge) {
+      const S = m.surge,
+        ids = new Set();
+      num(w, 'surge.cap', S.cap ?? 350, 20, 2000);
+      if (S.super) unitRef('surge.super', S.super);
+      for (const k of ['hp', 'dmg', 'gold', 'xp']) num(w, `surge.champion.${k}`, S.champion?.[k] ?? 1, 1, 20);
+      if (!Array.isArray(S.squads) || !S.squads.some(q => !q.from))
+        err(w, 'surge.squads: bar jedna ceta od prvog talasa');
+      for (const q of S.squads || []) {
+        if (!isStr(q.id) || ids.has(q.id)) err(w, `surge ceta ${q.id}: los ili ponovljen id`);
+        ids.add(q.id);
+        units(`surge ceta ${q.id}`, q.units);
       }
+    }
     if (m.recall) {
       num(w, 'recall.channel', m.recall.channel ?? 3, 0, 30);
       num(w, 'recall.cd', m.recall.cd ?? 30, 0, 600);
@@ -568,6 +573,39 @@ export function validate(input) {
       for (const k in md.mult || {}) if (!MOD_KEYS.includes(k)) err(w, `modifikator ${md.id}: nepoznat mnozilac ${k}`);
     }
   }
+
+  // tezine: 1 je referenca (bez icega), ostale redom 2, 3, ...
+  reg.levels.forEach((L, i) => {
+    const w = `levels/${L.id}`;
+    if (L.n !== i + 1) err(w, `n mora biti ${i + 1}`);
+    if (!isStr(L.name)) err(w, 'nema ime');
+    for (const k in L.mods || {})
+      if (!MOD_KEYS.includes(k)) err(w, `nepoznat mnozilac ${k}`);
+      else num(w, `mods.${k}`, L.mods[k], 0.05, 20);
+    if (i === 0 && (Object.keys(L.mods || {}).length || L.surge || L.boss || L.loot))
+      err(w, 'tezina 1 je referenca: bez pojacanja');
+    if (L.surge)
+      for (const [k, lo, hi] of [
+        ['squad', 0, 10],
+        ['champion', 0, 1],
+        ['superEvery', 1, 100],
+        ['superHp', 1, 20],
+        ['flankEvery', 1, 100],
+        ['flankLanes', 0, 8],
+        ['flank', 0, 10],
+        ['playerHp', 0, 1],
+      ])
+        num(w, `surge.${k}`, L.surge[k], lo, hi);
+    if (L.boss) {
+      num(w, 'boss.cd', L.boss.cd, 0.2, 1);
+      for (const ab of L.boss.abilities || []) {
+        num(w, `${ab.id} cd`, ab.cd, 1, 600);
+        effects(`${w}.${ab.id}`, ab.effects);
+      }
+    }
+    num(w, 'loot', L.loot ?? 0, 0, 8);
+  });
+  if (!reg.levels.length && reg.modes.length) err('levels', 'nema nijedne tezine');
 
   for (const sh of reg.shops) {
     const w = `shops/${sh.id}`;

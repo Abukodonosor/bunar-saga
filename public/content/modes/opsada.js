@@ -307,21 +307,46 @@ export default {
       { id: 'zelja-hlad', name: 'Hladna glava', desc: 'Magije svih junaka se hlade 10% brže.', stats: { cdr: 0.1 } },
     ],
   },
-  difficulty: {
-    easy: { hp: 0.75, dmg: 0.75, gold: 1.15, well: 1.3, respawn: 0.7, gateHp: 1.3, repairCost: 0.8 },
-    normal: {},
-    hard: { hp: 1.3, dmg: 1.25, gold: 0.95, well: 0.85, respawn: 1.2, gateHp: 0.9, repairCost: 1.2 },
-    extreme: {
-      hp: 1.7,
-      dmg: 1.5,
-      count: 1.2,
-      gold: 0.9,
-      well: 0.7,
-      bossHp: 1.3,
-      respawn: 1.5,
-      gateHp: 0.75,
-      repairCost: 1.5,
-    },
+  // pojacani talasi za tezine od 2 navise (sim/surge.js; koliko su veliki kaze content/levels): cete se smenjuju po
+  // talasima i stazama, pa nijedan junak ne moze sve sam
+  surge: {
+    cap: 350, // ziva cudovista preko kojih ne dolaze dodatne grupe (performanse)
+    champion: { hp: 2.5, dmg: 1.4, gold: 2.5, xp: 2.5 },
+    squads: [
+      {
+        id: 'brzi',
+        units: [
+          ['vukodlak', 2],
+          ['drekavac', 3],
+        ],
+      },
+      {
+        id: 'strelci',
+        from: 2,
+        units: [
+          ['psoglav', 3],
+          ['rusalka', 1],
+        ],
+      },
+      { id: 'letaci', from: 4, units: [['ala', 3]] },
+      {
+        id: 'tenkovi',
+        from: 5,
+        units: [
+          ['bauk', 2],
+          ['rusalka', 1],
+        ],
+      },
+      { id: 'jurisnici', from: 8, units: [['todorac', 3]] },
+      {
+        id: 'krvopije',
+        from: 10,
+        units: [
+          ['vampir', 3],
+          ['rusalka', 1],
+        ],
+      },
+    ],
   },
   modifiers: [
     { id: 'brze-horde', name: 'Brze horde', desc: 'Čudovišta su 30% brža.', mult: { speed: 1.3 } },

@@ -57,12 +57,12 @@ export function tickBossPhases(s, e, dt, cast) {
       z: e.z,
     });
     // magije koje tek sad pocinju da rade ne cekaju ceo cd
-    (d.abilities || []).forEach((ab, i) => {
+    e.abilities.forEach((ab, i) => {
       if ((ab.from ?? 0) === e.rage) e.cds[i] = Math.min(e.cds[i], 1.5);
     });
     const list = ph.cast === undefined ? [] : Array.isArray(ph.cast) ? ph.cast : [ph.cast];
     for (const i of list) {
-      const ab = d.abilities?.[i];
+      const ab = e.abilities[i];
       if (ab && !e.dead) cast(s, e, ab, null);
     }
   }

@@ -139,10 +139,33 @@ export default {
     },
     towers,
   },
-  difficulty: {
-    easy: { hp: 0.75, dmg: 0.75, gold: 1.15, well: 1.3, respawn: 0.7 },
-    normal: {},
-    hard: { hp: 1.3, dmg: 1.25, gold: 0.95, well: 0.85, respawn: 1.2 },
-    extreme: { hp: 1.7, dmg: 1.5, count: 1.2, gold: 0.9, well: 0.7, bossHp: 1.3, respawn: 1.5 },
+  // pojacani talasi za tezine od 2 navise (sim/surge.js): na svaku granu staze ide druga ceta
+  surge: {
+    cap: 350,
+    super: 'oklopni-div',
+    champion: { hp: 2.2, dmg: 1.4, gold: 2.2, xp: 2.2 },
+    squads: [
+      { id: 'brzi', units: [['drekavac', 4]] },
+      { id: 'vukovi', from: 2, units: [['vukodlak', 3]] },
+      {
+        id: 'strelci',
+        from: 4,
+        units: [
+          ['psoglav', 2],
+          ['rusalka', 1],
+        ],
+      },
+      {
+        id: 'tenkovi',
+        from: 6,
+        units: [
+          ['bauk', 2],
+          ['rusalka', 1],
+        ],
+      },
+      { id: 'letaci', from: 8, units: [['ala', 3]] },
+      { id: 'krvopije', from: 10, units: [['vampir', 3]] },
+      { id: 'jurisnici', from: 13, units: [['todorac', 3]] },
+    ],
   },
 };

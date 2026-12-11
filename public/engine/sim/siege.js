@@ -39,16 +39,17 @@ const MOD_KEYS = [
   'respawn',
   'gateHp',
   'repairCost',
+  'vote', // vreme za izbor zelje
 ];
 
 // Tezina i modifikatori se mnoze u jedan skup mnozilaca (s.mods).
-export function buildMods(mode, difficulty, modifiers) {
+export function buildMods(mode, level, modifiers) {
   const mods = {};
   for (const k of MOD_KEYS) mods[k] = 1;
   const apply = m => {
     for (const k in m || {}) if (k in mods) mods[k] *= m[k];
   };
-  apply(mode.difficulty?.[difficulty] || mode.difficulty?.normal);
+  apply(level?.mods);
   for (const id of modifiers || []) apply(mode.modifiers?.find(m => m.id === id)?.mult);
   return mods;
 }
@@ -59,7 +60,7 @@ export function createSiege({
   map,
   mode,
   players = [],
-  difficulty = 'normal',
+  difficulty = 1, // broj tezine (content/levels)
   modifiers = [],
   seed = 1,
 } = {}) {
@@ -70,14 +71,17 @@ export function createSiege({
   const [w, h] = map.size;
   const n = Math.max(1, players.length);
   const ps = mode.playerScale || {};
-  const mods = buildMods(mode, difficulty, modifiers);
+  const level = content.level(difficulty);
+  const mods = buildMods(mode, level, modifiers);
+  mods.hp *= 1 + (level?.surge?.playerHp || 0) * (n - 1);
   mods.structureHp *= 1 + (ps.structureHp || 0) * (n - 1);
   const s = {
     content,
     nav,
     map,
     mode,
-    difficulty: mode.difficulty?.[difficulty] ? difficulty : 'normal',
+    level,
+    difficulty: level?.n ?? 1,
     modifiers: (modifiers || []).filter(id => mode.modifiers?.some(m => m.id === id)),
     w,
     h,

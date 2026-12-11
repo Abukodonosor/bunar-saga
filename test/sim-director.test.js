@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { siegeCommand, viewFor } from '../public/engine/sim/siege.js';
 import { kill } from '../public/engine/sim/units.js';
-import { makeSiege, run, place, spawn } from './helpers/world.js';
+import { makeSiege, run, place, spawn, content } from './helpers/world.js';
 
 const HEROES = ['marko', 'perun', 'vesna', 'tesla', 'biberce', 'mravojed', 'marko', 'perun', 'vesna', 'tesla'];
 const killAll = (s, list) => list.filter(u => u && !u.dead).forEach(u => kill(s, u, s.heroes[0]));
@@ -292,11 +292,11 @@ test('poraz: bunar padne na 0 => lost; nista se vise ne menja', () => {
   assert.equal(s.t, t);
 });
 
-test('tezina i modifikatori su mnozioci iz moda', () => {
+test('tezina i modifikatori su mnozioci iz sadrzaja', () => {
   const n = makeSiege({ heroes: ['marko'] });
-  const x = makeSiege({ heroes: ['marko'], difficulty: 'extreme', modifiers: ['bunar-od-stakla', 'nema-ga'] });
-  const d = x.mode.difficulty.extreme;
-  assert.ok(Math.abs(x.well.maxHp - n.well.maxHp * d.well * 0.4) < 1e-6);
+  const x = makeSiege({ heroes: ['marko'], difficulty: 10, modifiers: ['bunar-od-stakla', 'nema-ga'] });
+  const d = content.level(10).mods;
+  assert.ok(Math.abs(x.well.maxHp - n.well.maxHp * 0.4) < 1e-6);
   assert.deepEqual(x.modifiers, ['bunar-od-stakla']);
   const a = spawn(n, 'bauk', 32, 8),
     b = spawn(x, 'bauk', 32, 8);

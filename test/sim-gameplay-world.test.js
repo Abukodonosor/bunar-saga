@@ -175,19 +175,17 @@ test('farma dogadjaj: cilj ubistava tima donosi nagradu svima', () => {
   assert.ok(h.gold - g >= ev.reward.gold);
 });
 
-test('tezine: mnozioci iz moda (zivot, steta, cekanje na ustajanje)', () => {
+test('tezine: mnozioci iz sadrzaja (zivot, cekanje na ustajanje); nepoznata tezina je prva', () => {
   const mk = d => makeSiege({ quiet: true, difficulty: d });
-  const n = mk('normal'),
-    e = mk('easy'),
-    x = mk('extreme');
+  const n = mk(1),
+    x = mk(10),
+    mods = x.level.mods;
   const hp = s => spawn(s, 'vukodlak', 30, 30).maxHp;
-  assert.ok(Math.abs(hp(x) - hp(n) * 1.7) < 1e-6);
-  assert.ok(Math.abs(hp(e) - hp(n) * 0.75) < 1e-6);
-  assert.ok(x.well.maxHp < n.well.maxHp && e.well.maxHp > n.well.maxHp);
+  assert.ok(Math.abs(hp(x) - hp(n) * mods.hp) < 1e-6);
   for (const s of [n, x]) kill(s, s.players.p1, null);
-  assert.ok(Math.abs(x.players.p1.respawnT - n.players.p1.respawnT * 1.5) < 1e-6);
-  assert.equal(viewFor(x, 'p1').mode.difficulty, 'extreme');
-  assert.equal(mk('nepostojeca').difficulty, 'normal');
+  assert.ok(Math.abs(x.players.p1.respawnT - n.players.p1.respawnT * mods.respawn) < 1e-6);
+  assert.equal(viewFor(x, 'p1').mode.difficulty, 10);
+  assert.equal(mk('nepostojeca').difficulty, 1);
 });
 
 test('raspored v3: talasi iz kasarni gore idu hodnicima do kapija zamka, bez izuzetaka', () => {

@@ -116,9 +116,9 @@ export function tickEnemy(s, e, dt) {
     return;
   }
   // magije cudovista: kad je protivnik u dometu (ili uvek, za lecenje i prizivanje)
-  if (d.abilities && !e.silence)
-    for (let i = 0; i < d.abilities.length; i++) {
-      const ab = d.abilities[i];
+  if (e.abilities.length && !e.silence)
+    for (let i = 0; i < e.abilities.length; i++) {
+      const ab = e.abilities[i];
       if (!abilityOn(e, ab)) continue; // magija druge faze bosa (cd ceka)
       if ((e.cds[i] -= dt) > 0) continue;
       const near = ab.when === 'always' || nearest(s.hash[0], e.x, e.z, ab.range ?? 6, null);
@@ -127,7 +127,7 @@ export function tickEnemy(s, e, dt) {
         continue;
       }
       const r = cast(s, e, ab, null);
-      e.cds[i] = r.ok ? ab.cd : 0.5;
+      e.cds[i] = r.ok ? ab.cd * e.cdMult : 0.5;
       if (e.dead) return;
     }
 
