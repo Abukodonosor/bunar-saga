@@ -1485,6 +1485,8 @@ kbd {
   height: 0.12rem;
   background: #d0503a;
   transform: rotate(-40deg);
+}
+
 /* ---------------- lobi: racunar igra / gleda, botovi, Auto play (levo dole, ispod kartice sa QR kodom) */
 .card.play {
   top: auto;
