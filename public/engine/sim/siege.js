@@ -12,6 +12,7 @@ import { createDirector, tickDirector, onKill } from './director.js';
 import { buy, itemCommand, fail, buildShops } from './shop.js';
 import { rebuild } from './units.js';
 import { startRecall, cancelRecall, tickRecall } from './recall.js';
+import { initTalents, tickTalents, take, slotMod, isOpen } from './talents.js';
 import { initUpgrades, tickUpgrades, choose } from './upgrades.js';
 import { initCamps, tickCamps, afterCampMove } from './camps.js';
 import { tickPerch } from './perch.js';
@@ -63,6 +64,7 @@ export function createSiege({
   difficulty = 1, // broj tezine (content/levels)
   modifiers = [],
   seed = 1,
+  talents = true, // false = magije i preobrazaj po nivoima, kao da mod nema stablo (testovi pojedinih magija)
 } = {}) {
   if (!content || !nav) throw new Error('createSiege: nedostaje content ili nav');
   if (typeof map === 'string') map = content.map(map);
@@ -115,6 +117,7 @@ export function createSiege({
     rules: { statuses: Object.fromEntries((mode.statuses || []).map(x => [x.id, x])) },
     combos: [],
     noRespawn: false,
+    talents,
     hooks: { onKill },
   };
   // kombinacije: iz moda + one koje junaci donose sa sobom (novi junak ne trazi izmenu moda)
@@ -167,6 +170,7 @@ export function createSiege({
   });
   s.shops = buildShops(s);
   initUpgrades(s, seed);
+  for (const h of s.heroes) initTalents(s, h);
   initCastle(s);
   createDirector(s);
   initCamps(s, seed);
@@ -206,12 +210,13 @@ export function siegeCommand(s, pid, cmd) {
       if (!Number.isInteger(slot) || slot < 0 || slot > 3) return fail('badSlot');
       const ab = h.def.abilities[slot];
       if (!ab) return fail('noAbility');
+      if (!isOpen(h, slot)) return fail('locked');
       if (h.dead) return fail('dead');
       if (h.stun) return fail('stunned');
       if (h.silence) return fail('silenced');
       if (h.cds[slot] > 0) return fail('cooldown');
       // poboljsanje mesta magije (upgrades.js): jaca magija za ovo bacanje, krace hladjenje
-      const up = h.slotUp?.[slot] || { power: 1, cd: 1 },
+      const up = slotMod(h, slot),
         pw = h.power;
       h.power = pw * up.power;
       const r = cast(s, h, ab, h.input);
@@ -244,6 +249,8 @@ export function siegeCommand(s, pid, cmd) {
       return startRecall(s, h);
     case 'choose':
       return choose(s, h, cmd.option);
+    case 'talent':
+      return take(s, h, cmd.node);
     case 'repair':
       return repair(s, h, cmd);
     case 'upgrade':
@@ -287,6 +294,7 @@ export function step(s) {
     tickRecall(s, h, DT);
     tickJob(s, h, DT);
     tickUpgrades(s, h, DT);
+    tickTalents(s, h, DT);
   }
   for (const m of s.summons) if (m.area === s.area) tickSummon(s, m, DT);
   for (let i = 0; i < s.enemies.length; i++) {

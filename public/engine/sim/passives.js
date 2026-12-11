@@ -15,7 +15,7 @@ export function passiveFor(h) {
   const p = h.def.passive;
   if (!p) return null;
   const up = h.transformed ? h.def.transform?.upgrades?.[p.id] || null : null;
-  return resolveAbility(p, h.level || 1, up);
+  return h.tal ? resolveAbility(p, h.level || 1, up, h.tal.passive) : resolveAbility(p, h.level || 1, up);
 }
 
 const state = h => h.pas || (h.pas = { n: 0, t: 0, cd: 0 });

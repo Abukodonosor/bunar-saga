@@ -4,6 +4,7 @@
 // Sta kupuje dolazi iz plana; botPlan(content) ga izvodi iz oblika predmeta (vrsta, statovi, cena).
 import { siegeInput, siegeCommand, siegeTick, takeEvents, STEP } from './siege.js';
 import { realSec } from './tempo.js';
+import { initTalents, autoTalents } from './talents.js';
 import { shopsInReach } from './shop.js';
 import { createHero, giveXp, xpToNext } from './heroes.js';
 import { rebuild } from './units.js';
@@ -228,6 +229,7 @@ export function botsThink(s, bots, { fieldBudget = Infinity } = {}) {
     const h = s.players[b.pid];
     if (!h) continue;
     if (s.vote) s.vote.skip[b.pid] = true; // glasanje ne ceka junake koje vodi bot
+    autoTalents(s, h);
     if (h.choices?.length) siegeCommand(s, b.pid, { kind: 'choose', option: 0 }); // bot uzima prvo poboljsanje
     if (h.dead) {
       shopping(s, b, h);
@@ -410,6 +412,7 @@ export function joinMidMatch(s, p) {
     choices: [],
     seenLevel: 1,
   });
+  initTalents(s, h);
   const level = Math.max(1, Math.round(avg('level')));
   for (let k = 0; k < 200 && h.level < level; k++) giveXp(s, h, xpToNext(s, h.level) / (1 + (s.team.xp || 0)) + 1e-6);
   h.xp = 0;

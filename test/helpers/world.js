@@ -31,6 +31,7 @@ export function makeSiege({
     nav,
     map,
     mode: 'opsada',
+    talents: false, // testovi pojedinih magija: sve otkljucano, rangovi po nivoima (stablo proverava talents.test.js)
     players: heroes.map((heroId, i) => ({ id: 'p' + (i + 1), heroId, color: '#ff0000' })),
     seed,
     ...rest,

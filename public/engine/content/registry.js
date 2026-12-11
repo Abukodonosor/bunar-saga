@@ -8,6 +8,7 @@ export const KINDS = [
   'maps',
   'modes',
   'levels',
+  'talents',
   'models',
   'shops',
   'upgrades',
@@ -36,6 +37,8 @@ export function createRegistry(index = {}) {
     item: id => get('items', id),
     map: id => get('maps', id),
     mode: id => get('modes', id),
+    // talent stablo junaka (isti id)
+    talent: heroId => get('talents', heroId),
     // tezina po broju (1 = referenca); nepoznat broj = prva
     level: n => lists.levels.find(L => L.n === n) || lists.levels[0] || null,
     model: id => get('models', id),

@@ -47,6 +47,8 @@ export default {
     sell: 0.5,
   },
   recall: { channel: 2, cd: 20, padR: 1.5 },
+  // talent stablo (docs/TALENTI.md): nivo daje poen; bez izbora se prva magija otkljuca sama posle `first` s
+  talents: { first: 20 },
   upgrades: { levels: [2, 4, 6, 8, 11, 14, 17, 20, 24, 28], offer: 3, auto: 20 },
   // kapije i kule zamka ne postoje u ovom rezimu (odbrana su kule igraca)
   castle: { gates: false, towers: false },

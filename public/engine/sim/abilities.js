@@ -75,8 +75,8 @@ const cache = new WeakMap();
 
 // Magija kakva vazi za junaka na nivou L (rangovi + preobrazaj). up = transform.upgrades[id] ili null.
 // Vraca novi objekat: { ...ab, cd, range, aim, effects, mult, radius, rank, ranks: max }. Kesira se po (rang, up).
-export function resolveAbility(ab, level = 1, up = null) {
-  const rank = rankOf(ab, level);
+// rank: zadat (talent stablo) ili izveden iz nivoa.
+export function resolveAbility(ab, level = 1, up = null, rank = rankOf(ab, level)) {
   if (!rank && !up) return ab; // bez rangova i preobrazaja: magija kakva je napisana (mult/radius = 1)
   let byAb = cache.get(ab);
   if (!byAb) cache.set(ab, (byAb = new Map()));
@@ -102,7 +102,10 @@ export function resolveAbility(ab, level = 1, up = null) {
 export function abilityFor(u, ab) {
   if (u.type !== 'hero') return resolveAbility(ab, 1, null);
   const up = u.transformed ? u.def.transform?.upgrades?.[ab.id] || null : null;
-  return resolveAbility(ab, u.level || 1, up);
+  if (!u.tal) return resolveAbility(ab, u.level || 1, up);
+  const slot = u.def.abilities.indexOf(ab);
+  // predmeti i poboljsanja bacaju svoje magije kroz junaka: one nisu u stablu
+  return slot < 0 ? resolveAbility(ab, u.level || 1, up) : resolveAbility(ab, u.level || 1, up, u.tal.rank[slot]);
 }
 
 // Najgusca gomila: tacka (pozicija neprijatelja u dometu) sa najvise neprijatelja u krugu r.

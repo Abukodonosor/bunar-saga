@@ -4,6 +4,7 @@ import { shopsInReach, priceOf, sellValue, recipeSlots, quickSlots } from './sho
 import { phaseOf, voters } from './director.js';
 import { recallView } from './recall.js';
 import { choiceView } from './upgrades.js';
+import { talentsView, slotMod, isOpen } from './talents.js';
 import { campsView } from './camps.js';
 import { defensesView, jobView, minimapDefenses } from './castle.js';
 import { tdView } from './td.js';
@@ -157,8 +158,10 @@ export function viewFor(s, pid) {
         name: ab.name,
         desc: ab.desc,
         cd: secs(h.cds[slot]),
-        cdMax: secs(abilityCd(h, ab) * (h.slotUp?.[slot]?.cd ?? 1)),
-        ready: h.cds[slot] <= 0 && !h.dead,
+        cdMax: secs(abilityCd(h, ab) * slotMod(h, slot).cd),
+        ready: h.cds[slot] <= 0 && !h.dead && isOpen(h, slot),
+        locked: !isOpen(h, slot),
+        rank: h.tal ? h.tal.rank[slot] : null,
         ult: slot === 3,
       })),
       statuses: h.statuses.map(st => ({ id: st.id, t: secs(st.t) })),
@@ -189,6 +192,7 @@ export function viewFor(s, pid) {
     quick: quickSlots(s, h),
     recall: recallView(s, h),
     choice: choiceView(s, h),
+    talents: talentsView(h),
     ...defensesView(s, h),
     job: jobView(s, h),
     // TD rezim: talas, gradnja ispred junaka, vrste kula, kula u blizini (null u opsadi)

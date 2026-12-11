@@ -8,6 +8,7 @@ import { abilityFor, defaultShape, bestCluster } from './abilities.js';
 import { cleaveOf, classOf, PROJECTILE_DEFAULT } from './classes.js';
 import { passiveTrigger, tickPassive } from './passives.js';
 import { blockByWalls } from './walls.js';
+import { transform } from './talents.js';
 
 const SLOTS = 6;
 export const AIM_DEAD = 0.25; // desna palica ispod ovoga = pustena
@@ -115,12 +116,8 @@ export function giveXp(s, h, amount) {
     h.level++;
     up = true;
     emit(s, { e: 'levelup', id: h.id, level: h.level, x: h.x, z: h.z });
-    const tr = h.def.transform;
-    if (tr && !h.transformed && h.level >= tr.level) {
-      h.transformed = true;
-      h.model = tr.model || h.def.model;
-      emit(s, { e: 'transform', id: h.id, model: h.model, x: h.x, z: h.z });
-    }
+    if (h.tal) h.tal.points++;
+    else if (h.level >= (h.def.transform?.level ?? Infinity)) transform(s, h); // bez stabla: sam od sebe
   }
   if (h.level >= max) h.xp = 0;
   if (up) {

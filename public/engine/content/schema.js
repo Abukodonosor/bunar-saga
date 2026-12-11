@@ -6,6 +6,7 @@ import { PHASE_KINDS, EVENT_KINDS } from '../sim/director.js';
 import { TD_EFFECTS } from '../sim/td.js';
 // pasive junaka (magije) i pasive poboljsanja (izbor na nivou) imaju razlicite okidace: dva imena, bez sudara
 import { UPGRADE_TYPES, PASSIVE_ON as UPGRADE_PASSIVE_ON } from '../sim/upgrades.js';
+import { TALENT_TYPES } from '../sim/talents.js';
 import { AIM_SHAPES, RANK_FIELDS, resolveAbility, hasEffectKey } from '../sim/abilities.js';
 import { CLASSES, CLASS_RULES } from '../sim/classes.js';
 import { PASSIVE_ON } from '../sim/passives.js';
@@ -609,6 +610,43 @@ export function validate(input) {
     }
     num(w, 'loot', L.loot ?? 0, 0, 8);
   });
+  // talent stabla: jedno po junaku; svaka magija ima otkljucavanje i svoje rangove, a `needs` vodi do korena
+  for (const h of reg.heroes) if (!h.draft && !reg.talent(h.id)) err(`talents/${h.id}`, 'junak nema talent stablo');
+  for (const t of reg.talents) {
+    const w = `talents/${t.id}`,
+      h = reg.hero(t.id);
+    if (!h) {
+      err(w, 'nema takvog junaka');
+      continue;
+    }
+    const ids = new Set();
+    for (const n of t.nodes || []) {
+      const nw = `${w} ${n.id}`;
+      if (!isStr(n.id) || !ID_RE.test(n.id) || ids.has(n.id)) err(nw, 'los ili ponovljen id');
+      if (!TALENT_TYPES.includes(n.type)) err(nw, `type mora biti ${TALENT_TYPES.join('|')}`);
+      if (!isStr(n.name) || !isStr(n.desc)) err(nw, 'treba name i desc');
+      num(nw, 'branch', n.branch, 0, 4);
+      num(nw, 'level', n.level ?? 1, 1, 30);
+      num(nw, 'max', n.max ?? 1, 1, 9);
+      for (const id of n.needs || []) if (!ids.has(id)) err(nw, `needs: ${id} mora da stoji pre njega`);
+      ids.add(n.id);
+      if (['unlock', 'rank', 'power'].includes(n.type) && !h.abilities[n.slot]) err(nw, `nema magije ${n.slot}`);
+      if (n.type === 'rank' && !h.abilities[n.slot]?.ranks?.[n.rank - 1]) err(nw, `magija nema rang ${n.rank}`);
+      if (n.type === 'passive' && !h.passive?.ranks?.[n.rank - 1]) err(nw, `pasiva nema rang ${n.rank}`);
+      if (n.type === 'power') {
+        num(nw, 'power', n.power, 1, 2);
+        num(nw, 'cd', n.cd, 0.5, 1);
+      }
+      if (n.type === 'stats')
+        for (const k in n.stats || {}) if (!ITEM_STATS.includes(k) || !isNum(n.stats[k])) err(nw, `los stat ${k}`);
+    }
+    const slots = (t.nodes || []).filter(n => n.type === 'unlock').map(n => n.slot);
+    if ([...slots].sort().join() !== '0,1,2,3') err(w, 'svaka od 4 magije treba tacno jedan unlock');
+    if (!(t.first >= 0 && t.first <= 2)) err(w, 'first je obicna magija 0-2');
+    if (!Array.isArray(t.unlock?.levels) || t.unlock.levels.length !== 3) err(w, 'unlock.levels su 3 nivoa');
+    num(w, 'unlock.ult', t.unlock?.ult, 1, 30);
+  }
+
   if (!reg.levels.length && reg.modes.length) err('levels', 'nema nijedne tezine');
 
   for (const sh of reg.shops) {

@@ -49,6 +49,8 @@ export default {
   },
   // povratak do bunara (ENGINE 7.3): kanalisanje, hladjenje, poluprecnik kamene ploce
   recall: { channel: 3, cd: 30, padR: 1.5 },
+  // talent stablo (docs/TALENTI.md): nivo daje poen; bez izbora se prva magija otkljuca sama posle `first` s
+  talents: { first: 20 },
   // izbor poboljsanja na ovim nivoima (ENGINE 7.4); bez izbora `auto` s = prvo ponudjeno
   upgrades: { levels: [2, 4, 6, 8, 11, 14, 17, 20, 24, 28], offer: 3, auto: 20 },
   // farme (ENGINE 7.6): logori po tier-u sa mape; brojke rastu sa talasima, `mult` je bonus za rizik
