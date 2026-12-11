@@ -19,6 +19,7 @@ export const LIMITS = Object.freeze({
   defenses: 24, // kapije i kule zamka
   recipe: 4,
   desc: 260, // opis magije na ekranu izbora junaka
+  bosses: 4, // traka bosa na telefonu (dupli bosovi)
 });
 // izbor junaka (public/siege/pick-view.js): druzine i blizu/daleko
 export const PICK_GROUPS = Object.freeze(['predanja', 'bogovi', 'vizionari', 'cudni']);
@@ -507,6 +508,20 @@ export function parseView(d) {
           }
         : null,
     well: { hp: numIn(d.well?.hp, 0, 1e9, 0), maxHp: numIn(d.well?.maxHp, 1, 1e9, 1) },
+    // bosovi u oblasti (stari domacin ne salje: prazan niz): zivot je udeo 0..1, faza ph od `of`
+    boss: list(d.boss, LIMITS.bosses, b => {
+      if (!isObj(b)) return null;
+      const of = Math.round(numIn(b.of, 1, 9, 1));
+      return {
+        id: entityId(b.id),
+        name: safeText(b.name, LIMITS.name),
+        hp: numIn(b.hp, 0, 1, 0),
+        ph: Math.round(numIn(b.ph, 0, of - 1, 0)),
+        of,
+        pn: safeText(b.pn, LIMITS.name),
+        im: b.im === true,
+      };
+    }),
     stage: safeText(d.stage, LIMITS.name),
     msg: safeText(d.msg, LIMITS.msg),
   };

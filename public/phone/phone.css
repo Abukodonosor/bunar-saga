@@ -823,6 +823,61 @@ button.big {
   background: var(--red);
 }
 
+/* traka bosa: ispod gornje trake u oba prikaza; meta se tada spusti ispod nje */
+.bossb {
+  position: absolute;
+  top: 50px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(340px, 52vw);
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 2px 6px 4px;
+  background: #2a1418e0;
+  border: 2px solid #b8262e;
+  border-radius: 10px;
+}
+.bossb .bh {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 6px;
+  font-size: 12px;
+  line-height: 14px;
+}
+.bossb .bn {
+  color: #f0b0a4;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.bossb .bp {
+  color: #d9b48a;
+  font-size: 11px;
+  white-space: nowrap;
+}
+.bossb .bar {
+  height: 12px;
+}
+.bossb .bar span {
+  font-size: 10px;
+  line-height: 9px;
+}
+.bar.boss i {
+  background: #d23a3a;
+}
+.bossb .immune .bar.boss i {
+  background: #8a939d;
+}
+.bossb .immune .bp {
+  color: var(--gold);
+}
+.hud.has-boss .tgt {
+  top: 104px;
+}
+
 /* zakljucana meta: mala kartica ispod trake */
 .tgt {
   position: absolute;

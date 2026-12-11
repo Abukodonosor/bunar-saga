@@ -185,6 +185,16 @@ export function toPhoneView(v, ctx) {
         }
       : null,
     well: v.well,
+    // bosovi u oblasti: ime, zivot kao udeo (0..1, dve decimale), faza n/of, oklop (ptica ziva)
+    boss: (v.bosses ?? []).map(b => ({
+      id: b.id,
+      name: b.name,
+      hp: Math.round((100 * b.hp) / Math.max(1, b.maxHp)) / 100,
+      ph: b.phase,
+      of: b.of,
+      pn: b.phaseName,
+      im: b.immune,
+    })),
     stage: ctx.stageText ?? '',
     msg: ctx.msgText ?? '',
     auto: ctx.auto === true, // bot domacina vodi ovog junaka (dugme Auto; gasi se na prvi dodir kontrola)
