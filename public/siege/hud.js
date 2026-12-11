@@ -493,7 +493,7 @@ export function createHud({ content, hostId, map = null, send = null, onLobby = 
       if (ev.e === 'event') {
         if (ev.kind === 'wish') {
           const w = s.mode.wishes?.pool.find(x => x.id === ev.id);
-          banner(`${tx('wish', { name: w?.name ?? ev.id })}: ${w?.desc ?? ''} (${tx('wishDur')})`, ms, 5, 'good');
+          banner(`${tx('wish', { name: w?.name ?? ev.id })}: ${w?.desc ?? ''} (${tx('wishDur')})`, ms, 5, 'wish');
         } else if (ev.kind === 'vote')
           return; // ponudu i odbrojavanje pokazuje vote-panel.js
         else if (ev.destroyed)

@@ -1792,7 +1792,7 @@ button.sell {
   .scr-play {
     background:
       radial-gradient(circle at 25% 84%, #3c5a8c1c 0 22%, transparent 23%),
-      radial-gradient(circle at 70% 64%, #a8402f1c 0 16%, transparent 17%), var(--bg);
+      radial-gradient(circle at 70% 58%, #a8402f1c 0 13%, transparent 14%), var(--bg);
   }
   /* levo je mini-mapa */
   .mini {

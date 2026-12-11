@@ -49,7 +49,7 @@ sadržaju i opisima magija ostaju u „sekundama igre“; odbrojavanja, hlađenj
 - Sada: traka gore, dodir ili klik označi, OK ili dupli dodir/klik potvrdi (računar i 7/8/9 + Enter), veliko
   odbrojavanje (12 s) i „glasalo n/m“. Kad svi ljudi glasaju odmah se zatvara; botovi se ne čekaju.
 - Posle izbora oba ekrana pišu koja je želja izabrana i da važi do kraja partije. Test: `test/vote.test.js`.
-- **Još nije viđeno u browseru** (samo node testovi).
+- Provera u browseru pravim dodirima i klikovima: `node tools/vote-check.cjs` (bez servera).
 
 **Botovi i gledanje**
 
@@ -72,7 +72,10 @@ sadržaju i opisima magija ostaju u „sekundama igre“; odbrojavanja, hlađenj
 
 - **Komande**: dve palice i 4 velika dugmeta za magije u luku; **torba (6 mesta) je tik iznad magija**: dodir na napitak
   ga popije, dodir na drugi predmet (ili duže držanje napitka) otvara malu karticu sa opisom i prodajom. Providna
-  mini-mapa je u uglu (dodir je uvećava). Gore su samo ikonice: povratak, čekić, prodavnica, mapa, podešavanja. Prikaz A (dugmad) ili B (3D oko junaka, snimci 12 Hz).
+  mini-mapa je u uglu (dodir je uvećava). Slike: `docs/img/phone-A-*.png`, `phone-B-*.png` (`tools/phone-shots.cjs`). Gore su samo
+  ikonice: povratak, čekić, prodavnica, mapa, podešavanja. Prikaz A (dugmad) ili B (3D oko junaka, snimci 12 Hz).
+- **Ispravljeno**: izbor poboljšanja na nivou, hlađenje povratka i cene popravke sada se zaista vide (telefon ih je
+  čitao pod pogrešnim imenima).
 - **Izbor junaka**:
   - veliki 3D junak preko ekrana, prevlačenje levo-desno kroz svih 20, sporo vučenje okreće model;
   - 4 magije i pasiva kao ikone (dodir otvara opis), statovi kao trake (Život, Snaga, Domet, Brzina, Težina);
