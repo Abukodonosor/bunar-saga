@@ -43,13 +43,15 @@ export function mapMarkers(s) {
       return [{ x: p.x, z: p.z, lane: l.id, state: stateOf(st) ?? (L ? 'idle' : 'closed') }];
     });
   const anyGate = (s.structures || []).some(st => st.kind === 'gate');
-  const gates = (map.castle?.gates || []).map(g => {
+  // mod bez kapija i kula zamka (TD): mapa ih ima, ali ih nema ni na mini-mapi
+  const C = s.mode?.castle || {};
+  const gates = (C.gates === false ? [] : map.castle?.gates || []).map(g => {
     const st = structAt(s, ['gate'], g.id, g.x, g.z, Math.max(2, (g.w || 2) / 2 + 1));
     // dok simulacija nema kapije, kapija je cela; kad ih ima, nestala kapija je srusena
     const state = stateOf(st) ?? (anyGate ? 'dead' : 'alive');
     return { id: g.id, x: g.x, z: g.z, w: g.w || 3, rot: g.rot || 0, state, hp: st ? st.hp / (st.maxHp || 1) : 1 };
   });
-  const towers = (map.towers || []).map(t => {
+  const towers = (C.towers === false ? [] : map.towers || []).map(t => {
     const st = structAt(s, ['tower', 'odbrana', t.kind].filter(Boolean), t.id, t.x, t.z, 1.5);
     return { id: t.id, x: t.x, z: t.z, state: stateOf(st) ?? 'alive', level: st?.level ?? t.level ?? 1 };
   });

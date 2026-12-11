@@ -1,6 +1,6 @@
 // Racunar: WASD/strelice hodanje, mis nisani (u odnosu na junaka na ekranu), levi klik zakljucava metu, Z X C V
-// magije (V = ultimate; Q E R F zamena), B N brza mesta (napici), M povratak, Tab prodavnica, I torba, Esc
-// otkljucava metu. Pravi ISTE poruke kao telefon. Gledalac (racunar ne igra) ima svoju mapu: createWatch.
+// magije (V = ultimate; Q E R F zamena), B N brza mesta (napici), M povratak, Tab prodavnica, I torba, H gradnja
+// (TD rezim: panel kula, klik na tlo gradi izabranu), Esc otkljucava metu. Pravi ISTE poruke kao telefon. Gledalac (racunar ne igra) ima svoju mapu: createWatch.
 // createDesktop i createWatch su CISTA jezgra (vreme i koordinate spolja); bindDesktop je tanka DOM veza.
 // Tabela svih tastera: docs/KONTROLE.md, odeljak 2.
 import { createInputSender, MIN_INTERVAL } from './sender.js';
@@ -19,7 +19,7 @@ const MOVE = {
 // donji red: Z X C V (V = ultimate); Q E R F ostaju kao zamena (isti prst, gornji red)
 const CAST = { KeyZ: 0, KeyX: 1, KeyC: 2, KeyV: 3, KeyQ: 0, KeyE: 1, KeyR: 2, KeyF: 3 };
 const QUICK = { KeyB: 0, KeyN: 1 }; // brza mesta torbe (napici), redom kao u pogledu (quick)
-const PANEL = { Tab: 'shop', KeyI: 'inv' };
+const PANEL = { Tab: 'shop', KeyI: 'inv', KeyH: 'build' };
 export const KEYS = Object.freeze({ MOVE, CAST, QUICK, PANEL, RECALL: 'KeyM', UNLOCK: 'Escape' });
 // Oznake za HUD (magija i brzo mesto -> slovo na tasteru)
 export const CAST_LABELS = Object.freeze(['Z', 'X', 'C', 'V']);
@@ -50,7 +50,7 @@ export const WATCH = Object.freeze({ MOVE, ZOOM, SLOT, NEXT: 'Tab', AUTO: 'Space
 //  pick(x, y)           - id neprijatelja pod misem ili null (kamera/render)
 //  quickSlot(i)         - mesto i-tog brzog predmeta u torbi ili null (iz view-a; B = 0, N = 1)
 //  active()             - false = racunar sada ne igra (gledalac): tasteri i mis se ne obradjuju
-//  onPanel(name)        - 'inv' | 'shop' | null (Esc): otvori/zatvori panel
+//  onPanel(name)        - 'inv' | 'shop' | 'build' | null (Esc): otvori/zatvori panel
 //  aimMode              - 'hold' (desni taster drzi nisan; inace auto napad) | 'always' (mis uvek nisani)
 //  aimDead              - px oko junaka gde mis ne nisani
 export function createDesktop(opts) {

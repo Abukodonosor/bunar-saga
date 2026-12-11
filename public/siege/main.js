@@ -1,4 +1,5 @@
-// Veliki ekran hero siege-a: soba i QR (lobby, izbor junaka na telefonu), pa partija na "Dolini osam staza".
+// Veliki ekran hero siege-a: soba i QR (lobby, izbor junaka na telefonu), pa partija na mapi izabranog moda
+// ("Opsada bunara" na "Dolini osam staza", "Odbrana kulama" na "Hodnicima osam zastava"; lobi: dugme Mod, Y).
 // Domacin je autoritet: poruke telefona prolaze parsePhoneMsg -> route -> simulacija. Racunar bira u lobiju
 // "Igram" (WASD + mis) ili "Samo gledam" (gledalac: slobodna kamera, pracenje junaka, brzina). Botovi (engine
 // sim/bot.js) igraju Auto play partiju, popunjavaju prazna mesta i preuzimaju junaka igraca koji upali Auto.
@@ -52,8 +53,15 @@ const loadText = txt => {
 };
 let loadStart = performance.now();
 const content = createRegistry(contentIndex);
-const map = content.map('dolina-osam');
-const nav = createNav(map);
+// Lobi uvek stoji na mapi opsade; partija koristi mapu svog moda (`mode.map`). Svaka mapa ima svoj svet (teren,
+// navigacija, kamera, mini-mapa) koji se pravi jednom, kad zatreba, i cuva (worldFor); `map`, `nav`, `terrain`,
+// `director`, `cam` i `minimap` su uvek svet koji se sada crta (useWorld).
+const LOBBY_MAP = 'dolina-osam';
+const lobbyMap = content.map(LOBBY_MAP),
+  lobbyNav = createNav(lobbyMap);
+let map = lobbyMap,
+  nav = lobbyNav;
+const mapOfMode = id => content.mode(id)?.map ?? LOBBY_MAP;
 const HEROES = content.heroes.filter(h => !h.draft);
 const HOST = 'host';
 // prikaz B na telefonu: domacin salje sazete snimke okoline junaka (vidi docs/KONTROLE.md, odeljak 8)
@@ -84,21 +92,37 @@ const vox = createVoxelRenderer(r);
 vox.setMeshBudget(6);
 loadMark('setup', loadStart);
 loadStart = performance.now();
-const lobbyScene = createLobbyScene({ r, vox, content, nav, map, hostId: HOST });
-const terrain = createTerrain(r, map, {
-  drawProp: (rr, p, y, t) => {
-    const md = content.model(p.model);
-    if (md) vox.add(md, p.x, y, p.z, p.rot ?? 0, 'idle', t);
-  },
-});
+const lobbyScene = createLobbyScene({ r, vox, content, nav: lobbyNav, map: lobbyMap, hostId: HOST });
+const drawProp = (rr, p, y, t) => {
+  const md = content.model(p.model);
+  if (md) vox.add(md, p.x, y, p.z, p.rot ?? 0, 'idle', t);
+};
+const worlds = new Map(); // id mape -> { map, nav, terrain, director, cam, minimap }
+function worldFor(id) {
+  let w = worlds.get(id);
+  if (w) return w;
+  const m = id === LOBBY_MAP ? lobbyMap : content.map(id);
+  // mod bez kapija zamka (TD): teren ih ne crta (inace bi stajale zatvorene na putu cudovista)
+  const noGates = content.modes.some(md => (md.map ?? LOBBY_MAP) === id && md.castle?.gates === false);
+  w = { map: m, nav: id === LOBBY_MAP ? lobbyNav : createNav(m) };
+  w.terrain = createTerrain(r, m, { drawProp, castleStructures: !noGates });
+  w.director = createDirector({ map: m });
+  w.cam = w.director.cam;
+  w.minimap = createMinimap({ map: m, content });
+  worlds.set(id, w);
+  return w;
+}
+let terrain, director, cam, minimap;
+function useWorld(id) {
+  ({ map, nav, terrain, director, cam, minimap } = worldFor(id));
+  hud.setMap(map);
+}
 const sdraw = createSiegeDraw(r, vox, content, sprite);
 const audio = createAudio();
 const soundBtns = createSoundButtons(document, audio);
 if ($('settings')) mountAudioSliders($('settings'), audio);
 const fx = createFx({ audio });
-const director = createDirector({ map }),
-  cam = director.cam;
-const minimap = createMinimap({ map, content });
+useWorld(LOBBY_MAP);
 loadMark('world', loadStart); // teren, lobi, crtanje, kamera
 loadText('Pripremam junake…');
 // Ekran za ucitavanje nestaje kad je nacrtan frejm u kom su svi modeli gotovi (ili posle 8 s, da nikad ne ostane).
@@ -116,6 +140,8 @@ function loadFrame() {
   document.getElementById('loading')?.classList.add('done');
   setTimeout(() => document.getElementById('loading')?.remove(), 600);
   window.__loadTimes = loadT;
+  // izabran mod sa drugom mapom (zapamcen od ranije): njen svet se pravi posle ucitavanja, ne pri startu partije
+  setTimeout(() => worldFor(mapOfMode(hud.gameMode)), 500);
   console.info(
     `[ucitavanje] ukupno ${loadT.total} ms: moduli ${loadT.modules}, sadrzaj+grafika ${loadT.setup}, ` +
       `svet ${loadT.world}, modeli ${loadT.models} (${loadT.frames} frejmova)`,
@@ -157,6 +183,10 @@ const colorFor = () => {
   return PLAYER_COLORS.find(c => !used.has(c)) ?? PLAYER_COLORS[players.size % PLAYER_COLORS.length];
 };
 const idOf = pid => `p${pid}`;
+const slotOf = color => {
+  const i = PLAYER_COLORS.indexOf(color);
+  return i < 0 ? undefined : i;
+};
 function addPlayer(id, pid) {
   if (!players.has(id))
     players.set(id, {
@@ -351,13 +381,16 @@ function startGame({ autoPlay = false } = {}) {
   if (!players.size) return;
   clearTimeout(autoStart);
   const list = [...players.values()];
+  const modeId = content.mode(hud.gameMode) ? hud.gameMode : 'opsada';
+  useWorld(mapOfMode(modeId));
   s = createSiege({
     content,
     nav,
     map,
-    mode: 'opsada',
+    mode: modeId,
     difficulty: hud.difficulty,
-    players: list.map(p => ({ id: p.id, heroId: p.hero, color: p.color })),
+    // slot = mesto boje u sobi (TD: staza cija je boja ista pripada ovom igracu)
+    players: list.map(p => ({ id: p.id, heroId: p.hero, color: p.color, slot: slotOf(p.color) })),
     seed: Math.floor(Math.random() * 1e9),
   });
   fx.reset();
@@ -377,6 +410,7 @@ function startGame({ autoPlay = false } = {}) {
 function backToLobby() {
   mode = 'lobby';
   s = null;
+  useWorld(LOBBY_MAP);
   auto.clear();
   botBrains = [];
   for (const id of [...players.keys()]) if (players.get(id).bot) players.delete(id);
@@ -419,6 +453,8 @@ function lobbyAction(a) {
   if (a.k === 'bots') ((botCount = Math.max(1, Math.min(8, botCount + a.d))), keep('tda.bots', botCount));
   if (a.k === 'fill') ((fillBots = !fillBots), keep('tda.fill', fillBots ? 1 : 0));
   if (a.k === 'autoplay') return startGame({ autoPlay: true });
+  // izabran mod: svet njegove mape se pravi odmah (u lobiju), da start partije ne zastane
+  if (a.k === 'mode') setTimeout(() => worldFor(mapOfMode(a.v)), 0);
   if (a.k === 'start') return startGame();
   lobbyChanged();
 }
@@ -601,6 +637,13 @@ requestAnimationFrame(frame);
 window.__siege = {
   get mode() {
     return mode;
+  },
+  // izabran mod igre (lobi) i mapa sveta koji se crta
+  get gameMode() {
+    return hud.gameMode;
+  },
+  get mapId() {
+    return map.id;
   },
   get state() {
     return s;

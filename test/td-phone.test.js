@@ -13,6 +13,10 @@ import { createSnapshotter } from '../public/siege/snapshots.js';
 import { decodeSnap, createClientTable } from '../public/engine/net/snapshot.js';
 import { parseViewExt, contextActions } from '../public/phone/view-ext.js';
 import { extraSr, extraEn } from '../public/phone/lang-extra.js';
+import { createDesktop } from '../public/engine/input/desktop.js';
+import { TEXT, LANGS } from '../public/siege/lang.js';
+import { musicThemeFor } from '../public/audio/intensity.js';
+import { mapMarkers } from '../public/engine/sim/view.js';
 
 const content = createRegistry(index);
 const map = content.map('td-hodnici');
@@ -128,4 +132,24 @@ test('prikaz B: snimak okoline sadrzi kulu igraca', () => {
   const snap = createSnapshotter({ content }).forPlayer(s, 'p1', 1000);
   const d = decodeSnap(snap, createClientTable()).frame;
   assert.ok(d.ents.some(e => e.type === 'structure' && e.model === 'td-perunov-hrast-1'));
+});
+
+test('racunar: H otvara panel gradnje; tekstovi moda i razloga postoje u oba jezika; muzika i mini-mapa', () => {
+  const panels = [];
+  const d = createDesktop({ send: () => {}, onPanel: p => panels.push(p) });
+  assert.equal(d.keyDown('KeyH', 0).handled, true);
+  assert.deepEqual(panels, ['build']);
+  const m = content.mode('td');
+  const keys = [m.objective, ...m.phases.flatMap(ph => [ph.text, ph.objective]), 'mode.td', 'mode.opsada'];
+  for (const r of ['zone', 'far', 'owner', 'occupied', 'blocks', 'mob', 'bounds', 'noGold']) keys.push(`why.${r}`);
+  for (const k of keys) for (const l of LANGS) assert.ok(TEXT[l][k], `${l}: ${k}`);
+  const s = makeTd();
+  assert.equal(musicThemeFor(s), 'staze', 'gradnja = mirna tema');
+  s.td.state = 'wave';
+  assert.equal(musicThemeFor(s), 'napad');
+  const mk = mapMarkers(s);
+  assert.deepEqual([mk.gates.length, mk.towers.length], [0, 0], 'TD nema kapije ni kule zamka');
+  s.players.p1.face = 0;
+  siegeCommand(s, 'p1', { kind: 'build', type: 'strelara' });
+  assert.equal(mapMarkers(s).td.length, 1);
 });

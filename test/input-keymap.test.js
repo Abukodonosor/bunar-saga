@@ -38,7 +38,7 @@ const watchCodes = () => [
   WATCH.AUTO,
 ];
 
-test('mapa igraca: Z X C V magije (V ultimate), B N brza mesta, M povratak, Tab radnja, I torba', () => {
+test('mapa igraca: Z X C V magije (V ultimate), B N brza mesta, M povratak, Tab radnja, I torba, H gradnja', () => {
   assert.deepEqual(
     ['KeyZ', 'KeyX', 'KeyC', 'KeyV'].map(c => KEYS.CAST[c]),
     [0, 1, 2, 3],
@@ -47,7 +47,7 @@ test('mapa igraca: Z X C V magije (V ultimate), B N brza mesta, M povratak, Tab 
   assert.deepEqual(QUICK_LABELS, ['B', 'N']);
   assert.deepEqual(KEYS.QUICK, { KeyB: 0, KeyN: 1 });
   assert.equal(KEYS.RECALL, 'KeyM');
-  assert.deepEqual(KEYS.PANEL, { Tab: 'shop', KeyI: 'inv' });
+  assert.deepEqual(KEYS.PANEL, { Tab: 'shop', KeyI: 'inv', KeyH: 'build' });
   for (const c of ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Space']) assert.ok(!playerCodes().includes(c), c);
 });
 

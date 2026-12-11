@@ -42,7 +42,8 @@ const save = (k, v) => {
 
 // Opcije: content (registar), hostId (id racunara kao igraca), map (za klik na kulu prodavnice) i send(msg) za
 // poruke racunara kao igraca (iste kao sa telefona; main.js: m => onMessage(HOST, m)).
-// onLobby(a): dugmad lobija { k: 'host', v } | { k: 'bots', d } | { k: 'fill' } | { k: 'autoplay' } | { k: 'start' }
+// onLobby(a): dugmad lobija { k: 'host', v } | { k: 'bots', d } | { k: 'fill' } | { k: 'autoplay' } | { k: 'start' } |
+//   { k: 'mode', v } (izabran mod igre; pamti se u localStorage 'tda.mode', main.js priprema njegovu mapu)
 // onWatch(a): traka partije { k: 'speed', v } | 'pause' | 'auto' | 'free' | { k: 'follow', id } | 'host' | 'autoMe'
 export function createHud({ content, hostId, map = null, send = null, onLobby = () => {}, onWatch = () => {} }) {
   let bannerUntil = 0,
@@ -60,6 +61,11 @@ export function createHud({ content, hostId, map = null, send = null, onLobby = 
     lobbyCfg = { hostPlays: false, botCount: 4, fillBots: false, bots: 0 },
     watchKey = '',
     difficulty = load('tda.diff', DIFFICULTIES, 'normal'),
+    gameMode = load(
+      'tda.mode',
+      content.modes.map(m => m.id),
+      content.modes[0]?.id ?? 'opsada',
+    ),
     fx = load('tda.fx', ['low', 'high'], 'high');
   const flash = new Map(); // id igraca -> do kada kartica treperi (novi nivo)
   const host = createHostPanels({ root: $('host-panels'), map, content, send: m => send?.(m) });
@@ -71,6 +77,7 @@ export function createHud({ content, hostId, map = null, send = null, onLobby = 
     setText($('set-lang-v'), tx('lang.name'));
     setText($('set-fx-v'), fx === 'low' ? tx('fxLow') : tx('fxHigh'));
     setText($('set-diff-v'), tx(`diff.${difficulty}`));
+    setText($('set-mode-v'), tx(`mode.${gameMode}`));
     for (const d of DIFFICULTIES) setClass($(`diff-${d}`), 'on', d === difficulty);
     for (const d of DIFFICULTIES) setText($(`diff-${d}`), tx(`diff.${d}`));
     setClass($('set-fx'), 'on', fx === 'high');
@@ -86,6 +93,16 @@ export function createHud({ content, hostId, map = null, send = null, onLobby = 
     save('tda.diff', d);
     relabel();
   };
+  const cycleMode = () => {
+    gameMode = cycle(
+      content.modes.map(m => m.id),
+      gameMode,
+      1,
+    );
+    save('tda.mode', gameMode);
+    relabel();
+    onLobby({ k: 'mode', v: gameMode });
+  };
   const toggleFx = () => {
     fx = fx === 'low' ? 'high' : 'low';
     save('tda.fx', fx);
@@ -96,6 +113,7 @@ export function createHud({ content, hostId, map = null, send = null, onLobby = 
     if (!b) return;
     if (b.id === 'set-lang') nextLang();
     if (b.id === 'set-fx') toggleFx();
+    if (b.id === 'set-mode') cycleMode();
     if (b.dataset.diff) setDifficulty(b.dataset.diff);
   });
   // dugmad lobija (igram / gledam, botovi) i trake partije: data-lobby / data-watch (+ data-v)
@@ -124,6 +142,7 @@ export function createHud({ content, hostId, map = null, send = null, onLobby = 
       if (e.code === 'KeyL') nextLang();
       if (e.code === 'KeyG') setDifficulty(cycle(DIFFICULTIES, difficulty, e.shiftKey ? -1 : 1));
       if (e.code === 'KeyF') toggleFx();
+      if (e.code === 'KeyY') cycleMode();
       return;
     }
     if (mode === 'game' && host.key(e.code)) e.preventDefault();
@@ -323,6 +342,16 @@ export function createHud({ content, hostId, map = null, send = null, onLobby = 
     get fx() {
       return fx;
     },
+    // id moda igre (content.modes) za createSiege; menja ga dugme Mod i taster Y u lobiju
+    get gameMode() {
+      return gameMode;
+    },
+    // mapa partije (mod bira mapu): mini-mapa i klik na kulu prodavnice
+    setMap(m) {
+      map = m;
+      mmKey = '';
+      host.setMap(m);
+    },
     room(code) {
       roomCode = code;
       setText($('room-code'), code);
@@ -394,6 +423,21 @@ export function createHud({ content, hostId, map = null, send = null, onLobby = 
     event(ev, s, ms) {
       if (ev.e === 'phase') ((stage = tx(ev.text)), banner(tx(ev.text), ms, 3, 'phase'));
       if (ev.e === 'wave' && ev.final) banner(tx('phase.final'), ms, 3, 'danger');
+      // TD: talas (boss, poslednji), ociscen talas sa nagradom, curenje (samo kad nema drugog natpisa)
+      if (ev.e === 'wave' && ev.td)
+        banner(
+          ev.boss
+            ? tx('td.bossWave', { n: ev.n, name: content.unit(ev.boss)?.name ?? ev.boss })
+            : ev.n === ev.of
+              ? tx('td.lastWave')
+              : tx('td.wave', { n: ev.n, of: ev.of }),
+          ms,
+          2.5,
+          ev.boss || ev.n === ev.of ? 'danger' : 'phase',
+        );
+      if (ev.e === 'maze' && ev.kind === 'cleared')
+        banner(tx('td.cleared', { n: ev.n, gold: ev.gold }), ms, 2.5, 'good');
+      if (ev.e === 'maze' && ev.kind === 'leak' && ms > bannerUntil) banner(tx('td.leak'), ms, 1.5, 'danger');
       if (ev.e === 'teleport') banner(ev.to === 'main' ? tx('back') : tx('teleport'), ms, 2.5, 'phase');
       if (ev.e === 'spawn' && ev.boss)
         banner(`${tx('boss')}: ${content.unit(ev.kind)?.name ?? ev.kind}`, ms, 3, 'danger');
@@ -435,7 +479,25 @@ export function createHud({ content, hostId, map = null, send = null, onLobby = 
       setClass($('h-obj'), 'event', !!E);
       setText($('h-time'), clock(s.t));
       setText($('h-kills'), compact(s.kills ?? 0));
-      setText($('h-wave'), s.dir?.wave ?? 0);
+      setText($('h-wave'), s.td ? s.td.wave : (s.dir?.wave ?? 0));
+      // TD: talas i odbrojavanje gradnje (i telefonima kao `stage`)
+      const td = s.td;
+      if (td) {
+        const of = s.mode.td?.waves?.count ?? 1,
+          every = s.mode.td?.waves?.bossEvery ?? 0,
+          next = td.wave + 1;
+        stage =
+          td.state === 'build'
+            ? tx('td.build', { n: next, s: Math.ceil(Math.max(0, td.t)) })
+            : tx('td.wave', { n: td.wave, of });
+        setText($('h-phase'), tx('td.wave', { n: td.wave, of }));
+        setText(
+          $('h-obj'),
+          td.state === 'build'
+            ? `${stage}${every && next % every === 0 ? ` · ${tx('td.bossNext')}` : ''}`
+            : tx('obj.td'),
+        );
+      }
       const list = [...players.values()].filter(p => s.players[p.id]);
       updateCards(list, s, ms, o);
       updateBoss(s);

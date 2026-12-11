@@ -612,6 +612,7 @@ export function tdView(s, h) {
   const next = T.state === 'build' ? T.wave + 1 : T.wave;
   return {
     state: T.state,
+    size: size(s),
     t: T.state === 'build' ? r1(Math.max(0, T.t)) : 0,
     wave: T.wave,
     of: W.count ?? 1,

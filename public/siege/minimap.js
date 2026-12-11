@@ -366,6 +366,8 @@ export function createMinimap({ map, content = null, parent = document.body } = 
           g.fillRect(X(t.x) - u * 0.75 + k * u * 0.6, Z(t.z) - u * 1.5, u * 0.4, u * 0.4);
         }
     }
+    // kule igraca (TD rezim): kvadrat u boji vlasnika, veci sa nivoom
+    for (const t of mk.td ?? []) box(t.x, t.z, u * (0.8 + 0.2 * t.level), t.color || '#d8c070');
     for (const gt of mk.gates) {
       const alive = gt.state === 'alive';
       const len = Math.max(u * 1.6, X(gt.w)),
