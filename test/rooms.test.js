@@ -92,3 +92,38 @@ test('ukupna granica soba: open vraca null kad je server pun', () => {
   assert.ok(R.open('b'));
   assert.equal(R.open('c'), null);
 });
+
+// Regresija "veza je pukla" tokom duge partije: telefon salje palice do 20/s i jos magije/predmete; stari server je
+// dozvoljavao tacno 20/s i posle 400 odbacenih poruka UKUPNO zatvarao vezu telefona.
+test('duga partija sa palicama u pokretu i magijama: veza telefona se ne zatvara (regresija)', () => {
+  const { abuseGuard } = createRequire(import.meta.url)('../rooms.cjs');
+  let t = 0;
+  const now = () => t;
+  const oldLimiter = rateLimiter({ rate: 20, burst: 40, now });
+  const guard = abuseGuard({ now });
+  let oldDropped = 0,
+    closed = false;
+  // 30 minuta: 20 `in` poruka u sekundi + 1,5 dodatnih (magija, predmet, meta) u sekundi, sa malim rafalima
+  for (let ms = 0; ms < 30 * 60_000; ms += 10) {
+    t = ms;
+    const msgs = (ms % 50 === 0 ? 1 : 0) + (ms % 670 === 0 ? 1 : 0) + (ms % 5000 === 0 ? 6 : 0);
+    for (let k = 0; k < msgs; k++) {
+      if (!oldLimiter.allow()) oldDropped++;
+      if (guard.check() === 'close') closed = true;
+    }
+  }
+  assert.ok(oldDropped > 400, `stari limiter bi prekinuo vezu (odbaceno ${oldDropped})`);
+  assert.equal(closed, false, 'novi cuvar ne prekida normalnu igru');
+});
+
+test('cuvar i dalje prekida vezu koja trajno preplavljuje server', () => {
+  const { abuseGuard } = createRequire(import.meta.url)('../rooms.cjs');
+  let t = 0;
+  const guard = abuseGuard({ now: () => t });
+  let closedAt = null;
+  for (let ms = 0; ms < 60_000 && closedAt === null; ms += 1) {
+    t = ms;
+    if (guard.check() === 'close') closedAt = ms; // 1000 poruka u sekundi
+  }
+  assert.ok(closedAt !== null && closedAt < 5000, `zatvoreno posle ${closedAt} ms`);
+});

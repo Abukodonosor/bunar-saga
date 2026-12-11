@@ -7,7 +7,7 @@ const http = require('http'),
   os = require('os');
 const crypto = require('crypto');
 const { WebSocketServer } = require('ws');
-const { createRooms, rateLimiter, byteBucket } = require('./rooms.cjs');
+const { createRooms, rateLimiter, abuseGuard, byteBucket } = require('./rooms.cjs');
 const { isValidName } = require('./public/logic/names.js'); // ista pravila kao telefon i domacin
 const QRCode = require('qrcode');
 
@@ -60,6 +60,9 @@ const lanIp = () =>
 // opts: { roomBandwidth (B/s) } za testove
 function start(port = PORT, opts = {}) {
   const roomBw = opts.roomBandwidth ?? ROOM_BW;
+  // log svakog zatvaranja veze sa razlogom (dijagnoza "veza je pukla"); testovi ubacuju svoj log
+  const log = opts.log ?? (line => console.log(line));
+  const heartbeatMs = opts.heartbeatMs ?? 15_000;
   const server = http.createServer((req, res) =>
     handle(req, res).catch(() => {
       // nijedan zahtev ne sme da obori server (sobe su samo u memoriji)
@@ -133,9 +136,15 @@ function start(port = PORT, opts = {}) {
   const send = (ws, o) => {
     if (ws?.readyState === 1) ws.send(JSON.stringify(o));
   };
-  const bye = (ws, reason) => {
+  // Zatvaranje sa razlogom: razlog ide u log kad se veza stvarno zatvori (vidi 'close' u 'connection').
+  const closeWith = (ws, why) => {
+    if (!ws) return;
+    ws.__why ??= why;
+    ws.close();
+  };
+  const bye = (ws, reason, why = 'greska') => {
     send(ws, { t: 'error', reason });
-    ws?.close();
+    closeWith(ws, why);
   };
   // ogranicenja po adresi (vidi wss 'connection'); mape se prazne u sweep-u da ne rastu bez kraja
   const MAX_HOSTS_PER_IP = 8;
@@ -150,7 +159,7 @@ function start(port = PORT, opts = {}) {
     for (const m of [roomLimits, joinLimits]) if (m.size > 5000) m.clear();
     for (const [ip, n] of hostConns) if (!n) hostConns.delete(ip);
     const { closed, left } = R.sweep();
-    for (const room of closed) room.phones.forEach(p => bye(p.conn, 'Host je zatvorio sobu.'));
+    for (const room of closed) room.phones.forEach(p => bye(p.conn, 'Host je zatvorio sobu.', 'soba-istekla'));
     for (const { room, pid } of left) send(room.host, { t: 'leave', pid });
   }, 5000);
   sweep.unref();
@@ -158,11 +167,15 @@ function start(port = PORT, opts = {}) {
   // Svaka veza ima limit poruka. Telefon: male poruke, 20/s; ko stalno preteruje, prekida se. Domacin salje pogled
   // (~10/s) i snimak (do 12/s) svakom telefonu: 8 telefona = 176/s, pa ima 400/s i NIKAD se ne prekida zbog brzine
   // (visak se samo odbacuje), jer bi pad domacina prekinuo igru svima.
-  const limited = (ws, handle, { max = MAX_MSG, rate = 20, burst = 40, closeAfter = 400 } = {}) => {
-    const L = rateLimiter({ rate, burst });
+  // Telefon sme 40/s (rafal 80): dvostruko od onoga sto salje (palice do 20/s + magije), a zatvara se samo pri
+  // TRAJNOM preterivanju (cuvar sa opadajucim pritiskom, rooms.cjs abuseGuard).
+  const limited = (ws, handle, { max = MAX_MSG, rate = 40, burst = 80, neverClose = false } = {}) => {
+    const G = abuseGuard({ rate, burst });
     ws.on('message', raw => {
-      if (raw.length > max) return ws.close(); // prevelika poruka: kao ranije maxPayload, ali po ulozi
-      if (!L.allow()) return L.dropped > closeAfter && ws.close();
+      if (raw.length > max) return closeWith(ws, 'prevelika-poruka'); // kao ranije maxPayload, ali po ulozi
+      const v = G.check();
+      if (v === 'close' && !neverClose) return closeWith(ws, 'preplavljivanje');
+      if (v !== 'ok') return;
       let m;
       try {
         m = JSON.parse(raw);
@@ -175,10 +188,22 @@ function start(port = PORT, opts = {}) {
 
   const wss = new WebSocketServer({ server, path: '/ws', maxPayload: MAX_HOST_MSG });
   wss.on('connection', (ws, req) => {
-    ws.on('error', () => ws.terminate()); // npr. prevelika poruka: prekini vezu, ne obaraj server
+    ws.on('error', () => ((ws.__why ??= 'greska-soketa'), ws.terminate())); // ne obaraj server
     const q = new URL(req.url, 'http://x').searchParams,
       role = q.get('role'),
       ip = clientIp(req);
+    // podaci za log zatvaranja; ping/pong otkriva mrtve veze (zakljucan telefon, pukao Wi-Fi) umesto da cekamo TCP
+    ws.__meta = { role, room: q.get('room') ?? '-', pid: '-', t0: Date.now() };
+    ws.__alive = true;
+    ws.on('pong', () => (ws.__alive = true));
+    ws.on('close', (code, buf) => {
+      const m = ws.__meta,
+        why = ws.__why ?? 'klijent';
+      const extra = buf?.length ? ` poruka="${String(buf).slice(0, 60)}"` : '';
+      log(
+        `[veza] zatvoreno uloga=${m.role} soba=${m.room} pid=${m.pid} razlog=${why} kod=${code} trajanje=${((Date.now() - m.t0) / 1000).toFixed(1)}s${extra}`,
+      );
+    });
     if (role === 'host') {
       hostConns.set(ip, (hostConns.get(ip) ?? 0) + 1);
       ws.on('close', () => hostConns.set(ip, hostConns.get(ip) - 1 || 0));
@@ -188,7 +213,7 @@ function start(port = PORT, opts = {}) {
         const r = R.resumeHost(q.get('room'), q.get('token'), ws);
         if (r.error) return bye(ws, r.error);
         room = r.room;
-        if (r.old && r.old !== ws) bye(r.old, 'Drugi ekran je preuzeo sobu.');
+        if (r.old && r.old !== ws) bye(r.old, 'Drugi ekran je preuzeo sobu.', 'drugi-ekran-preuzeo');
         send(ws, { t: 'room', code: room.code, token: room.hostToken, resumed: true, pids: [...room.phones.keys()] });
         room.phones.forEach((p, pid) => {
           send(ws, p.conn ? { t: 'join', pid, resumed: true } : { t: 'away', pid });
@@ -197,11 +222,12 @@ function start(port = PORT, opts = {}) {
       } else {
         // nova soba: ograniceno po adresi (otvorene veze domacina i brzina pravljenja soba) i ukupno
         if (hostConns.get(ip) > MAX_HOSTS_PER_IP || !limit(roomLimits, ip, { rate: 0.1, burst: 6 }))
-          return bye(ws, 'Previse soba sa ove adrese. Sacekaj malo.');
+          return bye(ws, 'Previse soba sa ove adrese. Sacekaj malo.', 'previse-soba');
         room = R.open(ws);
-        if (!room) return bye(ws, 'Server je pun. Probaj za minut.');
+        if (!room) return bye(ws, 'Server je pun. Probaj za minut.', 'server-pun');
         send(ws, { t: 'room', code: room.code, token: room.hostToken });
       }
+      ws.__meta.room = room.code;
       room.bw ??= byteBucket({ rate: roomBw, burst: roomBw });
       // snimak (k: 'snap') sme da se odbaci: kad soba prelazi opseg ili telefonu kasni bafer
       const relay = (conn, data, size) => {
@@ -222,16 +248,16 @@ function start(port = PORT, opts = {}) {
           else if (m.t === 'close') {
             // namerno zatvaranje (Esc u lobiju): telefoni odmah saznaju da sobe vise nema
             const closed = R.close(room.code, ws);
-            closed?.phones.forEach(p => bye(p.conn, 'Host je zatvorio sobu.'));
+            closed?.phones.forEach(p => bye(p.conn, 'Host je zatvorio sobu.', 'domacin-zatvorio-sobu'));
           } else if (m.t === 'kick') {
             const p = R.kick(room.code, pid);
             if (p) {
-              bye(p.conn, 'Host te je izbacio iz sobe.');
+              bye(p.conn, 'Host te je izbacio iz sobe.', 'izbacen');
               send(ws, { t: 'leave', pid });
             }
           }
         },
-        { max: MAX_HOST_MSG, rate: 400, burst: 800, closeAfter: Infinity },
+        { max: MAX_HOST_MSG, rate: 400, burst: 800, neverClose: true },
       );
       ws.on('close', () => {
         R.hostGone(room.code, ws);
@@ -240,18 +266,20 @@ function start(port = PORT, opts = {}) {
       });
     } else if (role === 'phone') {
       // pogadjanje kodova soba: ograniceno po adresi
-      if (!limit(joinLimits, ip, { rate: 1, burst: 20 })) return bye(ws, 'Previse pokusaja. Sacekaj malo.');
+      if (!limit(joinLimits, ip, { rate: 1, burst: 20 }))
+        return bye(ws, 'Previse pokusaja. Sacekaj malo.', 'previse-pokusaja');
       const r = R.join(q.get('room'), q.get('token'), ws);
-      if (r.error) return bye(ws, r.error);
+      if (r.error) return bye(ws, r.error, 'ulazak-odbijen');
       const { room, pid } = r;
-      if (r.old && r.old !== ws) r.old.close(); // stara (polumrtva) veza istog igraca
+      Object.assign(ws.__meta, { room: room.code, pid });
+      if (r.old && r.old !== ws) closeWith(r.old, 'zamenjena-novom-vezom'); // stara (polumrtva) veza istog igraca
       send(ws, { t: 'hello', pid, room: room.code, token: r.token, resumed: r.resumed });
       send(room.host, { t: 'join', pid, resumed: r.resumed });
       limited(ws, m => {
         if (m.t === 'leave') {
           // 'Napusti sobu' na telefonu: mesto se oslobadja odmah, domacin to vidi
           if (R.leave(room.code, pid, ws)) send(room.host, { t: 'leave', pid });
-          return ws.close();
+          return closeWith(ws, 'igrac-napustio');
         }
         if (m.k === 'name' && !isValidName(m.v)) return; // nevalidan nadimak (HTML, predug, ruzan): odbaci
         if (room.phones.get(pid)?.conn === ws) send(room.host, { t: 'from', pid, data: m });
@@ -259,14 +287,32 @@ function start(port = PORT, opts = {}) {
       ws.on('close', () => {
         if (R.phoneGone(room.code, pid, ws)) send(room.host, { t: 'away', pid });
       });
-    } else ws.close();
+    } else closeWith(ws, 'nepoznata-uloga');
   });
+  // ping/pong: veza koja ne odgovori do sledeceg pinga je mrtva (telefon u dzepu, pukao Wi-Fi) i zatvara se
+  const beat = setInterval(() => {
+    for (const ws of wss.clients) {
+      if (ws.__alive === false) {
+        ws.__why ??= 'nema-odgovora-na-ping';
+        ws.terminate();
+        continue;
+      }
+      ws.__alive = false;
+      try {
+        ws.ping();
+      } catch {
+        /* veza se upravo zatvara */
+      }
+    }
+  }, heartbeatMs);
+  beat.unref();
+  server.on('close', () => clearInterval(beat));
 
   // Gasenje (SIGTERM iz podman stop/systemd): sobe su samo u memoriji, pa svima javi zasto veza pada, zatvori WS
   // i sacekaj da se HTTP isprazni (najvise `wait` ms, pa prekini preostale veze).
   const stop = (wait = 5000) =>
     new Promise(resolve => {
-      for (const ws of wss.clients) bye(ws, 'Server se restartuje. Napravite sobu ponovo za minut.');
+      for (const ws of wss.clients) bye(ws, 'Server se restartuje. Napravite sobu ponovo za minut.', 'server-se-gasi');
       wss.close();
       const force = setTimeout(() => {
         wss.clients.forEach(ws => ws.terminate());

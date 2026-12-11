@@ -181,6 +181,31 @@ function rateLimiter({ rate = 20, burst = 40, now = Date.now } = {}) {
   };
 }
 
+// Cuvar veze: ogranicava brzinu (token bucket), a vezu zatvara SAMO pri trajnom preterivanju. "Pritisak" odbacenih
+// poruka opada sa vremenom (poluvreme ~ windowMs), pa povremeno prekoracenje tokom duge partije (palice stalno u
+// pokretu + magije) nikad ne prekida vezu; ranije je brojac odbacenih bio kumulativan i posle 400 odbacenih poruka
+// tokom partije telefon je bio izbacen ("veza je pukla"). Vraca 'ok' | 'drop' | 'close'.
+function abuseGuard({ rate = 40, burst = 80, windowMs = 10_000, maxPressure = 200, now = Date.now } = {}) {
+  const L = rateLimiter({ rate, burst, now });
+  let pressure = 0,
+    last = now();
+  return {
+    check() {
+      if (L.allow()) return 'ok';
+      const t = now();
+      pressure = pressure * Math.exp(-(t - last) / windowMs) + 1;
+      last = t;
+      return pressure > maxPressure ? 'close' : 'drop';
+    },
+    get dropped() {
+      return L.dropped;
+    },
+    get pressure() {
+      return pressure * Math.exp(-(now() - last) / windowMs);
+    },
+  };
+}
+
 // Propusni opseg sobe (domacin -> telefoni) u bajtovima: kapacitet `burst`, puni se `rate` bajtova u sekundi.
 // Snimci (droppable) se odbacuju cim nema mesta: telefon interpolira, pa propusten snimak ne smeta. Pogled i ostale
 // poruke prolaze i u dug, a odbacuju se tek kad je dug veci od `burst` (domacin dugo salje duplo vise od dozvoljenog).
@@ -214,4 +239,4 @@ function byteBucket({ rate = 1.5e6, burst = rate, now = Date.now } = {}) {
   };
 }
 
-module.exports = { createRooms, rateLimiter, byteBucket, LETTERS, cleanMeta, META };
+module.exports = { createRooms, rateLimiter, abuseGuard, byteBucket, LETTERS, cleanMeta, META };

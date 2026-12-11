@@ -59,3 +59,16 @@ public/pad/             telefon kontroler
 test/                   node:test          tools/   dim-test u browseru
 docs/                   PLAN.md (dizajn, arhitektura, protokol), TICKETS.md (redosled rada)
 ```
+
+## Dijagnostika veze
+
+Server upisuje svako zatvaranje veze sa razlogom, npr.:
+
+```
+[veza] zatvoreno uloga=phone soba=ABCD pid=1 razlog=nema-odgovora-na-ping kod=1006 trajanje=812.4s
+```
+
+Razlozi: `klijent` (browser je sam zatvorio vezu: osvežena stranica, zatvoren tab, zaključan telefon),
+`nema-odgovora-na-ping` (mrtva veza, provera na 15 s), `preplavljivanje` (trajno preterivanje porukama),
+`prevelika-poruka`, `drugi-ekran-preuzeo` (isti host otvoren u drugom tabu, npr. duplirani tab), `zamenjena-novom-vezom`
+(telefon se vratio), `igrac-napustio`, `izbacen`, `domacin-zatvorio-sobu`, `soba-istekla`, `server-se-gasi`.
