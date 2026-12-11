@@ -18,7 +18,7 @@ npm start            # ili: PORT=5577 npm start (podrazumevani port je 8080)
   (TD, mapa `td-hodnici`). Izbor se pamti.
 - **Kad server mora ponovo da se pokrene**: posle izmene `server.cjs` ili `rooms.cjs`. Ostali fajlovi su statični i vide se
   posle osvežavanja stranice. Browser ih sada proverava preko ETag-a, pa izmena odmah stiže.
-- **Provera**: `npm run check` (lint, prettier, 538 testova i 9 serijskih perf testova; prolazi).
+- **Provera**: `npm run check` (lint, prettier, preko 600 testova i 9 serijskih perf testova; prolazi).
   - Alati sa browserom (`npm run smoke`, `tools/*.cjs`) pokreću headless Chrome sa `--mute-audio` i gase ga i kad test padne.
   - Pokreći ih jedan po jedan, i ne dok neko igra na istoj mašini.
 
@@ -44,7 +44,7 @@ sadržaju i opisima magija ostaju u „sekundama igre“; odbrojavanja, hlađenj
 
 **Težine 1-10** (zamenjuju lako / normalno / teško / ekstrem)
 
-- Težina 1 je ranije „normalno“, bez ijedne izmene. Od 2 naviše talasi su jači: dodatne čete (brzi, strelci, letači,
+- Težina 1 je osnovna igra, bez ijednog pojačanja. Od 2 naviše talasi su jači: dodatne čete (brzi, strelci, letači,
   tenkovi sa isceliteljima, jurišnici, vampiri), elitna čudovišta, jači i češći super-creep, horde sa zatvorenih staza
   koje idu na kapije, bosovi sa dodatnim magijama i bržim hlađenjem. U TD modu svaka grana staze dobija svoju četu.
 - Raste i sa brojem igrača. Nagrade: predmet bosa dobija više junaka, uz ime stoji oznaka `T5` (najveća pobeda).
@@ -52,18 +52,31 @@ sadržaju i opisima magija ostaju u „sekundama igre“; odbrojavanja, hlađenj
   domaćina; „Otključaj sve“ je za probu. Težina je na HUD-u i na kraju partije. Partija samih botova ne otključava ništa.
 - Slike: `docs/img/siege-lobi-tezine.png`, `siege-kraj-tezina.png` (`tools/lobby-shot.cjs`).
 
-Botovi, opsada (`tools/bot-balance.mjs`, više semena; W = pobeda, L = poraz, pravi minuti):
+Botovi, opsada, sa talentima (`tools/bot-balance.mjs`, seme 7; W = pobeda, L = poraz, pravi minuti):
 
-| Težina | 1 igrač                | 4 igrača    | 8 igrača |
-| ------ | ---------------------- | ----------- | -------- |
-| 1      | W 19,0-22,5 (1 od 4 L) | W 20,5-23,2 | W 19,2   |
-| 3      | W 19,9-23,1            | W 20,6-21,4 | W 23,6   |
-| 5      | L                      | W 28,5-28,9 | W 26,3   |
-| 7      |                        | W 20,1      | W 24,0   |
-| 10     | L                      | L           | W 21,6   |
+| Težina | 1 igrač | 4 igrača | 8 igrača |
+| ------ | ------- | -------- | -------- |
+| 1      | W 22,8  | W 22,0   | W 20,7   |
+| 2      | W 23,5  | W 24,1   | W 20,5   |
+| 3      | W 24,8  | W 22,3   | W 30,3   |
+| 5      | L 28,6  | W 30,1   | W 28,4   |
+| 7      | L 23,7  | W 22,6   | W 24,2   |
+| 10     | L 5,0   | L 3,3    | W 21,9   |
 
-TD (1 / 4 igrača): težina 1 W 13,8 / 13,5; 3 W 14,0 / 15,7; 5 W 14,3 / 14,4; 7 i 10 poraz. Najviše živih čudovišta: 436
-(8 igrača, težina 7), prosečan korak simulacije 0,25 ms.
+Na težini 1 sa semenima 1, 2, 3: sam igrač 21,6 / 22,6 / poraz, 4 igrača 22,5 / 21,5 / 21,2 (sam bot i dalje gubi 1 od 4
+partije, kao i pre). Najviše živih čudovišta: 504 (8 igrača, težina 10), prosečan korak simulacije ispod 1 ms.
+
+**Talent stablo** (`docs/TALENTI.md`)
+
+- Nivo daje poen. Na početku igrač bira jednu od tri magije, ostale se otključavaju redom (nivoi 2 i 4), ultimate od 6.
+  Rangovi magija, pasiva, dva svoja čvora i preobražaj (od 10) su čvorovi. Svih 20 junaka, ista šema, u
+  `content/talents/`.
+- Telefon: zvezda gore zasvetli kad ima poen; ekran sa 5 grana, dodir pa „Uzmi“ ili dupli dodir. Računar: taster **U**
+  (T je zauzet), prva magija 7 / 8 / 9. Igra teče sve vreme. Botovi i Auto sami troše poene.
+- Da partija ostane 20-30 min: kasarna 30000 (bilo 22000), ledena kula 27000 (23000), bosovi rastu 0,8 (0,5), pauza
+  pred arenu 15 s (12). Zato težina 1 više nije broj po broj isto što i staro „normalno“.
+- Slike: `docs/img/phone-*-talenti-*.png`, `siege-talenti.png`, `siege-prva-magija.png`.
+- Provera: `test/talents.test.js`, `node tools/talent-check.cjs`.
 
 **Glasanje za želju (bunar)**: igra teče sve vreme.
 
@@ -77,12 +90,11 @@ TD (1 / 4 igrača): težina 1 W 13,8 / 13,5; 3 W 14,0 / 15,7; 5 W 14,3 / 14,4; 7
 **Botovi i gledanje**
 
 - **Bot partije na pravoj mapi `dolina-osam`** (test `test/sim-bot-*.test.js`):
-  - cilj: pobeda za **16-24 min** (ranije 20-30, pre tempa 1,25x);
-  - 1 / 4 / 8 igrača pobede za 20,0 / 23,2 / 19,2 min (pre tempa 25,0 / 29,0 / 24,1);
-  - na drugim semenima, pre tempa, izmereno 24-26 / 27-30,5 / 25-27 min (sa jednim igračem je 1 od 4 probana semena izgubio);
+  - cilj: pobeda za **20-30 pravih minuta** na težini 1;
+  - 1 / 4 / 8 igrača pobede za 22,8 / 22,0 / 20,7 min (tabela po težinama je gore);
   - junaci bez akcije izgube za ~6 min.
 - **TD bot partije** (`test/sim-td-bot.test.js`): cilj 12-20 min; 1 i 4 igrača
-  pobede svih 20 talasa za 13,8 / 13,5 min; bez akcije poraz u 8. talasu (5,0 min).
+  pobede svih 20 talasa za 13,8 / 13,6 min; bez akcije poraz u 8. talasu (5,0 min).
 - **Gledalac (spektator)**:
   - slobodna kamera, praćenje junaka (Tab, 1-8), automatska kamera (razmak);
   - brzina 1x/2x/4x, samo dok u partiji nema telefona;
@@ -141,6 +153,10 @@ traku života na velikom ekranu i telefonu i nagradu; Baš Čelik je neranjiv do
 mini-mapa, kamera koja drži sve junake u kadru.
 
 ## Šta NIJE provereno
+
+- **Novi ekrani sa pravim telefonom**: glasanje, torba, mini-mapa i talenti su provereni u headless Chrome-u (dodiri preko
+  CDP-a), a spoj telefon - server - domaćin samo node testovima poruka, jer se drugi server nije pokretao.
+- **Težine 5-10 sa ljudima**: podešene su botovima, koji se ne ponašaju kao ljudi.
 
 - **Pravi telefoni** (Android, iOS Safari) i prava mreža: sve je probano samo u headless Chrome-u i dev stranici
   `/dev/pad.html`.

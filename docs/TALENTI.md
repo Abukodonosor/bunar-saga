@@ -1,6 +1,6 @@
 # Talent stablo
 
-Status: dizajn (2026-12-12). Zamenjuje automatske rangove magija na nivoima 4 / 7 / 10 i automatski preobražaj na 10.
+Status: urađeno (2026-12-12). Zamenjuje automatske rangove magija na nivoima 4 / 7 / 10 i automatski preobražaj na 10.
 
 ## Problem i cilj
 
@@ -62,4 +62,4 @@ Komanda `{ kind: 'talent', node }`, događaj `{ e: 'talent', id, node, type, slo
 ## Balans
 
 Rani junak je slabiji nego ranije, pozni jednak ili malo jači. Meri se `tools/bot-balance.mjs`; cilj na težini 1 je 20-30
-pravih minuta za opsadu. TD ostaje kraći (12-20), jer ga određuje broj talasa.
+pravih minuta za opsadu (izmereno 22,8 / 22,0 / 20,7 sa 1 / 4 / 8 botova). TD ostaje kraći (12-20), jer ga određuje broj talasa.

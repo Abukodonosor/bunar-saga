@@ -464,6 +464,34 @@ cap, solo, size, ramp, late, super }`. `squads` se smenjuju po talasu i stazi (u
 
 Merenje botovima: `node tools/bot-balance.mjs --mode=opsada --levels=1,3,5 --players=1,4 --seeds=7,3`.
 
+## Talent stablo
+
+Svaki gotov junak mora da ima stablo: `public/content/talents/<id>.js` + red u `talents/index.js`. `stablo()` sam pravi
+čvorove od `abilities[].ranks`, `passive.ranks` i `transform`, zajedno sa opisima, pa pišeš samo ono što je njegovo:
+
+```js
+import hero from '../heroes/marko.js';
+import { stablo } from './kit.js';
+
+export default stablo(hero, {
+  first: 0, // magija (0-2) koju dobija ko ne izabere sam
+  order: [0, 1, 2], // redosled kojim ih uzimaju botovi
+  stats: [
+    { id: 'tvrdoglavost', name: 'Marko se ne savija', desc: '+70 života i +1 oklopa.', stats: { hp: 70, armor: 1 } },
+    {
+      id: 'teska-ruka',
+      name: 'Teška ruka',
+      desc: '+5 štete napada i +4% brzine napada.',
+      stats: { dmg: 5, atkSpeed: 0.04 },
+    },
+  ], // po 3 puta (max), statovi kao kod predmeta
+});
+```
+
+Drugačije stablo se piše i ručno, kao običan spisak čvorova (šema u `docs/TALENTI.md`); validator proverava da svaka
+magija ima otključavanje, da rangovi postoje i da `needs` pokazuje na raniji čvor. Nivoi u `ranks` junaka važe samo kad
+mod nema `talents`; u stablu su I / II / III od 3. / 6. / 10. nivoa.
+
 ## Prodavnica (kula na mapi)
 
 Vrsta prodavnice: `public/content/shops/<vrsta>.js` + red u `shops/index.js`; kula je na mapi u `map.shops`.
@@ -547,7 +575,7 @@ za gotove junake i klasu (i njene granice), pasivu, `aim` na nišanjenim magijam
 polja, `patch` na postojeći `key`, ispravni efekti posle svakog ranga).
 Modeli se proveravaju samo kao string (prave ih drugi). `test/content.test.js` validira ceo sadržaj.
 
-Balans: `test/sim-bot-1.test.js`, `-4`, `-8` igraju celu partiju botovima i proveravaju da traje 16-24 minuta i da
+Balans: `test/sim-bot-1.test.js`, `-4`, `-8` igraju celu partiju botovima i proveravaju da traje 20-30 minuta i da
 junaci bez akcije izgube. Posle izmene brojki u modu, ovi testovi kažu da li je trajanje i dalje dobro.
 
 ## Mapa

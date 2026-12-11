@@ -16,7 +16,7 @@ ništa ovde ne potiče sa njih.
   statove (Snaga, Vitalnost, Mudrost, Brzina) bez gornje granice — visok plafon snage, heroji postaju apsurdno jaki,
   a magije i kontrola gomile brišu cele horde.
 - Tim brani **Bunar dobrih želja**. **Poraz: bunar padne** (čistoća 0). **Pobeda: poslednji boss u arenama je mrtav.**
-- Partija traje **16-24 minuta** (20-30 pre tempa 1,25x).
+- Partija traje **20-30 minuta**.
 
 ## 2. Mapa „Dolina osam staza"
 

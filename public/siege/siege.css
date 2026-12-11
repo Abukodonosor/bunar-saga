@@ -1645,6 +1645,8 @@ kbd {
   color: var(--gold);
 }
 .tal-chip {
+  flex: none;
+  margin-left: auto;
   padding: 0 0.25rem;
   font-size: 0.65rem;
   font-weight: 900;

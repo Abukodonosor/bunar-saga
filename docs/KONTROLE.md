@@ -64,6 +64,7 @@ O) važe u oba konteksta i ne preklapaju se ni sa jednim od njih (test: `test/in
 | **M**                       | povratak do bunara (kanalisanje)                                         |
 | Tab                         | radnja (prodavnica)                                                      |
 | I                           | torba                                                                    |
+| U                           | talenti (prva magija: 7 8 9, pa Enter)                                   |
 | **H**                       | TD: panel gradnje (vrste kula, kula u blizini: unapredi / prodaj)        |
 | klik na tlo (panel gradnje) | TD: gradi izabranu kulu na tom mestu (2x2, do 3,5 polja od junaka)       |
 | 7 / 8 / 9                   | izbor poboljšanja na nivou                                               |
@@ -159,6 +160,7 @@ Sve što stigne sa telefona prolazi `parsePhoneMsg(d, { bounds: { w, h } })`: vr
 | `cast`    | `slot` 0..3, opciono `ax, ay` (smer baš za tu magiju)                                                                     |
 | `item`    | `slot` 0..5, `act: 'use' \| 'sell'`                                                                                       |
 | `buy`     | `item` (id do 32 znaka `[A-Za-z0-9_.-]`, bez imena iz prototipa)                                                          |
+| `talent`  | `node` (id čvora stabla)                                                                                                  |
 | `vote`    | `option` (indeks 0..3 ili id)                                                                                             |
 | `pick`    | `hero` (id junaka) — **novo**                                                                                             |
 | `ready`   | `v: true \| false` — **novo**                                                                                             |
@@ -194,6 +196,8 @@ Sve što stigne sa telefona prolazi `parsePhoneMsg(d, { bounds: { w, h } })`: vr
   target: null | { id, name, hp, maxHp },
   vote: null | { opts: [{ id, name, desc }] × 3, left /* s */, mine: indeks|null, counts: [n, n, n],
           dur /* s ukupno */, voted /* koliko je glasalo */, of /* koliko se čeka */ },
+  tal: null | { p /* poena */, got: [koliko puta po čvoru], can: [indeksi čvorova], need: [nivo], first, left /* s */ },
+  tree: [{ id, branch, type, slot, max, name, desc, icon, el }] /* SAMO u prvoj poruci partije i posle hello */,
   wish: null | { name, desc } /* izabrana želja, par sekundi posle glasanja */,
   well: { hp, maxHp }, stage, msg,
   auto /* true = bot domaćina vodi ovog junaka (dugme Auto) */ }

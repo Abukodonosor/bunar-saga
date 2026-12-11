@@ -100,7 +100,7 @@ export function createTalents({ send, buzz, close }) {
                 n.type === 'unlock' ? icon(n, 22) : null,
                 h('b', { text: nodeLabel(n) }),
                 n.max > 1 ? h('small', { text: `${got}/${n.max}` }) : null,
-                state === 'locked' ? h('small', { text: tr('tal.lvl', { n: need }) }) : null,
+                state === 'locked' && need > 1 ? h('small', { text: tr('tal.lvl', { n: need }) }) : null,
               ),
               () => {
                 sel = i;

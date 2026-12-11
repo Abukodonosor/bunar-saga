@@ -78,7 +78,7 @@ export function createTalentPanel({ root, send = () => {} }) {
                   ({ i, n: x, got, need, state }) =>
                     `<button class="tal-n ${state} t-${x.type} ${sel === i ? 'sel' : ''}" data-tal="${i}" title="${esc(x.desc)}">` +
                     `<b>${esc(nodeLabel(x))}</b>${x.max > 1 ? `<small>${got}/${x.max}</small>` : ''}` +
-                    `${state === 'locked' ? `<small>${esc(tx('tal.lvl', { n: need }))}</small>` : ''}</button>`,
+                    `${state === 'locked' && need > 1 ? `<small>${esc(tx('tal.lvl', { n: need }))}</small>` : ''}</button>`,
                 )
                 .join('')}</div>`,
           )

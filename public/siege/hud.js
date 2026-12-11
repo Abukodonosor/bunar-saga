@@ -247,12 +247,11 @@ export function createHud({ content, hostId, map = null, send = null, onLobby = 
       tal.hidden = true;
       const dead = el('div', 'dead-ov'),
         card = el('div', `pcard${isHost ? ' me' : ''}`, [
-          el('div', 'pc-head', [lvl, el('div', 'names', [main, sub]), tf]),
+          el('div', 'pc-head', [lvl, el('div', 'names', [main, sub]), tal, tf]),
           hp,
           xp,
           el('div', 'pc-foot', [
             gold,
-            tal,
             el(
               'div',
               'abils',
@@ -636,7 +635,8 @@ export function createHud({ content, hostId, map = null, send = null, onLobby = 
         hostViewAt = ms;
         hostView = viewFor(s, hostId);
         host.update(s.over ? null : hostView);
-        if (tree.h !== me) tree = { h: me, t: treeView(me) };
+        const h = s.players[hostId];
+        if (tree.h !== h) tree = { h, t: treeView(h) };
         talentPanel.update(tree.t, s.over ? null : hostView.talents);
       }
       if (s.over && !endShown) ((endShown = true), showEnd(s, list));
