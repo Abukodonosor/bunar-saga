@@ -8,10 +8,12 @@ import { campsView } from './camps.js';
 import { defensesView, jobView, minimapDefenses } from './castle.js';
 import { tdView } from './td.js';
 import { bossesView } from './bosses.js';
+import { realSec } from './tempo.js';
 
 export const MINIMAP = 64; // mini-mapa je mreza 64x64 (kvantizovano, da poruka bude mala)
 
 const r1 = v => Math.round(v * 10) / 10;
+const secs = t => r1(realSec(t)); // sva vremena u pogledu su prave sekunde (tempo.js)
 
 function itemView(s, it) {
   return { id: it.id, name: it.name, desc: it.desc, kind: it.kind };
@@ -121,7 +123,7 @@ export function viewFor(s, pid) {
   const ph = phaseOf(s);
   const E = s.dir.event;
   return {
-    t: Math.floor(s.t),
+    t: Math.floor(realSec(s.t)),
     over: s.over,
     area: s.area,
     hero: {
@@ -137,7 +139,7 @@ export function viewFor(s, pid) {
       maxHp: Math.ceil(h.maxHp),
       shield: Math.ceil(h.shield),
       dead: h.dead,
-      respawn: h.dead ? r1(Math.max(0, h.respawnT)) : 0,
+      respawn: h.dead ? secs(Math.max(0, h.respawnT)) : 0,
       transformed: h.transformed,
       model: h.model,
       stats: {
@@ -154,17 +156,17 @@ export function viewFor(s, pid) {
         id: ab.id,
         name: ab.name,
         desc: ab.desc,
-        cd: r1(h.cds[slot]),
-        cdMax: r1(abilityCd(h, ab) * (h.slotUp?.[slot]?.cd ?? 1)),
+        cd: secs(h.cds[slot]),
+        cdMax: secs(abilityCd(h, ab) * (h.slotUp?.[slot]?.cd ?? 1)),
         ready: h.cds[slot] <= 0 && !h.dead,
         ult: slot === 3,
       })),
-      statuses: h.statuses.map(st => ({ id: st.id, t: r1(st.t) })),
+      statuses: h.statuses.map(st => ({ id: st.id, t: secs(st.t) })),
     },
     inventory: h.inv.map((it, slot) => {
       if (!it) return null;
       const d = content.item(it.id);
-      return { slot, ...itemView(s, d), n: it.n, sell: sellValue(s, d), usable: !!d.use, cd: r1(it.cd) };
+      return { slot, ...itemView(s, d), n: it.n, sell: sellValue(s, d), usable: !!d.use, cd: secs(it.cd) };
     }),
     // stari oblik (jedna prodavnica): ponuda svih kula u dometu, ili ponuda moda kad nijedna nije blizu
     shop: {
@@ -244,7 +246,7 @@ export function viewFor(s, pid) {
     },
     vote: s.vote
       ? {
-          t: r1(s.vote.t),
+          t: secs(s.vote.t),
           options: s.vote.options.map(id => {
             const w = s.mode.wishes.pool.find(x => x.id === id);
             return {
@@ -275,7 +277,7 @@ function eventView(s, E) {
     kind: ev.kind,
     text: ev.text,
     objective: ev.objective ?? null,
-    t: r1(Math.max(0, (ev.dur || 0) - E.t)),
+    t: secs(Math.max(0, (ev.dur || 0) - E.t)),
     kills: E.kills,
     goal: ev.goal ?? null,
     reward: ev.reward ? { gold: ev.reward.gold ?? ev.reward.alive ?? 0, item: ev.reward.item ?? null } : null,

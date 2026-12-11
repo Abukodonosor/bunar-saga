@@ -10,6 +10,7 @@ import { fireProjectile } from './projectiles.js';
 import { spawnEnemy } from './spawn.js';
 import { giveGold } from './heroes.js';
 import { fail } from './shop.js';
+import { realSec } from './tempo.js';
 
 export const TD_EFFECTS = ['single', 'slow', 'burn', 'chain', 'splash'];
 // maska dinamicke prepreke (nav.setBlock): kula zaustavlja neprijatelje, junaci prolaze (nikad nisu zarobljeni)
@@ -621,7 +622,7 @@ export function tdView(s, h) {
   return {
     state: T.state,
     size: size(s),
-    t: T.state === 'build' ? r1(Math.max(0, T.t)) : 0,
+    t: T.state === 'build' ? r1(realSec(Math.max(0, T.t))) : 0,
     wave: T.wave,
     of: W.count ?? 1,
     boss: !!(W.bossEvery && next % W.bossEvery === 0),

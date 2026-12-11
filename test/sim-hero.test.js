@@ -1,6 +1,7 @@
 // Junak: nivoi i preobrazaj, zlato, prodavnica, inventar (6 mesta, slaganje, prodaja), knjige, glasanje za zelje.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { realSec } from '../public/engine/sim/tempo.js';
 import { siegeCommand, viewFor } from '../public/engine/sim/siege.js';
 import { giveXp, xpToNext } from '../public/engine/sim/heroes.js';
 import { closeVote } from '../public/engine/sim/director.js';
@@ -41,7 +42,7 @@ test('preobrazaj na 10. nivou: zastavica, drugi model, mnozioci i pojacane magij
   assert.ok(Math.abs(h.dmg - dmg10) < 1e-6 && h.dmg > dmg9);
   // Sarcev juris: rang na 7. nivou (cd 7.5) i krace hladjenje iz upgrades preobrazaja (x0.7)
   const v = viewFor(s, 'p1');
-  assert.equal(v.hero.abilities[0].cdMax, Math.round(7.5 * 0.7 * 10) / 10);
+  assert.equal(v.hero.abilities[0].cdMax, Math.round(realSec(7.5 * 0.7) * 10) / 10);
   assert.equal(v.hero.transformed, true);
 });
 
@@ -155,14 +156,14 @@ test('smrt i ponovno radjanje kod bunara posle 3 s + 0,5 s po nivou', () => {
   assert.equal(h.hp, h.maxHp);
 });
 
-test('zelje: bunar nudi 3, glasa se 15 s, vecina pobedjuje, pojacanje je trajno za ceo tim', () => {
+test('zelje: bunar nudi 3, glasa se 15 s (igre), vecina pobedjuje, pojacanje je trajno za ceo tim', () => {
   const s = makeSiege({ heroes: ['marko', 'perun', 'vesna'], quiet: true });
   s.dir.wishT = 0.01;
   const ev = run(s, 0.1);
   assert.ok(ev.some(e => e.e === 'event' && e.kind === 'vote'));
   const v = viewFor(s, 'p1').vote;
   assert.equal(v.options.length, 3);
-  assert.ok(v.t > 14);
+  assert.ok(v.t > realSec(14));
   const pick = s.vote.options[2];
   assert.equal(siegeCommand(s, 'p1', { kind: 'vote', option: 2 }).ok, true);
   assert.equal(siegeCommand(s, 'p2', { kind: 'vote', option: pick }).ok, true);

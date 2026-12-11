@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { viewFor } from '../public/engine/sim/siege.js';
 import { makeSiege, run } from './helpers/world.js';
 import { createBots, botsThink } from './helpers/bot.js';
-import { siegeTick, takeEvents } from '../public/engine/sim/siege.js';
+import { siegeTick, STEP, takeEvents } from '../public/engine/sim/siege.js';
 
 // Otisak stanja: sve sto render i telefon vide, bez referenci na podatke.
 function digest(s) {
@@ -30,7 +30,7 @@ function play(seed, secs) {
   const evs = [];
   for (let i = 0; i < secs * 30; i++) {
     if (i % 6 === 0) botsThink(s, bots);
-    siegeTick(s, 1 / 30);
+    siegeTick(s, STEP);
     evs.push(...takeEvents(s).map(e => e.e));
   }
   return { s, digest: digest(s), evs: evs.join(',') };
@@ -57,7 +57,7 @@ test('siegeTick sa promenljivim dt daje isto stanje kao fiksni koraci', () => {
   while (b.tick < a.tick) {
     const dt = dts[i++ % dts.length];
     t += dt;
-    siegeTick(b, Math.min(dt, (a.tick - b.tick) / 30 + 1e-9));
+    siegeTick(b, Math.min(dt, (a.tick - b.tick) * STEP + 1e-9));
     takeEvents(b);
   }
   assert.equal(digest(a), digest(b));

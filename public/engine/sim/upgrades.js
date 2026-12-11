@@ -7,6 +7,7 @@ import { recalc, castCtx } from './heroes.js';
 import { runEffects } from './effects.js';
 import { emit } from './units.js';
 import { fail } from './shop.js';
+import { realSec } from './tempo.js';
 
 export const UPGRADE_TYPES = ['stat', 'ability', 'passive'];
 export const PASSIVE_ON = ['kill', 'tick'];
@@ -107,7 +108,7 @@ export function choiceView(s, h) {
   if (!c) return null;
   return {
     level: c.level,
-    t: Math.round(Math.max(0, c.t) * 10) / 10,
+    t: Math.round(realSec(Math.max(0, c.t)) * 10) / 10,
     more: h.choices.length - 1,
     options: c.options.map(id => {
       const u = s.content.upgrade(id);

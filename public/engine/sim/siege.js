@@ -1,7 +1,8 @@
 // Hero siege: stanje partije, komande igraca, fiksni korak. API za domacina (veliki ekran):
 //   createSiege(opts) -> state, siegeInput, siegeCommand, siegeTick, takeEvents, viewFor (view.js).
-// Sve je deterministicko: fiksni korak 1/30 s, seed RNG, komande se primenjuju redom kojim stignu.
+// Sve je deterministicko: fiksni korak 1/30 s igre, seed RNG, komande se primenjuju redom kojim stignu.
 import { createRng } from './rng.js';
+import { TEMPO } from './tempo.js';
 import { createHash, nearest } from './hash.js';
 import { createHero, tickHero, cast, abilityCd } from './heroes.js';
 import { tickEnemy, tickSummon, tickStructure, tickWell } from './ai.js';
@@ -17,8 +18,9 @@ import { tickPerch } from './perch.js';
 import { initCastle, tickCastle, afterEnemyMove, tickJob, repair, upgradeTower } from './castle.js';
 import { buildTower, sellTower, upgradeTd, isTdTower, tickTdTowers, tdLeak } from './td.js';
 
-export const DT = 1 / 30;
-const MAX_STEPS = 8; // zastoj domacina se ne nadoknadjuje beskonacno
+export const DT = 1 / 30; // korak u sekundama igre
+export const STEP = DT / TEMPO; // koliko pravog vremena traje jedan korak (siegeTick(s, STEP) = tacno jedan korak)
+const MAX_STEPS = Math.ceil(0.25 / STEP) + 1; // frejm od 0,25 s + ostatak; duzi zastoj domacina se ne nadoknadjuje beskonacno
 
 const MOD_KEYS = [
   'hp',
@@ -309,9 +311,10 @@ export function step(s) {
   sweep(s.structures, 2);
 }
 
+// dt: pravo vreme (s); simulacija napreduje TEMPO puta brze (tempo.js).
 export function siegeTick(s, dt) {
   if (!s || !(dt > 0)) return 0;
-  s.acc = Math.min(s.acc + dt, MAX_STEPS * DT);
+  s.acc = Math.min(s.acc + dt * TEMPO, MAX_STEPS * DT);
   let n = 0;
   while (s.acc >= DT - 1e-9) {
     s.acc -= DT;

@@ -8,6 +8,7 @@ import { nearest } from './hash.js';
 import { fireProjectile } from './projectiles.js';
 import { channelBroken } from './recall.js';
 import { fail } from './shop.js';
+import { realSec } from './tempo.js';
 
 const OK = { ok: true };
 export const ENEMY_MASK = 1 << 1; // nav.setBlock maska: bit strane koju blok zaustavlja (1 = zlo)
@@ -301,7 +302,9 @@ export function defensesView(s, h) {
 
 export function jobView(s, h) {
   const j = h.job;
-  return j ? { id: j.def.id, kind: j.def.kind, t: Math.round(j.t * 10) / 10, dur: j.dur, rebuild: j.rebuild } : null;
+  return j
+    ? { id: j.def.id, kind: j.def.kind, t: Math.round(realSec(j.t) * 10) / 10, dur: realSec(j.dur), rebuild: j.rebuild }
+    : null;
 }
 
 export const minimapDefenses = (s, q) => ({

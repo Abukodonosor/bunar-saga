@@ -4,7 +4,7 @@
 // jedinicu (pticu) pa bosa i bacaju magije kad su spremne. Baš Čelik je neranjiv dok ptica ne padne.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { siegeTick, takeEvents, siegeCommand, viewFor } from '../public/engine/sim/siege.js';
+import { siegeTick, STEP, takeEvents, siegeCommand, viewFor } from '../public/engine/sim/siege.js';
 import { teleport, roomFor } from '../public/engine/sim/director.js';
 import { cast } from '../public/engine/sim/heroes.js';
 import { toPhoneView } from '../public/siege/phone-view.js';
@@ -42,7 +42,7 @@ function fight(s, boss, { max = 150, until = () => boss.dead } = {}) {
   let i = 0;
   while (s.t - t0 < max && !until(s) && !s.over) {
     if (i++ % 6 === 0) drive(s, boss);
-    siegeTick(s, 1 / 30);
+    siegeTick(s, STEP);
     for (const ev of takeEvents(s)) log.push({ T: s.t - t0, ev, frac: boss.hp / boss.maxHp });
   }
   return { log, T: s.t - t0 };
@@ -274,7 +274,7 @@ test('bascelik: neranjiv dok je ptica ziva (oklop), ptica bezi; posle nje faze, 
   const log0 = [];
   for (let i = 0; i < 90; i++) {
     for (const h of s.heroes) siegeCommand(s, playerOf(s, h), { kind: 'target', id: boss.id });
-    siegeTick(s, 1 / 30);
+    siegeTick(s, STEP);
     log0.push(...takeEvents(s).map(ev => ({ T: 0, ev, frac: boss.hp / boss.maxHp })));
   }
   assert.equal(boss.immune, true);
@@ -318,7 +318,7 @@ function guardian(id) {
   s.dir.calmT = 1e9;
   s.kills = ev0.kills;
   const gold0 = s.heroes.map(h => h.gold);
-  siegeTick(s, 1 / 30);
+  siegeTick(s, STEP);
   const pre = takeEvents(s).map(ev => ({ T: 0, ev, frac: 1 }));
   assert.ok(
     pre.some(x => x.ev.e === 'event' && x.ev.start),
@@ -378,7 +378,7 @@ test('morana: nepobediva; faze po vremenu (zatvor, zimski dah), tim prezivi i do
   s.dir.calmT = 1e9;
   s.t = sv.at;
   const gold0 = s.heroes.map(h => h.gold);
-  siegeTick(s, 1 / 30);
+  siegeTick(s, STEP);
   const pre = takeEvents(s).map(ev => ({ T: 0, ev, frac: 1 }));
   const boss = s.enemies.find(e => e.kind === sv.boss && !e.dead);
   boss.atkT = 1e9;

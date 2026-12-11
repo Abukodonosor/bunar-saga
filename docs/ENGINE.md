@@ -17,7 +17,7 @@ fajl u istom commitu i to jasno napiše u poruci commita.
 ```
 public/engine/
   content/   schema.js (šeme + validate), registry.js (createRegistry(contentIndex) -> lookup po id-u)
-  sim/       čista simulacija hero siege-a (fiksni korak 1/30 s, seed RNG, bez DOM-a)
+  sim/       čista simulacija hero siege-a (fiksni korak 1/30 s igre, seed RNG, bez DOM-a)
   world/     format mape, teren sa visinama, kolizije, pathfinding / flow field, kamera
   voxel/     builder (pravljenje modela od voxela), mesher (lica + AO + tonovi), anim (poze), render
   render/    crtanje sveta (teren, entiteti, efekti, HUD na platnu) — samo čita stanje
@@ -114,6 +114,10 @@ mult: {...}, upgrades: {...} } }`.
 - Zgrada: `{ id, kind: 'barracks'|'iceTower', x, z, hp, maxHp }`; prizvani saveznici i projektili sa `{ x, z, kind }`.
 - Događaji (`takeEvents`): `{ e: 'hit'|'kill'|'cast'|'boom'|'pulse'|'chain'|'heal'|'levelup'|'transform'|'drop'|
 'wave'|'phase'|'event'|'teleport'|'won'|'lost'|'boss', ... }` (`boss` je opisan u odeljku 9).
+
+**Tempo:** `engine/sim/tempo.js` (`TEMPO = 1.25`) je jedino mesto za brzinu igre. `siegeTick(s, dt)` prima pravo vreme i
+pušta `TEMPO` puta više koraka; korak `DT` i sva vremena u sadržaju, `s.t` i događajima su **sekunde igre**. Ono što
+igrač čita kao vreme (pogled, HUD) prolazi kroz `realSec()`. Jedan korak u testu: `siegeTick(s, STEP)`.
 
 `anim` je ime animacije modela, `animT` sekunde od njenog početka; render ne izmišlja stanje.
 

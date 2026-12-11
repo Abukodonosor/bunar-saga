@@ -3,6 +3,7 @@
 // Isto kanalisanje (stoji, prekida se) koristi i popravka kapija i kula (castle.js), preko channelBroken().
 import { emit, setAnim } from './units.js';
 import { fail } from './shop.js';
+import { realSec } from './tempo.js';
 
 const OK = { ok: true };
 const cfg = s => s.mode.recall || {};
@@ -74,8 +75,8 @@ export function recallView(s, h) {
   const state = h.recall ? 'channel' : h.recallCd > 0 ? 'cooldown' : 'ready';
   return {
     state,
-    t: r1(h.recall ? h.recall.t : h.recallCd || 0),
-    max: h.recall ? (cfg(s).channel ?? 3) : (cfg(s).cd ?? 30),
+    t: r1(realSec(h.recall ? h.recall.t : h.recallCd || 0)),
+    max: r1(realSec(h.recall ? (cfg(s).channel ?? 3) : (cfg(s).cd ?? 30))),
     pad: !!onPad(s, h),
     can: state === 'ready' && !h.dead && s.area === 'main',
   };

@@ -2,7 +2,8 @@
 // i predmete, baca magije cim su spremne. Koristi samo javni API simulacije (siegeInput, siegeCommand), kao pravi
 // telefon, pa radi i u testovima balansa i u pregledacu (partija botova za gledaoce, popuna praznih mesta).
 // Sta kupuje dolazi iz plana; botPlan(content) ga izvodi iz oblika predmeta (vrsta, statovi, cena).
-import { siegeInput, siegeCommand, siegeTick, takeEvents } from './siege.js';
+import { siegeInput, siegeCommand, siegeTick, takeEvents, STEP } from './siege.js';
+import { realSec } from './tempo.js';
 import { shopsInReach } from './shop.js';
 import { createHero, giveXp, xpToNext } from './heroes.js';
 import { rebuild } from './units.js';
@@ -361,23 +362,24 @@ export function pickBotHeroes(ids, taken, n, rand = Math.random) {
 // Bot misli u koraku `tick` (posle THINK_EVERY koraka od pocetka), isto u testu i u pregledacu.
 export const thinkDue = tick => tick % THINK_EVERY === 0;
 
-// Cela partija sa botovima. idle = junaci ne rade nista. Vraca rezultat i vremenski tok (za izvestaj).
+// Cela partija sa botovima. idle = junaci ne rade nista. Vraca rezultat i vremenski tok (za izvestaj);
+// sva vremena (maxMin, t, timeline) su prava, sa uracunatim tempom.
 // opts.plan / recall / push idu u createBots (testovi balansa: podrazumevano, kao uvek).
 export function playMatch(s, { idle = false, maxMin = 45, log = null, plan, recall = false, push = false } = {}) {
   const bots = createBots(s, Object.keys(s.players), { ...(plan ? { plan } : {}), recall, push });
-  const steps = maxMin * 60 * 30;
+  const steps = Math.round((maxMin * 60) / STEP);
   const timeline = [];
   for (let i = 0; i < steps && !s.over; i++) {
     if (!idle && thinkDue(i)) botsThink(s, bots);
-    siegeTick(s, 1 / 30);
+    siegeTick(s, STEP);
     for (const ev of takeEvents(s))
       if (['phase', 'event', 'won', 'lost', 'teleport'].includes(ev.e)) {
-        const row = { t: Math.round(s.t), ...ev };
+        const row = { t: Math.round(realSec(s.t)), ...ev };
         timeline.push(row);
         if (log) log(row, s);
       }
   }
-  return { over: s.over, t: s.t, timeline };
+  return { over: s.over, t: realSec(s.t), timeline };
 }
 
 // Junak koji ulazi usred partije (racunar predje sa "gledam" na "igram", ili bot popunjava mesto): pojavi se kod

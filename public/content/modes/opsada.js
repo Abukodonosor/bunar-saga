@@ -1,5 +1,5 @@
 // Opsada bunara: glavni mod. Staze -> ledene kule -> finalni talas -> arene bosova (Bas Celik na kraju).
-// Sve brojke koje odredjuju trajanje partije (20-30 min) su ovde; bot test (test/sim-bot*.test.js) ih proverava.
+// Sve brojke koje odredjuju trajanje partije (16-24 min sa tempom 1,25x) su ovde; bot test (test/sim-bot*.test.js) ih proverava.
 import { statuses, combos } from './rules.js';
 
 export default {
@@ -164,7 +164,7 @@ export default {
           },
         ],
       },
-      // jak junak (nivo 20) sam sruši kasarnu za ~1 min; partija na pravoj mapi traje 20-30 min (test/sim-bot-*)
+      // jak junak (nivo 20) sam sruši kasarnu za ~1 min; partija na pravoj mapi traje 16-24 min (test/sim-bot-*)
       barracks: { hp: 22000, armor: 12, radius: 1.2, reward: { gold: 600, xp: 1500 } },
     },
     {

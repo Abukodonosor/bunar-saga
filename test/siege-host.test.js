@@ -4,7 +4,15 @@ import assert from 'node:assert/strict';
 import contentIndex from '../public/content/index.js';
 import { createRegistry } from '../public/engine/content/registry.js';
 import { createNav } from '../public/engine/world/nav.js';
-import { createSiege, siegeTick, siegeCommand, siegeInput, viewFor, takeEvents } from '../public/engine/sim/siege.js';
+import {
+  createSiege,
+  siegeTick,
+  STEP,
+  siegeCommand,
+  siegeInput,
+  viewFor,
+  takeEvents,
+} from '../public/engine/sim/siege.js';
 import { parseView } from '../public/engine/net/protocol.js';
 import { toPhoneView } from '../public/siege/phone-view.js';
 
@@ -29,7 +37,7 @@ test('simulacija radi na pravoj mapi: junaci kod bunara, talasi izlaze, nema izu
   const s = start(2);
   for (const h of s.heroes) assert.ok(Math.hypot(h.x - map.well.x, h.z - map.well.z) < 12, 'junak krece kod bunara');
   siegeInput(s, 'p0', { mx: 1, my: 0 });
-  for (let k = 0; k < 60 * 30; k++) siegeTick(s, 1 / 30);
+  for (let k = 0; k < 60 * 30; k++) siegeTick(s, STEP);
   assert.ok(s.enemies.length > 0, 'talasi izlaze iz kasarni');
   assert.ok(s.enemies.every(e => Number.isFinite(e.x) && Number.isFinite(e.z)));
   assert.ok(takeEvents(s).length > 0);
@@ -37,7 +45,7 @@ test('simulacija radi na pravoj mapi: junaci kod bunara, talasi izlaze, nema izu
 
 test('pogled za telefon prolazi telefonov parser i ima sve sto UI ocekuje', () => {
   const s = start(1);
-  for (let k = 0; k < 20 * 30; k++) siegeTick(s, 1 / 30);
+  for (let k = 0; k < 20 * 30; k++) siegeTick(s, STEP);
   Object.assign(s.players.p0, { x: map.shop.x, z: map.shop.z }); // stoji kod prodavnice
   const pv = toPhoneView(viewFor(s, 'p0'), { content, phase: 'play', slot: 1, mapW: s.w, mapH: s.h });
   const v = parseView(pv);

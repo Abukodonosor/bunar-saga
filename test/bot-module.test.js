@@ -4,7 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { botPlan, createBots, botsThink, pickBotHeroes, joinMidMatch, THINK_EVERY } from '../public/engine/sim/bot.js';
-import { siegeTick, siegeInput } from '../public/engine/sim/siege.js';
+import { siegeTick, STEP, siegeInput } from '../public/engine/sim/siege.js';
 import { route, takesControl } from '../public/siege/route.js';
 import { makeSiege, spawn, content } from './helpers/world.js';
 
@@ -46,7 +46,7 @@ test('Auto: bot vodi junaka bez ikakvog unosa (hoda ka neprijatelju i baca magij
   const bots = createBots(s, ['p1'], { recall: true, push: true });
   for (let i = 0; i < 90; i++) {
     if (i % THINK_EVERY === 0) botsThink(s, bots, { fieldBudget: 2 });
-    siegeTick(s, 1 / 30);
+    siegeTick(s, STEP);
   }
   assert.ok(Math.hypot(me.x - x0, me.z - z0) > 1, 'junak se pomerio');
   assert.ok(
@@ -81,12 +81,12 @@ test('Auto pa preuzimanje: posle praznog unosa junak stoji (bot ga vise ne vodi)
   const h = s.players.p1;
   spawn(s, 'drekavac', h.x + 9, h.z).hp = 1e6;
   let bots = createBots(s, ['p1']);
-  for (let i = 0; i < 30; i++) (i % THINK_EVERY === 0 && botsThink(s, bots), siegeTick(s, 1 / 30));
+  for (let i = 0; i < 30; i++) (i % THINK_EVERY === 0 && botsThink(s, bots), siegeTick(s, STEP));
   // igrac dodirne palicu: main.js gasi Auto (prazan spisak botova) i nulira unos pre poruke igraca
   bots = createBots(s, []);
   siegeInput(s, 'p1', { mx: 0, my: 0 });
   const x = h.x;
-  for (let i = 0; i < 30; i++) (i % THINK_EVERY === 0 && botsThink(s, bots), siegeTick(s, 1 / 30));
+  for (let i = 0; i < 30; i++) (i % THINK_EVERY === 0 && botsThink(s, bots), siegeTick(s, STEP));
   assert.ok(Math.abs(h.x - x) < 0.3, `junak stoji (${x.toFixed(2)} -> ${h.x.toFixed(2)})`);
 });
 

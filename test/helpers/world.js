@@ -2,7 +2,7 @@
 // da test proveri tacno jednu mehaniku.
 import index from '../../public/content/index.js';
 import { createRegistry } from '../../public/engine/content/registry.js';
-import { createSiege, siegeTick, takeEvents } from '../../public/engine/sim/siege.js';
+import { createSiege, siegeTick, STEP, takeEvents } from '../../public/engine/sim/siege.js';
 import { spawnEnemy } from '../../public/engine/sim/spawn.js';
 import { createFakeMap } from './fake-map.js';
 import { createFakeMapV3 } from './fake-map-v3.js';
@@ -55,7 +55,7 @@ export function run(s, seconds) {
   const out = [];
   const steps = Math.round(seconds * 30);
   for (let i = 0; i < steps; i++) {
-    siegeTick(s, 1 / 30);
+    siegeTick(s, STEP);
     out.push(...takeEvents(s));
   }
   return out;

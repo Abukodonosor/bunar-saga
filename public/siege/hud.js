@@ -22,6 +22,7 @@ import { minimapLayout } from './minimap.js';
 import { xpToNext } from '../engine/sim/heroes.js';
 import { phaseOf } from '../engine/sim/director.js';
 import { viewFor } from '../engine/sim/view.js';
+import { realSec } from '../engine/sim/tempo.js';
 import { bossesView } from '../engine/sim/bosses.js';
 import { CAST_LABELS } from '../engine/input/desktop.js';
 
@@ -237,13 +238,13 @@ export function createHud({ content, hostId, map = null, send = null, onLobby = 
       const need = xpToNext(s, h.level);
       setStyle(c.xpFill, 'width', `${need > 0 ? pct(h.xp, need) : 100}%`);
       setText(c.gold, compact(h.gold));
-      setText(c.dead, h.dead ? `✝ ${tx('respawn', { s: Math.ceil(Math.max(0, h.respawnT)) })}` : '');
+      setText(c.dead, h.dead ? `✝ ${tx('respawn', { s: Math.ceil(realSec(Math.max(0, h.respawnT))) })}` : '');
       h.def.abilities.slice(0, 4).forEach((ab, i) => {
         const x = c.abils[i],
           cd = h.cds[i] ?? 0,
           ready = cd <= 0 && !h.dead;
         setStyle(x.a, '--cd', cdFrac(cd, cd > 0 ? Math.max(cd, cdMaxOf(h, ab)) : 0).toFixed(3));
-        setText(x.num, cdText(cd));
+        setText(x.num, cdText(realSec(cd)));
         setClass(x.a, 'ready', ready);
         if (ready && !x.wasReady) replay(x.a, 'pop');
         x.wasReady = ready;
@@ -301,7 +302,7 @@ export function createHud({ content, hostId, map = null, send = null, onLobby = 
     setText($('end-title'), s.over === 'won' ? tx('won') : tx('lost'));
     setText(
       $('end-stats'),
-      `${tx('time')} ${clock(s.t)} · ${compact(s.kills ?? 0)} ${tx('kills')} · ${tx('wave')} ${s.dir?.wave ?? 0}`,
+      `${tx('time')} ${clock(realSec(s.t))} · ${compact(s.kills ?? 0)} ${tx('kills')} · ${tx('wave')} ${s.dir?.wave ?? 0}`,
     );
     const head = ['', tx('statLevel'), tx('statKills'), tx('statDamage'), tx('statGold')];
     const rows = list.map(p => {
@@ -512,11 +513,11 @@ export function createHud({ content, hostId, map = null, send = null, onLobby = 
       setText(
         $('h-obj'),
         E
-          ? `${tx(E.def.text)} · ${tx('eventLeft', { s: Math.ceil(Math.max(0, (E.def.dur || 0) - E.t)) })}`
+          ? `${tx(E.def.text)} · ${tx('eventLeft', { s: Math.ceil(realSec(Math.max(0, (E.def.dur || 0) - E.t))) })}`
           : tx(ph?.objective ?? 'obj.siege'),
       );
       setClass($('h-obj'), 'event', !!E);
-      setText($('h-time'), clock(s.t));
+      setText($('h-time'), clock(realSec(s.t)));
       setText($('h-kills'), compact(s.kills ?? 0));
       setText($('h-wave'), s.td ? s.td.wave : (s.dir?.wave ?? 0));
       // TD: talas i odbrojavanje gradnje (i telefonima kao `stage`)
@@ -527,7 +528,7 @@ export function createHud({ content, hostId, map = null, send = null, onLobby = 
           next = td.wave + 1;
         stage =
           td.state === 'build'
-            ? tx('td.build', { n: next, s: Math.ceil(Math.max(0, td.t)) })
+            ? tx('td.build', { n: next, s: Math.ceil(realSec(Math.max(0, td.t))) })
             : tx('td.wave', { n: td.wave, of });
         setText($('h-phase'), tx('td.wave', { n: td.wave, of }));
         setText(

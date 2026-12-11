@@ -2,7 +2,7 @@
 // potpisnu mehaniku junaka iz pravih podataka (ne test junaka), plus kombinacije koje donose i determinizam.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { siegeCommand, siegeInput, siegeTick, takeEvents } from '../public/engine/sim/siege.js';
+import { siegeCommand, siegeInput, siegeTick, STEP, takeEvents } from '../public/engine/sim/siege.js';
 import { kill, hasStatus } from '../public/engine/sim/units.js';
 import { giveXp, xpToNext } from '../public/engine/sim/heroes.js';
 import { makeSiege, run, place, dummy, spawn, content } from './helpers/world.js';
@@ -252,7 +252,7 @@ test('junaci-1: determinizam sa botovima na 10. nivou (isti seed => isto stanje)
     const evs = [];
     for (let i = 0; i < 60 * 30; i++) {
       if (i % 6 === 0) botsThink(s, bots);
-      siegeTick(s, 1 / 30);
+      siegeTick(s, STEP);
       for (const e of takeEvents(s)) evs.push(e.e);
     }
     return JSON.stringify({

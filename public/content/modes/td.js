@@ -1,7 +1,7 @@
 // Odbrana kulama: TD rezim na mapi td-hodnici (docs/ENGINE.md, odeljak 8). Junaci trce po mapi, bore se, zaradjuju
 // zlato i u zoni svoje staze grade kule od kojih prave lavirint; cudovista idu svojim rutama (racvanje po indeksu,
 // sledeca grana kad je put zatvoren) do bunara. Pobeda posle poslednjeg talasa, poraz kad bunar padne.
-// Sve brojke koje odredjuju trajanje partije (~15-25 min) su ovde; test/td-mode.test.js ih proverava.
+// Sve brojke koje odredjuju trajanje partije (12-20 min sa tempom 1,25x) su ovde; test/td-mode.test.js ih proverava.
 import { statuses, combos } from './rules.js';
 import towers from './td-kule.js';
 

@@ -1,4 +1,4 @@
-// TD (mod 'Odbrana kulama', mapa td-hodnici): cela partija sa botovima se dobija (svih 20 talasa, ~15-25 min),
+// TD (mod 'Odbrana kulama', mapa td-hodnici): cela partija sa botovima se dobija (svih 20 talasa, ~12-20 min),
 // a junaci koji ne grade i ne bore se izgube (cudovista procure do bunara). Botovi su isti kao Auto play.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -31,11 +31,11 @@ function tdMatch(n, { idle = false, seed = 3 } = {}) {
 }
 
 for (const n of [1, 4])
-  test(`TD ${n} igrac(a): botovi grade kule i pobede posle svih talasa za 15-25 min`, () => {
+  test(`TD ${n} igrac(a): botovi grade kule i pobede posle svih talasa za 12-20 min`, () => {
     const r = tdMatch(n);
     assert.equal(r.over, 'won');
     assert.equal(r.s.td.wave, r.s.mode.td.waves.count);
-    assert.ok(r.min >= 15 && r.min <= 25, `${r.min.toFixed(1)} min`);
+    assert.ok(r.min >= 12 && r.min <= 20, `${r.min.toFixed(1)} min`);
     assert.ok(r.s.td.towers.length >= 10 * n, `kula: ${r.s.td.towers.length}`);
   });
 

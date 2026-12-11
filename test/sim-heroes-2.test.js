@@ -2,7 +2,7 @@
 // mehaniku svakog junaka, kombinacije koje donose i determinizam kad igraju zajedno.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { siegeCommand, siegeInput, siegeTick, takeEvents } from '../public/engine/sim/siege.js';
+import { siegeCommand, siegeInput, siegeTick, STEP, takeEvents } from '../public/engine/sim/siege.js';
 import { addStatus, hasStatus, kill } from '../public/engine/sim/units.js';
 import { giveXp, xpToNext } from '../public/engine/sim/heroes.js';
 import { CLASS_RULES } from '../public/engine/sim/classes.js';
@@ -255,7 +255,7 @@ test('determinizam: drugi talas junaka sa botovima, isti seed => isto stanje', (
     const evs = [];
     for (let i = 0; i < 60 * 30; i++) {
       if (i % 6 === 0) botsThink(s, bots);
-      siegeTick(s, 1 / 30);
+      siegeTick(s, STEP);
       for (const e of takeEvents(s)) evs.push(e.e);
     }
     return JSON.stringify({

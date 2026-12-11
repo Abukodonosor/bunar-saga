@@ -2,7 +2,7 @@
 // zamah melee junaka, nisan (aim) i automatsko ciljanje. Test junaci su sastavljeni samo iz podataka.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { siegeCommand, siegeInput, siegeTick, takeEvents } from '../public/engine/sim/siege.js';
+import { siegeCommand, siegeInput, siegeTick, STEP, takeEvents } from '../public/engine/sim/siege.js';
 import { kill } from '../public/engine/sim/units.js';
 import { giveXp, xpToNext, abilityCd, aimPreview } from '../public/engine/sim/heroes.js';
 import { resolveAbility } from '../public/engine/sim/abilities.js';
@@ -562,7 +562,7 @@ test('determinizam: 6 junaka sa novim magijama, isti seed => isto stanje', () =>
     const evs = [];
     for (let i = 0; i < 90 * 30; i++) {
       if (i % 6 === 0) botsThink(s, bots);
-      siegeTick(s, 1 / 30);
+      siegeTick(s, STEP);
       for (const e of takeEvents(s)) evs.push(e.e);
     }
     return JSON.stringify({

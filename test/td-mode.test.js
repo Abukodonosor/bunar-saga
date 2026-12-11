@@ -8,7 +8,7 @@ import { createRegistry } from '../public/engine/content/registry.js';
 import { validate } from '../public/engine/content/schema.js';
 import { createNav } from '../public/engine/world/nav.js';
 import { routeField, createTdGrid } from '../public/engine/world/td.js';
-import { createSiege, siegeTick, takeEvents, siegeCommand, viewFor, step } from '../public/engine/sim/siege.js';
+import { createSiege, siegeTick, STEP, takeEvents, siegeCommand, viewFor, step } from '../public/engine/sim/siege.js';
 import { spawnEnemy } from '../public/engine/sim/spawn.js';
 import { kill } from '../public/engine/sim/units.js';
 import { waveUnits } from '../public/engine/sim/td.js';
@@ -36,7 +36,7 @@ function makeTd({ slots = [0], seed = 1, registry = content, heroes = ['marko', 
 const run = (s, sec) => {
   const out = [];
   for (let i = 0; i < Math.round(sec * 30); i++) {
-    siegeTick(s, 1 / 30);
+    siegeTick(s, STEP);
     out.push(...takeEvents(s));
   }
   return out;

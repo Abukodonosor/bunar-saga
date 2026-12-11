@@ -518,7 +518,7 @@ za gotove junake i klasu (i njene granice), pasivu, `aim` na nišanjenim magijam
 polja, `patch` na postojeći `key`, ispravni efekti posle svakog ranga).
 Modeli se proveravaju samo kao string (prave ih drugi). `test/content.test.js` validira ceo sadržaj.
 
-Balans: `test/sim-bot-1.test.js`, `-4`, `-8` igraju celu partiju botovima i proveravaju da traje 20-30 minuta i da
+Balans: `test/sim-bot-1.test.js`, `-4`, `-8` igraju celu partiju botovima i proveravaju da traje 16-24 minuta i da
 junaci bez akcije izgube. Posle izmene brojki u modu, ovi testovi kažu da li je trajanje i dalje dobro.
 
 ## Mapa

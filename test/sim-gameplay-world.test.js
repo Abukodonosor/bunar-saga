@@ -1,7 +1,7 @@
 // Farme (ENGINE 7.6), lov na pticu Bas Celika, dogadjaji u sobama (cilj + nagrada), tezine, raspored v3.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { siegeTick, takeEvents, viewFor } from '../public/engine/sim/siege.js';
+import { siegeTick, STEP, takeEvents, viewFor } from '../public/engine/sim/siege.js';
 import { kill, addStatus } from '../public/engine/sim/units.js';
 import { teleport, roomFor } from '../public/engine/sim/director.js';
 import { makeSiege, place, run, spawn } from './helpers/world.js';
@@ -194,7 +194,7 @@ test('raspored v3: talasi iz kasarni gore idu hodnicima do kapija zamka, bez izu
   const s = makeSiege({ v3: true, heroes: ['marko', 'perun', 'vesna', 'tesla'], seed: 5 });
   s.dir.wishT = 1e9;
   for (let i = 0; i < 70 * 30; i++) {
-    siegeTick(s, 1 / 30);
+    siegeTick(s, STEP);
     takeEvents(s);
   }
   const foes = s.enemies.filter(e => !e.dead && e.area === 'main' && !e.camp);

@@ -24,6 +24,9 @@ npm start            # ili: PORT=5577 npm start (podrazumevani port je 8080)
 
 ## Šta radi (provereno testovima)
 
+**Tempo**: cela igra (oba moda) ide **1,25x** brže. Jedna konstanta: `TEMPO` u `public/engine/sim/tempo.js`. Brojke u
+sadržaju i opisima magija ostaju u „sekundama igre“; odbrojavanja, hlađenja i sat partije na ekranima su prave sekunde.
+
 **Igra i mapa**
 
 - **Opsada bunara** na mapi `dolina-osam` (232×370):
@@ -42,10 +45,12 @@ npm start            # ili: PORT=5577 npm start (podrazumevani port je 8080)
 **Botovi i gledanje**
 
 - **Bot partije na pravoj mapi `dolina-osam`** (test `test/sim-bot-*.test.js`):
-  - 1 / 4 / 8 igrača pobede za 25,0 / 29,0 / 24,1 min (posle prerade bosova; ranije 25,6 / 28,3 / 26,0);
-  - na drugim semenima izmereno 24-26 / 27-30,5 / 25-27 min (sa jednim igračem je 1 od 4 probana semena izgubio);
-  - junaci bez akcije izgube za 7-8 min.
-- **TD bot partije** (`test/sim-td-bot.test.js`): 1 i 4 igrača pobede svih 20 talasa za ~17 min; bez akcije poraz u 9. talasu.
+  - cilj: pobeda za **16-24 min** (ranije 20-30, pre tempa 1,25x);
+  - 1 / 4 / 8 igrača pobede za 20,0 / 23,2 / 19,2 min (pre tempa 25,0 / 29,0 / 24,1);
+  - na drugim semenima, pre tempa, izmereno 24-26 / 27-30,5 / 25-27 min (sa jednim igračem je 1 od 4 probana semena izgubio);
+  - junaci bez akcije izgube za ~6 min.
+- **TD bot partije** (`test/sim-td-bot.test.js`): cilj 12-20 min; 1 i 4 igrača
+  pobede svih 20 talasa za 13,8 / 13,5 min; bez akcije poraz u 8. talasu (5,0 min).
 - **Gledalac (spektator)**:
   - slobodna kamera, praćenje junaka (Tab, 1-8), automatska kamera (razmak);
   - brzina 1x/2x/4x, samo dok u partiji nema telefona;

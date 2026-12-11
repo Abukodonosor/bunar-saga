@@ -1,6 +1,7 @@
 // Snimci za prikaz B: kodiranje/dekodiranje, tabela niski, budzet bajtova, interpolacija, i pravljenje iz simulacije.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { TEMPO } from '../public/engine/sim/tempo.js';
 import {
   encodeSnap,
   decodeSnap,
@@ -144,7 +145,7 @@ test('interpolacija: novi entitet se pojavi, nestali ostaje jedan korak, promena
   const s = ip.sample(30);
   const byId = new Map(s.ents.map(e => [e.id, e]));
   assert.equal(byId.get(1).anim, 'walk', 'pre polovine stara animacija tece dalje');
-  assert.ok(Math.abs(byId.get(1).animT - 0.03) < 1e-9);
+  assert.ok(Math.abs(byId.get(1).animT - 0.03 * TEMPO) < 1e-9);
   assert.equal(byId.get(3).x, 9, 'novi je na svom mestu');
   assert.ok(byId.get(2).stale, 'nestali se jos vidi');
   assert.equal(ip.sample(80).ents.find(e => e.id === 1).anim, 'attack');

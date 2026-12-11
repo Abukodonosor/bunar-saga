@@ -9,6 +9,8 @@
 //   zastavice (FLAG), dodatak (junak: boja kao niska; jedinica/zgrada: poluprecnik·100; zona: poluprecnik·10)
 // Tabela niski (modeli, animacije, boje, mapa) je po partiji: svaka niska se salje jednom, posle samo indeks.
 
+import { TEMPO } from '../sim/tempo.js'; // animT je u sekundama igre, a predvidjanje izmedju snimaka u pravom vremenu
+
 export const STRIDE = 11;
 export const POS = 16; // 1/16 polja: dovoljno glatko, a i mapa od 4096 polja staje u 16 bita
 export const ANG = 256;
@@ -232,8 +234,8 @@ export function createInterp({ delay = 100, keep = 12, extrap = 200 } = {}) {
       animT: sameAnim
         ? lerp(a.animT, b.animT, k)
         : useB
-          ? Math.max(0, b.animT - (tb - rt) / 1000)
-          : a.animT + (rt - ta) / 1000,
+          ? Math.max(0, b.animT - ((tb - rt) / 1000) * TEMPO)
+          : a.animT + ((rt - ta) / 1000) * TEMPO,
     };
   }
 
@@ -264,7 +266,7 @@ export function createInterp({ delay = 100, keep = 12, extrap = 200 } = {}) {
         const p = prev?.byId.get(e.id);
         if (!p || dt <= 0 || ahead <= 0 || e.flags & FLAG.dead) return { ...e };
         const k = ahead / dt;
-        return { ...e, x: e.x + (e.x - p.x) * k, z: e.z + (e.z - p.z) * k, animT: e.animT + ahead / 1000 };
+        return { ...e, x: e.x + (e.x - p.x) * k, z: e.z + (e.z - p.z) * k, animT: e.animT + (ahead / 1000) * TEMPO };
       });
       return { t: rt, me: last.me, map: last.map, ents };
     }

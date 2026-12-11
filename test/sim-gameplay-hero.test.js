@@ -1,6 +1,7 @@
 // Povratak do bunara (ENGINE 7.3) i izbor poboljsanja na nivou (7.4).
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { realSec } from '../public/engine/sim/tempo.js';
 import { siegeCommand, siegeInput, viewFor } from '../public/engine/sim/siege.js';
 import { giveXp, xpToNext } from '../public/engine/sim/heroes.js';
 import { damage, kill } from '../public/engine/sim/units.js';
@@ -8,7 +9,7 @@ import { makeSiege, place, run, contentWith, dummy, spawn } from './helpers/worl
 
 const dWell = (s, h) => Math.hypot(h.x - s.well.x, h.z - s.well.z);
 
-test('povratak: kanalisanje 3 s, pa kod bunara; hladjenje 30 s', () => {
+test('povratak: kanalisanje 3 s, pa kod bunara; hladjenje 30 s (igre)', () => {
   const s = makeSiege({ v3: true, quiet: true });
   const h = place(s.players.p1, 30, 30);
   assert.equal(viewFor(s, 'p1').recall.state, 'ready');
@@ -22,7 +23,7 @@ test('povratak: kanalisanje 3 s, pa kod bunara; hladjenje 30 s', () => {
   assert.ok(dWell(s, h) < 4, 'kod bunara');
   const v = viewFor(s, 'p1').recall;
   assert.equal(v.state, 'cooldown');
-  assert.ok(v.t > 28 && v.t <= 30);
+  assert.ok(v.t > realSec(28) && v.t <= realSec(30)); // pogled: prave sekunde
   assert.equal(siegeCommand(s, 'p1', { kind: 'recall' }).reason, 'cooldown');
   run(s, 30);
   assert.equal(siegeCommand(s, 'p1', { kind: 'recall' }).ok, true);
