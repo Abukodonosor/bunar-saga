@@ -22,6 +22,7 @@ import { minimapLayout } from './minimap.js';
 import { xpToNext } from '../engine/sim/heroes.js';
 import { phaseOf } from '../engine/sim/director.js';
 import { viewFor } from '../engine/sim/view.js';
+import { bossesView } from '../engine/sim/bosses.js';
 import { CAST_LABELS } from '../engine/input/desktop.js';
 
 const store = () => {
@@ -259,14 +260,38 @@ export function createHud({ content, hostId, map = null, send = null, onLobby = 
   }
 
   // ---------------- boss
+  // Traka bosa: svaki ziv boss u oblasti (dupli bosovi -> dve trake), faza kao tackice, oklop kao natpis.
   function updateBoss(s) {
-    let boss = null;
-    for (const e of s.enemies) if (e.boss && !e.dead && (e.area ?? 'main') === s.area) boss = e;
-    setHidden($('bossbar'), !boss);
-    if (!boss) return;
-    setText($('boss-name'), content.unit(boss.kind)?.name ?? boss.kind);
-    setStyle($('boss-fill'), 'width', `${pct(boss.hp, boss.maxHp)}%`);
-    setText($('boss-hp'), `${compact(Math.ceil(boss.hp))} / ${compact(Math.ceil(boss.maxHp))}`);
+    const list = bossesView(s);
+    setHidden($('bossbar'), !list.length);
+    if (!list.length) return;
+    setClass($('bossbar'), 'many', list.length > 1);
+    setHtml(
+      $('bossbar'),
+      list
+        .map(b => {
+          const pips = Array.from({ length: b.of }, (_, i) => `<em class="${i <= b.phase ? 'on' : ''}"></em>`).join('');
+          const sub = b.immune ? tx('boss.immune') : b.phaseName || b.title;
+          return (
+            `<div class="boss-row${b.immune ? ' immune' : ''}">` +
+            `<b>${esc(b.name)}<span class="pips" title="${esc(tx('boss.phase', { n: b.phase + 1, of: b.of }))}">${pips}</span></b>` +
+            `<small>${esc(sub)}</small>` +
+            `<div class="meter boss"><i style="width:${pct(b.hp, b.maxHp)}%"></i>` +
+            `<span>${esc(`${compact(b.hp)} / ${compact(b.maxHp)}`)}</span></div></div>`
+          );
+        })
+        .join(''),
+    );
+  }
+
+  // najava bosa: ime i titula preko sredine ekrana
+  let introUntil = 0;
+  function bossIntro(ev, ms) {
+    setText($('bi-name'), ev.name);
+    setText($('bi-title'), ev.title);
+    $('boss-intro').hidden = false;
+    replay($('boss-intro'), 'pop');
+    introUntil = ms + 3500;
   }
 
   // ---------------- zavrsni ekran
@@ -439,9 +464,22 @@ export function createHud({ content, hostId, map = null, send = null, onLobby = 
         banner(tx('td.cleared', { n: ev.n, gold: ev.gold }), ms, 2.5, 'good');
       if (ev.e === 'maze' && ev.kind === 'leak' && ms > bannerUntil) banner(tx('td.leak'), ms, 1.5, 'danger');
       if (ev.e === 'teleport') banner(ev.to === 'main' ? tx('back') : tx('teleport'), ms, 2.5, 'phase');
-      if (ev.e === 'spawn' && ev.boss)
-        banner(`${tx('boss')}: ${content.unit(ev.kind)?.name ?? ev.kind}`, ms, 3, 'danger');
-      if (ev.e === 'kill' && ev.boss) banner(tx('bossDown'), ms, 3, 'good');
+      // bosovi: najava, faza, oklop (ptica), pad sa nagradom
+      if (ev.e === 'boss') {
+        if (ev.kind === 'enter') bossIntro(ev, ms);
+        else if (ev.kind === 'phase' && ev.name)
+          banner(`${content.unit(ev.boss)?.name ?? ''}: ${ev.name}`, ms, 3, 'danger');
+        else if (ev.kind === 'armor') {
+          const name = content.unit(ev.boss)?.name ?? '';
+          banner(tx(ev.on ? 'boss.armorOn' : 'boss.armorOff', { name }), ms, 3.5, ev.on ? 'danger' : 'good');
+        } else if (ev.kind === 'down') {
+          const by = ev.item ? s.byId?.get(ev.to) : null;
+          const drop = by
+            ? ` · ${tx('boss.drop', { hero: by.name, item: content.item(ev.item)?.name ?? ev.item })}`
+            : '';
+          banner(`${tx('boss.down', { name: ev.name, gold: ev.gold })}${drop}`, ms, 4, 'good');
+        }
+      }
       if (ev.e === 'levelup') flash.set(ev.id, ms + 1400);
       if (ev.e === 'transform') {
         flash.set(ev.id, ms + 2500);
@@ -463,6 +501,7 @@ export function createHud({ content, hostId, map = null, send = null, onLobby = 
     // o: { hostActive, spectating, auto (Set), speed, paused, canWarp, cam ('auto'|'follow'|'free'), follow (id) }
     update(s, ms, players, o = {}) {
       if (ms > bannerUntil && bannerText) ((bannerText = ''), ($('banner').hidden = true));
+      if (introUntil && ms > introUntil) ((introUntil = 0), ($('boss-intro').hidden = true));
       const w = s.well,
         ph = phaseOf(s),
         E = s.dir?.event;

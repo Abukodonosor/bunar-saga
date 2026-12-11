@@ -1080,11 +1080,28 @@ export function createFx({ audio, content = null } = {}) {
     r.decal(z.x, y - 0.88, z.z, 0.6 * feel.zk, 0.6 * feel.zk, 0, 0, 0, c, 0.45, true);
   }
   // odlozen udar: upozorenje na tlu koje se puni do trenutka udara (vidi se gde ce pasti)
+  // upozorenje odlozenog udara: obris oblika (krug, kupa, linija) treperi, unutra raste ispuna do trenutka udara
   function drawTelegraph(r, z, info) {
     const k = clamp01(1 - (z.t - 0.1) / Math.max(0.05, z.dur - 0.1)),
       y = ground(z.x, z.z) + 0.08,
       c = col(info.color),
-      pulse = 0.75 + 0.25 * Math.sin(now * 22);
+      pulse = 0.75 + 0.25 * Math.sin(now * 22),
+      tg = z.tg;
+    if (tg?.shape === 'line') {
+      const rot = Math.atan2(tg.dx, tg.dz),
+        hw = tg.w / 2,
+        hl = tg.len / 2;
+      r.decal(z.x + tg.dx * hl, y, z.z + tg.dz * hl, hw, hl, rot, 2, 0.25, c, 0.35 * pulse, true);
+      r.decal(z.x + tg.dx * hl * k, y + 0.01, z.z + tg.dz * hl * k, hw, hl * k, rot, 2, 0.25, c, 0.3 + 0.3 * k, true);
+      return;
+    }
+    if (tg?.shape === 'cone') {
+      const rot = Math.atan2(tg.dx, tg.dz),
+        ang = ((tg.angle ?? 90) * Math.PI) / 360;
+      r.decal(z.x, y, z.z, z.r, z.r, rot, 3, ang, c, 0.35 * pulse, true);
+      r.decal(z.x, y + 0.01, z.z, z.r * k, z.r * k, rot, 3, ang, c, 0.3 + 0.3 * k, true);
+      return;
+    }
     r.decal(z.x, y, z.z, z.r, z.r, 0, 1, 0.08 * feel.zk, c, 0.9 * pulse, true);
     r.decal(z.x, y, z.z, z.r * k, z.r * k, 0, 1, 1, c, 0.22 + 0.25 * k, true);
     r.decal(z.x, y + 0.01, z.z, z.r, z.r, 0, 4, now * 1.5, c, 0.5, true);
@@ -1696,6 +1713,53 @@ export function createFx({ audio, content = null } = {}) {
     audio?.event?.(fx);
   };
 
+  // bosovi: nova faza (udarni talas i drmanje), slomljen oklop (gvozdeni krsevi), pad (stub zlatne svetlosti)
+  function onBoss(ev) {
+    const at = { ...ctxBase, x: ev.x, z: ev.z, tx: ev.x, tz: ev.z, at: 'point' };
+    if (ev.kind === 'phase') {
+      run(
+        [
+          { fx: 'shock', r: 6, w: 0.5, dur: 0.8, dust: true },
+          { fx: 'light', i: 4, r: 9, dur: 0.8 },
+          { fx: 'shake', amp: 0.45, dur: 0.45 },
+          { fx: 'flash', a: 0.15 },
+        ],
+        { ...at, color: '#ff5a3a' },
+      );
+      audio?.stinger?.('boss');
+    } else if (ev.kind === 'armor' && !ev.on) {
+      run(
+        [
+          {
+            fx: 'burst',
+            n: 26,
+            mesh: 'box',
+            speed: 6,
+            up: 4,
+            size: 0.16,
+            life: 0.9,
+            gravity: 12,
+            color: ['#9aa3ad', '#5c636b', '#ffd34e'],
+          },
+          { fx: 'shock', r: 4, w: 0.35, dur: 0.6 },
+          { fx: 'light', i: 3, r: 7, dur: 0.6 },
+          { fx: 'shake', amp: 0.3, dur: 0.3 },
+        ],
+        { ...at, color: '#ffd34e' },
+      );
+      audio?.stinger?.('phase');
+    } else if (ev.kind === 'down')
+      run(
+        [
+          { fx: 'column', r: 1.6, h: 12, dur: 1.8 },
+          { fx: 'halo', r: 4, h: 2, dur: 1.4, n: 3 },
+          { fx: 'light', i: 5, r: 12, dur: 1.8 },
+          { fx: 'shake', amp: 0.5, dur: 0.6 },
+        ],
+        { ...at, color: '#ffd34e' },
+      );
+  }
+
   function onEvent(ev) {
     switch (ev.e) {
       case 'cast':
@@ -1749,7 +1813,8 @@ export function createFx({ audio, content = null } = {}) {
       case 'telegraph': {
         if (!index) buildIndex();
         const look = index.zone.get(ev.kind);
-        delayIds.set(ev.id, { color: look?.color ?? '#ff6a4a' });
+        // udarci bosa su uvek crveno-narandzasti (prepoznaju se kao opasnost, bez obzira na izgled magije)
+        delayIds.set(ev.id, { color: ev.boss ? '#ff4a2a' : (look?.color ?? '#ff6a4a') });
         if (delayIds.size > 64) delayIds.delete(delayIds.keys().next().value);
         return;
       }
@@ -1888,6 +1953,9 @@ export function createFx({ audio, content = null } = {}) {
         if (spec?.transform) run(spec.transform, ctx);
         return;
       }
+      case 'boss':
+        onBoss(ev);
+        return;
       case 'spawn':
         if (ev.boss) {
           const ctx = { ...ctxBase, x: ev.x, z: ev.z, tx: ev.x, tz: ev.z, at: 'point', color: '#c060ff' };
