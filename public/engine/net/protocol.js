@@ -22,6 +22,36 @@ export const LIMITS = Object.freeze({
 });
 // izbor junaka (public/siege/pick-view.js): druzine i blizu/daleko
 export const PICK_GROUPS = Object.freeze(['predanja', 'bogovi', 'vizionari', 'cudni']);
+// ikonica magije na izboru junaka (pick-view.js je izvodi iz efekata i oznaka; telefon je crta, ability-icons.js)
+export const ABILITY_ICONS = Object.freeze([
+  'strike',
+  'dash',
+  'leap',
+  'missile',
+  'storm',
+  'fire',
+  'wind',
+  'dark',
+  'heal',
+  'shield',
+  'summon',
+  'wall',
+  'zone',
+  'aura',
+]);
+// stihija magije: boja ikonice
+export const ABILITY_ELEMENTS = Object.freeze([
+  'lightning',
+  'fire',
+  'wind',
+  'dark',
+  'water',
+  'nature',
+  'earth',
+  'light',
+  'thread',
+  'heavy',
+]);
 export const INV_SLOTS = 6;
 export const VIEW_MODES = Object.freeze(['A', 'B']);
 export const CAST_SLOTS = 4;
@@ -414,11 +444,29 @@ export function parseView(d) {
       const id = isObj(x) ? safeId(x.id) : null;
       if (!id) return null;
       const text = a =>
-        isObj(a) ? { name: safeText(a.name, LIMITS.name), desc: safeText(a.desc, LIMITS.desc) } : null;
+        isObj(a)
+          ? {
+              name: safeText(a.name, LIMITS.name),
+              desc: safeText(a.desc, LIMITS.desc),
+              icon: ABILITY_ICONS.includes(a.icon) ? a.icon : null,
+              el: ABILITY_ELEMENTS.includes(a.el) ? a.el : null,
+            }
+          : null;
+      const st = x.stats;
       return {
         id,
         abilities: list(x.abilities, LIMITS.abilities, a => (isObj(a) ? { ...text(a), ult: a.ult === true } : null)),
         passive: text(x.passive),
+        // osnovne vrednosti za trake (telefon ih poredi medju junacima); stari domacin ih ne salje
+        stats: isObj(st)
+          ? {
+              hp: Math.round(numIn(st.hp, 0, 9999)),
+              dps: round2(numIn(st.dps, 0, 999)),
+              range: round2(numIn(st.range, 0, 30)),
+              speed: round2(numIn(st.speed, 0, 20)),
+              diff: intIn(st.diff, 1, 3) ?? 2,
+            }
+          : null,
       };
     }),
     pick: safeId(d.pick),
