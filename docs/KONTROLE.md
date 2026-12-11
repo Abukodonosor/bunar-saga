@@ -283,31 +283,73 @@ Opcije su u čistom jezgru palica (`createSticks({ mode, radius, swap, aim, anch
 `bindSticks(..., { mode, swap, aim, size, anchors })` → `setOptions`, `relayout`. Bez nišana `output()` nikad nema
 `ax/ay`. Testovi: `test/phone-sticks.test.js`.
 
-### 7.3 Izbor junaka (kartice, filteri, detalj sa 3D)
+### 7.3 Izbor junaka (veliki 3D junak, prevlacenje, magije, trake, traka portreta)
 
-Telefon prikazuje **sve junake** (20) kao kartice: **portret** (voxel model iz igre, nacrtan jednom u malo platno i
-zapamćen kao slika u `sessionStorage`; dok se crta: inicijali u boji družine), ime, uloga i oznaka **BLIZU / DALEKO**.
-Filteri: družina (Predanja, Bogovi i vile, Vizionari, Čudni i pali) i blizu/daleko. Junak kog je uzeo drugi igrač ima
-oznaku „P2 Mile” (i dalje može da se izabere). Dodir na karticu otvara **detalj**: veliki 3D model koji se okreće
-prstom (i sam polako), pasiva i 4 magije sa opisom (ultimate označen) i veliko dugme **Izaberi** (`pick { hero }`).
-Dole: izabrani junak, „Spremno: n/m”, **Nasumično** (među vidljivim, slobodnim) i **Spreman?**. Radi i uspravno.
-Duh se više ne vodi palicom (nema `in` na izboru). Izbor se pamti (`localStorage 'tda.pick'`) i posle ponovnog ulaska
-telefon ga sam pošalje (`pick` posle `hello`; domaćin ga prihvata samo na ekranu izbora). Po završetku izbora telefon
-oslobađa WebGL portreta (memorija ostaje igri).
+Ekran izbora je jedan ekran bez detalja i filtera (`public/phone/pick-screen.js`). Uspravno (360x780 je glavna
+mera), odozgo nadole:
 
-![izbor](img/phone-pick-grid.png) ![filteri](img/phone-pick-filters.png) ![detalj](img/phone-pick-detail.png)
-(i `img/phone-pick-grid-landscape.png`, `img/phone-pick-detail-landscape.png`)
+- **Zaglavlje**: slot (`P3` u boji igrača), „Izaberi junaka”, ispod „Spremno: n/m · Tvoj: ime”, jezik i ⚙.
+- **Pozornica**: veliki 3D junak (voxel model iz igre, idle animacija, zlatni krug i senka pod nogama) preko većeg
+  dela ekrana; preko slike ime, uloga · družina, oznaka **BLIZU / DALEKO**, „Već ga je uzeo P2 Mile” i „7 / 20”.
+  **Prevlačenje**: brz potez (≥ 36 px, ≥ 0,45 px/ms) ili dug potez (≥ 38 % širine) levo/desno menja junaka (u krug,
+  novi klizi sa strane); sporo vučenje okreće model (pušten, posle 2,5 s se sam vrati iskosa i blago njiše).
+  Strelice ‹ › (44x72 px) rade isto. Hint „Prevuci za sledećeg · vuci polako da okreneš” nestaje posle prvog poteza.
+- **Magije**: pasiva (okrugla, manja) i 4 ikonice (ultimate sa zlatnim okvirom i ★). Dodir otvara opis (ime, oznaka
+  pasivno / Magija n / ultimate, ceo tekst) preko donjeg dela pozornice; dodir opisa, pozornice ili iste ikonice ga
+  zatvara. Ikonica i boja dolaze sa domaćina (vidi niže).
+- **Trake**: Život, Snaga (šteta u sekundi osnovnog napada), Domet, Brzina (relativno među junacima, najslabiji ima
+  15 % trake, najjači punu) i Težina (lako / srednje / teško, apsolutno 1..3), sa brojem pored trake.
+- **Traka portreta** po družinama (naslov i linija u boji družine), vodoravni skrol; trenutni junak je zlatno
+  uokviren i traka se sama centrira na njega; zauzeti su posivljeni sa „P2”, moj izbor ima „✓”. Dodir (klik, pa
+  skrolovanje ne bira) skače na junaka.
+- **Dno**: ⚄ **Nasumično** (malo; slobodan junak, pokaže ga i odmah izabere), veliko pozlaćeno **Izaberi**
+  (`pick { hero }`); kad je prikazan moj junak dugme je zeleno „✓ Izabran” a pozornica dobija zlatni sjaj; posle
+  izbora pojavi se **Spreman?** / „✓ Spreman!” (`ready`).
+
+Položeno: pozornica levo (46 %), sve ostalo desno. Duh se ne vodi palicom (nema `in` na izboru). Izbor se pamti
+(`localStorage 'tda.pick'`) i posle ponovnog ulaska telefon ga sam pošalje (`pick` posle `hello`; domaćin ga
+prihvata samo na ekranu izbora).
+
+3D i portreti dele **jedno WebGL platno** (`public/phone/portrait.js`): pozornica crta ~30 kadrova u sekundi kad se
+ništa ne dira (60 dok prst vuče ili traje prelaz), rezolucija do 2 piksela po CSS pikselu. Portreti trake se crtaju
+u istom platnu, jedan na svaka četiri kadra pozornice (kvadrat iz sredine prenet u malo 2D platno), i pamte kao slika
+u `sessionStorage`; dok se ne nacrtaju, inicijali u boji družine. Kad ekran izbora nestane, WebGL se oslobađa (slike
+ostaju). Bez WebGL-a pozornica pokazuje veliki portret ili inicijale. Odluke su čiste i testirane:
+`public/phone/pick-carousel.js` (krug indeksa, redosled po družinama, prevlačenje, trake 0..1).
+
+![izbor](img/phone-pick2-main.png) ![opis magije](img/phone-pick2-ability.png)
+![traka](img/phone-pick2-strip.png) ![izabran](img/phone-pick2-picked.png)
+![položeno](img/phone-pick2-landscape.png)
+
+Slike pravi `node tools/pick-shots.cjs` (jedan headless Chrome, server u istom procesu, dev stranica
+`/dev/pad.html?s=pick|picked&hero=id&abil=p|0..3`). Lažni pogled (`public/dev/pad-mock.js`) šalje svih 20 junaka
+sa tekstovima, ikonicama i vrednostima; `s=picked` = izabran Tesla i spreman.
 
 Podaci (domaćin, čisto: `public/siege/pick-view.js` → `pickView(content, players, me, { full })`):
 
 ```js
 heroes: [{ id, name, role, cls: 'melee'|'ranged', group, model, color, takenBy: slot|null, takenName }],
-heroInfo: [{ id, abilities: [{ name, desc, ult }], passive: { name, desc } }], // samo kad je full
+heroInfo: [{ // samo kad je full
+  id,
+  abilities: [{ name, desc, ult, icon, el }],
+  passive: { name, desc, icon, el },
+  stats: { hp, dps, range, speed, diff }, // osnovne vrednosti na 1. nivou; diff 1..3
+}],
 ```
 
-Tekstovi magija (`heroInfo`, ~17 KB za 20 junaka) idu **jednom** po ekranu izbora i posle ponovnog ulaska telefona,
-lak spisak (~3 KB) ide u svakom pogledu; telefon pamti tekstove po id-u. `parseView` sve ograničava (opis do 260 znakova,
-najviše 24 junaka, 4 magije). Test: `test/phone-pick.test.js` (svih 20 junaka, po 4 magije, zauzeti, veličina).
+Sadržaj nema sličice magija, pa `abilityIcon(a)` izvodi **ikonicu** iz efekata na vrhu magije (juriš → `dash`, skok
+→ `leap`, prizivanje → `summon`, zid → `wall`, projektil → `missile` ili znak stihije, lečenje → `heal`, štit →
+`shield`, polje → `zone`, aura → `aura`, inače znak stihije ili `strike`) i **stihiju** iz oznaka (`lightning`,
+`fire`, `wind`, `dark`, `water`, `nature`, `earth`, `light`, `thread`, `heavy`). Telefon ih crta kao pixel ikonice
+14x14 (`public/phone/ability-icons.js`, isti oblik kao ikonice predmeta), stihija boji ikonicu. **Težina** je
+`hero.difficulty` ako postoji u sadržaju, inače po ulozi (tenk i strelac 1, borac i podrška 2, čarobnjak i lukavac 3).
+
+Tekstovi magija sa ikonicama i vrednostima (`heroInfo`, ~22 KB za 20 junaka) idu **jednom** po ekranu izbora i posle
+ponovnog ulaska telefona, lak spisak (~3 KB) ide u svakom pogledu; telefon pamti tekstove po id-u. `parseView` sve
+ograničava (opis do 260 znakova, najviše 24 junaka, 4 magije, ikonica i stihija samo sa spiska `ABILITY_ICONS` /
+`ABILITY_ELEMENTS`, vrednosti u granicama; stari domaćin bez `stats` = bez traka). Testovi:
+`test/phone-pick.test.js` (svih 20 junaka, po 4 magije sa ikonicom, vrednosti, zauzeti, veličina, granice) i
+`test/phone-pick-carousel.test.js` (vrteška, potezi, trake, ikonice).
 
 **Integrator, `public/siege/main.js`** (bez drugih izmena):
 
