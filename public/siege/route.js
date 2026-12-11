@@ -1,5 +1,6 @@
 // Poruka telefona (vec prosla parsePhoneMsg) -> sta domacin radi sa njom. CISTO.
-// Vraca { input } (palice), { cmd } (komanda simulacije), { lobby } (izbor junaka, spremnost, ime) ili null.
+// Vraca { input } (palice), { cmd } (komanda simulacije), { lobby } (izbor junaka, spremnost, ime), { auto } (bot
+// preuzima junaka igraca dok igrac ne dodirne kontrole) ili null.
 // Ovo je jedino mesto gde se protokol telefona (k: ...) sreće sa komandama simulacije (kind: ...).
 export function route(m) {
   if (!m) return null;
@@ -31,7 +32,22 @@ export function route(m) {
     case 'ready':
     case 'hello':
       return { lobby: m };
+    case 'auto':
+      return { auto: m.v === true };
     default:
       return null;
   }
+}
+
+// Da li poruka znaci "igrac je preuzeo kontrolu" (Auto se gasi): palica pomerena ili nisan, ili bilo koja komanda
+// junaku (magija, kupovina, predmet, meta, povratak...). Glas za zelju tima i izbor poboljsanja nisu upravljanje
+// junakom, pa Auto ostaje. Nulti `in` (pusten palac, ponovno slanje posle hello) takodje ne gasi Auto.
+export function takesControl(rt) {
+  if (!rt) return false;
+  if (rt.input) {
+    const i = rt.input;
+    return !!(i.mx || i.my || Number.isFinite(i.ax) || Number.isFinite(i.ay));
+  }
+  if (rt.cmd) return rt.cmd.kind !== 'vote' && rt.cmd.kind !== 'choose';
+  return false;
 }

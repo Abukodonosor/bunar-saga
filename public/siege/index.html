@@ -18,12 +18,39 @@
         <p id="join-url" class="url"></p>
         <p class="code"><span data-t="code"></span> <b id="room-code">····</b></p>
       </div>
+      <div class="card play">
+        <div class="host-mode">
+          <h3 data-t="computer"></h3>
+          <div class="seg">
+            <button id="host-play" class="btn big" data-lobby="host" data-v="1">
+              <span data-t="hostPlayBtn"></span><small data-t="hostPlayKeys"></small>
+            </button>
+            <button id="host-watch" class="btn big" data-lobby="host" data-v="0">
+              <span data-t="hostWatchBtn"></span><small data-t="hostWatchKeys"></small>
+            </button>
+          </div>
+        </div>
+        <div class="bots">
+          <h3 data-t="botsTitle"></h3>
+          <div class="set-row">
+            <span data-t="botsCount"></span>
+            <button class="btn" data-lobby="bots" data-v="-1">−</button>
+            <b id="bot-count" class="count">4</b>
+            <button class="btn" data-lobby="bots" data-v="1">+</button>
+            <button id="bot-fill" class="btn" data-lobby="fill">
+              <span data-t="botsFill2"></span> <b id="bot-fill-v"></b>
+            </button>
+          </div>
+          <button id="autoplay" class="btn big gold" data-lobby="autoplay">
+            <span data-t="autoPlay"></span><small data-t="autoPlaySub"></small>
+          </button>
+        </div>
+      </div>
       <div class="card side">
         <h2 data-t="players"></h2>
         <div id="lobby-list"></div>
         <p id="lobby-hint" class="hint big"></p>
         <p class="hint" data-t="pickHint"></p>
-        <p class="hint" data-t="hostPlays"></p>
         <div id="settings" class="settings">
           <h3 data-t="settings"></h3>
           <div class="set-row">
@@ -67,6 +94,27 @@
       <div id="h-players" class="cards"></div>
       <div id="host-panels"></div>
       <div id="h-room" class="room"></div>
+      <div id="watchbar" class="watchbar">
+        <b id="w-role" class="role"></b>
+        <span id="w-cam" class="cam"></span>
+        <span id="w-cams" class="grp">
+          <button class="btn" data-watch="auto" data-t="camAutoBtn"></button>
+          <button class="btn" data-watch="follow" data-t="camFollowBtn"></button>
+          <button class="btn" data-watch="free" data-t="camFreeBtn"></button>
+        </span>
+        <span class="grp">
+          <button class="btn" data-watch="speed" data-v="1">1x</button>
+          <button class="btn" data-watch="speed" data-v="2">2x</button>
+          <button class="btn" data-watch="speed" data-v="4">4x</button>
+          <button id="w-pause" class="btn" data-watch="pause"></button>
+        </span>
+        <span class="grp">
+          <button id="w-autome" class="btn" data-watch="autoMe" data-t="autoMe"></button>
+          <button id="w-host" class="btn" data-watch="host"></button>
+        </span>
+        <small id="w-keys" class="keys"></small>
+      </div>
+      <div id="w-paused" class="paused" data-t="paused" hidden></div>
     </div>
     <div id="end" class="endscreen" hidden>
       <div class="end-box">

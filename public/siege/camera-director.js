@@ -127,6 +127,10 @@ export function createDirector({ map, listen = true, tuning = TUNING }) {
     wellHitT: -1e9,
     limits: null,
     limitsKey: '',
+    // gledalac: 'auto' (svi junaci u kadru), 'follow' (jedan junak, po pid-u), 'free' (rucno, WASD/mis/tocak)
+    mode: 'auto',
+    followId: null,
+    free: null, // { x, z, viewW } cilj slobodne kamere
   };
   const limitsFor = (rect, aspect) => {
     const key = `${rect.join(',')}|${aspect.toFixed(3)}`;
@@ -146,7 +150,20 @@ export function createDirector({ map, listen = true, tuning = TUNING }) {
     }
     applyView(cam, cam.cx, cam.cz, cam.viewW, aspect, ox, oz);
   };
-  const zoomBy = d => (st.bias = Math.min(T.biasMax, Math.max(T.biasMin, st.bias + d)));
+  // slobodna kamera zumira svoj pogled (u granicama mape), ostali nacini menjaju rucnu korekciju kadra
+  const zoomBy = d => {
+    if (st.mode === 'free' && st.free) {
+      const L = st.limits;
+      st.free.viewW = Math.min(L?.maxW ?? Infinity, Math.max(L?.minW ?? 1, st.free.viewW * 2 ** d));
+      return st.bias;
+    }
+    return (st.bias = Math.min(T.biasMax, Math.max(T.biasMin, st.bias + d)));
+  };
+  const toFree = () => {
+    if (st.mode !== 'free' || !st.free)
+      st.free = { x: cam.cx ?? map.well.x, z: cam.cz ?? map.well.z, viewW: cam.viewW };
+    st.mode = 'free';
+  };
 
   if (listen && typeof addEventListener === 'function') {
     // tocak i +/-: rucna korekcija preko automatskog kadra (domacin)
@@ -165,6 +182,35 @@ export function createDirector({ map, listen = true, tuning = TUNING }) {
     },
     setBias: v => (st.bias = Math.min(T.biasMax, Math.max(T.biasMin, +v || 0))),
     zoomBy,
+    // --- gledalac
+    get mode() {
+      return st.mode;
+    },
+    get followId() {
+      return st.followId;
+    },
+    // 'auto' | 'free' | 'follow' (id = pid junaka)
+    setMode(m, id = null) {
+      if (m === 'free') return toFree();
+      st.mode = m === 'follow' && id !== null && id !== undefined ? 'follow' : 'auto';
+      st.followId = st.mode === 'follow' ? id : null;
+      st.free = null;
+    },
+    // slobodna kamera: smer sa ekrana (x desno, y nadole), brzina u sirinama pogleda u sekundi
+    pan(x, y, dt, rate = 0.9) {
+      if (!x && !y) return;
+      toFree();
+      st.free.x += x * st.free.viewW * rate * dt;
+      st.free.z += y * st.free.viewW * rate * dt;
+    },
+    // prevlacenje misem: pomeraj u pikselima platna sirine `w` (tlo "prati" mis)
+    drag(dx, dy, w) {
+      if (!(w > 0)) return;
+      toFree();
+      const k = st.free.viewW / w;
+      st.free.x -= dx * k;
+      st.free.z -= (dy * k) / Math.max(0.3, Math.sin(cam.pitch ?? 1)); // nagnuta kamera: dubina je duza
+    },
     // amp u poljima (na najblizem zumu), dur u s; vise drmanja se sabira do granice
     shake(amp, dur = 0.3) {
       if (st.reduced || !(amp > 0) || !(dur > 0)) return;
@@ -233,6 +279,23 @@ export function createDirector({ map, listen = true, tuning = TUNING }) {
       if (s.area === 'main' && st.t - st.wellHitT < T.wellHot && nearHero(s.well.x, s.well.z, T.wellNear))
         threats.push([s.well.x, s.well.z]);
       if (!heroes.length) heroes.push([s.well?.x ?? map.well.x, s.well?.z ?? map.well.z]);
+      if (st.mode === 'free' && st.free) {
+        // slobodna: drzi se bojista (ne odlazi u prazninu), bez pravila "svi junaci u kadru"
+        const c = clampToRect(cam, st.free.x, st.free.z, st.free.viewW, aspect, rect, T.edgeMargin);
+        Object.assign(st.free, { x: c.x, z: c.z, viewW: c.viewW });
+        stepCamera(cam, { x: c.x, z: c.z, viewW: c.viewW, maxW: limits.maxW }, [], aspect, dt, T);
+        return finish(aspect);
+      }
+      const fh = st.mode === 'follow' ? s.heroes.find(h => h.pid === st.followId) : null;
+      if (fh && (fh.area ?? 'main') === s.area) {
+        // prati jednog junaka: samo on (i njegovo vodjenje) u kadru, bez pretnji
+        const one = [[fh.x, fh.z]],
+          v = st.vel.get(fh.id),
+          ld = v && Math.hypot(v.vx, v.vz) > 0.5 ? [[fh.x + v.vx * T.lead * 0.5, fh.z + v.vz * T.lead * 0.5]] : [];
+        const tg = frameTarget(cam, { heroes: one, lead: ld, rect, aspect, bias: st.bias, limits }, T);
+        stepCamera(cam, tg, one, aspect, dt, T);
+        return finish(aspect);
+      }
       const tg = frameTarget(cam, { heroes, lead, threats, rect, aspect, bias: st.bias, limits }, T);
       stepCamera(cam, tg, alive.length ? heroes : [], aspect, dt, T);
       finish(aspect);

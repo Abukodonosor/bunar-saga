@@ -1485,4 +1485,144 @@ kbd {
   height: 0.12rem;
   background: #d0503a;
   transform: rotate(-40deg);
+/* ---------------- lobi: racunar igra / gleda, botovi, Auto play (levo dole, ispod kartice sa QR kodom) */
+.card.play {
+  top: auto;
+  bottom: 0.8rem;
+  left: 0.8rem;
+  width: 11.5rem;
+  pointer-events: auto;
+}
+.card.play h3 {
+  margin-top: 0.1rem;
+}
+.seg {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+.btn.big {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.05rem;
+  width: 100%;
+  padding: 0.3rem 0.45rem;
+  font-size: 0.72rem;
+  font-weight: 800;
+  text-align: left;
+}
+.btn.big small {
+  font-size: 0.55rem;
+  font-weight: 400;
+  opacity: 0.85;
+}
+.btn.gold {
+  margin-top: 0.2rem;
+  font-size: 0.85rem;
+  background: linear-gradient(180deg, #5a3f8a, #2c2046);
+  box-shadow:
+    inset 0 0 0 0.08rem var(--gilt),
+    0 0 0.6rem #a27ad855;
+}
+.bots {
+  margin-top: 0.45rem;
+  border-top: 0.1rem solid var(--gilt-lo);
+}
+.bots .count {
+  min-width: 1rem;
+  text-align: center;
+  color: var(--gold);
+  font-size: 0.85rem;
+}
+.seat.ghost {
+  opacity: 0.8;
+  border-left-style: dashed;
+  border-left-color: var(--iron-hi);
+}
+.auto-tag {
+  position: absolute;
+  left: 0.35rem;
+  top: -1rem;
+  font-size: 0.5rem;
+  font-weight: 900;
+  color: var(--ink);
+  text-shadow: none;
+  background: linear-gradient(180deg, #9fe28a, var(--green));
+  border: 0.1rem solid var(--ink);
+  border-radius: 0.12rem;
+  padding: 0 0.25rem;
+}
+.auto-tag.in {
+  position: static;
+  margin-left: auto;
+}
+.auto-tag[hidden] {
+  display: none;
+}
+.pcard.pickable {
+  cursor: pointer;
+}
+.pcard.followed {
+  outline: 0.14rem solid var(--gold);
+  outline-offset: 0.12rem;
+  box-shadow: 0 0 0.8rem #e8c36a88;
+}
+
+/* ---------------- traka partije (desno, ispod koda sobe): igras / gledalac, kamera, brzina, pauza, igram/gledam */
+.watchbar {
+  position: fixed;
+  right: 0.5rem;
+  top: 1.7rem;
+  max-width: 17rem;
+  justify-content: flex-end;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.35rem;
+  align-items: center;
+  padding: 0.3rem 0.45rem;
+  background: #0d0c11d8;
+  border: 0.08rem solid var(--gilt-lo);
+  border-radius: 0.15rem;
+  font-size: 0.6rem;
+}
+.watchbar .btn {
+  font-size: 0.6rem;
+}
+.watchbar .role {
+  font-family: var(--serif);
+  letter-spacing: 0.08em;
+  color: var(--gold);
+}
+.watchbar[data-role='watch'] .role {
+  color: var(--ink);
+  text-shadow: none;
+  background: linear-gradient(180deg, var(--gilt-hi), var(--gilt));
+  padding: 0 0.3rem;
+  border-radius: 0.1rem;
+}
+.watchbar .cam {
+  font-weight: 800;
+}
+.watchbar .grp {
+  display: inline-flex;
+  gap: 0.15rem;
+}
+.watchbar .btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.watchbar .keys {
+  width: 100%;
+}
+.paused {
+  position: fixed;
+  left: 50%;
+  top: 42%;
+  transform: translate(-50%, -50%);
+  font-family: var(--serif);
+  font-size: 2.4rem;
+  letter-spacing: 0.3rem;
+  color: var(--gold);
+  pointer-events: none;
 }

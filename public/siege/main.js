@@ -1,13 +1,24 @@
 // Veliki ekran hero siege-a: soba i QR (lobby, izbor junaka na telefonu), pa partija na "Dolini osam staza".
-// Domacin je autoritet: poruke telefona prolaze parsePhoneMsg -> route -> simulacija. Racunar moze i sam da igra
-// (WASD + mis, T u lobiju). Sve sto se crta samo CITA stanje simulacije.
+// Domacin je autoritet: poruke telefona prolaze parsePhoneMsg -> route -> simulacija. Racunar bira u lobiju
+// "Igram" (WASD + mis) ili "Samo gledam" (gledalac: slobodna kamera, pracenje junaka, brzina). Botovi (engine
+// sim/bot.js) igraju Auto play partiju, popunjavaju prazna mesta i preuzimaju junaka igraca koji upali Auto.
+// Sve sto se crta samo CITA stanje simulacije.
 import contentIndex from '../content/index.js';
 import { createRegistry } from '../engine/content/registry.js';
 import { createNav } from '../engine/world/nav.js';
 import { createSiege, siegeInput, siegeCommand, siegeTick, takeEvents, viewFor, step } from '../engine/sim/siege.js';
 import { spawnEnemy } from '../engine/sim/spawn.js';
 import { parsePhoneMsg, newerSeq } from '../engine/net/protocol.js';
-import { createDesktop, bindDesktop } from '../engine/input/desktop.js';
+import {
+  createDesktop,
+  bindDesktop,
+  createWatch,
+  cycleFollow,
+  gameKey,
+  edgePan,
+  stepSpeed,
+} from '../engine/input/desktop.js';
+import { createBots, botsThink, joinMidMatch, pickBotHeroes, THINK_EVERY } from '../engine/sim/bot.js';
 import { createRenderer } from '../render/gl.js';
 import * as sprite from '../render/sprites.js';
 import { createVoxelRenderer } from '../engine/voxel/render.js';
@@ -21,7 +32,7 @@ import { mountAudioSliders } from '../audio/ui.js';
 import { PLAYER_COLORS } from '../logic/chars.js';
 import { createSiegeDraw } from './draw.js';
 import { toPhoneView } from './phone-view.js';
-import { route } from './route.js';
+import { route, takesControl } from './route.js';
 import { createSnapshotter } from './snapshots.js';
 import { createDirector } from './camera-director.js';
 import { createMinimap } from './minimap.js';
@@ -40,7 +51,14 @@ const HOST = 'host';
 // prikaz B na telefonu: domacin salje sazete snimke okoline junaka (vidi docs/KONTROLE.md, odeljak 8)
 const snaps = createSnapshotter({ content });
 const phoneMode = new Map();
-const hud = createHud({ content, hostId: HOST, map, send: m => onMessage(HOST, m) });
+const hud = createHud({
+  content,
+  hostId: HOST,
+  map,
+  send: m => onMessage(HOST, m),
+  onLobby: a => lobbyAction(a),
+  onWatch: a => watchAction(a),
+});
 
 let r;
 try {
@@ -69,10 +87,33 @@ const director = createDirector({ map }),
   cam = director.cam;
 const minimap = createMinimap({ map, content });
 
-// ---------------- igraci u sobi (pid telefona -> igrac); racunar je 'host' kad igra
-const players = new Map(); // id -> { id, pid, name, hero, ready, color }
-let hostPlays = false,
-  s = null,
+// ---------------- podesavanja racunara (pamte se): igram / samo gledam, broj botova, popuna botovima
+const pref = (k, d) => {
+  try {
+    return localStorage.getItem(k) ?? d;
+  } catch {
+    return d;
+  }
+};
+const keep = (k, v) => {
+  try {
+    localStorage.setItem(k, String(v));
+  } catch {
+    // pamcenje nije obavezno
+  }
+};
+let hostPlays = pref('tda.hostPlays', '0') === '1',
+  botCount = Math.max(1, Math.min(8, +pref('tda.bots', '4') || 4)),
+  fillBots = pref('tda.fill', '0') === '1';
+
+// ---------------- igraci u sobi (pid telefona -> igrac); racunar je 'host' kad igra; botovi 'bot1'.. (pid null)
+const players = new Map(); // id -> { id, pid, name, hero, ready, color, bot?, auto? }
+const auto = new Set(); // id-jevi junaka koje sada vodi bot (botovi, Auto igraca, racunar koji gleda)
+let botBrains = [],
+  thinkAt = 0, // s.tick poslednjeg razmisljanja botova
+  speed = 1,
+  paused = false;
+let s = null,
   mode = 'lobby',
   roomCode = null,
   autoStart = null;
@@ -123,7 +164,11 @@ const lastSeq = new Map();
 function onMessage(id, raw) {
   const p = players.get(id);
   if (!p) return;
-  const m = parsePhoneMsg(raw, { bounds: { w: map.size[0], h: map.size[1] } });
+  // `auto` se cita i pre nego sto ga parser telefona zna (samo bool, nista drugo se ne prenosi)
+  const m =
+    raw?.k === 'auto'
+      ? { k: 'auto', v: raw.v === true }
+      : parsePhoneMsg(raw, { bounds: { w: map.size[0], h: map.size[1] } });
   if (m?.k === 'mode') {
     phoneMode.set(id, m.v);
     snaps.reset(id);
@@ -131,6 +176,12 @@ function onMessage(id, raw) {
   }
   const rt = route(m);
   if (!rt) return;
+  if (rt.auto !== undefined) return setAuto(id, rt.auto);
+  // igrac je dodirnuo kontrole: bot mu vraca junaka (Auto se gasi)
+  if (mode === 'game' && auto.has(id) && !p.bot && takesControl(rt) && !(id === HOST && !hostPlays)) {
+    setAuto(id, false);
+    siegeInput(s, id, { mx: 0, my: 0 });
+  }
   if (rt.lobby) {
     const l = rt.lobby;
     if (l.k === 'pick' && mode === 'lobby' && HEROES.some(h => h.id === l.hero)) ((p.hero = l.hero), (p.ready = false));
@@ -145,6 +196,7 @@ function onMessage(id, raw) {
   if (rt.input) {
     if (!newerSeq(rt.seq, lastSeq.get(id))) return;
     lastSeq.set(id, rt.seq);
+    if (auto.has(id)) return; // nulti `in` (pusten palac, ponovno slanje) ne zaustavlja junaka koga vodi bot
     siegeInput(s, id, rt.input);
     return;
   }
@@ -174,6 +226,7 @@ function viewOf(id, { full = false } = {}) {
       ...pickView(HEROES, players, id, { full }),
       pick: p.hero,
       ready: p.ready,
+      auto: !!p.auto,
       count: [...players.values()].filter(q => q.ready).length,
       total: players.size,
     };
@@ -187,6 +240,7 @@ function viewOf(id, { full = false } = {}) {
     mapH: s.h,
     stageText: hud.stage,
     msgText: f && f.until > performance.now() ? f.reason : hud.banner,
+    auto: auto.has(id),
   });
 }
 function sendView(id, force = false) {
@@ -209,18 +263,56 @@ function sendViews(ms) {
 }
 
 // ---------------- lobby
+const humans = () => [...players.values()].filter(p => !p.bot);
+// koliko botova ulazi u partiju: Auto play = izabrani broj (uz ljude, najvise 8 junaka); popuna = do izabranog broja
+const botsFor = autoPlay =>
+  Math.max(0, Math.min(8 - humans().length, autoPlay ? botCount : fillBots ? botCount - humans().length : 0));
 function lobbyChanged() {
   if (hostPlays) addPlayer(HOST, null);
   else if (mode === 'lobby') players.delete(HOST);
   const list = [...players.values()];
-  hud.lobby(list);
+  hud.lobby(list, { hostPlays, botCount, fillBots, bots: botsFor(false) });
   const phones = list.filter(p => p.id !== HOST);
   clearTimeout(autoStart);
   autoStart = mode === 'lobby' && phones.length && phones.every(p => p.ready) ? setTimeout(startGame, 3000) : null;
   for (const id of players.keys()) sendView(id, true);
 }
 
-function startGame() {
+// Botovi biraju junake sami (razliciti, prvo oni koje ljudi nisu uzeli; svaka partija druga postava).
+function addBots(n) {
+  const picks = pickBotHeroes(
+    HEROES.map(h => h.id),
+    new Set(humans().map(p => p.hero)),
+    n,
+  );
+  picks.forEach((hero, i) => {
+    const id = `bot${i + 1}`;
+    players.set(id, { id, pid: null, name: '', hero, ready: true, color: colorFor(), bot: true });
+  });
+}
+function resetBots() {
+  botBrains = createBots(
+    s,
+    [...auto].filter(id => s?.players[id]),
+    { recall: true, push: true },
+  );
+}
+function setAuto(id, v) {
+  const p = players.get(id);
+  if (!p) return;
+  p.auto = !!v;
+  if (mode !== 'game' || !s?.players[id]) return lobbyChanged();
+  if (v) auto.add(id);
+  else if (!p.bot) auto.delete(id);
+  resetBots();
+  dirty.add(id);
+}
+
+// autoPlay: dugme "Auto play" (botovi biraju i igraju, racunar gleda)
+function startGame({ autoPlay = false } = {}) {
+  if (autoPlay && hostPlays) setHostPlays(false);
+  for (const id of [...players.keys()]) if (players.get(id).bot) players.delete(id);
+  addBots(botsFor(autoPlay));
   if (!players.size) return;
   clearTimeout(autoStart);
   const list = [...players.values()];
@@ -234,6 +326,13 @@ function startGame() {
     seed: Math.floor(Math.random() * 1e9),
   });
   fx.reset();
+  auto.clear();
+  for (const p of list) if (p.bot || p.auto) auto.add(p.id);
+  resetBots();
+  thinkAt = -THINK_EVERY;
+  speed = 1;
+  paused = false;
+  director.setMode('auto');
   mode = 'game';
   net.meta({ status: 'playing' });
   hud.show('game');
@@ -243,6 +342,9 @@ function startGame() {
 function backToLobby() {
   mode = 'lobby';
   s = null;
+  auto.clear();
+  botBrains = [];
+  for (const id of [...players.keys()]) if (players.get(id).bot) players.delete(id);
   for (const p of players.values()) p.ready = false;
   net.meta({ status: 'waiting' });
   hud.show('lobby');
@@ -250,10 +352,61 @@ function backToLobby() {
   lobbyChanged();
 }
 
+// ---------------- racunar: igram / samo gledam (i usred partije: T ili dugme)
+// Prelaz na "gledam": junaka racunara preuzima bot (ne stoji AFK). Prelaz na "igram": vraca se svom junaku, ili
+// ulazi kao nov junak kod bunara sa prosecnim nivoom i zlatom tima (joinMidMatch).
+function setHostPlays(v) {
+  hostPlays = !!v;
+  keep('tda.hostPlays', hostPlays ? 1 : 0);
+  if (mode === 'game' && s && !s.over) {
+    if (hostPlays) {
+      const p = addPlayer(HOST, null);
+      if (!s.players[HOST]) joinMidMatch(s, { id: HOST, heroId: p.hero, color: p.color });
+      auto.delete(HOST);
+      p.auto = false;
+      siegeInput(s, HOST, { mx: 0, my: 0 });
+      director.setMode('auto');
+    } else if (s.players[HOST]) auto.add(HOST);
+    resetBots();
+  }
+  lobbyChanged();
+}
+const hostActive = () => (mode === 'lobby' ? hostPlays : hostPlays && !!s?.players[HOST]);
+// telefoni u partiji: brzina se tada ne menja (njima bi igra pobegla); pauza sme
+const phonesInMatch = () => [...players.values()].some(p => p.pid !== null && p.pid !== undefined && s?.players[p.id]);
+const canWarp = () => mode === 'game' && !phonesInMatch();
+// redosled junaka za pracenje: kao kartice (red igraca u sobi)
+const followIds = () => [...players.keys()].filter(id => s?.players[id]);
+
+function lobbyAction(a) {
+  if (mode !== 'lobby' && a.k !== 'host') return;
+  if (a.k === 'host') return setHostPlays(a.v);
+  if (a.k === 'bots') ((botCount = Math.max(1, Math.min(8, botCount + a.d))), keep('tda.bots', botCount));
+  if (a.k === 'fill') ((fillBots = !fillBots), keep('tda.fill', fillBots ? 1 : 0));
+  if (a.k === 'autoplay') return startGame({ autoPlay: true });
+  if (a.k === 'start') return startGame();
+  lobbyChanged();
+}
+function watchAction(a) {
+  if (mode !== 'game' || !s) return;
+  if (a.k === 'speed' && canWarp()) speed = a.v;
+  if (a.k === 'slower' && canWarp()) speed = stepSpeed(speed, -1);
+  if (a.k === 'faster' && canWarp()) speed = stepSpeed(speed, 1);
+  if (a.k === 'pause') paused = !paused;
+  if (a.k === 'auto') director.setMode('auto');
+  if (a.k === 'free') director.setMode('free');
+  if (a.k === 'follow') director.setMode('follow', a.id ?? cycleFollow(followIds(), director.followId, 1));
+  if (a.k === 'next') director.setMode('follow', cycleFollow(followIds(), director.followId, a.dir));
+  if (a.k === 'slot' && followIds()[a.i]) director.setMode('follow', followIds()[a.i]);
+  if (a.k === 'host') setHostPlays(!hostPlays);
+  if (a.k === 'autoMe' && s.players[HOST] && hostPlays) setAuto(HOST, !auto.has(HOST));
+}
+
 // ---------------- racunar kao igrac (WASD + mis, klik zakljucava metu)
 const desktop = createDesktop({
   send: m => onMessage(HOST, m),
-  potionSlot: () => hud.potionSlot(),
+  active: hostActive,
+  quickSlot: i => hud.quickSlot(i),
   onPanel: p => hud.panel(p),
   heroScreen: () => {
     const h = s?.players[HOST];
@@ -277,18 +430,74 @@ const desktop = createDesktop({
 });
 bindDesktop($('view'), desktop);
 
+// ---------------- gledalac: tastatura (WASD kamera, Tab/1-8 pracenje, Space auto) i mis (prevlacenje, ivica)
+const watch = createWatch();
+const spectating = () => mode === 'game' && !!s && !hostActive();
+let mouse = null,
+  dragFrom = null;
+const canvas = $('view');
+canvas.addEventListener('mousedown', e => {
+  if (spectating() && e.button === 0) dragFrom = { x: e.clientX, y: e.clientY };
+});
+addEventListener('mouseup', () => (dragFrom = null));
+canvas.addEventListener('mousemove', e => {
+  mouse = { x: e.clientX, y: e.clientY };
+  if (!dragFrom || !spectating()) return;
+  director.drag(e.clientX - dragFrom.x, e.clientY - dragFrom.y, canvas.clientWidth);
+  dragFrom = { x: e.clientX, y: e.clientY };
+});
+canvas.addEventListener('mouseleave', () => ((mouse = null), (dragFrom = null)));
+addEventListener('blur', () => watch.blur());
+addEventListener('keyup', e => watch.keyUp(e.code));
+
 addEventListener('pointerdown', () => audio.unlock());
 addEventListener('keydown', e => {
   audio.unlock();
-  if (e.code === 'KeyM') return audio.setMuted(!audio.muted);
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName ?? '')) return;
+  const g = gameKey(e.code);
+  if (g === 'mute') return audio.setMuted(!audio.muted);
   if (soundBtns.key(e.code)) return;
   if (mode === 'lobby') {
+    if (e.repeat) return;
     if (e.code === 'Enter') startGame();
-    if (e.code === 'KeyT') ((hostPlays = !hostPlays), lobbyChanged());
+    if (g === 'toggleHost') setHostPlays(!hostPlays);
+    if (e.code === 'KeyB') startGame({ autoPlay: true });
+    if (e.code === 'BracketLeft') lobbyAction({ k: 'bots', d: -1 });
+    if (e.code === 'BracketRight') lobbyAction({ k: 'bots', d: 1 });
+    if (e.code === 'KeyU') lobbyAction({ k: 'fill' });
     return;
   }
-  if (s?.over && e.code === 'Enter') backToLobby();
+  if (s?.over && e.code === 'Enter') return backToLobby();
+  if (g) {
+    e.preventDefault();
+    if (!e.repeat) watchAction({ k: g === 'toggleHost' ? 'host' : g });
+    return;
+  }
+  if (e.code === 'F2') {
+    e.preventDefault();
+    if (!e.repeat) watchAction({ k: 'autoMe' });
+    return;
+  }
+  if (!spectating()) return;
+  const r = watch.keyDown(e.code, { shift: e.shiftKey });
+  if (r.handled) e.preventDefault();
+  // zum (+/-) vec radi kamera (camera-director), ovde se ne duplira
+  if (r.act && r.act.k !== 'zoom') watchAction(r.act);
 });
+
+// Korak simulacije sa botovima: botovi misle svakih THINK_EVERY koraka (isto kao u testovima), brzina 1x/2x/4x
+// pokrece simulaciju vise puta po frejmu. Na velikoj mapi bot pravi najvise 2 nova puta po razmisljanju.
+function simulate(dt) {
+  if (paused || s.over) return;
+  for (let k = 0; k < speed && !s.over; k++) {
+    if (botBrains.length && s.tick - thinkAt >= THINK_EVERY) {
+      thinkAt = s.tick;
+      botsThink(s, botBrains, { fieldBudget: 2 });
+    }
+    siegeTick(s, dt);
+  }
+}
 
 // ---------------- petlja
 let last = performance.now();
@@ -300,7 +509,15 @@ function frame(ms) {
   let view = cam;
   r.begin();
   if (mode === 'game' && s) {
-    if (!s.over) siegeTick(s, dt);
+    simulate(dt);
+    if (spectating()) {
+      const [px, py] = watch.pan();
+      if (px || py) director.pan(px, py, dt);
+      else if (director.mode === 'free' && mouse && !dragFrom) {
+        const [ex, ey] = edgePan(mouse.x, mouse.y, innerWidth, innerHeight);
+        director.pan(ex, ey, dt, 0.6);
+      }
+    }
     for (const ev of takeEvents(s)) (fx.event(ev, s), hud.event(ev, s, ms));
     // tema po fazi (staze / napad / boss / pobeda / poraz; ista tema = nista) i jacina borbe za slojeve muzike
     audio.music(musicThemeFor(s));
@@ -311,7 +528,16 @@ function frame(ms) {
     fx.draw(r, s);
     const sh = fx.takeShake();
     if (sh) director.shake(sh.amp, sh.dur);
-    hud.update(s, ms, players);
+    hud.update(s, ms, players, {
+      hostActive: hostActive(),
+      spectating: spectating(),
+      auto,
+      speed,
+      paused,
+      canWarp: canWarp(),
+      cam: director.mode,
+      follow: director.followId,
+    });
     minimap.draw(s, cam);
     sendViews(ms);
     for (const [id, v] of phoneMode) {
@@ -350,6 +576,19 @@ window.__siege = {
     return roomCode;
   },
   start: startGame,
+  autoPlay: () => startGame({ autoPlay: true }),
+  watch: watchAction,
+  lobbyAction,
+  setAuto,
+  get auto() {
+    return auto;
+  },
+  get speed() {
+    return speed;
+  },
+  get paused() {
+    return paused;
+  },
   stats: () => vox.stats(),
   view: id => viewOf(id),
   snapshotter: snaps,
@@ -362,9 +601,12 @@ window.__siege = {
   },
   input: (id, inp) => s && siegeInput(s, id, inp),
   cmd: (id, c) => (s ? siegeCommand(s, id, c) : { ok: false }),
-  // premotaj simulaciju (npr. do kasnije faze) bez crtanja
+  // premotaj simulaciju (npr. do kasnije faze) bez crtanja; botovi igraju i tokom premotavanja
   advance: seconds => {
-    for (let k = 0; s && !s.over && k < seconds * 30; k++) step(s);
+    for (let k = 0; s && !s.over && k < seconds * 30; k++) {
+      if (botBrains.length && s.tick - thinkAt >= THINK_EVERY) ((thinkAt = s.tick), botsThink(s, botBrains));
+      step(s);
+    }
     if (s) takeEvents(s);
   },
   // n neprijatelja vrste `kind` oko tacke (za merenje hordi i efekata)
@@ -381,5 +623,5 @@ window.__siege = {
     }
     return s?.enemies.length ?? 0;
   },
-  setHostPlays: v => ((hostPlays = v), lobbyChanged()),
+  setHostPlays,
 };

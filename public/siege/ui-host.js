@@ -7,9 +7,10 @@ import { el, esc, setHtml, setHidden, setClass } from './ui-dom.js';
 import { shopsOf, quickSlots, compact } from './ui-format.js';
 import { iconHtml } from '../engine/ui/icons.js';
 import { itemCard, recipeTree, ownedCounts, usedIn } from '../engine/ui/items.js';
+import { QUICK_LABELS } from '../engine/input/desktop.js';
 
-const QUICK_KEYS = ['Digit5', 'Digit6'],
-  CHOICE_KEYS = ['Digit7', 'Digit8', 'Digit9'];
+// brza mesta (B/N) obradjuje desktop.js; ovde samo izbor poboljsanja
+const CHOICE_KEYS = ['Digit7', 'Digit8', 'Digit9'];
 
 // Stablo recepta kao ugnjezdena lista: deo koji junak ima je oznacen i ne siri se dalje.
 function treeHtml(n) {
@@ -175,7 +176,7 @@ export function createHostPanels({ root, map = null, content = null, send = () =
     const cells = slots
       .map((it, i) => {
         const q = quick.indexOf(i),
-          key = q >= 0 ? `<kbd>${q + 5}</kbd>` : '';
+          key = q >= 0 && QUICK_LABELS[q] ? `<kbd>${QUICK_LABELS[q]}</kbd>` : '';
         if (!it) return `<div class="slot empty">${key}</div>`;
         const c = { ...(itemCard(content, it.id) ?? {}), ...it };
         const cd = it.cd > 0 ? `<i class="slot-cd">${Math.ceil(it.cd)}</i>` : '';
@@ -250,17 +251,11 @@ export function createHostPanels({ root, map = null, content = null, send = () =
       if (view) api.update(view);
       return true;
     },
-    // mesto napitka za Space (desktop.potionSlot)
-    potionSlot: () => quickSlots(view)[0] ?? null,
-    // tasteri koje desktop ne koristi: 5/6 brzi predmeti, 7/8/9 izbor poboljsanja; vraca true ako je obradjen
+    // mesto i-tog brzog predmeta (desktop.quickSlot: B = 0, N = 1)
+    quickSlot: i => quickSlots(view)[i] ?? null,
+    // tasteri koje desktop ne koristi: 7/8/9 izbor poboljsanja; vraca true ako je obradjen
     key(code) {
       if (!view) return false;
-      const q = QUICK_KEYS.indexOf(code);
-      if (q >= 0) {
-        const slot = quickSlots(view)[q];
-        if (Number.isInteger(slot)) send({ k: 'item', slot, act: 'use' });
-        return true;
-      }
       const c = CHOICE_KEYS.indexOf(code);
       if (c >= 0 && view.choice?.options?.[c]) {
         send({ k: 'choose', option: view.choice.options[c].id });
