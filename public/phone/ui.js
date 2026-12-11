@@ -15,6 +15,7 @@ import { createPickScreen } from './pick-screen.js';
 import { HUD_ICONS } from './hud-icons.js';
 import { h, press } from './dom.js';
 import { abilityArc, stickAnchors } from './layout.js';
+import { createDouble } from '../engine/ui/double.js';
 import {
   loadStickPrefs,
   saveStickPrefs,
@@ -321,15 +322,24 @@ export function createPhoneUI(root, opts = {}) {
     shopFar,
     shopList,
   );
-  // glasanje
-  const voteLeft = h('span', { class: 'vote-left' });
+  // glasanje za zelju: traka ispod ikonica; igra tece, palice i magije ostaju slobodne. Dodir samo oznaci, a OK ili
+  // dupli dodir potvrdi; posle potvrde ostaje samo jedan red (sta si izabrao, koliko ih je glasalo, odbrojavanje).
+  const voteTitle = h('h2');
+  const voteCount = h('span', { class: 'vote-count' });
+  const voteLeft = h('b', { class: 'vote-left' });
+  const voteOk = press(h('button', { class: 'vote-ok', text: 'OK' }), () => confirmVote());
   const voteOpts = h('div', { class: 'vote-opts' });
+  const voteHint = h('small', { class: 'dim', 'data-t': 'vote.hint' });
   const voteOv = h(
     'div',
     { class: 'ov vote', hidden: '' },
-    h('div', { class: 'vh' }, h('h2', { 'data-t': 'vote.title' }), voteLeft),
+    h('div', { class: 'vh' }, voteTitle, voteCount, voteLeft, voteOk),
     voteOpts,
+    voteHint,
   );
+  const voteTaps = createDouble();
+  let voteKey = null, // ponuda koja je nacrtana
+    voteMark = null; // oznacena, jos nepotvrdjena zelja
   // smrt
   const deadText = h('p');
   const deadOv = h('div', { class: 'ov dead', hidden: '' }, h('h2', { 'data-t': 'dead.title' }), deadText);
@@ -600,11 +610,11 @@ export function createPhoneUI(root, opts = {}) {
       el.title = tr(el.dataset.tl);
     });
   }
-  function showToast(text) {
+  function showToast(text, ms = 2200) {
     toast.textContent = text;
     toast.hidden = false;
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => (toast.hidden = true), 2200);
+    toastTimer = setTimeout(() => (toast.hidden = true), ms);
   }
   const setBar = (b, v, max, text) => {
     b.fill.style.width = `${Math.round((100 * v) / max)}%`;
@@ -685,8 +695,10 @@ export function createPhoneUI(root, opts = {}) {
   function renderChoice() {
     const c = ext.choice;
     const key = c ? `${c.level}:${c.options.map(o => o.id).join(',')}` : null;
-    choiceOv.hidden = !c || choiceSent === key;
-    if (!c || choiceSent === key) return;
+    // prvo zelja (krace traje), pa izbor nivoa: dva prozora se nikad ne preklapaju
+    const voting = view.vote && (view.vote.mine ?? myVote) === null;
+    choiceOv.hidden = !c || choiceSent === key || !!voting;
+    if (choiceOv.hidden) return;
     choiceTitle.textContent = tr('choice.title', { n: c.level });
     choiceOpts.replaceChildren(
       ...c.options.map(o =>
@@ -901,31 +913,51 @@ export function createPhoneUI(root, opts = {}) {
   }
 
   function renderVote() {
-    const v = view.vote;
-    voteOv.hidden = !v;
-    if (!v) return (myVote = null);
-    const mine = v.mine ?? myVote;
-    voteLeft.textContent = tr('vote.left', { s: Math.ceil(v.left) });
-    voteOpts.replaceChildren(
-      ...v.opts.map((o, i) =>
-        press(
-          h(
-            'button',
-            { class: `vote-opt${mine === i ? ' mine' : ''}` },
-            h('b', { text: o.name }),
-            h('span', { text: o.desc }),
-            h('small', { text: tr('vote.votes', { n: v.counts[i] }) }),
-            mine === i ? h('em', { text: tr('vote.mine') }) : null,
+    const v = view.vote,
+      key = v ? v.opts.map(o => o.id).join() : null;
+    if (key !== voteKey) {
+      voteKey = key;
+      myVote = voteMark = null;
+      voteTaps.reset();
+      // dugmad se prave jednom po ponudi: pogled stize 10x/s, a prst je mozda bas na njima
+      voteOpts.replaceChildren(
+        ...(v?.opts ?? []).map((o, i) =>
+          press(h('button', { class: 'vote-opt' }, h('b', { text: o.name }), h('span', { text: o.desc }), h('i')), () =>
+            markVote(i),
           ),
-          () => {
-            myVote = i;
-            send({ k: 'vote', option: i });
-            buzz(10);
-            renderVote();
-          },
         ),
-      ),
-    );
+      );
+      if (v) buzz([20, 30, 20]);
+    }
+    voteOv.hidden = !v;
+    if (!v) return;
+    const mine = v.mine ?? myVote,
+      done = mine !== null;
+    voteOv.classList.toggle('done', done);
+    voteOv.classList.toggle('hurry', v.left <= 4);
+    voteTitle.textContent = done ? tr('vote.mine', { name: v.opts[mine]?.name ?? '' }) : tr('vote.title');
+    voteCount.textContent = tr('vote.count', { n: v.voted, of: v.of });
+    voteLeft.textContent = tr('vote.left', { s: Math.ceil(v.left) });
+    voteOk.hidden = done;
+    voteOk.disabled = voteMark === null;
+    voteOpts.hidden = voteHint.hidden = done;
+    [...voteOpts.children].forEach((b, i) => {
+      b.classList.toggle('mine', voteMark === i);
+      b.lastChild.textContent = '●'.repeat(v.counts[i]);
+    });
+  }
+  function markVote(i) {
+    voteMark = i;
+    buzz(10);
+    if (voteTaps.tap(i)) confirmVote();
+    else renderVote();
+  }
+  function confirmVote() {
+    if (voteMark === null || myVote !== null || !view.vote) return;
+    myVote = voteMark;
+    send({ k: 'vote', option: myVote });
+    buzz([15, 20, 15]);
+    renderVote();
   }
 
   // mini-mapa: pikseli kao kockice, tamne konture (stil Adventure Pack-a)
@@ -1105,13 +1137,16 @@ export function createPhoneUI(root, opts = {}) {
   function setView(raw) {
     const v = parseView(raw);
     if (!v) return false;
-    const prevMsg = view.msg;
+    const prevMsg = view.msg,
+      prevWish = view.wish?.name;
     view = v;
     ext = parseViewExt(raw);
     if (v.phase === 'pick' && v.pick) savePick(v.pick);
     meta = itemMeta(raw);
     if (!ext.choice) choiceSent = null;
-    if (v.msg && v.msg !== prevMsg) showToast(v.msg);
+    if (v.wish && v.wish.name !== prevWish)
+      showToast(`${tr('wish.done', { name: v.wish.name })}: ${v.wish.desc}`, 4500);
+    else if (v.msg && v.msg !== prevMsg && !v.wish) showToast(v.msg);
     show(
       v.phase === 'pick'
         ? 'pick'

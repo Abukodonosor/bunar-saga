@@ -391,13 +391,24 @@ function topDamage(s, bosses) {
   return best;
 }
 
+const WISH_SHOW = 8; // koliko (s igre) pogled posle glasanja pokazuje izabranu zelju
+
 // --- zelje -----------------------------------------------------------------------------------------------
+
+// Glasanje tece uporedo sa igrom (simulacija nikad ne staje). Zatvara se cim su svi glasali, ili kad istekne vreme:
+// tada pobedjuje najglasanija zelja, a bez glasova (ili kad je nereseno) nasumicna. Junaci koje vodi bot se ne cekaju
+// (`skip`, upisuje ih bot.js), ali igrac cijeg junaka vodi Auto i dalje sme da glasa.
+export const voters = s => s.heroes.filter(h => !s.vote.skip[h.pid] || h.pid in s.vote.votes);
+const allVoted = s => {
+  const list = voters(s);
+  return list.length > 0 && list.every(h => h.pid in s.vote.votes);
+};
 
 function tickWishes(s, dt) {
   const W = s.mode.wishes;
   if (!W) return;
   if (s.vote) {
-    if ((s.vote.t -= dt) <= 0) closeVote(s);
+    if ((s.vote.t -= dt) <= 0 || allVoted(s)) closeVote(s);
     return;
   }
   if ((s.dir.wishT -= dt) > 0) return;
@@ -408,7 +419,7 @@ function tickWishes(s, dt) {
     const id = pool.splice(s.rng.int(pool.length), 1)[0];
     options.push(id);
   }
-  s.vote = { options, votes: {}, t: W.vote ?? 15, dur: W.vote ?? 15 };
+  s.vote = { options, votes: {}, skip: {}, t: W.vote ?? 15, dur: W.vote ?? 15 };
   emit(s, { e: 'event', kind: 'vote', options });
 }
 
@@ -419,11 +430,12 @@ export function closeVote(s) {
   const max = Math.max(...count);
   const tied = v.options.map((_, i) => i).filter(i => count[i] === max);
   const win = tied[s.rng.int(tied.length)];
-  applyWish(s, v.options[win]);
   s.vote = null;
+  applyWish(s, v.options[win], { votes: max, tied: tied.length > 1 });
 }
 
-export function applyWish(s, id) {
+// info: { votes: koliko glasova je dobila, tied: odlucila je sreca }
+export function applyWish(s, id, { votes = 0, tied = false } = {}) {
   const w = s.mode.wishes.pool.find(x => x.id === id);
   if (!w) return;
   for (const k in w.stats || {}) s.team[k] = (s.team[k] || 0) + w.stats[k];
@@ -433,7 +445,8 @@ export function applyWish(s, id) {
   }
   s.wishes.push(id);
   for (const h of s.heroes) recalc(s, h);
-  emit(s, { e: 'event', kind: 'wish', id });
+  s.lastWish = { id, votes, tied, until: s.t + WISH_SHOW };
+  emit(s, { e: 'event', kind: 'wish', id, votes, tied });
 }
 
 // --- nagrade ---------------------------------------------------------------------------------------------

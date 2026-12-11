@@ -18,10 +18,11 @@ import {
   cycle,
 } from './ui-format.js';
 import { createHostPanels } from './ui-host.js';
+import { createVotePanel } from './vote-panel.js';
 import { minimapLayout } from './minimap.js';
 import { xpToNext } from '../engine/sim/heroes.js';
 import { phaseOf } from '../engine/sim/director.js';
-import { viewFor } from '../engine/sim/view.js';
+import { viewFor, voteView } from '../engine/sim/view.js';
 import { realSec } from '../engine/sim/tempo.js';
 import { bossesView } from '../engine/sim/bosses.js';
 import { CAST_LABELS } from '../engine/input/desktop.js';
@@ -71,6 +72,7 @@ export function createHud({ content, hostId, map = null, send = null, onLobby = 
     fx = load('tda.fx', ['low', 'high'], 'high');
   const flash = new Map(); // id igraca -> do kada kartica treperi (novi nivo)
   const host = createHostPanels({ root: $('host-panels'), map, content, send: m => send?.(m) });
+  const votePanel = createVotePanel({ root: $('host-panels'), send: m => send?.(m) });
 
   // ---------------- staticki tekstovi (data-t) i podesavanja
   function relabel() {
@@ -147,7 +149,8 @@ export function createHud({ content, hostId, map = null, send = null, onLobby = 
       if (e.code === 'KeyY') cycleMode();
       return;
     }
-    if (mode === 'game' && host.key(e.code)) e.preventDefault();
+    // 7/8/9: prvo zelja (kratko traje), pa poboljsanje nivoa
+    if (mode === 'game' && (votePanel.key(e.code) || host.key(e.code))) e.preventDefault();
   });
 
   // ---------------- natpis
@@ -398,6 +401,7 @@ export function createHud({ content, hostId, map = null, send = null, onLobby = 
       flash.clear();
       cdMax.clear();
       host.reset();
+      votePanel.update(null);
       if (m === 'lobby') api.lobby(lastList);
     },
     // cfg: { hostPlays, botCount, fillBots, bots } (bots = koliko ce botova popuniti mesta na Enter)
@@ -487,8 +491,11 @@ export function createHud({ content, hostId, map = null, send = null, onLobby = 
         banner(`${s.byId?.get(ev.id)?.name ?? ''}: ${tx('transform')}`, ms, 3, 'good');
       }
       if (ev.e === 'event') {
-        if (ev.kind === 'vote') banner(tx('vote'), ms, 4, 'good');
-        else if (ev.kind === 'wish') banner(tx('wish'), ms, 2.5, 'good');
+        if (ev.kind === 'wish') {
+          const w = s.mode.wishes?.pool.find(x => x.id === ev.id);
+          banner(`${tx('wish', { name: w?.name ?? ev.id })}: ${w?.desc ?? ''} (${tx('wishDur')})`, ms, 5, 'good');
+        } else if (ev.kind === 'vote')
+          return; // ponudu i odbrojavanje pokazuje vote-panel.js
         else if (ev.destroyed)
           banner(
             `${ev.kind === 'iceTower' ? tx('phase.towers') : tx('barracks')}: ${tx('destroyed')}`,
@@ -552,6 +559,7 @@ export function createHud({ content, hostId, map = null, send = null, onLobby = 
       }
       // paneli racunara kao igraca: pogled 10x u sekundi (isti kao telefonu)
       const me = s.players[hostId] && players.has(hostId) && o.hostActive !== false;
+      votePanel.update(s.over ? null : voteView(s, me ? hostId : null), !!me);
       if (!me) host.update(null);
       else if (ms - hostViewAt > 100) {
         hostViewAt = ms;

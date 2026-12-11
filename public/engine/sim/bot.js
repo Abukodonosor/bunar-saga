@@ -222,6 +222,7 @@ export function botsThink(s, bots, { fieldBudget = Infinity } = {}) {
   for (const b of bots) {
     const h = s.players[b.pid];
     if (!h) continue;
+    if (s.vote) s.vote.skip[b.pid] = true; // glasanje ne ceka junake koje vodi bot
     if (h.choices?.length) siegeCommand(s, b.pid, { kind: 'choose', option: 0 }); // bot uzima prvo poboljsanje
     if (h.dead) {
       shopping(s, b, h);

@@ -239,8 +239,11 @@ export function mockView(state = 'play') {
           { id: 'cist-bunar', name: 'Čist bunar', desc: 'Bunar odmah dobija 300 čistoće.' },
         ],
         left: 9,
-        mine: 1,
-        counts: [1, 2, 0],
+        dur: 12,
+        mine: null,
+        counts: [1, 0, 0],
+        voted: 1,
+        of: 3,
       };
       break;
     case 'dead':

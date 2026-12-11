@@ -553,8 +553,13 @@ export function parseView(d) {
             left: numIn(vt.left, 0, 999, 0),
             mine: intIn(vt.mine, 0, vopts.length - 1),
             counts: vopts.map((_, i) => Math.round(numIn(Array.isArray(vt.counts) ? vt.counts[i] : 0, 0, 8, 0))),
+            dur: numIn(vt.dur, 0, 999, 0),
+            voted: Math.round(numIn(vt.voted, 0, 8, 0)),
+            of: Math.round(numIn(vt.of, 0, 8, 0)),
           }
         : null,
+    // izabrana zelja, kratko posle glasanja
+    wish: isObj(d.wish) ? { name: safeText(d.wish.name, LIMITS.name), desc: safeText(d.wish.desc) } : null,
     well: { hp: numIn(d.well?.hp, 0, 1e9, 0), maxHp: numIn(d.well?.maxHp, 1, 1e9, 1) },
     // bosovi u oblasti (stari domacin ne salje: prazan niz): zivot je udeo 0..1, faza ph od `of`
     boss: list(d.boss, LIMITS.bosses, b => {

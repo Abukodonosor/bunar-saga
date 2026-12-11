@@ -1,7 +1,7 @@
 // Pogled za telefon: sve sto kontroler treba da prikaze, u malom i stabilnom obliku (salje se ~10x/s).
 import { xpToNext, abilityCd } from './heroes.js';
 import { shopsInReach, priceOf, sellValue, recipeSlots, quickSlots } from './shop.js';
-import { phaseOf } from './director.js';
+import { phaseOf, voters } from './director.js';
 import { recallView } from './recall.js';
 import { choiceView } from './upgrades.js';
 import { campsView } from './camps.js';
@@ -244,21 +244,8 @@ export function viewFor(s, pid) {
         };
       })(),
     },
-    vote: s.vote
-      ? {
-          t: secs(s.vote.t),
-          options: s.vote.options.map(id => {
-            const w = s.mode.wishes.pool.find(x => x.id === id);
-            return {
-              id,
-              name: w.name,
-              desc: w.desc,
-              votes: Object.values(s.vote.votes).filter(v => s.vote.options[v] === id).length,
-            };
-          }),
-          mine: s.vote.votes[pid] ?? null,
-        }
-      : null,
+    vote: voteView(s, pid),
+    wish: wishView(s),
     phase: ph ? { id: ph.id, kind: ph.kind, text: ph.text, objective: ph.objective } : null,
     event: E ? eventView(s, E) : null,
     // zivi bosovi u oblasti (traka zivota, faza, oklop); najvise 4 (dupli bosovi, vise glava)
@@ -268,6 +255,33 @@ export function viewFor(s, pid) {
     wave: s.dir.wave,
   };
 }
+
+// Glasanje za zelju: ponuda sa brojem glasova, preostalo vreme i koliko je igraca glasalo (pid null = samo gleda).
+export function voteView(s, pid) {
+  const v = s.vote;
+  if (!v) return null;
+  const all = Object.values(v.votes);
+  return {
+    t: secs(Math.max(0, v.t)),
+    dur: secs(v.dur),
+    options: v.options.map((id, i) => {
+      const w = wishDef(s, id);
+      return { id, name: w.name, desc: w.desc, votes: all.filter(x => x === i).length };
+    }),
+    mine: v.votes[pid] ?? null,
+    voted: all.length,
+    of: voters(s).length,
+  };
+}
+
+// Izabrana zelja, par sekundi posle glasanja. Zelje su trajne (do kraja partije).
+export function wishView(s) {
+  const L = s.lastWish;
+  if (!L || s.vote || s.t > L.until) return null;
+  const w = wishDef(s, L.id);
+  return { id: L.id, name: w.name, desc: w.desc, votes: L.votes, tied: L.tied };
+}
+const wishDef = (s, id) => s.mode.wishes.pool.find(x => x.id === id);
 
 // Dogadjaj: cilj (kljuc teksta), preostalo vreme i napredak (ubistva prema cilju, ziv boss, uhvaceni).
 function eventView(s, E) {

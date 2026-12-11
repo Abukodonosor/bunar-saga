@@ -42,6 +42,15 @@ sadržaju i opisima magija ostaju u „sekundama igre“; odbrojavanja, hlađenj
 - **20 junaka** sa po 4 magije (V = ultimate), pasivama, rangovima, transformacijama i kombinacijama statusa.
 - **42 predmeta** sa retkošću, ikonama i 10 recepata.
 
+**Glasanje za želju (bunar)**: igra teče sve vreme.
+
+- Ranije je telefon preko celog ekrana (i palica) držao prozor do isteka vremena, pa je izgledalo da je igra stala, a
+  igrač na računaru nije mogao da glasa.
+- Sada: traka gore, dodir ili klik označi, OK ili dupli dodir/klik potvrdi (računar i 7/8/9 + Enter), veliko
+  odbrojavanje (12 s) i „glasalo n/m“. Kad svi ljudi glasaju odmah se zatvara; botovi se ne čekaju.
+- Posle izbora oba ekrana pišu koja je želja izabrana i da važi do kraja partije. Test: `test/vote.test.js`.
+- **Još nije viđeno u browseru** (samo node testovi).
+
 **Botovi i gledanje**
 
 - **Bot partije na pravoj mapi `dolina-osam`** (test `test/sim-bot-*.test.js`):

@@ -182,8 +182,12 @@ export function toPhoneView(v, ctx) {
           left: v.vote.t,
           mine: v.vote.mine,
           counts: v.vote.options.map(o => o.votes),
+          dur: v.vote.dur,
+          voted: v.vote.voted,
+          of: v.vote.of,
         }
       : null,
+    wish: v.wish ? { id: v.wish.id, name: v.wish.name, desc: v.wish.desc } : null,
     well: v.well,
     // bosovi u oblasti: ime, zivot kao udeo (0..1, dve decimale), faza n/of, oklop (ptica ziva)
     boss: (v.bosses ?? []).map(b => ({

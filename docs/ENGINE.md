@@ -119,6 +119,11 @@ mult: {...}, upgrades: {...} } }`.
 pušta `TEMPO` puta više koraka; korak `DT` i sva vremena u sadržaju, `s.t` i događajima su **sekunde igre**. Ono što
 igrač čita kao vreme (pogled, HUD) prolazi kroz `realSec()`. Jedan korak u testu: `siegeTick(s, STEP)`.
 
+**Glasanje za želju:** nikad ne zaustavlja simulaciju. `s.vote = { options, votes, skip, t, dur }`; zatvara se kad glasaju
+svi koji se čekaju (`voters`: svi junaci osim onih koje vodi bot) ili istekom vremena (najviše glasova, inače nasumično).
+Pogled: `vote: { t, dur, options, mine, voted, of }`, posle toga `wish: { id, name, desc, votes, tied }` 8 s igre.
+Telefon dobija `vote.dur/voted/of` i `wish { name, desc }`; označavanje je samo lokalno, `{ k: 'vote' }` je potvrda.
+
 `anim` je ime animacije modela, `animT` sekunde od njenog početka; render ne izmišlja stanje.
 
 ## 6. Protokol telefon ↔ domaćin (`engine/net/protocol.js`)

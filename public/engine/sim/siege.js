@@ -105,6 +105,7 @@ export function createSiege({
     vote: null,
     team: {},
     wishes: [],
+    lastWish: null, // izabrana zelja, za prikaz posle glasanja
     mods,
     bossScale: 1 + (ps.bossHp || 0) * (n - 1),
     rules: { statuses: Object.fromEntries((mode.statuses || []).map(x => [x.id, x])) },

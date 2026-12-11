@@ -1446,6 +1446,70 @@ kbd {
   font-size: 0.55rem;
 }
 
+/* ---------------- glasanje za zelju: ispod gornje trake, vide ga svi; klik samo kad racunar igra */
+.hp-vote {
+  z-index: 3;
+  left: 50%;
+  top: 6.4rem;
+  transform: translateX(-50%);
+  width: 34rem;
+  border-color: var(--gilt-lo);
+}
+.hp-vote .vt-count {
+  margin-left: auto;
+  font-size: 0.8rem;
+}
+.hp-vote .vt-time {
+  min-width: 2.4rem;
+  text-align: center;
+  font-family: var(--serif);
+  font-size: 1.9rem;
+  font-weight: 900;
+  line-height: 1;
+  color: var(--gold);
+}
+.hp-vote.hurry .vt-time {
+  color: #f08a7c;
+}
+.vt-meter {
+  height: 0.25rem;
+  margin-bottom: 0.35rem;
+  background: var(--ink);
+}
+.vt-meter i {
+  display: block;
+  height: 100%;
+  background: var(--gilt-hi);
+}
+.hp-vote .choice {
+  cursor: default;
+}
+.hp-vote.can .choice {
+  cursor: pointer;
+}
+.hp-vote .choice.on {
+  box-shadow:
+    0 0 0 0.16rem var(--gilt-hi),
+    0 0 0.8rem #e8c36a88;
+}
+.hp-vote .choice small {
+  font-size: 0.65rem;
+}
+.vt-votes {
+  min-height: 0.6rem;
+  font-size: 0.55rem;
+  letter-spacing: 0.12rem;
+  color: #a8e08c;
+}
+.vt-foot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  margin-top: 0.35rem;
+  font-size: 0.65rem;
+}
+
 /* ---------------- kraj partije */
 .endscreen {
   position: fixed;
