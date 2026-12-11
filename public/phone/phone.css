@@ -407,7 +407,7 @@ button.big {
   touch-action: pan-y;
   overscroll-behavior: contain;
   padding: 10px 12px;
-  background: linear-gradient(#211a26f5, #15111af5);
+  background: linear-gradient(#211a26, #15111a); /* puna boja: hint i junak se ne naziru kroz tekst */
   border: 2px solid var(--ink);
   border-radius: 12px;
   box-shadow:
@@ -678,7 +678,10 @@ button.big {
 }
 button.pk-choose {
   flex: 1;
+  min-width: 0;
   width: auto;
+  white-space: nowrap;
+  overflow: hidden;
   min-height: 56px;
   font-size: 22px;
   letter-spacing: 1px;
@@ -692,6 +695,7 @@ button.pk-choose {
     inset 0 -3px 0 #7a5a32;
 }
 button.pk-choose.chosen {
+  font-size: 18px; /* "✓ Izabran" pored dugmeta Spreman staje u jedan red */
   color: #e6ffe0;
   text-shadow: 1px 1px 0 var(--ink);
   background: linear-gradient(#3f7a4e, #2a5636);
@@ -703,7 +707,8 @@ button.pk-choose.chosen {
   width: 112px;
   min-height: 56px;
   padding: 2px 6px;
-  font-size: 16px;
+  font-size: 14px;
+  white-space: nowrap;
   background: var(--blue);
 }
 .pk-ready.on {
