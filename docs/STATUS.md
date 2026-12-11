@@ -59,8 +59,10 @@ npm start            # ili: PORT=5577 npm start (podrazumevani port je 8080)
 - **Komande**: dve palice i 4 velika dugmeta za magije, a sve ostalo su male ikonice (napici, povratak, čekić, prodavnica,
   torba, mapa, podešavanja). Prikaz A (dugmad) ili B (3D oko junaka, snimci 12 Hz).
 - **Izbor junaka**:
-  - kartice svih 20 junaka (portret, ime, uloga, Blizu/Daleko) i filteri;
-  - detalj sa 3D modelom, pasivom i 4 magije, pa veliko „Izaberi“; dugmad „Nasumično“ i „Spreman“;
+  - veliki 3D junak preko ekrana, prevlačenje levo-desno kroz svih 20, sporo vučenje okreće model;
+  - 4 magije i pasiva kao ikone (dodir otvara opis), statovi kao trake (Život, Snaga, Domet, Brzina, Težina);
+  - traka portreta po družinama dole (zauzeti označeni), veliko „Izaberi“, pa „Spreman“; „Nasumično“ sa strane;
+  - slike 360×780: `docs/img/phone-pick2-*.png`;
   - izbor se pamti i posle ponovnog ulaska.
 - **Bez zumiranja**: pinch i dupli tap ne rade (i na iOS Safari-ju), nema selekcije teksta ni povlačenja za osvežavanje.
   Liste i dalje skroluju.
@@ -86,6 +88,13 @@ npm start            # ili: PORT=5577 npm start (podrazumevani port je 8080)
 - Mreže modela se prave postepeno (najviše ~6 ms po frejmu), a daleki teren tek kad zatreba.
 - Statični fajlovi se keširaju uz proveru (ETag).
 - Vremena faza su u konzoli (`[ucitavanje] …`) i u `window.__loadTimes`.
+- **Automatski kvalitet** (podrazumevano): veliki ekran cilja 60 fps, telefon u prikazu B 30 fps; nivo (high / medium /
+  low) se spušta kad frejmovi kasne i diže posle mirnog rada. **F3** na velikom ekranu prikazuje fps, percentile frejma,
+  CPU vreme, nivo i broj čudovišta. Telefon B na desktop GPU-u: 57-60 fps sa 150 čudovišta.
+
+**Bosovi**: svaki ima svoje faze i napade, upozorenje na tlu (krug, kupa, linija) pre svakog velikog udarca, najavu,
+traku života na velikom ekranu i telefonu i nagradu; Baš Čelik je neranjiv dok ptica živi; nova Ala oluje. Test
+`test/bosses.test.js` pobeđuje svakog.
 
 **Grafika**: tamna fantazija (senke, SSAO, bloom, magla, sneg, do 16 svetala), efekti magija sa opcijom „manje efekata“,
 mini-mapa, kamera koja drži sve junake u kadru.
@@ -109,8 +118,9 @@ mini-mapa, kamera koja drži sve junake u kadru.
 
 ## Šta NIJE urađeno
 
-- **Bosovi** nemaju posebne faze, upozorenja na tlu ni najave (sledeći posao), kao ni **meni za izbor junaka iz početka**
-  (veliki 3D junak, prevlačenje) i **merenje FPS-a u pravom browseru** sa automatskim kvalitetom.
+- **60 fps na velikom ekranu nije postignuto.** Na Intel UHD (1920×1080, 300 čudovišta) izmereno je 10-13 fps, ali na
+  jako opterećenoj mašini; treba ponoviti merenje kad je mašina mirna (`TDA_GPU=1 node tools/perf-check.cjs --split=1`)
+  i dalje smanjivati naknadnu obradu i senke. Automatski kvalitet, F3 merač i dve CPU uštede su urađeni.
 - **Lenja izgradnja modela** pri uvozu sadržaja (~0,4 s pri startu). Za to treba promeniti svih ~66 fajlova modela, pa je
   ostavljeno.
 - **Dropovi bosova** `kosa-morane` i `pero-ptice` nisu povezani.
@@ -126,7 +136,8 @@ Treba: računar sa velikim ekranom, 2-4 telefona (bar jedan Android i jedan iPho
 1. Pokreni `npm start` (posle izmena servera ponovo pokreni). Otvori `/siege/` na velikom ekranu, uključi zvuk.
 2. **Ulazak**: svaki telefon skenira QR. Proveri da se ime pojavi u lobiju i da isključen ekran / zaključan telefon
    (30 s) ne izbaci igrača.
-3. **Izbor junaka**: prođi kroz kartice (skrol, filteri), otvori detalj, okreni 3D model prstom, „Izaberi“, pa „Spreman“.
+3. **Izbor junaka**: prevuci levo-desno kroz junake, okreni model sporim vučenjem, dodirni ikonu magije (opis), skroluj
+   traku portreta, „Izaberi“, pa „Spreman“.
    Na uskom telefonu (~360 px) ništa ne sme da izlazi van ekrana.
 4. **Zum**: probaj pinch i dupli tap na izboru i u igri (ne sme da zumira), i da liste junaka i prodavnice skroluju.
 5. **Igra**: dve palice istovremeno (hod + nišan), 4 magije, napitak, povratak, prodavnica u blizini kule, torba, mapa.
