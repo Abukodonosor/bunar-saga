@@ -22,9 +22,10 @@ function step(s, u, dx, dz, dt) {
     u.x += nx;
     u.z += nz;
   } else {
+    // dinamicke prepreke (kule TD rezima) zaustavljaju neprijatelje samo kad ih mod postavi (s.enemyMask)
     const ox = u.x,
       oz = u.z,
-      p = s.nav.move(u.x, u.z, nx, nz, u.r);
+      p = s.nav.move(u.x, u.z, nx, nz, u.r, u.side === 1 ? s.enemyMask || 0 : 0);
     u.x = p.x;
     u.z = p.z;
     blockByWalls(s, u, ox, oz); // zid magije: ne prolazi se, klizi se duz njega
@@ -160,11 +161,12 @@ export function tickEnemy(s, e, dt) {
       const w = s.well;
       if (inReach(e, w, e.range)) {
         if (e.atkT <= 0) hitWell(s, e);
-      } else if (e.fly) {
+      } else if (e.fly && !e.td) {
         dx = w.x - e.x;
         dz = w.z - e.z;
       } else {
-        const v = s.nav.dirToWell(s.field, e.x, e.z);
+        // cudoviste sa svojom rutom (TD talas) pita kuku za smer; ostali idu flow field-om bunara
+        const v = (e.td && s.hooks.steer?.(s, e)) || s.nav.dirToWell(s.field, e.x, e.z);
         dx = v.x;
         dz = v.z;
         if (dx === 0 && dz === 0) {

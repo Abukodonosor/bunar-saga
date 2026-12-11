@@ -15,6 +15,7 @@ import { initUpgrades, tickUpgrades, choose } from './upgrades.js';
 import { initCamps, tickCamps, afterCampMove } from './camps.js';
 import { tickPerch } from './perch.js';
 import { initCastle, tickCastle, afterEnemyMove, tickJob, repair, upgradeTower } from './castle.js';
+import { buildTower, sellTower, upgradeTd, isTdTower, tickTdTowers, tdLeak } from './td.js';
 
 export const DT = 1 / 30;
 const MAX_STEPS = 8; // zastoj domacina se ne nadoknadjuje beskonacno
@@ -152,6 +153,8 @@ export function createSiege({
       s.well.x + Math.cos(a) * (s.well.r + 1.2),
       s.well.z + Math.sin(a) * (s.well.r + 1.2),
     );
+    // mesto igraca (boja u sobi): TD staza ciji je `owner` ovaj slot pripada ovom junaku
+    hero.slot = Number.isInteger(p.slot) ? p.slot : i;
     s.heroes.push(hero);
     s.players[p.id] = hero;
   });
@@ -237,7 +240,12 @@ export function siegeCommand(s, pid, cmd) {
     case 'repair':
       return repair(s, h, cmd);
     case 'upgrade':
-      return upgradeTower(s, h, cmd);
+      // kula igraca (TD) ili kula zamka
+      return isTdTower(s, cmd.tower) ? upgradeTd(s, h, cmd.tower) : upgradeTower(s, h, cmd);
+    case 'build':
+      return buildTower(s, h, cmd);
+    case 'sell':
+      return sellTower(s, h, cmd.tower);
     case 'item':
       return itemCommand(s, h, cmd.slot, cmd.act);
     case 'vote': {
@@ -281,6 +289,7 @@ export function step(s) {
       tickPerch(s, e, DT);
       continue;
     }
+    if (e.td && tdLeak(s, e)) continue; // TD: stiglo do bunara
     const px = e.x,
       pz = e.z;
     tickEnemy(s, e, DT);
@@ -288,6 +297,7 @@ export function step(s) {
     else if (s.area === 'main') afterEnemyMove(s, e, px, pz);
   }
   tickCastle(s, DT);
+  tickTdTowers(s, DT);
   tickCamps(s, DT);
   if (s.area === 'main') for (const st of s.structures) tickStructure(s, st, DT);
   tickWell(s, DT);

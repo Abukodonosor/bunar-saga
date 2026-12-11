@@ -3,6 +3,7 @@
 import { createRegistry, KINDS } from './registry.js';
 import { EFFECT_TYPES, SHAPES, NESTED } from '../sim/effects.js';
 import { PHASE_KINDS, EVENT_KINDS } from '../sim/director.js';
+import { TD_EFFECTS } from '../sim/td.js';
 // pasive junaka (magije) i pasive poboljsanja (izbor na nivou) imaju razlicite okidace: dva imena, bez sudara
 import { UPGRADE_TYPES, PASSIVE_ON as UPGRADE_PASSIVE_ON } from '../sim/upgrades.js';
 import { AIM_SHAPES, RANK_FIELDS, resolveAbility, hasEffectKey } from '../sim/abilities.js';
@@ -15,6 +16,7 @@ export {
   SHAPES,
   PHASE_KINDS,
   EVENT_KINDS,
+  TD_EFFECTS,
   UPGRADE_TYPES,
   UPGRADE_PASSIVE_ON,
   AIM_SHAPES,
@@ -87,6 +89,46 @@ export function validate(input) {
 
   const statusIds = new Set();
   for (const m of reg.modes) for (const st of m.statuses || []) statusIds.add(st.id);
+
+  // TD rezim (docs/ENGINE.md 8): kule (vrste, nivoi, efekti), talasi i pravila gradnje
+  function tdMode(w, T, unitRef, units) {
+    const B = T.build || {};
+    num(w, 'td.build.size', B.size ?? 2, 1, 4);
+    num(w, 'td.build.reach', B.reach ?? 3.5, 1, 10);
+    num(w, 'td.build.refund', B.refund ?? 0.7, 0, 1);
+    num(w, 'td.lanes.min', T.lanes?.min ?? 2, 1, 8);
+    num(w, 'td.leak.dmg', T.leak?.dmg ?? 60, 0, 1e6);
+    const ids = new Set();
+    if (!Array.isArray(T.towers) || !T.towers.length) err(w, 'td.towers je neprazan niz');
+    else if (T.towers.length > 8) err(w, 'td.towers: najvise 8 vrsta (telefon)');
+    for (const t of T.towers || []) {
+      const tw = `${w} kula ${t.id}`;
+      if (!isStr(t.id) || !ID_RE.test(t.id) || ids.has(t.id)) err(tw, 'los ili ponovljen id');
+      ids.add(t.id);
+      if (!isStr(t.name) || !isStr(t.model)) err(tw, 'treba name i model');
+      if (!TD_EFFECTS.includes(t.effect?.type)) err(tw, `effect.type mora biti ${TD_EFFECTS.join('|')}`);
+      if (t.effect?.status && !statusIds.has(t.effect.status)) err(tw, `nepoznat status ${t.effect.status}`);
+      if (!Array.isArray(t.levels) || !t.levels.length || t.levels.length > 5) err(tw, 'levels: 1-5 nivoa');
+      for (const [i, L] of (t.levels || []).entries()) {
+        num(tw, `nivo ${i + 1} cost`, L.cost, 0, 1e5);
+        num(tw, `nivo ${i + 1} dmg`, L.dmg, 0, 1e5);
+        num(tw, `nivo ${i + 1} range`, L.range, 1, 20);
+        num(tw, `nivo ${i + 1} atkCd`, L.atkCd, 0.1, 10);
+        if (t.effect?.type === 'chain') num(tw, `nivo ${i + 1} jumps`, L.jumps, 1, 12);
+        if (t.effect?.type === 'splash') num(tw, `nivo ${i + 1} radius`, L.radius, 0.5, 6);
+      }
+    }
+    const W = T.waves;
+    if (!isObj(W) || !Array.isArray(W.tiers) || !W.tiers.length) return err(w, 'td.waves.tiers');
+    num(w, 'td.waves.count', W.count, 1, 100);
+    num(w, 'td.waves.first', W.first ?? 30, 0, 600);
+    num(w, 'td.waves.every', W.every ?? 0.8, 0.05, 10);
+    W.tiers.forEach((t, j) => units(`td tier ${j}`, t.units));
+    for (const b of W.bosses || []) {
+      unitRef('td boss', b.unit);
+      num(w, `td boss ${b.unit} hp`, b.hp ?? 1, 0.01, 10);
+    }
+  }
 
   function effects(where, list, depth = 0) {
     if (!Array.isArray(list) || list.length === 0) return err(where, 'efekti moraju biti neprazan niz');
@@ -498,6 +540,9 @@ export function validate(input) {
       num(w, 'castle.repair.cost', C.repair?.cost ?? 0, 0, 1e6);
       num(w, 'castle.rebuild.cost', C.rebuild?.cost ?? 0, 0, 1e6);
     }
+    if (m.map !== undefined && !reg.map(m.map)) err(w, `nepoznata mapa ${m.map}`);
+    if (m.phases?.some(ph => ph.kind === 'maze') && !isObj(m.td)) err(w, 'faza maze treba td { towers, waves, ... }');
+    if (m.td) tdMode(w, m.td, unitRef, units);
     const modIds = new Set();
     for (const md of m.modifiers || []) {
       if (modIds.has(md.id)) err(w, `modifikator ${md.id} dvaput`);

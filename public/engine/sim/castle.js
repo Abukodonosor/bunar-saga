@@ -55,7 +55,8 @@ export function initCastle(s) {
   s.defenses = [];
   const C = cfg(s),
     hpM = s.mods.gateHp ?? 1;
-  for (const g of s.map.castle?.gates || []) {
+  // mod sme da iskljuci kapije i kule zamka (TD rezim: odbrana su kule igraca), mapa ostaje ista
+  for (const g of C.gates === false ? [] : s.map.castle?.gates || []) {
     const hp = (C.gate?.hp ?? 5000) * hpM;
     const d = base(s, {
       id: g.id,
@@ -73,7 +74,7 @@ export function initCastle(s) {
     s.gates.push(d);
     block(s, d);
   }
-  for (const t of s.map.towers || []) {
+  for (const t of C.towers === false ? [] : s.map.towers || []) {
     const st = towerStats(s, 1);
     const d = base(s, { id: t.id, kind: 'tower', wall: t.wall ?? null, x: t.x, z: t.z, r: 0.9, level: 1 });
     setLevel(s, d, 1, true);

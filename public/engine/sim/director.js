@@ -6,8 +6,9 @@ import { spawnEnemy, spawnStructure } from './spawn.js';
 import { giveXp, giveGold, heroDied, recalc } from './heroes.js';
 import { giveItem } from './shop.js';
 import { onHeroKill } from './upgrades.js';
+import { initTdPhase, tickTdPhase } from './td.js';
 
-export const PHASE_KINDS = ['lanes', 'towers', 'final', 'arenas'];
+export const PHASE_KINDS = ['lanes', 'towers', 'final', 'arenas', 'maze'];
 export const EVENT_KINDS = ['survive', 'farm', 'guardian', 'hunt'];
 
 export function createDirector(s) {
@@ -55,7 +56,7 @@ function nextPhase(s) {
     d.final = { left: ph.batches ?? 1, t: 0, bossDone: false };
   } else if (ph.kind === 'arenas') {
     d.arenas = { idx: 0, state: 'pause', t: ph.pause ?? 10, boss: [] };
-  }
+  } else if (ph.kind === 'maze') initTdPhase(s, ph);
 }
 
 // Rast talasa: isti za staze, finalni talas i farmu (sve postaje jace kako vreme odmice).
@@ -151,6 +152,7 @@ function tickPhase(s, dt) {
     }
     if (f.left === 0 && !mainEnemiesLeft(s)) nextPhase(s);
   } else if (ph.kind === 'arenas') tickArenas(s, ph, dt);
+  else if (ph.kind === 'maze' && tickTdPhase(s, ph, dt)) win(s);
 }
 
 const bossCount = s => Math.max(1, Math.round(s.mods.bossCount || 1));

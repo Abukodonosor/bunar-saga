@@ -6,6 +6,7 @@ import { siegeInput, siegeCommand, siegeTick, takeEvents } from './siege.js';
 import { shopsInReach } from './shop.js';
 import { createHero, giveXp, xpToNext } from './heroes.js';
 import { rebuild } from './units.js';
+import { tdJoin, tdCandidates, tdBotLane, tdTypes } from './td.js';
 
 // Koliko cesto bot misli: svakih 6 koraka simulacije (5x u sekundi na 30 koraka/s).
 export const THINK_EVERY = 6;
@@ -144,6 +145,56 @@ function pathDir(s, h, goal, ctx) {
   return d;
 }
 
+// TD (s.td): bot gradi kule duz puteva svoje staze (redom vrste iz TD_ORDER) kad ima zlata, posle najvise
+// TD_MAX kula ih unapredjuje; inace brani svoju sobu (najblize cudoviste), a kad je soba mirna ceka u njoj.
+// Vraca { goal, direct } (direct = pravo ka cilju, bez novog flow field-a) ili null (nema sta, bori se).
+const TD_ORDER = [0, 1, 0, 2, 3, 4];
+const TD_MAX = 30;
+function tdBuilding(s, h) {
+  if (!tdBotLane(s, h)) return false;
+  const mine = s.td.towers.filter(t => t.owner === h);
+  return mine.length < TD_MAX || mine.some(t => t.level < t.def.levels.length);
+}
+
+function tdGoal(s, b, h, near) {
+  const L = tdBotLane(s, h),
+    types = tdTypes(s),
+    T = s.td,
+    R = (s.mode.td?.build?.reach ?? 3.5) - 0.6;
+  if (!L || !types.length) return near ? { goal: near.e, direct: true } : null;
+  const mine = T.towers.filter(t => t.owner === h);
+  const def = types[TD_ORDER[mine.length % TD_ORDER.length] % types.length];
+  b.tdBad ||= new Set();
+  const free = c => !b.tdBad.has(c.cz * 4096 + c.cx) && !T.grid.blocked[c.cz * T.grid.w + c.cx];
+  const dist = o => Math.hypot(o.x - h.x, o.z - h.z);
+  const spot = mine.length < TD_MAX && h.gold >= def.levels[0].cost ? tdCandidates(s, L).find(free) : null;
+  // usput: gradi/unapredjuje sve sto je u dometu (i usred borbe; hodanje do mesta je posebno)
+  if (spot && dist(spot) <= R) {
+    const r = siegeCommand(s, b.pid, { kind: 'build', type: def.id, cx: spot.cx, cz: spot.cz });
+    if (!r.ok && r.reason !== 'noGold' && r.reason !== 'mob') b.tdBad.add(spot.cz * 4096 + spot.cx);
+    return near ? { goal: near.e, direct: true } : null;
+  }
+  let up = null;
+  if (!spot && h.gold > 150)
+    for (const t of mine) {
+      const c = t.def.levels[t.level]?.cost;
+      if (c !== undefined && c <= h.gold && (!up || c < up.c || (c === up.c && dist(t) < dist(up.t)))) up = { t, c };
+    }
+  if (up && dist(up.t) <= R) siegeCommand(s, b.pid, { kind: 'upgrade', tower: up.t.id });
+  // puno zlata: unapredjenje je vaznije od borbe (inace zlato stoji dok horde ne prestanu)
+  if (near && near.d < 10 && (h.gold < 600 || !(spot || up))) return { goal: near.e, direct: true };
+  const to = spot || up?.t;
+  if (to) {
+    // mesto do kog se ne stize (iza ostrva, opkoljeno): posle ~8 s bot odustaje od njega
+    const key = spot ? spot.cz * 4096 + spot.cx : -1;
+    if (b.tdTry?.key !== key) b.tdTry = { key, n: 0 };
+    if (spot && ++b.tdTry.n > 40) b.tdBad.add(key);
+    return { goal: to, direct: dist(to) < 14, rush: h.gold >= 600 };
+  }
+  const st = (s.map.starts || []).find(p => p.slot === L.lane.owner) || L.lane.spawn;
+  return { goal: st, direct: false };
+}
+
 // pids: id-jevi junaka kojima upravljaju botovi. opts.plan: { potion, items: [id], books: [id] } (podrazumevano
 // botPlan(s.content)); opts.recall: daleko od prodavnice a treba mu (malo zivota, puno zlata) = povratak do
 // bunara (testovi balansa ga ne koriste, pa njihovi brojevi ostaju isti). Redni broj `i` deli botove po stazama.
@@ -175,7 +226,9 @@ export function botsThink(s, bots, { fieldBudget = Infinity } = {}) {
     }
     // u prodavnicu kad ima za bar dve knjige (ili kad je pri kraju zivota)
     const cheapest = b.plan.books.length ? Math.min(...b.plan.books.map(id => costOf(s, h, id))) : Infinity;
-    if (s.area === 'main' && (h.gold > Math.max(700, cheapest * 2) || h.hp < h.maxHp * 0.25)) b.mode = 'shop';
+    // TD: zlato prvo ide na kule (prodavnica tek kad su sve sagradjene i na najvisem nivou)
+    const rich = s.td ? (tdBuilding(s, h) ? Infinity : 1500) : 700;
+    if (s.area === 'main' && (h.gold > Math.max(rich, cheapest * 2) || h.hp < h.maxHp * 0.25)) b.mode = 'shop';
     if (b.mode === 'shop') {
       shopping(s, b, h);
       // izlaz kad je kod kule i nema vise druge kule sa necim sto zeli (vise kula: knjige su u jednoj, oruzje u
@@ -205,6 +258,8 @@ export function botsThink(s, bots, { fieldBudget = Infinity } = {}) {
     if (near && near.d < 8)
       for (let slot = 0; slot < 4; slot++) if (h.cds[slot] <= 0) siegeCommand(s, b.pid, { kind: 'cast', slot });
     let goal,
+      direct = false, // TD: pravo ka cilju u sobi (bez novog flow field-a)
+      rush = false, // TD: ide da gradi/unapredi i kroz borbu (puno zlata)
       structure = false; // cilj je kasarna ili kula (napad na stazu)
     if (b.mode === 'shop' && s.area === 'main') goal = shopGoal(s, b, h).shop;
     else if (s.area !== 'main') {
@@ -214,6 +269,11 @@ export function botsThink(s, bots, { fieldBudget = Infinity } = {}) {
         siegeCommand(s, b.pid, { kind: 'target', id: key.id });
         goal = key;
       } else goal = near ? near.e : null;
+    } else if (s.td) {
+      const g = tdGoal(s, b, h, near);
+      goal = g ? g.goal : near ? near.e : null;
+      direct = !!g?.direct;
+      rush = !!g?.rush;
     } else {
       const atWell = nearestOf(foes, s.well.x, s.well.z);
       // manje junaka nego staza: cuvaj bunar (horde dolaze same) dok junak ne ojaca
@@ -242,11 +302,11 @@ export function botsThink(s, bots, { fieldBudget = Infinity } = {}) {
       my = 0;
     // push: zdrav bot ide na kasarnu/kulu i kroz hordu (napada u hodu); inace stoji i bije najblizeg
     const pushing = b.push && structure && h.hp > h.maxHp * 0.5;
-    const busy = near && near.d < h.range + 3 && b.mode !== 'shop' && !pushing;
+    const busy = near && near.d < h.range + 3 && b.mode !== 'shop' && !pushing && !rush;
     if (goal && !busy) {
       const l = Math.hypot(goal.x - h.x, goal.z - h.z);
-      if (l > 1.5) {
-        const d = pathDir(s, h, goal, ctx);
+      if (l > (direct ? 0.4 : 1.5)) {
+        const d = direct ? { x: (goal.x - h.x) / l, z: (goal.z - h.z) / l } : pathDir(s, h, goal, ctx);
         mx = d.x;
         my = d.z;
       }
@@ -310,8 +370,10 @@ export function joinMidMatch(s, p) {
   h.xp = 0;
   h.gold = Math.max(h.gold, Math.floor(avg('gold')));
   h.hp = h.maxHp;
+  h.slot = Number.isInteger(p.slot) ? p.slot : s.heroes.length;
   s.heroes.push(h);
   s.players[p.id] = h;
+  tdJoin(s, h);
   rebuild(s);
   return h;
 }
