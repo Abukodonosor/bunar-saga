@@ -27,6 +27,12 @@ const TYPES = {
   '.css': 'text/css',
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
+  // korisnikova muzika (public/music/)
+  '.mp3': 'audio/mpeg',
+  '.ogg': 'audio/ogg',
+  '.opus': 'audio/ogg',
+  '.m4a': 'audio/mp4',
+  '.wav': 'audio/wav',
 };
 // Iza reverse proxy-ja: spoljni host/protokol iz X-Forwarded-* (samo ako izgledaju ispravno), da QR vodi na pravu adresu.
 const forwarded = req => {
@@ -115,6 +121,16 @@ function start(port = PORT, opts = {}) {
     if (!file.startsWith(ROOT + path.sep) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) {
       res.statusCode = 404;
       return res.end('404');
+    }
+    // Browser cuva fajl, ali ga pri svakom ucitavanju proverava (ETag -> 304 bez tela): izmena se vidi odmah posle
+    // osvezavanja, a ~350 modula igre ne putuje ponovo (brze prvo ucitavanje, narocito na telefonu preko Wi-Fi-ja).
+    const st = fs.statSync(file),
+      etag = `"${st.size.toString(36)}-${Math.floor(st.mtimeMs).toString(36)}"`;
+    res.setHeader('Cache-Control', 'no-cache');
+    res.setHeader('ETag', etag);
+    if (req.headers['if-none-match'] === etag) {
+      res.statusCode = 304;
+      return res.end();
     }
     res.setHeader('Content-Type', TYPES[path.extname(file)] ?? 'application/octet-stream');
     fs.createReadStream(file)

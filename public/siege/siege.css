@@ -1626,3 +1626,51 @@ kbd {
   color: var(--gold);
   pointer-events: none;
 }
+
+/* ---------------- ekran za ucitavanje (staticki u index.html: vidi se dok moduli jos stizu) */
+.loading {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  background: radial-gradient(circle at 50% 45%, #1b1920 0%, #07060a 70%);
+  color: var(--cream);
+  transition: opacity 0.5s;
+}
+.loading.done {
+  opacity: 0;
+  pointer-events: none;
+}
+.ld-ring {
+  width: 3.2rem;
+  height: 3.2rem;
+  border: 0.3rem solid var(--gilt-lo);
+  border-top-color: var(--gilt-hi);
+  border-radius: 50%;
+  animation: ld-spin 1s linear infinite;
+}
+.ld-title {
+  margin: 0;
+  font-size: 1.6rem;
+  letter-spacing: 0.12em;
+  color: var(--gilt-hi);
+}
+.ld-text {
+  margin: 0;
+  font-size: 0.9rem;
+  opacity: 0.8;
+}
+@keyframes ld-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ld-ring {
+    animation-duration: 3s;
+  }
+}

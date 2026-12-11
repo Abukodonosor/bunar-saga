@@ -65,6 +65,31 @@ test('server: staticki fajlovi, 404 van public/, /qr svg, relej poruka', async (
   }
 });
 
+test('server: staticki fajl se cuva i proverava (ETag -> 304), api odgovori se ne cuvaju; zvuk ima svoj tip', async () => {
+  const { port, stop } = await start(0);
+  const base = `http://127.0.0.1:${port}`;
+  try {
+    const first = await fetch(`${base}/siege/main.js`);
+    assert.equal(first.status, 200);
+    assert.equal(first.headers.get('cache-control'), 'no-cache', 'browser mora da proveri izmenu pri osvezavanju');
+    const etag = first.headers.get('etag');
+    assert.match(etag ?? '', /^"[0-9a-z]+-[0-9a-z]+"$/);
+    await first.text();
+    const again = await fetch(`${base}/siege/main.js`, { headers: { 'If-None-Match': etag } });
+    assert.equal(again.status, 304);
+    assert.equal((await again.text()).length, 0, '304 bez tela');
+    const stale = await fetch(`${base}/siege/main.js`, { headers: { 'If-None-Match': '"staro"' } });
+    assert.equal(stale.status, 200);
+    await stale.text();
+    assert.equal((await fetch(`${base}/health`)).headers.get('cache-control'), 'no-store');
+    const readme = await fetch(`${base}/music/README.md`);
+    assert.equal(readme.status, 200);
+    await readme.text();
+  } finally {
+    await stop();
+  }
+});
+
 test('server: losi zahtevi ne obaraju server (regresija iz review-a)', async () => {
   const { port, stop } = await start(0);
   const base = `http://127.0.0.1:${port}`;

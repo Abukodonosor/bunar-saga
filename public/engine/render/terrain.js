@@ -658,14 +658,18 @@ export function createTerrain(r, map, opts = {}) {
   const near = new Array(cw * ch).fill(null), // { layer, water, shore, trees, decor, props }
     farLayers = [];
   const t0 = performance.now();
+  // grubi komadi se prave tek kad zatrebaju (pogled izdaleka ili zamena za jos nenapravljen bliski komad), pa start
+  // ne ceka ~pola sekunde na komade koje lobi nikad ne vidi; ostali se dograde u slobodnim frejmovima
   for (let qz = 0; qz < fh; qz++)
-    for (let qx = 0; qx < fw; qx++) {
-      const c = buildFarChunk(P, qx, qz),
-        l = r.staticLayer('box');
-      l.set(c.data, c.n, c.mats);
-      l.visible = false;
-      farLayers.push({ x0: c.x0, z0: c.z0, layer: l });
-    }
+    for (let qx = 0; qx < fw; qx++) farLayers.push({ qx, qz, x0: qx * FAR_CHUNK, z0: qz * FAR_CHUNK, layer: null });
+  function ensureFar(f) {
+    if (f.layer) return f.layer;
+    const c = buildFarChunk(P, f.qx, f.qz);
+    f.layer = r.staticLayer('box');
+    f.layer.set(c.data, c.n, c.mats);
+    f.layer.visible = false;
+    return f.layer;
+  }
   // props mape po bliskom komadu (odsecanje), veliki i u grubom spisku
   const mapProps = (map.props ?? []).map(p => ({ ...p, ph: hash(Math.round(p.x * 10), Math.round(p.z * 10), 3) * 5 }));
   const propsByChunk = new Map(),
@@ -798,6 +802,10 @@ export function createTerrain(r, map, opts = {}) {
           break;
         }
     let nf = 0;
+    if (nb === 0) {
+      const f = farLayers.find(x => !x.layer);
+      if (f) ensureFar(f);
+    }
     farLayers.forEach((f, q) => {
       const vis =
         fallback[q] ||
@@ -806,7 +814,8 @@ export function createTerrain(r, map, opts = {}) {
           f.x0 <= x1 + 2 &&
           f.z0 + FAR_CHUNK >= z0 - 2 &&
           f.z0 <= z1 + 2);
-      f.layer.visible = !!vis;
+      if (vis) ensureFar(f);
+      if (f.layer) f.layer.visible = !!vis;
       nf += vis ? 1 : 0;
     });
     stats.mode = mode;
@@ -1111,7 +1120,7 @@ export function createTerrain(r, map, opts = {}) {
     visibleChunks: () => (mode === 'near' ? stats.nearChunks : stats.farChunks),
     dispose() {
       for (const c of near) c?.layer.dispose();
-      for (const f of farLayers) f.layer.dispose();
+      for (const f of farLayers) f.layer?.dispose();
     },
   };
 }

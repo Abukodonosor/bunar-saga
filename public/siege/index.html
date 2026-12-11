@@ -9,6 +9,12 @@
   </head>
   <body>
     <canvas id="view"></canvas>
+    <!-- vidi se odmah (pre nego sto stignu moduli igre); main.js ga sakrije kad je prvi pun kadar nacrtan -->
+    <div id="loading" class="loading" role="status" aria-live="polite">
+      <div class="ld-ring"></div>
+      <p class="ld-title">Junaci Bunara</p>
+      <p id="loading-text" class="ld-text">Učitavanje…</p>
+    </div>
     <div id="lobby" class="lobby">
       <div id="lobby-tags" class="tags"></div>
       <div class="card join">

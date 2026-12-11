@@ -43,6 +43,14 @@ import { pickView } from './pick-view.js';
 import { createSoundButtons } from './sound-buttons.js';
 
 const $ = id => document.getElementById(id);
+// ---------------- ucitavanje: merenje faza (konzola i window.__loadTimes) i natpis na ekranu za ucitavanje
+const loadT = { modules: Math.round(performance.now()) }; // od otvaranja stranice do pokretanja main.js (moduli + modeli)
+const loadMark = (name, t0) => (loadT[name] = Math.round(performance.now() - t0));
+const loadText = txt => {
+  const el = document.getElementById('loading-text');
+  if (el) el.textContent = txt;
+};
+let loadStart = performance.now();
 const content = createRegistry(contentIndex);
 const map = content.map('dolina-osam');
 const nav = createNav(map);
@@ -71,6 +79,11 @@ try {
 r.setPost({ outline: 1 });
 r.setAtlas(sprite.buildAtlas());
 const vox = createVoxelRenderer(r);
+// mreze modela prave se postepeno (najvise ~6 ms po frejmu), pa ni prvi frejm lobija ni prvi talas novih cudovista
+// ne zastaju; model bez gotove mreze se taj frejm ne crta
+vox.setMeshBudget(6);
+loadMark('setup', loadStart);
+loadStart = performance.now();
 const lobbyScene = createLobbyScene({ r, vox, content, nav, map, hostId: HOST });
 const terrain = createTerrain(r, map, {
   drawProp: (rr, p, y, t) => {
@@ -86,6 +99,28 @@ const fx = createFx({ audio });
 const director = createDirector({ map }),
   cam = director.cam;
 const minimap = createMinimap({ map, content });
+loadMark('world', loadStart); // teren, lobi, crtanje, kamera
+loadText('Pripremam junake…');
+// Ekran za ucitavanje nestaje kad je nacrtan frejm u kom su svi modeli gotovi (ili posle 8 s, da nikad ne ostane).
+let loading = { frames: 0, t0: performance.now() };
+function loadFrame() {
+  if (!loading) return;
+  loading.frames++;
+  const waiting = vox.pending;
+  if (waiting) loadText(`Pripremam modele… (${waiting})`);
+  if (waiting && performance.now() - loading.t0 < 8000) return;
+  loadT.models = Math.round(performance.now() - loading.t0);
+  loadT.frames = loading.frames;
+  loadT.total = Math.round(performance.now());
+  loading = null;
+  document.getElementById('loading')?.classList.add('done');
+  setTimeout(() => document.getElementById('loading')?.remove(), 600);
+  window.__loadTimes = loadT;
+  console.info(
+    `[ucitavanje] ukupno ${loadT.total} ms: moduli ${loadT.modules}, sadrzaj+grafika ${loadT.setup}, ` +
+      `svet ${loadT.world}, modeli ${loadT.models} (${loadT.frames} frejmova)`,
+  );
+}
 
 // ---------------- podesavanja racunara (pamte se): igram / samo gledam, broj botova, popuna botovima
 const pref = (k, d) => {
@@ -555,6 +590,7 @@ function frame(ms) {
     terrain.draw(view, t, 1);
   }
   r.draw(view);
+  loadFrame();
   requestAnimationFrame(frame);
 }
 lobbyChanged();

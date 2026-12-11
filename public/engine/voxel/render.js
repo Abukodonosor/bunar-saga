@@ -155,6 +155,28 @@ export function createVoxelRenderer(r) {
   const scratch = { root: new Float32Array(16), loc: new Float32Array(16) };
   const partWorld = new Map(); // ime dela -> Float32Array(16), ponovo koriscen
   let meshCount = 0;
+  // Budzet pravljenja mreza po frejmu (ms): pri ucitavanju lobi trazi desetine modela odjednom, pa bi prvi frejm
+  // stajao sekundu. Model cije mreze ne stanu u budzet se taj frejm preskace (pending) i stize u sledecem.
+  // Podrazumevano bez ogranicenja (alati, testovi); igra ga postavlja.
+  let budgetMs = Infinity,
+    budgetFrame = -1,
+    spentMs = 0,
+    pending = 0,
+    pendingFrame = -1;
+  const ready = md => md.parts.every(p => meshes.has(p));
+  function canMesh(md) {
+    if (budgetMs === Infinity || ready(md)) return true;
+    if (budgetFrame !== r.frame) ((budgetFrame = r.frame), (spentMs = 0));
+    if (spentMs >= budgetMs) {
+      if (pendingFrame !== r.frame) ((pendingFrame = r.frame), (pending = 0));
+      pending++;
+      return false;
+    }
+    const t0 = performance.now();
+    for (const p of md.parts) meshFor(md, p);
+    spentMs += performance.now() - t0;
+    return true;
+  }
 
   function meshFor(md, part) {
     let m = meshes.get(part);
@@ -221,6 +243,7 @@ export function createVoxelRenderer(r) {
     // Jedna pojava modela. opts: { lod ('horde'), scale, tint [r,g,b,flash] }.
     add(md, x, y, z, rot, anim, animT, opts = {}) {
       const use = (opts.lod && md.lods[opts.lod]) || md;
+      if (!canMesh(use)) return;
       const pose = evalPose(use, anim, animT),
         s = use.voxel * (opts.scale ?? 1),
         rootM = root(scratch.root, x, y, z, rot, s),
@@ -236,6 +259,13 @@ export function createVoxelRenderer(r) {
     // Unapred napravi mreze (da prvi frejm sa novim modelom ne zastane).
     warm(md) {
       for (const v of [md, ...Object.values(md.lods)]) for (const p of v.parts) meshFor(v, p);
+    },
+    setMeshBudget(ms) {
+      budgetMs = ms > 0 ? ms : Infinity;
+    },
+    // Koliko modela je poslednji frejm preskoceno jer im mreze jos nisu gotove (0 = sve se vidi).
+    get pending() {
+      return pendingFrame === r.frame ? pending : 0;
     },
     stats() {
       let instances = 0;
