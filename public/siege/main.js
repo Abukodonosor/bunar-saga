@@ -625,6 +625,8 @@ addEventListener('keydown', e => {
 
 let last = performance.now();
 function frame(ms) {
+  // sledeci frejm se trazi odmah: greska u jednom frejmu (npr. u efektu) ne sme da zaustavi celu igru
+  requestAnimationFrame(frame);
   const dt = Math.min(0.25, (ms - last) / 1000),
     t = ms / 1000;
   perfFrame(ms - last, ms);
@@ -687,7 +689,6 @@ function frame(ms) {
   r.draw(view);
   cpuStats.add(performance.now() - cpu0);
   loadFrame();
-  requestAnimationFrame(frame);
 }
 lobbyChanged();
 audio.music('lobby');
