@@ -1,5 +1,5 @@
 // Jednostavan raspored igre na telefonu (oba prikaza, uspravno i polozeno): dve palice, cetiri magije u luku oko
-// desnog palca i jedan red malih ikonica gore. CISTO (testira se u node-u): ui.js odavde uzima mesta dugmadi magija
+// desnog palca, torba tik iznad njih i jedan red malih ikonica gore. CISTO (testira se u node-u): ui.js odavde uzima mesta dugmadi magija
 // i centre nepokretnih palica, pa se palica za nisan i luk magija nikad ne preklapaju.
 
 // visina trake gore (status + ikonice): polozeno jedan red, uspravno dva
@@ -32,8 +32,29 @@ export function abilityArc(w, h, { swap = false, big = false } = {}) {
   };
 }
 
+// Torba (6 mesta) tik iznad luka magija, uz istu ivicu: polozeno 2 reda po 3, uspravno jedan red. Vraca mesta
+// [{ x, y, s }] (gornji levi ugao i stranica kvadrata) i gornju ivicu.
+export function inventoryGrid(w, h, { swap = false, big = false } = {}) {
+  const gap = 4,
+    pad = 8,
+    cols = h > w ? 6 : 3,
+    rows = 6 / cols;
+  const bottom = abilityArc(w, h, { big }).top - 8,
+    room = bottom - topBarH(w, h) - 4;
+  const s = Math.floor(
+    Math.min(46, (room - gap * (rows - 1)) / rows, (w - 2 * pad - gap * (cols - 1)) / cols), // prst: 36-46 px
+  );
+  const top = bottom - rows * s - gap * (rows - 1),
+    left = w - pad - cols * s - gap * (cols - 1);
+  const slots = Array.from({ length: 6 }, (_, i) => {
+    const x = left + (i % cols) * (s + gap);
+    return { x: swap ? w - x - s : x, y: top + Math.floor(i / cols) * (s + gap), s };
+  });
+  return { slots, top, left: swap ? pad : left, right: swap ? w - left : w - pad };
+}
+
 // Centri nepokretnih palica: hodanje dole kod svoje ivice, nisan levo od luka magija (polozeno) ili iznad njega
-// (uspravno, kad levo nema mesta). R = poluprecnik palice. { left: [x, y], right: [x, y] } kao defaultAnchors.
+// i torbe (uspravno, kad levo nema mesta). R = poluprecnik palice. { left: [x, y], right: [x, y] } kao defaultAnchors.
 export function stickAnchors(w, h, R, { swap = false, big = false } = {}) {
   const gap = 14;
   const arc = abilityArc(w, h, { swap: false, big }); // racuna se za desnjaka, pa se ogleda
@@ -43,9 +64,9 @@ export function stickAnchors(w, h, R, { swap = false, big = false } = {}) {
   let aim;
   if (room - R - gap >= move[0] + R + gap) aim = [room, Math.max(topBarH(w, h) + R + gap, h - pad)];
   else {
-    // uspravno: iznad luka, poravnato sa desnom ivicom luka
+    // uspravno: iznad torbe, poravnato sa desnom ivicom luka
     const x = Math.min(w - R - gap, Math.round((arc.left + arc.right) / 2));
-    aim = [x, arc.top - gap - R];
+    aim = [x, inventoryGrid(w, h, { big }).top - gap - R];
   }
   const mirror = p => [w - p[0], p[1]];
   return swap ? { left: mirror(move), right: mirror(aim) } : { left: move, right: aim };

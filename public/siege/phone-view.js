@@ -55,7 +55,16 @@ export function toPhoneView(v, ctx) {
   const statsOf = id => ({ ...(content.item(id)?.stats ?? {}) });
   const inv = v.inventory.map(it =>
     it
-      ? { id: it.id, name: it.name, desc: it.desc, stats: statsOf(it.id), n: it.n, use: it.usable, sell: it.sell }
+      ? {
+          id: it.id,
+          name: it.name,
+          desc: it.desc,
+          stats: statsOf(it.id),
+          n: it.n,
+          use: it.usable,
+          sell: it.sell,
+          cd: it.cd,
+        }
       : null,
   );
   const me = mm.heroes.find(p => p[3] === 1);

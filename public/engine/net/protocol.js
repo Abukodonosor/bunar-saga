@@ -277,6 +277,7 @@ function parseItem(it) {
     n: Math.round(numIn(it.n, 1, 999, 1)), // komada (napici se slazu)
     use: it.use === true, // ima aktivno dejstvo
     sell: Math.round(numIn(it.sell, 0, 1e7, 0)),
+    cd: numIn(it.cd, 0, 999, 0), // hladjenje aktivnog dejstva (s)
   };
 }
 

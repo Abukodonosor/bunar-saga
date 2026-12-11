@@ -9,12 +9,12 @@ import { timedSender } from '../engine/input/sender.js';
 import { parseRoomCode } from '../logic/net.js';
 import { tr, toggleLang, onLang, getLang, setLang, LANGS } from './i18n.js';
 import { statLines, shopBlock, cdFrac, fmtSec, mapRect, qToPx, tapToWorld, nearestIndex } from './logic.js';
-import { parseViewExt, shopInReach, contextActions, quickSlots, itemMeta, recipeParts } from './view-ext.js';
+import { parseViewExt, shopInReach, contextActions, itemMeta, recipeParts } from './view-ext.js';
 import { iconEl, glyphEl } from './icons.js';
 import { createPickScreen } from './pick-screen.js';
 import { HUD_ICONS } from './hud-icons.js';
 import { h, press } from './dom.js';
-import { abilityArc, stickAnchors } from './layout.js';
+import { abilityArc, stickAnchors, inventoryGrid } from './layout.js';
 import { createDouble } from '../engine/ui/double.js';
 import {
   loadStickPrefs,
@@ -151,7 +151,6 @@ export function createPhoneUI(root, opts = {}) {
     e.textContent = text ?? '';
     e.hidden = !text;
   };
-  const invBtn = ico('inv-btn', 'bag', 'hud.inv', () => openPanel('inv'));
   // prodavnica: uvek na istom mestu, svetli kad je kula-prodavnica (ili radnja kod bunara) u dometu; nikad se ne
   // otvara sama. Daleko od kule: kratka poruka umesto praznog panela.
   const shopBtn = ico('shop-btn', 'shop', 'hud.shop', () => {
@@ -167,8 +166,7 @@ export function createPhoneUI(root, opts = {}) {
   // jedno dugme menja prikaz A <-> B (domacin saznaje preko { k: 'mode' })
   const modeBtn = ico('mode-btn', null, 'set.view', () => setMode(viewMode === 'B' ? 'A' : 'B'));
   const modeGlyphs = { A: glyphEl(HUD_ICONS.cube, 24), B: glyphEl(HUD_ICONS.pad, 24) };
-  // brzi napici (view.quick, 7.2; stari domacin: jedan napitak) i povratak do bunara (7.3): jedan dodir, i u borbi
-  const quick = h('span', { class: 'quick' });
+  // povratak do bunara (7.3): jedan dodir, i u borbi
   const recallBtn = ico('recall', 'home', 'hud.recall', () => {
     send({ k: 'recall' });
     buzz(20);
@@ -183,19 +181,7 @@ export function createPhoneUI(root, opts = {}) {
     render();
   });
   const autoChip = h('span', { class: 'chip auto-chip', text: 'AUTO', hidden: '' });
-  const icons = h(
-    'div',
-    { class: 'icons' },
-    autoBtn,
-    quick,
-    recallBtn,
-    toolsBtn,
-    shopBtn,
-    invBtn,
-    mapBtn,
-    modeBtn,
-    gear,
-  );
+  const icons = h('div', { class: 'icons' }, autoBtn, recallBtn, toolsBtn, shopBtn, mapBtn, modeBtn, gear);
   const top = h(
     'div',
     { class: 'top' },
@@ -253,6 +239,9 @@ export function createPhoneUI(root, opts = {}) {
     h('div', { class: 'map-wrap' }, mapCv),
     h('small', { class: 'dim map-hint', 'data-t': 'hud.map' }),
   );
+  // mala providna mini-mapa u uglu, uvek vidljiva; dodir je uvecava (panel u kom se bira meta)
+  const miniCv = h('canvas');
+  const miniBox = press(h('button', { class: 'mini', 'data-tl': 'hud.mapBtn' }, miniCv), () => openPanel('map'));
   // stvari u blizini (kapija, kula zamka): mali spisak ispod ikonice alata
   const acts = h('div', { class: 'acts' });
   const actsPanel = h('div', { class: 'panel actsp', hidden: '' }, acts);
@@ -284,6 +273,64 @@ export function createPhoneUI(root, opts = {}) {
     return { b, name, cd, lvl, star };
   });
   const abil = h('div', { class: 'abils' }, ...abilBtns.map(a => a.b));
+  // torba: 6 mesta tik iznad magija. Kratak dodir na napitak = popij; ostalo (ili duze drzanje napitka) otvara malu
+  // karticu sa opisom i prodajom. Dugmad stoje, menja im se samo sadrzaj (pogled stize 10x/s).
+  const HOLD_MS = 450;
+  const bagBtns = Array.from({ length: 6 }, (_, i) => {
+    const b = h('button', { class: 'bag-slot', 'data-slot': String(i) });
+    let held = null;
+    const info = () => {
+      if (!view.inv[i]) return;
+      invSel = i;
+      panel = 'inv';
+      render();
+    };
+    const drop = () => {
+      clearTimeout(held);
+      held = null;
+    };
+    press(b, () => {
+      if (!view.inv[i]) return;
+      if (!view.inv[i].use) return panel === 'inv' && invSel === i ? openPanel(null) : info();
+      drop();
+      held = setTimeout(() => {
+        held = null;
+        info();
+      }, HOLD_MS);
+    });
+    b.addEventListener('pointerup', () => {
+      if (held === null) return;
+      drop();
+      if (!view.inv[i]?.use) return;
+      send({ k: 'item', slot: i, act: 'use' });
+      buzz(20);
+      b.classList.add('flash');
+      setTimeout(() => b.classList.remove('flash'), 150);
+    });
+    b.addEventListener('pointercancel', drop);
+    b.addEventListener('pointerleave', drop);
+    return { b, key: null };
+  });
+  const bag = h('div', { class: 'bag' }, ...bagBtns.map(x => x.b));
+  function renderBag() {
+    bagBtns.forEach((s, i) => {
+      const it = view.inv[i],
+        cd = it?.cd > 0 ? fmtSec(it.cd) : '',
+        key = it ? `${it.id}:${it.n}:${cd}:${it.use}` : '';
+      s.b.classList.toggle('sel', panel === 'inv' && invSel === i);
+      if (s.key === key) return;
+      s.key = key;
+      s.b.className = `bag-slot${it ? ` rar-${metaOf(it.id).rarity}${it.use ? ' use' : ''}${cd ? ' cooling' : ''}` : ' empty'}`;
+      s.b.setAttribute('aria-label', it?.name ?? tr('inv.empty'));
+      s.b.replaceChildren(
+        ...[
+          it ? icon(it.id, 32) : null,
+          it && (it.use || it.n > 1) ? h('em', { class: 'nb', text: String(it.n) }) : null,
+          cd ? h('span', { class: 'bag-cd', text: cd }) : null,
+        ].filter(Boolean),
+      );
+    });
+  }
   // mesta magija po velicini ekrana (A ima vece dugmad: iza nema 3D sveta)
   function placeAbils() {
     const w = scr.play.clientWidth,
@@ -293,18 +340,20 @@ export function createPhoneUI(root, opts = {}) {
     btns.forEach((p, i) => {
       abilBtns[i].b.style.cssText += `;left:${p.x - p.r}px;top:${p.y - p.r}px;width:${2 * p.r}px;height:${2 * p.r}px`;
     });
+    inventoryGrid(w, hgt, { swap: stickPrefs.swap, big: viewMode === 'A' }).slots.forEach((p, i) => {
+      bagBtns[i].b.style.cssText = `left:${p.x}px;top:${p.y}px;width:${p.s}px;height:${p.s}px`;
+    });
   }
 
-  const hud = h('div', { class: 'hud' }, top, bossBox, tgBox, abil);
+  const hud = h('div', { class: 'hud' }, top, miniBox, bossBox, tgBox, bag, abil);
 
-  // torba
-  const invGrid = h('div', { class: 'inv-grid' });
+  // kartica predmeta iz torbe (mesta su na ekranu, iznad magija)
   const invCard = h('div', { class: 'item-card' });
   const invPanel = h(
     'div',
     { class: 'panel inv', hidden: '' },
     h('div', { class: 'ph' }, h('h2', { 'data-t': 'inv.title' }), h('span', { class: 'gold pgold' }), closeBtn()),
-    h('div', { class: 'pbody' }, invGrid, invCard),
+    invCard,
   );
   // radnja
   const shopFar = h('p', { class: 'far', 'data-t': 'shop.far' });
@@ -627,28 +676,8 @@ export function createPhoneUI(root, opts = {}) {
     render();
   }
 
-  // brze ikonice napitaka (7.2; stari domacin: jedan napitak) i povratak (7.3): jedan dodir
-  function renderQuick() {
-    quick.replaceChildren(
-      ...quickSlots(ext, view)
-        .filter(i => view.inv[i])
-        .map(i => {
-          const it = view.inv[i];
-          const b = press(
-            h(
-              'button',
-              { class: `ico qb q-${it.id}`, 'data-slot': String(i), 'aria-label': it.name },
-              icon(it.id, 26),
-              h('em', { class: 'nb', text: String(it.n ?? 1) }),
-            ),
-            () => {
-              send({ k: 'item', slot: i, act: 'use' });
-              buzz(20);
-            },
-          );
-          return b;
-        }),
-    );
+  // povratak (7.3): hladjenje i kanalisanje na ikonici
+  function renderRecall() {
     const rc = ext.recall;
     const f = rc && rc.cdMax > 0 ? Math.min(1, rc.cd / rc.cdMax) : 0;
     recallBtn.style.setProperty('--p', f);
@@ -746,7 +775,8 @@ export function createPhoneUI(root, opts = {}) {
     const wf = view.well.hp / view.well.maxHp;
     mapBtn.querySelector('.meter i').style.width = `${Math.round(100 * wf)}%`;
     mapBtn.classList.toggle('low', wf < 0.3);
-    renderQuick();
+    renderRecall();
+    renderBag();
     renderActs();
     renderChoice();
     // magije
@@ -845,20 +875,6 @@ export function createPhoneUI(root, opts = {}) {
   }
 
   function renderInv() {
-    invGrid.replaceChildren(
-      ...view.inv.map((it, i) =>
-        press(
-          h(
-            'button',
-            { class: `slot-btn${it ? ` rar-${metaOf(it.id).rarity}` : ' empty'}${invSel === i ? ' sel' : ''}` },
-            it ? icon(it.id, 28) : null,
-            h('b', { text: it ? it.name : '·' }),
-            it && it.n > 1 ? h('small', { text: tr('inv.count', { n: it.n }) }) : null,
-          ),
-          () => ((invSel = i), render()),
-        ),
-      ),
-    );
     if (invSel !== null && !view.inv[invSel]) invSel = null;
     invCard.replaceChildren(
       ...(invSel === null
@@ -963,6 +979,10 @@ export function createPhoneUI(root, opts = {}) {
   // mini-mapa: pikseli kao kockice, tamne konture (stil Adventure Pack-a)
   function drawMap() {
     if (screen !== 'play') return;
+    drawMapOn(miniCv, true);
+    drawMapOn(mapCv);
+  }
+  function drawMapOn(mapCv, mini = false) {
     const b = mapCv.getBoundingClientRect();
     if (!b.width) return;
     const dpr = Math.min(3, devicePixelRatio || 1);
@@ -974,11 +994,11 @@ export function createPhoneUI(root, opts = {}) {
     g.clearRect(0, 0, b.width, b.height);
     const m = view.map;
     const r = mapRect(b.width, b.height, m.w, m.h);
-    g.fillStyle = '#2f5d3a';
+    g.fillStyle = mini ? '#1c2b22aa' : '#2f5d3a';
     g.fillRect(r.x0, r.y0, r.dw, r.dh);
     g.strokeStyle = '#ffffff14';
     g.lineWidth = 1;
-    for (let i = 1; i < 8; i++) {
+    for (let i = 1; i < 8 && !mini; i++) {
       const x = Math.round(r.x0 + (r.dw * i) / 8) + 0.5,
         y = Math.round(r.y0 + (r.dh * i) / 8) + 0.5;
       g.beginPath();
@@ -1123,7 +1143,6 @@ export function createPhoneUI(root, opts = {}) {
     mapPanel.hidden = panel !== 'map';
     actsPanel.hidden = panel !== 'acts';
     for (const [p, b] of [
-      ['inv', invBtn],
       ['map', mapBtn],
       ['acts', toolsBtn],
     ])

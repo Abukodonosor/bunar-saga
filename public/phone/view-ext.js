@@ -1,4 +1,4 @@
-// Dopune pogleda v2 (docs/ENGINE.md 7.1-7.4, 7.10; docs/KONTROLE.md odeljak 5): prodavnice-kule, brzi napici,
+// Dopune pogleda v2 (docs/ENGINE.md 7.1-7.4, 7.10; docs/KONTROLE.md odeljak 5): prodavnice-kule,
 // povratak, izbor poboljsanja, kapije i kule zamka. CISTO. Kao parseView: uvek pun oblik, polje koje domacin jos ne
 // salje je prazno, pa telefon radi i sa starim domacinom. Predmeti prodavnice prolaze isti parser kao view.shop.
 import { parseView, safeId, safeText, LIMITS, INV_SLOTS } from '../engine/net/protocol.js';
@@ -55,7 +55,7 @@ export function parseViewExt(d) {
   const v = isObj(d) ? d : {};
   const ch = isObj(v.choice) ? v.choice : null;
   const opts = ch
-    ? list(ch.options, 4, o => {
+    ? list(ch.options ?? ch.opts, 4, o => {
         const id = isObj(o) ? safeId(o.id) : null;
         return id ? { id, name: safeText(o.name, LIMITS.name) || id, desc: safeText(o.desc) } : null;
       })
@@ -73,24 +73,29 @@ export function parseViewExt(d) {
         items: shopItems(Array.isArray(s.items) ? s.items.map(it => ({ ...it, can: it?.canAfford ?? it?.can })) : []),
       };
     }),
-    quick: [
-      ...new Set((Array.isArray(v.quick) ? v.quick : []).filter(i => Number.isInteger(i) && i >= 0 && i < INV_SLOTS)),
-    ].slice(0, 3),
-    choice: opts.length ? { level: Math.round(num(ch.level, 1, 999, 1)), options: opts } : null,
+    choice: opts.length ? { level: Math.round(num(ch.level ?? ch.lvl, 1, 999, 1)), options: opts } : null,
     // povratak do bunara (7.3): hladjenje i kanalisanje; bez polja dugme je uvek spremno (domacin odbije ako nije)
+    // domacin salje { state: ready | channel | cooldown, t, max, can }
     recall: rc
       ? {
-          cd: num(rc.cd, 0, 999, 0),
-          cdMax: num(rc.cdMax, 0, 999, 30),
-          chan: num(rc.chan, 0, 99, 0), // preostalo kanalisanje (s), 0 = ne kanalise
-          on: rc.on !== false,
+          cd: num(rc.state === 'cooldown' ? rc.t : 0, 0, 999, 0),
+          cdMax: num(rc.max, 0, 999, 30),
+          chan: num(rc.state === 'channel' ? rc.t : 0, 0, 99, 0), // preostalo kanalisanje (s), 0 = ne kanalise
+          on: rc.can !== false,
         }
       : null,
     gates: list(v.gates, 16, g => {
       const id = isObj(g) ? (safeId(g.id) ?? (Number.isInteger(g.id) ? g.id : null)) : null;
       if (id === null) return null;
       const { hp, maxHp } = hpOf(g);
-      return { id, hp, maxHp, near: g.near === true, broken: g.broken === true || hp <= 0, cost: cost(g.cost) };
+      return {
+        id,
+        hp,
+        maxHp,
+        near: g.near === true,
+        broken: g.broken === true || hp <= 0,
+        cost: cost(g.repair ?? g.cost),
+      };
     }),
     td: parseTd(v.td),
     towers: list(v.towers, 16, t => {
@@ -102,10 +107,10 @@ export function parseViewExt(d) {
         name: safeText(t.name, LIMITS.name),
         hp,
         maxHp,
-        level: Math.round(num(t.level, 1, 99, 1)),
+        level: Math.round(num(t.lvl ?? t.level, 1, 99, 1)),
         near: t.near === true,
-        upgradeCost: cost(t.upgradeCost),
-        repairCost: cost(t.repairCost),
+        upgradeCost: cost(t.upgrade ?? t.upgradeCost),
+        repairCost: cost(t.repair ?? t.repairCost),
       };
     }),
   };
@@ -208,11 +213,4 @@ export function contextActions(ext, gold = Infinity) {
       });
   }
   return out.slice(0, td ? 10 : 4);
-}
-
-// brza dugmad: mesta iz `quick` (7.2), a sa starim domacinom jedno dugme za `potion`
-export function quickSlots(ext, view) {
-  const q = ext.quick.filter(i => view.inv[i]);
-  if (q.length || ext.quick.length) return q;
-  return view.potion === null ? [] : [view.potion];
 }

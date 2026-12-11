@@ -53,8 +53,7 @@ function v2(v, { choice = false } = {}) {
     },
   ];
   v.inv = [{ ...ITEMS.napitak, n: 3 }, ITEMS.mac, { ...ITEMS.krilo, n: 1 }, null, null, null];
-  v.quick = [0, 2];
-  v.recall = { cd: 0, cdMax: 30, chan: 0, on: true };
+  v.recall = { state: 'ready', t: 0, max: 24, can: true };
   v.gates = [{ id: 'kapija-sever', hp: 320, maxHp: 800, near: true, cost: 40 }];
   v.towers = [{ id: 'kula-zid-1', hp: 400, maxHp: 400, level: 2, near: true, upgradeCost: 180, repairCost: 30 }];
   if (choice)

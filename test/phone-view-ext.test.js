@@ -1,7 +1,7 @@
 // Dopune pogleda v2 na telefonu: kule-prodavnice, brzi napici, povratak, izbor, kapije i kule zamka; dodir na 3D.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseViewExt, shopInReach, contextActions, quickSlots } from '../public/phone/view-ext.js';
+import { parseViewExt, shopInReach, contextActions } from '../public/phone/view-ext.js';
 import { nearestFoe } from '../public/phone/logic.js';
 import { parseView } from '../public/engine/net/protocol.js';
 import { mockView, mockWorld } from '../public/dev/pad-mock.js';
@@ -12,10 +12,9 @@ import { normalizeIcon, paintIcon, rarityOf } from '../public/phone/icons.js';
 import { extraSr, extraEn } from '../public/phone/lang-extra.js';
 
 test('bez polja v2 (stari domacin): prazno, nista ne puca', () => {
-  for (const raw of [null, {}, { k: 'view' }, mockView('play'), { shops: 5, quick: 'x', choice: [], gates: {} }]) {
+  for (const raw of [null, {}, { k: 'view' }, mockView('play'), { shops: 5, choice: [], gates: {} }]) {
     const e = parseViewExt(raw);
     assert.deepEqual(e.shops, []);
-    assert.deepEqual(e.quick, []);
     assert.equal(e.choice, null);
     assert.equal(e.recall, null);
     assert.deepEqual([e.gates, e.towers], [[], []]);
@@ -42,20 +41,12 @@ test('kula-prodavnica: predmeti kroz isti parser, canAfford -> can, izbor kule u
   assert.equal(shopInReach(parseViewExt({ shops: [{ id: 'a', near: false }] })), null);
 });
 
-test('brza dugmad: quick mesta sa predmetom, stari domacin = potion', () => {
-  const raw = mockView('tower');
-  assert.deepEqual(quickSlots(parseViewExt(raw), parseView(raw)), [0, 2]);
-  assert.deepEqual(parseViewExt({ quick: [0, 0, 9, -1, 'x', 1, 2, 3] }).quick, [0, 1, 2]);
-  const old = mockView('play');
-  assert.deepEqual(quickSlots(parseViewExt(old), parseView(old)), [0]);
-});
-
 test('izbor i povratak: ograniceni brojevi, losi id-evi otpadaju', () => {
   const e = parseViewExt(mockView('choice'));
   assert.equal(e.choice.level, 4);
   assert.equal(e.choice.options.length, 3);
   assert.equal(parseViewExt({ choice: { options: [{ id: '<x>' }] } }).choice, null);
-  assert.deepEqual(parseViewExt({ recall: { cd: -5, cdMax: 1e9, chan: 2 } }).recall, {
+  assert.deepEqual(parseViewExt({ recall: { state: 'channel', t: 2, max: 1e9 } }).recall, {
     cd: 0,
     cdMax: 999,
     chan: 2,

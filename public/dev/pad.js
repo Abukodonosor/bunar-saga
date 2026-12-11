@@ -54,7 +54,7 @@ for (const s of ['join', ...MOCK_STATES]) {
   dev.append(b);
 }
 for (const [label, f] of [
-  ['torba', () => ui.openPanel('inv')],
+  ['torba', () => (ui.selectItem(1), ui.openPanel('inv'))],
   ['radnja', () => ui.openPanel('shop')],
   ['A/B', () => ui.setMode(ui.mode === 'B' ? 'A' : 'B')],
   ['⚙', () => ui.toggleSettings()],

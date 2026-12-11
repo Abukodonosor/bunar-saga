@@ -4,6 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { parsePhoneMsg, parseView } from '../public/engine/net/protocol.js';
 import { route } from '../public/siege/route.js';
+import { parseViewExt } from '../public/phone/view-ext.js';
 import { toPhoneView } from '../public/siege/phone-view.js';
 import { siegeCommand, viewFor } from '../public/engine/sim/siege.js';
 import { giveXp, xpToNext } from '../public/engine/sim/heroes.js';
@@ -116,6 +117,15 @@ test('pogled: kule-prodavnice, brza mesta, povratak, izbor, kapije i kule prolaz
   assert.equal(v.towers[0].upgrade, 400);
   assert.equal(v.towers[0].lvl, 1);
   assert.equal(v.job, null);
+  // ekran telefona cita ISTU poruku: ranije je trazio druga imena polja, pa se izbor nivoa, hladjenje povratka i
+  // cena popravke u pravoj igri nikad nisu videli
+  siegeCommand(s, 'p1', { kind: 'recall' });
+  const e = parseViewExt(toPhoneView(viewFor(s, 'p1'), { content, mapW: s.w, mapH: s.h }));
+  assert.equal(e.choice.level, 2);
+  assert.equal(e.choice.options.length, 3);
+  assert.ok(e.recall.chan > 0 && e.recall.cdMax > 0);
+  assert.equal(e.gates[0].cost, 120);
+  assert.equal(e.towers[0].upgradeCost, 400);
 });
 
 test('parseView: losa nova polja daju bezbedne podrazumevane vrednosti', () => {

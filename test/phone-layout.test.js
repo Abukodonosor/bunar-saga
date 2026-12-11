@@ -2,7 +2,7 @@
 // jednoj velicini ekrana (uspravno i polozeno), ni za leve ruke, ni sa najvecom palicom.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { abilityArc, stickAnchors, topBarH } from '../public/phone/layout.js';
+import { abilityArc, stickAnchors, inventoryGrid, topBarH } from '../public/phone/layout.js';
 import { radiusFor } from '../public/engine/input/sticks.js';
 import { STICK_SIZES } from '../public/phone/prefs.js';
 
@@ -15,6 +15,8 @@ const SCREENS = [
   [412, 915],
   [1024, 600],
   [360, 640],
+  [740, 360],
+  [360, 780],
 ];
 const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 
@@ -60,4 +62,31 @@ test('nepokretne palice: nisan ne dira magije ni hodanje, obe na ekranu ispod tr
           // hodanje je na strani suprotnoj od luka
           assert.ok(swap ? a.left[0] > w / 2 : a.left[0] < w / 2, tag);
         }
+});
+
+test('torba: 6 mesta tik iznad magija, dovoljno velika, ne dira magije, obe palice ni gornju traku', () => {
+  for (const [w, h] of SCREENS)
+    for (const swap of [false, true])
+      for (const big of [false, true]) {
+        const tag = `${w}x${h} swap=${swap} big=${big}`;
+        const g = inventoryGrid(w, h, { swap, big }),
+          arc = abilityArc(w, h, { swap, big });
+        assert.equal(g.slots.length, 6);
+        for (const q of g.slots) {
+          assert.ok(q.s >= 36, `${tag} mesto ${q.s}px`);
+          assert.ok(q.x >= 0 && q.x + q.s <= w, `${tag} na ekranu`);
+          assert.ok(q.y >= topBarH(w, h) && q.y + q.s <= arc.top, `${tag} izmedju trake i magija`);
+        }
+        assert.ok(arc.top - (g.top + (h > w ? 1 : 2) * g.slots[0].s) < 20, `${tag} tik iznad magija`);
+        for (const size of Object.values(STICK_SIZES)) {
+          const R = Math.round(radiusFor(w, h) * size),
+            a = stickAnchors(w, h, R, { swap, big });
+          for (const [name, [x, y]] of Object.entries(a))
+            for (const q of g.slots) {
+              const dx = Math.max(q.x - x, 0, x - q.x - q.s),
+                dy = Math.max(q.y - y, 0, y - q.y - q.s);
+              assert.ok(Math.hypot(dx, dy) >= R, `${tag} R${R} torba preko palice ${name}`);
+            }
+        }
+      }
 });

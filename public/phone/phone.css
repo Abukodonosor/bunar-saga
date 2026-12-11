@@ -1003,9 +1003,6 @@ button.pk-choose.chosen {
   align-items: center;
   gap: 4px;
 }
-.quick {
-  display: contents;
-}
 .ico {
   position: relative;
   width: var(--ico);
@@ -1056,9 +1053,6 @@ button.pk-choose.chosen {
   inset: 0;
   background: conic-gradient(#000000b0 calc(var(--p, 0) * 360deg), transparent 0);
   pointer-events: none;
-}
-.qb {
-  background: #5a1a34e6;
 }
 .recall.chan {
   background: #5ac8ff;
@@ -1181,6 +1175,86 @@ button.pk-choose.chosen {
   top: 104px;
 }
 
+/* torba: 6 mesta tik iznad magija (mesta racuna layout.js) */
+.bag {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.bag-slot {
+  position: absolute;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  pointer-events: auto;
+  touch-action: none;
+  background: #14121cd9;
+  border: 2px solid #6a5a44;
+  border-radius: 9px;
+  box-shadow: 0 2px 0 var(--ink);
+}
+.bag-slot.empty {
+  background: #14121c73;
+  border-color: #6a5a4466;
+  pointer-events: none; /* prazno mesto ne krade dodir palici */
+}
+.bag-slot.use {
+  background: #5a1a34e6;
+}
+.bag-slot.rar-redak {
+  border-color: var(--rar-redak);
+}
+.bag-slot.rar-epski {
+  border-color: var(--rar-epski);
+}
+.bag-slot.rar-legendarni {
+  border-color: var(--rar-legendarni);
+}
+.bag-slot.sel,
+.bag-slot.flash {
+  outline: 3px solid var(--gold);
+}
+.bag-slot .icon {
+  border: 0;
+}
+.bag-slot.cooling .icon {
+  opacity: 0.35;
+}
+.bag-cd {
+  position: absolute;
+  font-size: 16px;
+  text-shadow: 2px 2px 0 var(--ink);
+}
+
+/* mini-mapa u uglu: providna, dodir je uvecava; kod levaka je desno (levo su mu magije) */
+.mini {
+  position: absolute;
+  top: 56px;
+  left: 8px;
+  width: 84px;
+  height: 126px;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  pointer-events: auto;
+  background: none;
+  border: 0;
+  box-shadow: none;
+  opacity: 0.8;
+}
+.mini canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.swap .mini {
+  left: auto;
+  right: 8px;
+}
+
 /* zakljucana meta: mala kartica ispod trake */
 .tgt {
   position: absolute;
@@ -1290,7 +1364,7 @@ button.pk-choose.chosen {
 /* smrt: siva igra, natpis preko polja palica (radnja i torba i dalje rade) */
 .scr-play.is-dead .sticks,
 .scr-play.is-dead .abils,
-.scr-play.is-dead .qb {
+.scr-play.is-dead .bag {
   filter: grayscale(1) brightness(0.6);
 }
 .ov.dead {
@@ -1318,6 +1392,40 @@ button.pk-choose.chosen {
 /* paneli igre pocinju ispod trake: ikonice ostaju vidljive i istim dodirom zatvaraju panel */
 .scr-play .panel {
   top: 52px;
+}
+/* kartica predmeta: mala, gore u sredini; palice, torba i magije ostaju slobodne */
+.scr-play .panel.inv {
+  inset: 52px auto auto 50%;
+  transform: translateX(-50%);
+  width: min(360px, calc(100vw - 330px));
+  max-height: 62%;
+  gap: 4px;
+  padding: 4px 6px 6px;
+}
+.panel.inv .ph h2 {
+  font-size: 15px;
+}
+.panel.inv .close {
+  min-width: 36px;
+  min-height: 34px;
+}
+.panel.inv .item-card {
+  gap: 3px;
+  padding: 5px 8px;
+}
+.panel.inv .item-card h3,
+.panel.inv .item-card ul {
+  font-size: 14px;
+}
+.panel.inv .item-card p {
+  font-size: 12px;
+}
+.panel.inv .item-card .gives {
+  display: none;
+}
+.panel.inv .row button {
+  min-height: 38px;
+  font-size: 14px;
 }
 .panel.mapp {
   inset: 52px auto 6px 50%;
@@ -1420,37 +1528,6 @@ button.pk-choose.chosen {
   display: grid;
   grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
   gap: 10px;
-}
-.inv-grid {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  grid-auto-rows: 1fr;
-  gap: 8px;
-  min-height: 0;
-}
-.slot-btn {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 2px;
-  padding: 4px;
-  background: #2a3266;
-  font-size: 14px;
-  line-height: 1.15;
-  overflow-wrap: anywhere;
-}
-.slot-btn.empty {
-  background: #10142a;
-  color: #ffffff44;
-  border-style: dashed;
-}
-.slot-btn.sel {
-  outline: 4px solid var(--gold);
-  outline-offset: -1px;
-}
-.slot-btn small {
-  color: var(--gold);
 }
 .item-card {
   overflow-y: auto;
@@ -1576,7 +1653,7 @@ button.sell {
   top: 56px;
   left: 50%;
   transform: translateX(-50%);
-  width: min(500px, 62vw);
+  width: min(500px, calc(100vw - 330px)); /* izmedju mini-mape i torbe */
   display: flex;
   flex-direction: column;
   gap: 5px;
@@ -1717,14 +1794,34 @@ button.sell {
       radial-gradient(circle at 25% 84%, #3c5a8c1c 0 22%, transparent 23%),
       radial-gradient(circle at 70% 64%, #a8402f1c 0 16%, transparent 17%), var(--bg);
   }
+  /* levo je mini-mapa */
+  .mini {
+    top: 106px;
+    width: 116px;
+    height: 178px;
+  }
   .tgt {
     top: 106px;
-    width: min(340px, 90vw);
+    left: auto;
+    right: 8px;
+    transform: none;
+    width: calc(100% - 140px);
+  }
+  .swap .tgt {
+    right: auto;
+    left: 8px;
+  }
+  .scr-play .panel.inv {
+    inset: 104px 6px auto 6px;
+    transform: none;
+    width: auto;
+    max-height: 40%;
   }
   .scr-play .panel {
     top: 104px;
   }
-  .ov.vote {
+  .scr-play .ov.vote,
+  .scr-play .ov.choice {
     top: 104px;
     width: calc(100% - 8px);
   }
@@ -1747,9 +1844,6 @@ button.sell {
   .pbody {
     grid-template-columns: 1fr;
     grid-template-rows: auto 1fr;
-  }
-  .inv-grid {
-    grid-auto-rows: 72px;
   }
   .shop-list {
     grid-template-columns: 1fr;
@@ -1782,9 +1876,9 @@ button.sell {
 .ov.choice {
   position: absolute;
   left: 50%;
-  top: 50%;
-  transform: translate(-50%, -50%);
-  width: min(560px, 66vw);
+  top: 56px;
+  transform: translateX(-50%);
+  width: min(500px, calc(100vw - 330px)); /* kao glasanje: izmedju mini-mape i torbe */
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -1888,18 +1982,13 @@ button.sell {
 .scr-play.vb .stat {
   background: #14183099;
 }
-.scr-play.vb .panel.shop,
-.scr-play.vb .panel.inv {
+.scr-play.vb .panel.shop {
   inset: 52px auto 6px 50%;
   transform: translateX(-50%);
   width: min(460px, 50vw);
 }
-.scr-play.vb .panel.shop .shop-list,
-.scr-play.vb .panel.inv .pbody {
+.scr-play.vb .panel.shop .shop-list {
   grid-template-columns: 1fr;
-}
-.scr-play.vb .ov.vote {
-  inset: 52px 22% 6px;
 }
 .scr-play.vb .ov.dead {
   left: 30%;
@@ -2110,21 +2199,6 @@ button.sell {
 }
 .shop-row.rar-legendarni .si b {
   color: #f0c060;
-}
-.slot-btn {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 2px;
-}
-.slot-btn.rar-redak {
-  border-color: var(--rar-redak);
-}
-.slot-btn.rar-epski {
-  border-color: var(--rar-epski);
-}
-.slot-btn.rar-legendarni {
-  border-color: var(--rar-legendarni);
 }
 .ic-head {
   display: flex;
