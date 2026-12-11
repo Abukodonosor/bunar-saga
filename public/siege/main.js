@@ -26,6 +26,7 @@ import { createMinimap } from './minimap.js';
 import { createFx } from './fx.js';
 import { createHud } from './hud.js';
 import { createLobbyScene } from './lobby-scene.js';
+import { pickView } from './pick-view.js';
 
 const $ = id => document.getElementById(id);
 const content = createRegistry(contentIndex);
@@ -130,7 +131,7 @@ function onMessage(id, raw) {
     if (l.k === 'pick' && mode === 'lobby' && HEROES.some(h => h.id === l.hero)) ((p.hero = l.hero), (p.ready = false));
     if (l.k === 'ready' && mode === 'lobby') p.ready = l.v;
     if (l.k === 'hello' && l.name) p.name = l.name;
-    if (l.k === 'hello') lastSeq.delete(id);
+    if (l.k === 'hello') (lastSeq.delete(id), (p.pickInfo = false));
     lobbyChanged();
     return sendView(id, true);
   }
@@ -155,7 +156,8 @@ const lastView = new Map(),
   dirty = new Set(),
   fails = new Map();
 let lastViews = 0;
-function viewOf(id) {
+// full: posalji i tekstove magija (heroInfo, ~17 KB) - samo jednom po ekranu izbora, vidi sendView
+function viewOf(id, { full = false } = {}) {
   const p = players.get(id),
     slot = [...players.keys()].indexOf(id) + 1;
   if (mode === 'lobby' || !s?.players[id])
@@ -164,7 +166,7 @@ function viewOf(id) {
       phase: mode === 'lobby' ? 'pick' : 'wait',
       slot,
       color: p.color,
-      heroes: HEROES.map(h => ({ id: h.id, name: h.name, role: h.role ?? '', color: p.color })),
+      ...pickView(HEROES, players, id, { full }),
       pick: p.hero,
       ready: p.ready,
       count: [...players.values()].filter(q => q.ready).length,
@@ -185,8 +187,11 @@ function viewOf(id) {
 function sendView(id, force = false) {
   const p = players.get(id);
   if (!p || p.pid === null || p.pid === undefined) return;
-  const v = viewOf(id),
+  // tekstovi magija idu jednom po ekranu izbora (i posle ponovnog 'hello'); telefon ih pamti po junaku
+  const full = mode === 'lobby' && !p.pickInfo;
+  const v = viewOf(id, { full }),
     str = JSON.stringify(v);
+  if (full) p.pickInfo = true;
   if (!force && lastView.get(id) === str) return;
   lastView.set(id, str);
   net.to(p.pid, v);
