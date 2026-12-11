@@ -14,9 +14,11 @@ npm start            # ili: PORT=5577 npm start (podrazumevani port je 8080)
 - **Bez telefona**:
   - u lobiju izaberi „Igram sa računara“ (WASD + miš, magije Z X C V) ili „Samo gledam“;
   - **Auto play** (taster B u lobiju) pušta botove da odigraju celu partiju dok ti gledaš.
+- **Režim** se bira u lobiju (dugme „Režim“, taster Y): **Opsada bunara** (mapa `dolina-osam`) ili **Odbrana kulama**
+  (TD, mapa `td-hodnici`). Izbor se pamti.
 - **Kad server mora ponovo da se pokrene**: posle izmene `server.cjs` ili `rooms.cjs`. Ostali fajlovi su statični i vide se
   posle osvežavanja stranice. Browser ih sada proverava preko ETag-a, pa izmena odmah stiže.
-- **Provera**: `npm run check` (lint, prettier, ~520 testova i serijski perf testovi).
+- **Provera**: `npm run check` (lint, prettier, 538 testova i 9 serijskih perf testova; prolazi).
   - Alati sa browserom (`npm run smoke`, `tools/*.cjs`) pokreću headless Chrome sa `--mute-audio` i gase ga i kad test padne.
   - Pokreći ih jedan po jedan, i ne dok neko igra na istoj mašini.
 
@@ -27,13 +29,23 @@ npm start            # ili: PORT=5577 npm start (podrazumevani port je 8080)
 - **Opsada bunara** na mapi `dolina-osam` (232×370):
   - zamak sa 8 kapija koje se ruše i popravljaju, 16 odbrambenih kula i kule-prodavnice;
   - 16 soba sa događajima, farme, arena bosova;
-  - faze: staze → ledene kule → finalni talas → bosovi.
+  - faze: staze → ledene kule → finalni talas → bosovi;
+  - staze po broju igrača: sam igrač 1, inače jedna staza na dva junaka (jedan brani, drugi napada), najviše 8.
+- **Odbrana kulama (TD)** na mapi `td-hodnici` (168×256):
+  - 20 talasa, boss svaki 5.; čudovišta idu svojim rutama koje se račvaju i spajaju;
+  - junaci grade 5 vrsta kula (3 nivoa, prodaja vraća 70%) u zoni svoje staze;
+  - kule prave lavirint, a gradnja nikad ne zatvara sve puteve do bunara;
+  - telefon: čekić nudi gradnju, unapređenje i prodaju; računar: H otvara gradnju, klik na tlo gradi.
 - **20 junaka** sa po 4 magije (V = ultimate), pasivama, rangovima, transformacijama i kombinacijama statusa.
 - **42 predmeta** sa retkošću, ikonama i 10 recepata.
 
 **Botovi i gledanje**
 
-- **Bot partije** se završavaju za 22,5 / 22,0 / 21,9 min sa 1 / 4 / 8 igrača. To je bot test na test-mapi.
+- **Bot partije na pravoj mapi `dolina-osam`** (test `test/sim-bot-*.test.js`):
+  - 1 / 4 / 8 igrača pobede za 25,6 / 28,3 / 26,0 min;
+  - na drugim semenima izmereno 24-26 / 27-30,5 / 25-27 min (sa jednim igračem je 1 od 4 probana semena izgubio);
+  - junaci bez akcije izgube za 7-8 min.
+- **TD bot partije** (`test/sim-td-bot.test.js`): 1 i 4 igrača pobede svih 20 talasa za ~17 min; bez akcije poraz u 9. talasu.
 - **Gledalac (spektator)**:
   - slobodna kamera, praćenje junaka (Tab, 1-8), automatska kamera (razmak);
   - brzina 1x/2x/4x, samo dok u partiji nema telefona;
@@ -89,14 +101,16 @@ mini-mapa, kamera koja drži sve junake u kadru.
   napravljeni (`node tools/render-music.cjs`).
 - **Novo učitavanje** (ekran, postepene mreže, keš) nije izmereno u browseru, samo u node-u: teren ~0,26 s umesto ~0,5 s.
 - **Izgled spektatorskog panela i dugmadi za zvuk** posle spajanja grana: nisu slikani.
-- **Balans na velikoj mapi**: bot test radi na test-mapi. Na `dolina-osam` botovi u Auto play-u brane bunar (nivo 30), ali ne
-  probiju kasarne za 45 min, pa se **Auto play partija na pravoj mapi ne završava**. Treba doraditi botove.
+- **Balans sa ljudima**: brojke su podešene botovima. Pravi igrači mogu da budu sporiji ili brži; posle prvih partija treba
+  pogledati trajanje.
+- **TD na velikom ekranu i telefonu**: modeli kula, kvadrat za gradnju, panel gradnje, kamera na visokoj TD mapi i prelaz
+  između mapa nisu viđeni u browseru (samo node testovi).
 - **Mogući zastoj na 4x** sa ogromnim hordama: najgore razmišljanje bota je ~215 ms, nije izmereno do kraja.
 
 ## Šta NIJE urađeno
 
-- **TD mod** (junaci grade kule na mapi `td-hodnici`) je u izradi. Mapa, pravilo „gradnja nikad ne zatvara sve puteve“ i alati
-  editora postoje od ranije.
+- **Bosovi** nemaju posebne faze, upozorenja na tlu ni najave (sledeći posao), kao ni **meni za izbor junaka iz početka**
+  (veliki 3D junak, prevlačenje) i **merenje FPS-a u pravom browseru** sa automatskim kvalitetom.
 - **Lenja izgradnja modela** pri uvozu sadržaja (~0,4 s pri startu). Za to treba promeniti svih ~66 fajlova modela, pa je
   ostavljeno.
 - **Dropovi bosova** `kosa-morane` i `pero-ptice` nisu povezani.
@@ -104,6 +118,26 @@ mini-mapa, kamera koja drži sve junake u kadru.
 - **Čišćenje** starih `/tmp/tda-*` profila Chrome-a čeka korisnika (ništa nije brisano bez dozvole). Neprateći fajlovi
   `docs/img/spectator-follow-4x.png` i `docs/img/spectator-lobby.png` su nastali greškom jednog agenta. Nisu u git-u i mogu da
   se obrišu.
+
+## Ručna proba na pravim telefonima
+
+Treba: računar sa velikim ekranom, 2-4 telefona (bar jedan Android i jedan iPhone) na istom Wi-Fi-ju.
+
+1. Pokreni `npm start` (posle izmena servera ponovo pokreni). Otvori `/siege/` na velikom ekranu, uključi zvuk.
+2. **Ulazak**: svaki telefon skenira QR. Proveri da se ime pojavi u lobiju i da isključen ekran / zaključan telefon
+   (30 s) ne izbaci igrača.
+3. **Izbor junaka**: prođi kroz kartice (skrol, filteri), otvori detalj, okreni 3D model prstom, „Izaberi“, pa „Spreman“.
+   Na uskom telefonu (~360 px) ništa ne sme da izlazi van ekrana.
+4. **Zum**: probaj pinch i dupli tap na izboru i u igri (ne sme da zumira), i da liste junaka i prodavnice skroluju.
+5. **Igra**: dve palice istovremeno (hod + nišan), 4 magije, napitak, povratak, prodavnica u blizini kule, torba, mapa.
+   Prebaci prikaz A ↔ B (⚙) i okreni telefon u položeno.
+6. **AUTO** na telefonu: junak igra sam; pokret palicom vraća kontrolu.
+7. **Veza**: ugasi Wi-Fi na telefonu 10 s pa ga vrati: igrač treba da se vrati u partiju. U konzoli servera pogledaj
+   `[veza] zatvoreno ... razlog=...`.
+8. **Zvuk** na velikom ekranu: muzika se menja po fazi (lobi, staze, napad, boss); ♫ gasi samo muziku, 🔊 samo efekte,
+   posle osvežavanja izbor ostaje.
+9. **TD**: u lobiju izaberi „Odbrana kulama“ i odigraj par talasa: čekić na telefonu gradi, unapređuje i prodaje kulu.
+10. Zapiši: model telefona, browser, šta ne radi i koliko je partija trajala.
 
 ## Dijagnostika veze
 
