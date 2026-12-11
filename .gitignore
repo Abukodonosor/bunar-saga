@@ -8,3 +8,7 @@ coverage/
 
 # lokalni alati (worktree-ovi agenata, podesavanja)
 .claude/
+
+# sopstvena muzika korisnika (prava ima korisnik, ne repo); vidi public/music/README.md
+public/music/*
+!public/music/README.md

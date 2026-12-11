@@ -456,25 +456,3 @@ export const SFX = {
 };
 
 export const SFX_NAMES = Object.keys(SFX);
-
-// Instrumenti za muziku: (s, {t, f, dur, vel}); t je apsolutno vreme konteksta, vol je tih jer muzika ide ispod efekata.
-export const INSTRUMENTS = {
-  soft: (s, o) =>
-    s.tone({ type: 'triangle', f: o.f, t: o.t, a: 0.03, d: o.dur + 0.15, vol: 0.12 * o.vel, filter: 1800 }),
-  pluck: (s, o) => s.tone({ type: 'triangle', f: o.f, t: o.t, a: 0.004, d: 0.25, vol: 0.12 * o.vel, filter: 2500 }),
-  bell: (s, o) => {
-    s.tone({ type: 'sine', f: o.f, t: o.t, a: 0.004, d: 0.5 + o.dur, vol: 0.1 * o.vel });
-    s.tone({ type: 'sine', f: o.f * 2.76, t: o.t, a: 0.002, d: 0.15, vol: 0.025 * o.vel });
-  },
-  marimba: (s, o) => {
-    s.tone({ type: 'sine', f: o.f, t: o.t, a: 0.003, d: 0.3, vol: 0.13 * o.vel });
-    s.tone({ type: 'sine', f: o.f * 4, t: o.t, a: 0.001, d: 0.05, vol: 0.03 * o.vel });
-  },
-  bass: (s, o) => s.tone({ type: 'sine', f: o.f, t: o.t, a: 0.01, d: o.dur + 0.1, vol: 0.16 * o.vel }),
-  pad: (s, o) =>
-    s.tone({ type: 'triangle', f: o.f, t: o.t, a: 0.3, d: o.dur + 0.4, vol: 0.025, filter: 900, vib: 2, vibRate: 4 }),
-  tick: (s, o) => s.noise({ filter: 'highpass', f: 6000, t: o.t, a: 0.001, d: 0.03, vol: 0.03 * o.vel }),
-  wood: (s, o) => s.tone({ type: 'sine', f: 900 + 300 * o.vel, t: o.t, a: 0.001, d: 0.05, vol: 0.06 * o.vel }),
-  drop: (s, o) => s.tone({ type: 'sine', f: 600, to: 1300, t: o.t, a: 0.002, d: 0.09, vol: 0.06 * o.vel }),
-  shaker: (s, o) => s.noise({ filter: 'bandpass', f: 7000, q: 1, t: o.t, a: 0.02, d: 0.08, vol: 0.025 * o.vel }),
-};
