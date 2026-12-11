@@ -70,8 +70,10 @@ async function launch() {
       '--headless=new',
       '--mute-audio', // provere nikad ne smeju da se cuju
       `--remote-debugging-port=${port}`,
-      '--use-angle=swiftshader',
-      '--enable-unsafe-swiftshader',
+      // TDA_GPU=1: pravi GPU (merenje fps-a); inace softverski SwiftShader (isto na svakoj masini, za provere)
+      ...(process.env.TDA_GPU
+        ? ['--enable-gpu', '--ignore-gpu-blocklist', `--use-angle=${process.env.TDA_GPU_ANGLE || 'gl'}`]
+        : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader']),
       '--no-first-run',
       `--user-data-dir=${profile}`,
       'about:blank',

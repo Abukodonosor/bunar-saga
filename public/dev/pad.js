@@ -13,7 +13,7 @@ const q = new URLSearchParams(location.search);
 if (q.get('lang')) setLang(q.getAll('lang').at(-1)); // poslednji pobedjuje (test dodaje svoj)
 const sent = (window.__sent = []);
 const log = document.getElementById('log');
-const world = mockWorld();
+const world = mockWorld({ foes: Math.min(400, Math.max(0, +q.get('foes') || 40)) });
 const ui = createPhoneUI(document.getElementById('app'), {
   viewMode: q.get('view') === 'B' ? 'B' : q.get('view') === 'A' ? 'A' : undefined,
   send: m => {
