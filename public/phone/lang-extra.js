@@ -43,6 +43,12 @@ export const extraSr = {
   'rar.redak': 'redak',
   'rar.epski': 'epski',
   'rar.legendarni': 'legendarni',
+  'set.lang': 'Jezik',
+  'lang.sr': 'Srpski',
+  'lang.en': 'English',
+  'hud.mapBtn': 'Mapa',
+  'hud.tools': 'Popravke',
+  'hud.autoHint': 'Auto: junak igra sam (dodir palice ga vraća tebi)',
 };
 
 export const extraEn = {
@@ -88,4 +94,10 @@ export const extraEn = {
   'rar.redak': 'rare',
   'rar.epski': 'epic',
   'rar.legendarni': 'legendary',
+  'set.lang': 'Language',
+  'lang.sr': 'Srpski',
+  'lang.en': 'English',
+  'hud.mapBtn': 'Map',
+  'hud.tools': 'Repairs',
+  'hud.autoHint': 'Auto: the hero plays by itself (touch a stick to take over)',
 };

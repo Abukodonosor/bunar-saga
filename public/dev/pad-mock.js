@@ -2,7 +2,7 @@
 // Oblik je onaj koji ocekuje parseView (public/engine/net/protocol.js); integrator mapira viewFor(sim) na njega.
 // mockWorld pravi lazne snimke (prikaz B) oko bunara, da se 3D na telefonu vidi bez domacina.
 import { encodeSnap, createStringTable, FLAG } from '../engine/net/snapshot.js';
-export const MOCK_STATES = ['pick', 'play', 'shop', 'full', 'vote', 'dead', 'won', 'empty', 'tower', 'choice'];
+export const MOCK_STATES = ['pick', 'play', 'shop', 'full', 'vote', 'dead', 'won', 'empty', 'tower', 'choice', 'auto'];
 
 // Dopune v2 (docs/ENGINE.md 7.1-7.4, 7.10; polja koja pravi GAMEPLAY): kula-prodavnica u dometu, brzi napici,
 // povratak, izbor poboljsanja, kapija i kula zamka. UI mora da radi i kad ih nema (stari domacin).
@@ -220,6 +220,8 @@ export function mockView(state = 'play') {
       return v2(v);
     case 'choice':
       return v2(v, { choice: true });
+    case 'auto':
+      return Object.assign(v2(v), { auto: true });
     case 'won':
       v.phase = 'won';
       break;
