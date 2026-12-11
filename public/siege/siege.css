@@ -1732,3 +1732,22 @@ kbd {
   opacity: 0.5;
   cursor: default;
 }
+
+/* ---------------- F3: merenje (fps, vreme frejma, nivo grafike) */
+.perf {
+  position: fixed;
+  left: 0.5rem;
+  top: 3.2rem;
+  z-index: 60;
+  margin: 0;
+  padding: 0.3rem 0.5rem;
+  font:
+    600 0.6rem/1.35 ui-monospace,
+    monospace;
+  color: #cfe8c0;
+  background: #07060ad8;
+  border: 0.06rem solid var(--gilt-lo);
+  border-radius: 0.15rem;
+  pointer-events: none;
+  white-space: pre;
+}

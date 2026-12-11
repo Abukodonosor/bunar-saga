@@ -2,8 +2,8 @@
 // grafika ('tda.gfx', isti kljuc kao veliki ekran, ENGINE.md 7.11). CISTO: skladiste se prosledjuje (testira se u node-u).
 export const STICK_SIZES = Object.freeze({ s: 0.8, m: 1, l: 1.25 });
 const STICK_DEFAULT = Object.freeze({ mode: 'floating', size: 'm', swap: false, aim: true });
-// telefon podrazumevano crta brzo (low): tamni stil velikog ekrana (senke, bloom) je pretezak za telefon
-export const GFX = Object.freeze(['low', 'high']);
+// telefon podrazumevano bira sam (auto): krene od low/medium po uredjaju i menja nivo po vremenu frejma (cilj 30 fps)
+export const GFX = Object.freeze(['auto', 'low', 'high']);
 
 const ls = () => (typeof localStorage === 'undefined' ? null : localStorage);
 const read = (k, store) => {
@@ -42,8 +42,9 @@ export const saveStickPrefs = (p, store) => write('tda.sticks', JSON.stringify(c
 export const loadView = store => (read('tda.phone.view', store) === 'B' ? 'B' : 'A');
 export const saveView = (v, store) => write('tda.phone.view', v === 'B' ? 'B' : 'A', store);
 
-export const loadGfx = store => (read('tda.gfx', store) === 'high' ? 'high' : 'low');
-export const saveGfx = (v, store) => write('tda.gfx', v === 'high' ? 'high' : 'low', store);
+const gfxOk = v => (GFX.includes(v) ? v : 'auto');
+export const loadGfx = store => gfxOk(read('tda.gfx', store));
+export const saveGfx = (v, store) => write('tda.gfx', gfxOk(v), store);
 
 // izbor junaka ('tda.pick'): posle ponovnog ulaska telefon ga sam posalje domacinu
 export const loadPick = store => {
@@ -61,9 +62,36 @@ export function weakDevice(nav = typeof navigator === 'undefined' ? {} : navigat
 
 // Podesavanja crtanja prikaza B za nivo grafike: razmera piksela (pikseli platna po CSS pikselu), konture, LOD
 // horde, broj efekata. dpr = devicePixelRatio uredjaja.
+// 'auto' bez merenja (pre prvih frejmova): slab uredjaj low, ostali medium. `render` = nivo renderera (gl.js).
 export function gfxSettings(level, dpr = 1, weak = false) {
-  const low = level === 'low' || (level === 'auto' && weak);
-  return low
-    ? { low: true, scale: Math.min(dpr, 1), outline: false, hordeLod: 'all', fx: 0.4, shadows: false }
-    : { low: false, scale: Math.min(dpr, 1.75), outline: true, hordeLod: 'horde', fx: 1, shadows: true };
+  const L = level === 'auto' ? (weak ? 'low' : 'medium') : level;
+  if (L === 'low')
+    return {
+      low: true,
+      scale: Math.min(dpr, 1),
+      outline: false,
+      hordeLod: 'all',
+      fx: 0.4,
+      shadows: false,
+      render: 'low',
+    };
+  if (L === 'medium')
+    return {
+      low: false,
+      scale: Math.min(dpr, 1.25),
+      outline: true,
+      hordeLod: 'all',
+      fx: 0.7,
+      shadows: false,
+      render: 'low',
+    };
+  return {
+    low: false,
+    scale: Math.min(dpr, 1.75),
+    outline: true,
+    hordeLod: 'horde',
+    fx: 1,
+    shadows: true,
+    render: 'high',
+  };
 }

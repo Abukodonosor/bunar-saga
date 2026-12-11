@@ -11,6 +11,7 @@ import { createCamera, updateCamera, pickGround } from '../engine/render/camera.
 import { createClientTable, decodeSnap, createInterp } from '../engine/net/snapshot.js';
 import { createSnapDraw } from './draw-snap.js';
 import { gfxSettings, weakDevice } from './prefs.js';
+import { createAutoQuality } from '../engine/render/autoquality.js';
 import { nearestFoe } from './logic.js';
 
 // parent: element u koji ide platno (ispod palica i HUD-a). opts: { gfx: 'low'|'high', onGap() }
@@ -38,9 +39,16 @@ export function createGame3D(parent, opts = {}) {
 
   // Rezolucija: renderer racuna platno kao clientWidth x min(dpr, 2); da bi telefon crtao sa `scale` piksela po CSS
   // pikselu, platno se pravi manje i rasiri CSS transformacijom (bez izmene renderera).
+  // auto: nivo menja autoquality po vremenu frejma (cilj 30 fps na telefonu u prikazu B)
+  let auto = null,
+    prevMs = null; // vreme proslog frejma (za automatski kvalitet)
   function applyGfx() {
-    const dpr = devicePixelRatio || 1;
-    gfx = gfxSettings(level, dpr, weakDevice());
+    const dpr = devicePixelRatio || 1,
+      weak = weakDevice();
+    if (level === 'auto' && !auto) auto = createAutoQuality({ fps: 30, start: weak ? 'low' : 'medium' });
+    if (level !== 'auto') auto = null;
+    gfx = gfxSettings(auto ? auto.level : level, dpr, weak);
+    r.setGfx(gfx.render);
     const k = gfx.scale / Math.min(dpr, 2);
     canvas.style.width = `${100 * k}%`;
     canvas.style.height = `${100 * k}%`;
@@ -99,6 +107,8 @@ export function createGame3D(parent, opts = {}) {
     } else updateCamera(cam, { points: [{ x: cam.cx, z: cam.cz }], aspect, dt });
     r.draw(cam);
     st.frames++;
+    if (auto && prevMs !== null && auto.feed(ms - prevMs)) applyGfx();
+    prevMs = ms;
     if (ms - st.fpsT > 1000) {
       st.fps = Math.round((st.frames * 1000) / (ms - st.fpsT));
       st.frames = 0;
@@ -186,6 +196,7 @@ export function createGame3D(parent, opts = {}) {
         missing: [...sdraw.missing].filter(Boolean),
         canvas: [canvas.width, canvas.height],
         gfx: level,
+        autoLevel: auto?.level ?? null, // trenutni nivo kad je izbor 'auto'
       };
     },
     entities: () => lastFrame?.ents ?? [],

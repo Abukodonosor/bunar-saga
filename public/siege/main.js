@@ -42,6 +42,7 @@ import { createHud } from './hud.js';
 import { createLobbyScene } from './lobby-scene.js';
 import { pickView } from './pick-view.js';
 import { createSoundButtons } from './sound-buttons.js';
+import { createAutoQuality, createFrameStats } from '../engine/render/autoquality.js';
 
 const $ = id => document.getElementById(id);
 // ---------------- ucitavanje: merenje faza (konzola i window.__loadTimes) i natpis na ekranu za ucitavanje
@@ -571,11 +572,64 @@ function simulate(dt) {
 }
 
 // ---------------- petlja
+// ---------------- merenje i automatski kvalitet (cilj 60 fps): F3 prikazuje fps, percentile frejma i nivo grafike;
+// window.__perf() vraca isto (za alat za merenje). Izbor 'auto' (podrazumevano) menja nivo po vremenu frejma.
+// merni prekidaci (alat tools/perf-check.cjs): sta od scene ne crtati, da se vidi gde ide vreme GPU-a
+const dbg = (window.__dbg = { noTerrain: false, noUnits: false, noPost: false });
+let dbgPost = false;
+const frameStats = createFrameStats(),
+  cpuStats = createFrameStats(), // JS vreme frejma (simulacija + botovi + priprema crtanja), bez cekanja GPU-a
+  autoQ = createAutoQuality({ fps: 60, start: r.gfx });
+let lastDraw = { drawCalls: 0, instances: 0 },
+  perfEl = null,
+  perfT = 0;
+function perfInfo() {
+  const v = lastDraw;
+  const c = cpuStats.get();
+  return {
+    ...frameStats.get(),
+    cpu: c.avg,
+    cpuP90: c.p90,
+    gfx: r.gfx,
+    gfxPref: r.gfxPref,
+    draws: v.drawCalls,
+    instances: v.instances,
+    enemies: s ? s.enemies.filter(e => !e.dead).length : 0,
+    w: r.gl.drawingBufferWidth,
+    h: r.gl.drawingBufferHeight,
+  };
+}
+window.__perf = perfInfo;
+function perfFrame(frameMs, ms) {
+  frameStats.add(frameMs);
+  if (r.gfxPref === 'auto' && !loading) {
+    const lv = autoQ.feed(frameMs);
+    if (lv) (r.setGfx(lv), console.info(`[grafika] automatski nivo: ${lv}`));
+  }
+  if (!perfEl || ms - perfT < 250) return;
+  perfT = ms;
+  const p = perfInfo();
+  perfEl.textContent =
+    `${p.fps} fps  p90 ${p.p90} ms  p99 ${p.p99} ms\n` +
+    `CPU ${p.cpu} ms (p90 ${p.cpuP90})  grafika ${p.gfx}${p.gfxPref === 'auto' ? ' (auto)' : ''}  ${p.w}x${p.h}\n` +
+    `poziva ${p.draws}  instanci ${p.instances}  cudovista ${p.enemies}`;
+}
+addEventListener('keydown', e => {
+  if (e.code !== 'F3') return;
+  e.preventDefault();
+  if (perfEl) return (perfEl.remove(), (perfEl = null));
+  perfEl = document.createElement('pre');
+  perfEl.className = 'perf';
+  document.body.appendChild(perfEl);
+});
+
 let last = performance.now();
 function frame(ms) {
   const dt = Math.min(0.25, (ms - last) / 1000),
     t = ms / 1000;
+  perfFrame(ms - last, ms);
   last = ms;
+  const cpu0 = performance.now(); // ms iz rAF-a je pocetak frejma (pre cekanja), CPU merimo od stvarnog pocetka
   const aspect = r.resize();
   let view = cam;
   r.begin();
@@ -594,8 +648,8 @@ function frame(ms) {
     audio.music(musicThemeFor(s));
     audio.setIntensity(combatIntensity(s));
     director.game(s, dt, aspect);
-    terrain.draw(cam, t, Math.max(0, s.well.hp / s.well.maxHp));
-    sdraw.draw(s, s.t, nav);
+    if (!dbg.noTerrain) terrain.draw(cam, t, Math.max(0, s.well.hp / s.well.maxHp));
+    if (!dbg.noUnits) sdraw.draw(s, s.t, nav);
     fx.draw(r, s);
     const sh = fx.takeShake();
     if (sh) director.shake(sh.amp, sh.dur);
@@ -625,7 +679,13 @@ function frame(ms) {
     }
     terrain.draw(view, t, 1);
   }
+  lastDraw = vox.stats(); // pre r.draw: posle crtanja su liste instanci prazne
+  if (dbg.noPost !== dbgPost) {
+    dbgPost = dbg.noPost;
+    r.setPost(dbgPost ? null : { outline: 1 });
+  }
   r.draw(view);
+  cpuStats.add(performance.now() - cpu0);
   loadFrame();
   requestAnimationFrame(frame);
 }

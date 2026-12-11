@@ -29,13 +29,15 @@ test('render: noc je tamna i ima grading, dan je neutralan', () => {
   assert.equal(MOODS.day.grade.tone ?? 0, 0, 'stare stranice bez filmske krive');
 });
 
-test('render: kvalitet grafike je high osim kad je izricito low', () => {
+test('render: izbor kvaliteta je auto osim kad je izricito low, medium ili high', () => {
   const store = new Map();
   globalThis.localStorage = { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) };
-  assert.equal(readGfx(), 'high');
+  assert.equal(readGfx(), 'auto');
   store.set('tda.gfx', 'low');
   assert.equal(readGfx(), 'low');
+  store.set('tda.gfx', 'medium');
+  assert.equal(readGfx(), 'medium');
   store.set('tda.gfx', 'nesto');
-  assert.equal(readGfx(), 'high');
+  assert.equal(readGfx(), 'auto');
   delete globalThis.localStorage;
 });

@@ -115,6 +115,20 @@ test('grafika: slab uredjaj u auto = nisko (bez kontura, LOD za sve), lepo = kon
   assert.equal(gfxSettings('high', 3, true).outline, true);
   assert.equal(gfxSettings('high', 3).scale, 1.75);
   assert.equal(gfxSettings('low', 1).outline, false);
+  // auto na jakom uredjaju krece od srednjeg nivoa (bez senki), pa ga autoquality menja po vremenu frejma
+  assert.deepEqual([gfxSettings('auto', 3).scale, gfxSettings('auto', 3).render], [1.25, 'low']);
+  assert.equal(gfxSettings('medium', 3).outline, true);
+  assert.equal(gfxSettings('high', 3).render, 'high');
+});
+
+test('grafika telefona: podrazumevano auto, pamti se samo poznat izbor', () => {
+  const m = new Map(),
+    store = { getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, v) };
+  assert.equal(loadGfx(store), 'auto');
+  saveGfx('high', store);
+  assert.equal(loadGfx(store), 'high');
+  saveGfx('ultra', store);
+  assert.equal(loadGfx(store), 'auto');
 });
 
 test('dodatni tekstovi: isti kljucevi sr/en, bez praznih', () => {
@@ -161,15 +175,4 @@ test('ikonice: redovi + paleta (objekat ili niz), los podatak = null, crtanje ce
   assert.ok(paintIcon(ctx, null, 24) >= 1, 'opsta ikonica');
   assert.equal(rarityOf('epski'), 'epski');
   assert.equal(rarityOf('x'), 'obican');
-});
-
-test('grafika telefona: podrazumevano brzo (tda.gfx = low), pamti se samo low|high', () => {
-  const mem = new Map();
-  const store = { getItem: k => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, v) };
-  assert.equal(loadGfx(store), 'low');
-  saveGfx('high', store);
-  assert.equal(mem.get('tda.gfx'), 'high');
-  assert.equal(loadGfx(store), 'high');
-  saveGfx('ultra', store);
-  assert.equal(loadGfx(store), 'low');
 });

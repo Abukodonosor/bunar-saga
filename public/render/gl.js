@@ -325,13 +325,18 @@ export const MOODS = {
   },
 };
 
-// Kvalitet grafike: 'high' (senke, bloom, SSAO, puna rezolucija) ili 'low' (slabiji uredjaji).
+// Kvalitet grafike: 'high' (senke, bloom, SSAO, puna rezolucija), 'medium' (senke i bloom, bez SSAO, ~85%
+// rezolucije) ili 'low' (bez senki i obrade, 70% rezolucije). Izbor igraca je jos i 'auto' (podrazumevano): nivo
+// tada bira autoquality.js po vremenu frejma. Pamti se izbor igraca, ne trenutni automatski nivo.
 const GFX_KEY = 'tda.gfx';
+export const GFX_LEVELS = ['low', 'medium', 'high'];
+const DPR_SCALE = { high: 1, medium: 0.85, low: 0.7 };
 export function readGfx() {
   try {
-    return globalThis.localStorage?.getItem(GFX_KEY) === 'low' ? 'low' : 'high';
+    const v = globalThis.localStorage?.getItem(GFX_KEY);
+    return GFX_LEVELS.includes(v) ? v : 'auto';
   } catch {
-    return 'high';
+    return 'auto';
   }
 }
 
@@ -373,7 +378,8 @@ export function createRenderer(canvas) {
     expo = 1,
     lastCam = null,
     frame = 0,
-    gfx = readGfx(),
+    gfxPref = readGfx(),
+    gfx = gfxPref === 'auto' ? 'high' : gfxPref,
     mood = MOODS.day;
   const time0 = performance.now();
   let look = DEFAULT_LOOK,
@@ -560,13 +566,29 @@ export function createRenderer(canvas) {
     gl.bufferData(gl.ARRAY_BUFFER, b.data.subarray(0, b.n * b.stride), gl.DYNAMIC_DRAW);
   };
 
+  // Velicina platna u CSS pikselima: citanje clientWidth svakog frejma tera browser da ponovo racuna raspored
+  // stranice (HUD menja DOM svakog frejma), sto je na velikom ekranu bilo ~9% vremena glavne niti. ResizeObserver
+  // javi samo kad se velicina stvarno promeni.
+  let cssW = canvas.clientWidth,
+    cssH = canvas.clientHeight,
+    observed = false;
+  if (typeof ResizeObserver !== 'undefined') {
+    new ResizeObserver(es => {
+      const b = es[es.length - 1].contentRect;
+      cssW = b.width;
+      cssH = b.height;
+    }).observe(canvas);
+    observed = true;
+  }
+
   return {
     gl,
     resize() {
+      if (!observed) ((cssW = canvas.clientWidth), (cssH = canvas.clientHeight));
       // nizak kvalitet: manja rezolucija (platno se razvuce), ostalo isto
-      const dpr = Math.min(window.devicePixelRatio || 1, 2) * (gfx === 'low' ? 0.7 : 1),
-        w = Math.round(canvas.clientWidth * dpr),
-        h = Math.round(canvas.clientHeight * dpr);
+      const dpr = Math.min(window.devicePixelRatio || 1, 2) * DPR_SCALE[gfx],
+        w = Math.round(cssW * dpr),
+        h = Math.round(cssH * dpr);
       if (canvas.width !== w || canvas.height !== h) {
         canvas.width = w;
         canvas.height = h;
@@ -656,10 +678,19 @@ export function createRenderer(canvas) {
     get gfx() {
       return gfx;
     },
+    // trenutni nivo (automatski kvalitet ga menja tokom igre; ne pamti se)
     setGfx(q) {
-      gfx = q === 'low' ? 'low' : 'high';
+      gfx = GFX_LEVELS.includes(q) ? q : 'high';
+    },
+    get gfxPref() {
+      return gfxPref;
+    },
+    // izbor igraca: 'auto' ili stalni nivo (pamti se)
+    setGfxPref(p) {
+      gfxPref = GFX_LEVELS.includes(p) ? p : 'auto';
+      if (gfxPref !== 'auto') gfx = gfxPref;
       try {
-        globalThis.localStorage?.setItem(GFX_KEY, gfx);
+        globalThis.localStorage?.setItem(GFX_KEY, gfxPref);
       } catch {
         /* bez pamcenja */
       }
@@ -748,10 +779,11 @@ export function createRenderer(canvas) {
     draw(cam, clear = look.sky) {
       computeScene();
       const high = gfx === 'high',
+        mid = gfx !== 'low', // senke i bloom i na srednjem nivou
         usePost = !!post;
       if (mood.sky) clear = mood.sky;
       // 1) senka: dubina iz meseca u kvadratu oko onoga sto kamera vidi
-      shadowOn = high && !!mood.light && cam.viewW > 0;
+      shadowOn = mid && !!mood.light && cam.viewW > 0;
       if (shadowOn) {
         if (!shadowMap) {
           const tex = depthTex(SHADOW_SIZE, true),
@@ -875,9 +907,9 @@ export function createRenderer(canvas) {
           grade: g === GRADE_NEUTRAL ? { ...g, vig: look.vignette ?? 0, vigColor: look.vignetteColor } : g,
           outline: post.outline ?? 0,
           ssao: high,
-          bloom: high,
+          bloom: mid,
           flash,
-          px: Math.max(1, Math.round(Math.min(window.devicePixelRatio || 1, 2) * (high ? 1 : 0.7))),
+          px: Math.max(1, Math.round(Math.min(window.devicePixelRatio || 1, 2) * DPR_SCALE[gfx])),
           focal: canvas.height / (2 * Math.tan((cam.fovy ?? 0.6) / 2)),
           dist,
         });
