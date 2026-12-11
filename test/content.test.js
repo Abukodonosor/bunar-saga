@@ -37,7 +37,8 @@ test('sadrzaj: prvih 6 junaka je gotovo (4 magije, preobrazaj), ostali su nacrti
 test('sadrzaj: horde, bosovi, ptica, predmeti sa opisom', () => {
   for (const id of ['drekavac', 'bauk', 'vukodlak', 'vampir', 'psoglav', 'todorac', 'ala', 'rusalka', 'oklopni-div'])
     assert.ok(reg.monster(id), id);
-  for (const id of ['musa', 'humbaba', 'babaroga', 'morana', 'zmaj', 'bascelik']) assert.ok(reg.boss(id)?.boss, id);
+  for (const id of ['musa', 'humbaba', 'babaroga', 'morana', 'zmaj', 'bascelik', 'ala-oluja'])
+    assert.ok(reg.boss(id)?.boss, id);
   assert.equal(reg.boss('bascelik').invulnerableWhile.alive, 'ptica');
   assert.equal(reg.unit('ptica').behavior, 'flee');
   assert.ok(reg.unit('ala').fly);

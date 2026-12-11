@@ -14,6 +14,8 @@ const SPEC = {
   zmaj: { extent: [70, 80], height: [48, 80] },
   bascelik: { height: [70, 80], extra: ['stagger'] },
   ptica: { extent: [14, 18], fly: true },
+  // ala iz talasa sa duplo vecim voxelom (0,1): u voxelima je mala, u svetu je velika kao zmaj
+  'ala-oluja': { extent: [44, 50], fly: true },
 };
 const MAX_FACES = 15000;
 

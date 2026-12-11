@@ -367,10 +367,10 @@ export function castCtx(s, u, ab0, aim) {
   if (aimOn) {
     const l = Math.hypot(aim.ax, aim.ay);
     dir = { x: aim.ax / l, z: aim.ay / l };
-  } else if (target) {
-    const l = Math.hypot(target.x - u.x, target.z - u.z) || 1;
+  } else if (target && Math.hypot(target.x - u.x, target.z - u.z) > 1e-3) {
+    const l = Math.hypot(target.x - u.x, target.z - u.z);
     dir = { x: (target.x - u.x) / l, z: (target.z - u.z) / l };
-  } else dir = { x: Math.cos(u.face), z: Math.sin(u.face) };
+  } else dir = { x: Math.cos(u.face), z: Math.sin(u.face) }; // meta tik uz bacaca: smer gledanja (ne nula)
   const origin = { x: u.x, z: u.z };
   let point = origin;
   if (ab.target === 'enemy') point = { x: target.x, z: target.z };

@@ -211,6 +211,8 @@ Sve što stigne sa telefona prolazi `parsePhoneMsg(d, { bounds: { w, h } })`: vr
   td: null | { state: 'build'|'wave'|'done', t /* s do talasa */, wave, of, boss /* sledeci je boss */,
                spot: { ok, reason } /* mesto ispred junaka */, types: [{ id, name, cost, can }],
                here: null | { id, name, level, max, up /* cena | null */, sell /* povrat | null */ } },
+  // bosovi u oblasti (traka ispod gornje trake, oba prikaza); stari domacin ne salje = []
+  boss: [{ id, name, hp /* udeo 0..1 */, ph /* faza od 0 */, of /* broj faza */, pn /* ime faze */, im /* oklop */ }],
 ```
 
 - „Prodavnica": prikaži dugme dok je `shops` neprazan; panel se otvara/zatvara lokalno (bez poruke domaćinu); kupovina

@@ -82,6 +82,8 @@ export const extraSr = {
   'hud.mapBtn': 'Mapa',
   'hud.tools': 'Popravke',
   'hud.autoHint': 'Auto: junak igra sam (dodir palice ga vraća tebi)',
+  'boss.immune': 'Neranjiv: oborite pticu!',
+  'boss.phase': 'Faza {n}/{of}',
 };
 
 export const extraEn = {
@@ -166,4 +168,6 @@ export const extraEn = {
   'hud.mapBtn': 'Map',
   'hud.tools': 'Repairs',
   'hud.autoHint': 'Auto: the hero plays by itself (touch a stick to take over)',
+  'boss.immune': 'Invulnerable: bring down the bird!',
+  'boss.phase': 'Phase {n}/{of}',
 };

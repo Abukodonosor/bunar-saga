@@ -5,6 +5,13 @@ import { encodeSnap, createStringTable, FLAG, BUDGET, RADIUS, HZ } from '../engi
 
 const STRUCT_MODEL = { barracks: 'barracks', iceTower: 'icetower' }; // isto kao draw.js
 
+// oznaka oblika upozorenja u modelu zone (STR_RE: slova, cifre, crtica)
+export function tgModel(tg) {
+  if (tg.shape === 'cone') return `tg-k-${Math.round(tg.angle ?? 90)}`;
+  if (tg.shape === 'line') return `tg-l-${Math.round((tg.w ?? 1) * 10)}`;
+  return 'tg-c';
+}
+
 export function createSnapshotter({ content = null, radius = RADIUS, budget = BUDGET, hz = HZ } = {}) {
   const matches = new WeakMap(); // stanje simulacije -> { m, table }
   const per = new Map(); // id igraca -> { m, known, last, seq }
@@ -141,13 +148,16 @@ export function createSnapshotter({ content = null, radius = RADIUS, budget = BU
       if (!here(z)) continue;
       const d = d2(z);
       if (d > (radius + (z.r ?? 0)) ** 2) continue;
+      // upozorenje odlozenog udara: model nosi oblik (tg-c krug, tg-k-<ugao> kupa, tg-l-<sirina x10> linija),
+      // smer ide u `face`, a duzina linije u poluprecnik (telefon ga crta kao veliki ekran)
+      const tg = z.tg;
       push(z, Math.max(0, Math.sqrt(d) - (z.r ?? 0)) + 1, {
         id: z.id,
         type: 'zone',
-        model: z.kind,
+        model: tg ? tgModel(tg) : z.kind,
         x: z.x,
         z: z.z,
-        face: 0,
+        face: tg ? Math.atan2(tg.dz, tg.dx) : 0,
         anim: 'idle',
         animT: 0,
         hp: z.dur > 0 ? Math.max(0, z.t / z.dur) : 1,

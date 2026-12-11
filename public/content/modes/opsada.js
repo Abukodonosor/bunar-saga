@@ -245,10 +245,11 @@ export default {
       objective: 'obj.rare',
     },
     {
+      // drugi cuvar je Ala oluje (zivot kao zmaj x1,5, da partija traje kao i ranije)
       id: 'retki-2',
       kind: 'guardian',
       kills: 750,
-      boss: 'zmaj',
+      boss: 'ala-oluja',
       hp: 1.5,
       reward: { item: 'medeno-srce', gold: 350 },
       text: 'event.rare',

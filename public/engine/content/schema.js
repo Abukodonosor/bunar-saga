@@ -1,7 +1,7 @@
 // Seme sadrzaja i validate(registry). Greske su citljive poruke "vrsta/id: sta ne valja"; prazan niz = sve u redu.
 // Validator zna samo opste oblike (tipove efekata, oblike, vrste faza), nikad konkretan sadrzaj.
 import { createRegistry, KINDS } from './registry.js';
-import { EFFECT_TYPES, SHAPES, NESTED } from '../sim/effects.js';
+import { EFFECT_TYPES, SHAPES, NESTED, TELEGRAPH_SHAPES } from '../sim/effects.js';
 import { PHASE_KINDS, EVENT_KINDS } from '../sim/director.js';
 import { TD_EFFECTS } from '../sim/td.js';
 // pasive junaka (magije) i pasive poboljsanja (izbor na nivou) imaju razlicite okidace: dva imena, bez sudara
@@ -164,6 +164,8 @@ export function validate(input) {
     if (e.type === 'wall' && e.orient !== undefined && !['across', 'along'].includes(e.orient))
       err(w, 'wall.orient mora biti across|along');
     if (e.type === 'revive') num(w, 'pct', e.pct ?? 0.5, 0.05, 1);
+    if (e.type === 'delay' && e.shape !== undefined && !TELEGRAPH_SHAPES.includes(e.shape))
+      err(w, `delay.shape mora biti ${TELEGRAPH_SHAPES.join('|')}`);
     if (e.status !== undefined && !statusIds.has(e.status)) err(w, `nepoznat status ${JSON.stringify(e.status)}`);
     if (e.type === 'status' && !e.status) err(w, 'status efekat nema status');
     if (e.type === 'buff' && !BUFF_STATS.includes(e.stat)) err(w, `buff: nepoznat stat ${JSON.stringify(e.stat)}`);
@@ -360,7 +362,22 @@ export function validate(input) {
     if (m.invulnerableWhile && !reg.unit(m.invulnerableWhile.alive))
       err(w, `invulnerableWhile.alive ne postoji: ${m.invulnerableWhile.alive}`);
     for (const d of m.drops || []) if (!reg.item(d)) err(w, `drop ne postoji: ${d}`);
-    for (const ph of m.phases || []) num(w, 'phases.below', ph.below, 0, 1);
+    (m.phases || []).forEach((ph, i) => {
+      const pw = `${w}.phases[${i}]`;
+      if (ph.below === undefined && ph.after === undefined) err(pw, 'faza treba below (udeo zivota) ili after (s)');
+      if (ph.below !== undefined) num(pw, 'below', ph.below, 0, 1);
+      if (ph.after !== undefined) num(pw, 'after', ph.after, 0, 3600);
+      if (ph.name !== undefined && !isStr(ph.name)) err(pw, 'name mora biti tekst');
+      const casts = ph.cast === undefined ? [] : Array.isArray(ph.cast) ? ph.cast : [ph.cast];
+      for (const c of casts) if (!m.abilities?.[c]) err(pw, `cast: nema magije ${c}`);
+    });
+    // magija po fazama: from/until su indeksi faza (0 = pocetna, n = posle n-tog praga)
+    (m.abilities || []).forEach((ab, i) => {
+      const n = (m.phases || []).length;
+      for (const f of ['from', 'until'])
+        if (ab[f] !== undefined && !(Number.isInteger(ab[f]) && ab[f] >= 0 && ab[f] <= n))
+          err(`${w}.abilities[${i}]`, `${f} mora biti indeks faze 0..${n}`);
+    });
     if (m.onHit && !statusIds.has(m.onHit.status)) err(w, 'onHit: nepoznat status');
   };
   for (const m of reg.monsters) unit('monsters', m);

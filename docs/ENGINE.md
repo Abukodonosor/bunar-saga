@@ -113,7 +113,7 @@ mult: {...}, upgrades: {...} } }`.
 - Neprijatelj: `{ id, kind, x, z, face, anim, animT, hp, maxHp, boss, elite, fly, statuses }`.
 - Zgrada: `{ id, kind: 'barracks'|'iceTower', x, z, hp, maxHp }`; prizvani saveznici i projektili sa `{ x, z, kind }`.
 - Događaji (`takeEvents`): `{ e: 'hit'|'kill'|'cast'|'boom'|'pulse'|'chain'|'heal'|'levelup'|'transform'|'drop'|
-'wave'|'phase'|'event'|'teleport'|'won'|'lost', ... }`.
+'wave'|'phase'|'event'|'teleport'|'won'|'lost'|'boss', ... }` (`boss` je opisan u odeljku 9).
 
 `anim` je ime animacije modela, `animT` sekunde od njenog početka; render ne izmišlja stanje.
 
@@ -321,3 +321,25 @@ spot: { cx, cz, ok, reason }, types: [{ id, name, cost, can }], here: { id, type
   `fx.js` stub svetla/prašinu/udar u bunar, zvuk ide na postojeće `build`, `sell`, `leak`, `cleared`.
 - Botovi (`bot.js`): grade redom vrste duž puteva svoje staze (`tdCandidates`), posle ih unapređuju, brane sobu; sa
   puno zlata idu da grade i kroz borbu. Partija botova (Auto play) ide do kraja.
+
+## 9. Bosovi (`engine/sim/bosses.js`, `content/bosses`)
+
+Opšti mehanizam, sve iz podataka bosa (polja u `docs/KAKO-DODATI.md`, odeljak Boss).
+
+- **Faze:** `phases[]` sa `below` (udeo života) ili `after` (s od pojave); `e.rage` = broj pređenih faza. Magija sa
+  `from`/`until` radi samo u svojim fazama (cd čeka dok je magija van faze; magija koja tek počinje kreće za ≤1,5 s).
+- **Upozorenje pre udarca:** `delay` ima `shape` (`circle | cone | line`, `TELEGRAPH_SHAPES` u `effects.js`) i
+  `hold` (čudovište stoji i ne baca drugo dok udar ne padne: `e.holdT`). Zona odloženog udara nosi `zn.tg = { shape,
+dx, dz, angle?, len?, w? }`; veliki ekran (`fx.js drawTelegraph`) i telefon u prikazu B je crtaju istim oblikom.
+- **Oklop:** `invulnerableWhile: { alive }` važi od pojave (ne tek od prvog tika bosa); promena javlja događaj.
+- **Događaji** `{ e: 'boss', kind, id, boss /* vrsta */, x, z, ... }`:
+  `enter` (`name, title, of` = broj faza) pri pojavi; `phase` (`n, of, name, title`); `armor` (`on`, `key` = vrsta
+  pratioca: ptica); `down` (`name, gold, xp` po junaku, `item` predmet, `to` ko ga je dobio, `by` ko je dokrajčio).
+  `telegraph` nosi i `src` (bacač), `boss: true` za bosa i oblik (`shape, dx, dz, angle | len, w`).
+- **Pogled:** `viewFor(...).bosses = [{ id, kind, name, title, hp, maxHp, phase, of, phaseName, immune, key }]` (živi
+  bosovi u oblasti, najviše 4). Telefon dobija `view.boss = [{ id, name, hp /* udeo 0..1 */, ph, of, pn, im }]`
+  (`parseView`: najviše `LIMITS.bosses` = 4, brojevi ograničeni), traka je u HUD-u telefona u oba prikaza.
+- **Prikaz B (snimak):** zona upozorenja ima model `tg-c` (krug), `tg-k-<ugao>` (kupa) ili `tg-l-<širina·10>` (linija),
+  smer u polju smera, a dužina linije u poluprečniku zone.
+- Bosovi u igri: Musa Kesedžija (finalni talas: tri srca), Humbaba, Baba Roga i Baš Čelik sa pticom (arene), Morana
+  (preživljavanje, faze po vremenu), Troglavi zmaj (prvi čuvar: glave se odsecaju) i Ala oluje (drugi čuvar).

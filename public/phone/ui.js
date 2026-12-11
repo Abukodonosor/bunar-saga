@@ -212,6 +212,19 @@ export function createPhoneUI(root, opts = {}) {
   });
   const tgBox = h('div', { class: 'tgt' }, h('span', { class: 'tg-label' }), tgName, tgBar.el, tgOff);
 
+  // traka bosa: ispod gornje trake (u oba prikaza), po jedan red za svakog bosa u oblasti (najvise 4)
+  const bossBox = h('div', { class: 'bossb', hidden: '' });
+  const bossRows = [];
+  function bossRow(i) {
+    if (bossRows[i]) return bossRows[i];
+    const name = h('b', { class: 'bn' });
+    const ph = h('small', { class: 'bp' });
+    const b = bar('boss');
+    const row = h('div', { class: 'brow' }, h('div', { class: 'bh' }, name, ph), b.el);
+    bossBox.append(row);
+    return (bossRows[i] = { row, name, ph, b });
+  }
+
   // mini-mapa: u panelu iza ikonice mape (dodir na mapu bira metu)
   const mapCv = h('canvas', { class: 'minimap' });
   const wellBar = bar('well');
@@ -281,7 +294,7 @@ export function createPhoneUI(root, opts = {}) {
     });
   }
 
-  const hud = h('div', { class: 'hud' }, top, tgBox, abil);
+  const hud = h('div', { class: 'hud' }, top, bossBox, tgBox, abil);
 
   // torba
   const invGrid = h('div', { class: 'inv-grid' });
@@ -710,6 +723,7 @@ export function createPhoneUI(root, opts = {}) {
     tgOff.hidden = !tg;
     if (tg) setBar(tgBar, tg.hp, tg.maxHp, '');
     if (tg) tapMark = null;
+    renderBoss();
     setBar(
       wellBar,
       view.well.hp,
@@ -744,6 +758,21 @@ export function createPhoneUI(root, opts = {}) {
     wasDead = hr.dead;
     if (lastLvl && hr.lvl > lastLvl) buzz([30, 30, 30]);
     lastLvl = hr.lvl;
+  }
+
+  // bosovi: ime, faza (ili oklop), zivot; meta ide ispod trake bosa
+  function renderBoss() {
+    const list = view.boss;
+    bossBox.hidden = !list.length;
+    hud.classList.toggle('has-boss', list.length > 0);
+    bossRows.forEach((r, i) => (r.row.hidden = i >= list.length));
+    list.forEach((bo, i) => {
+      const r = bossRow(i);
+      r.row.classList.toggle('immune', bo.im);
+      r.name.textContent = bo.name;
+      r.ph.textContent = bo.im ? tr('boss.immune') : bo.pn || tr('boss.phase', { n: bo.ph + 1, of: bo.of });
+      setBar(r.b, bo.hp, 1, `${Math.round(bo.hp * 100)}%`);
+    });
   }
 
   // ikonica, retkost i recept predmeta (7.11); bez podataka: opsta ikonica, obican

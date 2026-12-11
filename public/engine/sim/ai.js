@@ -5,6 +5,7 @@ import { nearest } from './hash.js';
 import { fireProjectile } from './projectiles.js';
 import { cast } from './heroes.js';
 import { blockByWalls } from './walls.js';
+import { abilityOn, tickBossPhases, tickBossArmor } from './bosses.js';
 
 const inReach = (a, b, range) => {
   const r = range + (a.r || 0) + (b.r || 0);
@@ -101,34 +102,25 @@ export function tickEnemy(s, e, dt) {
   if (e.dead) return;
   if (e.atkT > 0) e.atkT -= dt;
   const d = e.def;
-  if (d.invulnerableWhile) {
-    const k = d.invulnerableWhile.alive;
-    const was = e.immune;
-    e.immune = s.enemies.some(o => !o.dead && o.kind === k && o.area === e.area);
-    if (was && !e.immune) emit(s, { e: 'pulse', kind: 'vulnerable', id: e.id, x: e.x, z: e.z });
-  }
-  if (d.phases)
-    while (e.rage < d.phases.length && e.hp <= d.phases[e.rage].below * e.maxHp) {
-      const ph = d.phases[e.rage++],
-        m = ph.mult || {};
-      e.dmg *= m.dmg || 1;
-      e.speed *= m.speed || 1;
-      e.atkCd *= m.atkCd || 1;
-      emit(s, { e: 'pulse', kind: 'rage', id: e.id, x: e.x, z: e.z, n: e.rage });
-      if (ph.cast !== undefined) {
-        const ab = d.abilities[ph.cast];
-        if (ab) cast(s, e, ab, null);
-      }
-    }
+  if (d.invulnerableWhile) tickBossArmor(s, e);
+  if (e.boss || d.phases) tickBossPhases(s, e, dt, cast); // faze po zivotu ili vremenu (bosovi, retko i druga)
+  if (e.dead) return;
   if (e.stun) {
     if (e.animLock <= 0) setAnim(e, 'idle');
+    return;
+  }
+  // zamah pred odlozen udar (delay sa `hold`): stoji, ne napada i ne baca drugo dok udar ne padne
+  if (e.holdT > 0) {
+    e.holdT -= dt;
+    if (e.animLock <= 0 && e.anim !== 'cast') setAnim(e, 'cast');
     return;
   }
   // magije cudovista: kad je protivnik u dometu (ili uvek, za lecenje i prizivanje)
   if (d.abilities && !e.silence)
     for (let i = 0; i < d.abilities.length; i++) {
-      if ((e.cds[i] -= dt) > 0) continue;
       const ab = d.abilities[i];
+      if (!abilityOn(e, ab)) continue; // magija druge faze bosa (cd ceka)
+      if ((e.cds[i] -= dt) > 0) continue;
       const near = ab.when === 'always' || nearest(s.hash[0], e.x, e.z, ab.range ?? 6, null);
       if (!near) {
         e.cds[i] = 0.5;

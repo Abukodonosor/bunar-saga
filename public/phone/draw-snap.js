@@ -32,7 +32,8 @@ const RED = hex('#e2453c'),
   GOLD = hex('#ffd23f'),
   WOOD = hex('#8a5a32'),
   RUBBLE = hex('#6a6058'),
-  DARK = [0.12, 0.08, 0.12, 1];
+  DARK = [0.12, 0.08, 0.12, 1],
+  TELE = hex('#ff4a2a'); // upozorenje pred udar (isto kao na velikom ekranu)
 const colorOf = c => (typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c) ? hex(c) : [1, 1, 1]);
 
 // heightAt(x, z) = visina tla (teren); gfx = gfxSettings(...) iz prefs.js
@@ -105,12 +106,40 @@ export function createSnapDraw(r, vox, content, sprite) {
     bar(st.x, y + 3.2, st.z, Math.max(0, st.hp), 2.6, broken ? RED : st.hp > 0.4 ? GREEN : GOLD, 0.16);
   }
 
+  // upozorenje odlozenog udara (model tg-c / tg-k-<ugao> / tg-l-<sirina x10>, snapshots.js): obris treperi,
+  // ispuna raste do udara (hp = koliko je ostalo)
+  function telegraph(z, y, t) {
+    const [, kind, arg] = z.model.split('-'),
+      k = 1 - Math.max(0, Math.min(1, z.hp)),
+      pulse = 0.75 + 0.25 * Math.sin(t * 22),
+      dx = Math.cos(z.face),
+      dz = Math.sin(z.face),
+      rot = Math.atan2(dx, dz);
+    if (kind === 'l') {
+      const hw = (Number(arg) || 10) / 20,
+        hl = z.r / 2;
+      r.decal(z.x + dx * hl, y, z.z + dz * hl, hw, hl, rot, 2, 0.25, TELE, 0.35 * pulse, true);
+      r.decal(z.x + dx * hl * k, y + 0.01, z.z + dz * hl * k, hw, hl * k, rot, 2, 0.25, TELE, 0.3 + 0.3 * k, true);
+    } else if (kind === 'k') {
+      const ang = ((Number(arg) || 90) * Math.PI) / 360;
+      r.decal(z.x, y, z.z, z.r, z.r, rot, 3, ang, TELE, 0.35 * pulse, true);
+      r.decal(z.x, y + 0.01, z.z, z.r * k, z.r * k, rot, 3, ang, TELE, 0.3 + 0.3 * k, true);
+    } else {
+      r.ring(z.x, z.z, z.r, TELE, 0.9 * pulse, y);
+      r.blob(z.x, z.z, z.r * k, 0.25 + 0.25 * k, y - 0.01, TELE);
+    }
+  }
+
   return {
     missing,
     // frame = interp.sample(...); meId = moj junak; color = moja boja
     draw(frame, heightAt, gfx, t) {
       for (const z of frame.ents) {
         if (z.type !== 'zone') continue;
+        if (z.model.startsWith('tg-')) {
+          telegraph(z, heightAt(z.x, z.z) + 0.08, t);
+          continue;
+        }
         const c = colorOf(ZONE_COLOR[z.model] ?? '#ffffff'),
           y = heightAt(z.x, z.z) + 0.05;
         r.ring(z.x, z.z, z.r, c, 0.5 + 0.4 * z.hp, y);

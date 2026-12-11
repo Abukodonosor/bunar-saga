@@ -1,7 +1,9 @@
-// Musa Kesedzija: predvodi finalni talas (dva napada, besni na pola zivota).
+// Musa Kesedzija: predvodi finalni talas. Ima tri srca (iz pesme): svako novo srce je nova faza. Svaki veliki
+// udarac ima upozorenje na tlu (delay): zamah u kupi, juris u liniji, vihor oko sebe, bacen buzdovan.
 export default {
   id: 'musa',
   name: 'Musa Kesedžija',
+  title: 'Drumski silnik sa tri srca',
   model: 'musa',
   boss: true,
   desc: 'Drumski silnik sa tri srca; predvodi finalni talas.',
@@ -22,21 +24,93 @@ export default {
       target: 'enemy',
       range: 3,
       effects: [
-        { type: 'damage', shape: 'cone', radius: 3.5, angle: 120, atk: 1.6 },
-        { type: 'knock', shape: 'cone', radius: 3.5, angle: 120, dist: 2 },
+        {
+          type: 'delay',
+          at: 'self',
+          shape: 'cone',
+          radius: 3.5,
+          angle: 120,
+          t: 0.8,
+          hold: true,
+          effects: [
+            { type: 'damage', atk: 1.6 },
+            { type: 'knock', dist: 2 },
+          ],
+        },
       ],
     },
     {
       id: 'musa-juris',
-      cd: 12,
+      cd: 11,
       target: 'enemy',
-      range: 8,
+      range: 9,
       effects: [
-        { type: 'damage', shape: 'line', length: 7, width: 2, atk: 1.4 },
-        { type: 'dash', dist: 6 },
+        {
+          type: 'delay',
+          at: 'self',
+          shape: 'line',
+          length: 8,
+          width: 2,
+          t: 1,
+          hold: true,
+          effects: [
+            {
+              type: 'dash',
+              dist: 7,
+              width: 2,
+              effects: [
+                { type: 'damage', atk: 1.4 },
+                { type: 'status', status: 'stun', dur: 0.5 },
+              ],
+            },
+          ],
+        },
+      ],
+    },
+    // drugo srce: vihor buzdovana oko sebe
+    {
+      id: 'musa-vihor',
+      cd: 9,
+      target: 'self',
+      range: 3.5,
+      from: 1,
+      effects: [
+        {
+          type: 'delay',
+          at: 'self',
+          radius: 3.5,
+          t: 0.9,
+          hold: true,
+          effects: [
+            { type: 'damage', atk: 1.2 },
+            { type: 'knock', dist: 2.5 },
+          ],
+        },
+      ],
+    },
+    // trece srce: baca buzdovan na daljinu
+    {
+      id: 'musa-buzdovan',
+      cd: 7,
+      target: 'enemy',
+      range: 10,
+      from: 2,
+      effects: [
+        {
+          type: 'delay',
+          radius: 2.2,
+          t: 1,
+          effects: [
+            { type: 'damage', atk: 1.5 },
+            { type: 'status', status: 'stun', dur: 0.6 },
+          ],
+        },
       ],
     },
   ],
-  phases: [{ below: 0.5, mult: { dmg: 1.3, atkCd: 0.8 } }],
+  phases: [
+    { below: 0.66, name: 'Drugo srce', title: 'Musa vrti buzdovan oko sebe', mult: { dmg: 1.15 }, cast: 2 },
+    { below: 0.33, name: 'Treće srce', title: 'Buzdovan leti preko bojišta', mult: { dmg: 1.2, atkCd: 0.8 }, cast: 3 },
+  ],
   drops: ['musin-buzdovan'],
 };
