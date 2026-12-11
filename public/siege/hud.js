@@ -5,7 +5,6 @@
 import { tx, getLang, nextLang, onLang } from './lang.js';
 import { $, el, esc, setText, setHtml, setStyle, setClass, setHidden, replay } from './ui-dom.js';
 import {
-  DIFFICULTIES,
   clock,
   compact,
   pct,
@@ -20,6 +19,7 @@ import {
 import { createHostPanels } from './ui-host.js';
 import { createVotePanel } from './vote-panel.js';
 import { minimapLayout } from './minimap.js';
+import { createProgress } from './progress.js';
 import { xpToNext } from '../engine/sim/heroes.js';
 import { phaseOf } from '../engine/sim/director.js';
 import { viewFor, voteView } from '../engine/sim/view.js';
@@ -63,13 +63,18 @@ export function createHud({ content, hostId, map = null, send = null, onLobby = 
     mmKey = '',
     lobbyCfg = { hostPlays: false, botCount: 4, fillBots: false, bots: 0 },
     watchKey = '',
-    difficulty = load('tda.diff', DIFFICULTIES, 'normal'),
     gameMode = load(
       'tda.mode',
       content.modes.map(m => m.id),
       content.modes[0]?.id ?? 'opsada',
     ),
     fx = load('tda.fx', ['low', 'high'], 'high');
+  // tezina 1..10 (content/levels); bira se samo otkljucana, po modu
+  const progress = createProgress({ max: content.levels.length, store: store() });
+  const HOST_NAME = '#racunar'; // igrac za racunarom nema nadimak
+  const badgeOf = p => (p.bot ? 0 : progress.badge(p.id === hostId ? HOST_NAME : p.name));
+  let level = Math.min(progress.top(gameMode), Math.max(1, Math.round(+store()?.getItem('tda.level')) || 1));
+  const levelName = n => `${n} · ${content.level(n).name}`;
   const flash = new Map(); // id igraca -> do kada kartica treperi (novi nivo)
   const host = createHostPanels({ root: $('host-panels'), map, content, send: m => send?.(m) });
   const votePanel = createVotePanel({ root: $('host-panels'), send: m => send?.(m) });
@@ -80,10 +85,8 @@ export function createHud({ content, hostId, map = null, send = null, onLobby = 
     for (const e of document.querySelectorAll('[data-t]')) setText(e, tx(e.dataset.t));
     setText($('set-lang-v'), tx('lang.name'));
     setText($('set-fx-v'), fx === 'low' ? tx('fxLow') : tx('fxHigh'));
-    setText($('set-diff-v'), tx(`diff.${difficulty}`));
     setText($('set-mode-v'), tx(`mode.${gameMode}`));
-    for (const d of DIFFICULTIES) setClass($(`diff-${d}`), 'on', d === difficulty);
-    for (const d of DIFFICULTIES) setText($(`diff-${d}`), tx(`diff.${d}`));
+    drawLevels();
     setClass($('set-fx'), 'on', fx === 'high');
     if (mode === 'lobby') api.lobby(lastList);
     cardsKey = ''; // kartice se prave ponovo sa novim tekstovima
@@ -91,10 +94,42 @@ export function createHud({ content, hostId, map = null, send = null, onLobby = 
     host.relabel();
     if (roomCode) api.room(roomCode);
   }
-  const setDifficulty = d => {
-    if (!DIFFICULTIES.includes(d)) return;
-    difficulty = d;
-    save('tda.diff', d);
+  function drawLevels() {
+    const L = content.level(level);
+    setText($('level-v'), levelName(level));
+    setHtml(
+      $('levels'),
+      content.levels
+        .map(x => {
+          const open = progress.isOpen(gameMode, x.n);
+          const cls = `btn lv${x.n === level ? ' on' : ''}${progress.won(gameMode) >= x.n ? ' won' : ''}`;
+          return (
+            `<button class="${cls}" data-level="${x.n}"${open ? '' : ' disabled'} ` +
+            `title="${esc(open ? levelName(x.n) : tx('levelLocked', { n: x.n - 1 }))}">${open ? x.n : `<i>${x.n}</i>`}</button>`
+          );
+        })
+        .join(''),
+    );
+    setText($('level-info'), levelInfo(L));
+    setText($('set-all-v'), progress.all ? tx('on') : tx('off'));
+    setClass($('set-all'), 'on', progress.all);
+  }
+  function levelInfo(L) {
+    if (!L.surge) return tx('level.ref');
+    const pc = v => Math.round(v * 100);
+    return [
+      tx('level.stats', { hp: pc((L.mods.hp ?? 1) - 1), dmg: pc((L.mods.dmg ?? 1) - 1) }),
+      tx('level.waves', { c: pc(L.surge.champion), f: L.surge.flankEvery }),
+      L.boss?.abilities.length ? tx('level.boss', { n: L.boss.abilities.length }) : '',
+      tx('level.loot', { n: L.loot + 1 }),
+    ]
+      .filter(Boolean)
+      .join(' · ');
+  }
+  const setLevel = n => {
+    if (!progress.isOpen(gameMode, n)) return;
+    level = n;
+    save('tda.level', n);
     relabel();
   };
   const cycleMode = () => {
@@ -104,6 +139,7 @@ export function createHud({ content, hostId, map = null, send = null, onLobby = 
       1,
     );
     save('tda.mode', gameMode);
+    level = Math.min(level, progress.top(gameMode)); // svaki mod ima svoje otkljucane tezine
     relabel();
     onLobby({ k: 'mode', v: gameMode });
   };
@@ -118,7 +154,12 @@ export function createHud({ content, hostId, map = null, send = null, onLobby = 
     if (b.id === 'set-lang') nextLang();
     if (b.id === 'set-fx') toggleFx();
     if (b.id === 'set-mode') cycleMode();
-    if (b.dataset.diff) setDifficulty(b.dataset.diff);
+    if (b.dataset.level) setLevel(+b.dataset.level);
+    if (b.id === 'set-all') {
+      progress.setAll(!progress.all);
+      level = Math.min(level, progress.top(gameMode));
+      relabel();
+    }
   });
   // dugmad lobija (igram / gledam, botovi) i trake partije: data-lobby / data-watch (+ data-v)
   $('lobby').addEventListener('click', e => {
@@ -144,7 +185,8 @@ export function createHud({ content, hostId, map = null, send = null, onLobby = 
     if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
     if (mode === 'lobby') {
       if (e.code === 'KeyL') nextLang();
-      if (e.code === 'KeyG') setDifficulty(cycle(DIFFICULTIES, difficulty, e.shiftKey ? -1 : 1));
+      if (e.code === 'KeyG')
+        setLevel(((level - 1 + (e.shiftKey ? -1 : 1) + progress.top(gameMode)) % progress.top(gameMode)) + 1);
       if (e.code === 'KeyF') toggleFx();
       if (e.code === 'KeyY') cycleMode();
       return;
@@ -176,7 +218,9 @@ export function createHud({ content, hostId, map = null, send = null, onLobby = 
       const lvl = el('span', 'lvl'),
         main = el('b', 'main', names.main),
         sub = el('small', 'sub', names.sub),
-        tf = el('span', 'tf', `★ ${tx('transformed')}`);
+        tf = el('span', 'tf', `★ ${tx('transformed')}`),
+        rank = badgeOf(p);
+      if (rank) main.append(el('i', 'rank', `T${rank}`));
       const hpFill = el('i'),
         hpTxt = el('span'),
         hp = el('div', 'bar hp', [hpFill, hpTxt]);
@@ -303,9 +347,20 @@ export function createHud({ content, hostId, map = null, send = null, onLobby = 
     $('end').hidden = false;
     $('end').dataset.result = s.over;
     setText($('end-title'), s.over === 'won' ? tx('won') : tx('lost'));
+    // pobeda otkljucava sledecu tezinu ovog moda; partija samih botova se ne racuna
+    const people = list.filter(p => !p.bot);
+    const opened =
+      s.over === 'won' && people.length
+        ? progress.win(
+            s.mode.id,
+            s.difficulty,
+            people.map(p => (p.id === hostId ? HOST_NAME : p.name)),
+          )
+        : null;
+    setText($('end-level'), opened ? tx('levelOpened', { name: levelName(opened) }) : '');
     setText(
       $('end-stats'),
-      `${tx('time')} ${clock(realSec(s.t))} · ${compact(s.kills ?? 0)} ${tx('kills')} · ${tx('wave')} ${s.dir?.wave ?? 0}`,
+      `${tx('difficulty')} ${levelName(s.difficulty)} · ${tx('time')} ${clock(realSec(s.t))} · ${compact(s.kills ?? 0)} ${tx('kills')} · ${tx('wave')} ${s.dir?.wave ?? 0}`,
     );
     const head = ['', tx('statLevel'), tx('statKills'), tx('statDamage'), tx('statGold')];
     const rows = list.map(p => {
@@ -363,9 +418,9 @@ export function createHud({ content, hostId, map = null, send = null, onLobby = 
     get stage() {
       return stage;
     },
-    // izabrana tezina ('easy' | 'normal' | 'hard' | 'extreme') za createSiege
+    // izabrana tezina (1..10) za createSiege
     get difficulty() {
-      return difficulty;
+      return level;
     },
     // 'low' | 'high' (isto sto i localStorage 'tda.fx')
     get fx() {
@@ -433,6 +488,7 @@ export function createHud({ content, hostId, map = null, send = null, onLobby = 
           return (
             `<div class="seat" style="--pc:${esc(p.color)}"><span class="dot"></span>` +
             `<span class="who"><b>${esc(n.main)}</b>${n.sub ? `<small>${esc(n.sub)}</small>` : ''}${isHost ? `<small class="kb">${esc(tx('hostPlaying'))}</small>` : ''}</span>` +
+            (badgeOf(p) ? `<i class="rank" title="${esc(tx('rankTitle'))}">T${badgeOf(p)}</i>` : '') +
             (p.auto ? `<span class="auto-tag in">${esc(tx('autoBadge'))}</span>` : '') +
             `<span class="cls ${cls}">${esc(tx(`class.${cls}`))}</span>` +
             `<span class="st ${ok ? 'ok' : ''}">${esc(ok ? tx('ready') : tx('picking'))}</span></div>`
@@ -452,6 +508,7 @@ export function createHud({ content, hostId, map = null, send = null, onLobby = 
     // natpisi iz dogadjaja simulacije
     event(ev, s, ms) {
       if (ev.e === 'phase') ((stage = tx(ev.text)), banner(tx(ev.text), ms, 3, 'phase'));
+      if (ev.e === 'wave' && ev.flank) banner(tx('flank', { n: ev.flank }), ms, 2.5, 'danger');
       if (ev.e === 'wave' && ev.final) banner(tx('phase.final'), ms, 3, 'danger');
       // TD: talas (boss, poslednji), ociscen talas sa nagradom, curenje (samo kad nema drugog natpisa)
       if (ev.e === 'wave' && ev.td)
@@ -524,6 +581,7 @@ export function createHud({ content, hostId, map = null, send = null, onLobby = 
           : tx(ph?.objective ?? 'obj.siege'),
       );
       setClass($('h-obj'), 'event', !!E);
+      setText($('h-level'), s.difficulty);
       setText($('h-time'), clock(realSec(s.t)));
       setText($('h-kills'), compact(s.kills ?? 0));
       setText($('h-wave'), s.td ? s.td.wave : (s.dir?.wave ?? 0));

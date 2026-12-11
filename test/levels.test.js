@@ -93,7 +93,7 @@ test('opsada: pretnja raste sa tezinom i sa brojem igraca; horde dolaze i sa zat
   const solo = [1, 2, 5, 10].map(n => siegeThreat(n, 1));
   for (let i = 1; i < solo.length; i++) {
     assert.ok(solo[i].count > solo[i - 1].count, `broj ${solo.map(x => x.count)}`);
-    assert.ok(solo[i].hp > solo[i - 1].hp * 1.1, `zivot ${solo.map(x => Math.round(x.hp))}`);
+    assert.ok(solo[i].hp > solo[i - 1].hp * 1.05, `zivot ${solo.map(x => Math.round(x.hp))}`);
   }
   assert.equal(solo[0].champions, 0);
   assert.ok(solo[3].champions > solo[1].champions);

@@ -11,7 +11,7 @@ import { spawnEnemy } from './spawn.js';
 import { giveGold } from './heroes.js';
 import { fail } from './shop.js';
 import { realSec } from './tempo.js';
-import { surgeOf, squadFor, roomLeft, nextChampion, superEvery } from './surge.js';
+import { surgeOf, squadFor, roomLeft, nextChampion, surgeSize, superEvery, ramp, lateHp } from './surge.js';
 
 export const TD_EFFECTS = ['single', 'slow', 'burn', 'chain', 'splash'];
 // maska dinamicke prepreke (nav.setBlock): kula zaustavlja neprijatelje, junaci prolaze (nikad nisu zarobljeni)
@@ -190,7 +190,7 @@ function waveScale(s, w) {
   const W = cfg(s).waves || {},
     g = W.growth || {};
   return {
-    hp: 1 + (g.hp || 0) * w,
+    hp: (1 + (g.hp || 0) * w) * lateHp(s, w),
     dmg: 1 + (g.dmg || 0) * w,
     gold: (W.gold ?? 1) * (1 + (g.gold || 0) * w),
     xp: 1 + (g.xp || 0) * w,
@@ -226,14 +226,17 @@ export function surgeUnits(s, L, n) {
   for (let r = 0; r < L.routes.length; r++) {
     const q = squadFor(s, n - 1, L.idx + r);
     for (const [kind, c] of q?.units || []) {
-      const k = Math.max(1, Math.round((c * S.squad * sc.count * (s.mods.count || 1) * 1.5) / L.routes.length));
+      const k = Math.max(
+        1,
+        Math.round((c * S.squad * sc.count * (s.mods.count || 1) * surgeSize(s) * ramp(s, n)) / L.routes.length),
+      );
       for (let i = 0; i < k && room > 0; i++, room--) out.push({ kind, boss: false, route: r });
     }
   }
   const sup = s.mode.surge?.super;
   const boss = W.bossEvery && n % W.bossEvery === 0;
   if (sup && !boss && n > 4 && n % superEvery(s, 4) === 0)
-    out.push({ kind: sup, boss: false, super: true, hp: S.superHp * 0.6, route: n % L.routes.length });
+    out.push({ kind: sup, boss: false, super: true, hp: S.superHp, route: n % L.routes.length });
   return out;
 }
 

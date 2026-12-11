@@ -212,6 +212,10 @@ const KEEP_LEVEL = 18; // cuvar bunara (push) ide i on u napad od ovog nivoa
 const PUSH_LEVEL = 8; // slabiji junak ne ide na kasarnu/kulu (pogine usput i ne skuplja iskustvo), nego brani
 const HOME_R = 60; // ... i bije hordu u ovom krugu oko bunara (na velikoj mapi to su i kapije zamka)
 const SHOP_REST = 45; // s posle kupovine pre sledece (osim kad je pri kraju zivota): bez vrtnje oko prodavnice
+const RAID = 6; // vise tezine: ovoliko cudovista kod zamka = horda sa strane, neparni junaci se vracaju
+const raidSize = (s, foes) =>
+  foes.reduce((n, e) => n + (!e.camp && Math.hypot(e.x - s.well.x, e.z - s.well.z) < HOME_R ? 1 : 0), 0);
+
 // Jedan korak odluke za sve botove (zove se svakih THINK_EVERY koraka). opts.fieldBudget: najvise novih flow
 // field-ova po pozivu (Infinity u testovima; pregledac daje malo, da partija na 4x ne secka).
 export function botsThink(s, bots, { fieldBudget = Infinity } = {}) {
@@ -219,6 +223,7 @@ export function botsThink(s, bots, { fieldBudget = Infinity } = {}) {
   const phase = s.mode.phases[s.dir.phase];
   const open = s.dir.lanes;
   const ctx = { budget: fieldBudget };
+  const raid = s.level?.surge && !s.td ? raidSize(s, foes) : 0;
   for (const b of bots) {
     const h = s.players[b.pid];
     if (!h) continue;
@@ -302,11 +307,13 @@ export function botsThink(s, bots, { fieldBudget = Infinity } = {}) {
       const defend = b.push ? b.i % 2 === 1 && bots.length > 1 && keep : b.i % 2 === 0 || bots.length === 1;
       // sam junak (niko ne cuva bunar): kad horda udje do bunara i bunar strada, vraca se (povratkom ako je daleko)
       const solo = bots.length === 1 && atWell && atWell.d < SOLO_ALARM && s.well.hp < s.well.maxHp * 0.75;
-      if (solo && canRecall) {
+      // horda sa strane dok su svi u napadu: polovina tima brani, a kad bunar strada vracaju se svi
+      const raided = raid >= RAID && (b.i % 2 === 1 || s.well.hp < s.well.maxHp * 0.7) && bots.length > 1;
+      if ((solo || raided) && canRecall) {
         siegeInput(s, b.pid, { mx: 0, my: 0 });
         if (siegeCommand(s, b.pid, { kind: 'recall' }).ok) continue;
       }
-      if (solo) goal = atWell.e;
+      if (solo || raided) goal = atWell.e;
       else if (atWell && atWell.d < (guard ? 14 : 9) && (defend || (b.push && guard))) goal = atWell.e;
       else if (guard && phase?.kind === 'lanes') goal = { x: s.well.x, z: s.well.z - 3 };
       else if (bots.length > 1 && h.level < PUSH_LEVEL && (phase?.kind === 'lanes' || phase?.kind === 'towers')) {

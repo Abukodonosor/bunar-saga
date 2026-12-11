@@ -155,8 +155,3 @@ test('mnozioci: zivot kapija i cena popravke', () => {
   const v = viewFor(hard, 'p1').gates[0];
   assert.equal(v.repairCost, Math.round(120 * 1.5));
 });
-const normal = makeSiege({ v3: true, quiet: true });
-assert.ok(Math.abs(hard.gates[0].maxHp - normal.gates[0].maxHp * 0.75) < 1e-6);
-hard.gates[0].hp = 1;
-const v = viewFor(hard, 'p1').gates[0];
-assert.equal(v.repairCost, Math.round(120 * 1.5));

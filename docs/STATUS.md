@@ -42,6 +42,29 @@ sadržaju i opisima magija ostaju u „sekundama igre“; odbrojavanja, hlađenj
 - **20 junaka** sa po 4 magije (V = ultimate), pasivama, rangovima, transformacijama i kombinacijama statusa.
 - **42 predmeta** sa retkošću, ikonama i 10 recepata.
 
+**Težine 1-10** (zamenjuju lako / normalno / teško / ekstrem)
+
+- Težina 1 je ranije „normalno“, bez ijedne izmene. Od 2 naviše talasi su jači: dodatne čete (brzi, strelci, letači,
+  tenkovi sa isceliteljima, jurišnici, vampiri), elitna čudovišta, jači i češći super-creep, horde sa zatvorenih staza
+  koje idu na kapije, bosovi sa dodatnim magijama i bržim hlađenjem. U TD modu svaka grana staze dobija svoju četu.
+- Raste i sa brojem igrača. Nagrade: predmet bosa dobija više junaka, uz ime stoji oznaka `T5` (najveća pobeda).
+- Lobi: dugmad 1-10 (taster G), sledeća se otključava pobedom na prethodnoj, posebno po modu, pamti se u browseru
+  domaćina; „Otključaj sve“ je za probu. Težina je na HUD-u i na kraju partije. Partija samih botova ne otključava ništa.
+- Slike: `docs/img/siege-lobi-tezine.png`, `siege-kraj-tezina.png` (`tools/lobby-shot.cjs`).
+
+Botovi, opsada (`tools/bot-balance.mjs`, više semena; W = pobeda, L = poraz, pravi minuti):
+
+| Težina | 1 igrač                | 4 igrača    | 8 igrača |
+| ------ | ---------------------- | ----------- | -------- |
+| 1      | W 19,0-22,5 (1 od 4 L) | W 20,5-23,2 | W 19,2   |
+| 3      | W 19,9-23,1            | W 20,6-21,4 | W 23,6   |
+| 5      | L                      | W 28,5-28,9 | W 26,3   |
+| 7      |                        | W 20,1      | W 24,0   |
+| 10     | L                      | L           | W 21,6   |
+
+TD (1 / 4 igrača): težina 1 W 13,8 / 13,5; 3 W 14,0 / 15,7; 5 W 14,3 / 14,4; 7 i 10 poraz. Najviše živih čudovišta: 436
+(8 igrača, težina 7), prosečan korak simulacije 0,25 ms.
+
 **Glasanje za želju (bunar)**: igra teče sve vreme.
 
 - Ranije je telefon preko celog ekrana (i palica) držao prozor do isteka vremena, pa je izgledalo da je igra stala, a

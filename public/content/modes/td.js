@@ -141,6 +141,9 @@ export default {
   },
   // pojacani talasi za tezine od 2 navise (sim/surge.js): na svaku granu staze ide druga ceta
   surge: {
+    size: 2.5, // ceta se deli na grane staze
+    ramp: 8, // prvih talasa cete su manje (jos nema kula)
+    late: 0.1, // kasni talasi su zilaviji: kule inace rastu brze od njih
     cap: 350,
     super: 'oklopni-div',
     champion: { hp: 2.2, dmg: 1.4, gold: 2.2, xp: 2.2 },

@@ -515,6 +515,10 @@ export function validate(input) {
     if (m.surge) {
       const S = m.surge,
         ids = new Set();
+      num(w, 'surge.size', S.size ?? 1, 0.1, 20);
+      num(w, 'surge.ramp', S.ramp ?? 1, 1, 100);
+      num(w, 'surge.late', S.late ?? 0, 0, 2);
+      num(w, 'surge.solo', S.solo ?? 1, 0, 1);
       num(w, 'surge.cap', S.cap ?? 350, 20, 2000);
       if (S.super) unitRef('surge.super', S.super);
       for (const k of ['hp', 'dmg', 'gold', 'xp']) num(w, `surge.champion.${k}`, S.champion?.[k] ?? 1, 1, 20);

@@ -271,6 +271,49 @@ kbd {
 .set-row.diff > span {
   width: 100%;
 }
+/* tezine 1-10: zakljucane su blede, osvojene imaju zlatan broj */
+.levels {
+  display: grid;
+  grid-template-columns: repeat(10, 1fr);
+  gap: 0.18rem;
+  width: 100%;
+}
+#level-info {
+  padding-right: 1.4rem; /* dugmad za zvuk stoje uz ivicu */
+}
+.btn.lv {
+  padding: 0.2rem 0;
+  font-weight: 800;
+}
+.btn.lv.won:not(.on) {
+  color: var(--gold);
+}
+.btn.lv:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.btn.lv i {
+  font-style: normal;
+}
+.rank {
+  margin-left: 0.3rem;
+  padding: 0 0.25rem;
+  font-style: normal;
+  font-size: 0.62rem;
+  font-weight: 900;
+  color: var(--ink);
+  text-shadow: none;
+  background: linear-gradient(180deg, var(--gilt-hi), var(--gilt));
+  border-radius: 0.12rem;
+}
+.end-level:empty {
+  display: none;
+}
+.end-level {
+  color: var(--gold);
+  font-family: var(--serif);
+  font-size: 1.2rem;
+}
 .btn {
   font: inherit;
   font-size: 0.68rem;

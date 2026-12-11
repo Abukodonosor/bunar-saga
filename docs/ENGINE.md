@@ -105,7 +105,9 @@ mult: {...}, upgrades: {...} } }`.
   boss dodatno faze i posebna pravila kao podaci (npr. `invulnerableWhile: { alive: 'ptica' }` za Baš Čelika).
 - **Predmet:** `{ id, name, cost?, stats: {...}, use?: effect, stack?, rare?, desc }`; knjige su predmeti sa
   `permanent: true`.
-- **Mod:** `{ id, name, objective, phases: [...], waves: {...}, events: [...], wishes: [...], difficulty: {...} }`.
+- **Mod:** `{ id, name, objective, phases: [...], waves: {...}, events: [...], wishes: [...], surge: {...} }`.
+- **Težina** (`content/levels`): `{ n, name, mods, surge, boss, loot }`; `createSiege({ difficulty: n })`, stanje drži
+  `s.level` i `s.difficulty`. Težina 1 nema ništa i daje tačno brojke moda (isti redosled slučajnih brojeva).
 
 ## 5. Stanje koje render čita (sim -> render)
 

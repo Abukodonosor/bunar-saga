@@ -1,8 +1,6 @@
 // Ciste pomocne funkcije HUD-a velikog ekrana (bez DOM-a, testiraju se u node-u): imena, brojevi, vreme, redosled
 // junaka, hladjenja i oblik prodavnice iz pogleda simulacije.
 
-export const DIFFICULTIES = ['easy', 'normal', 'hard', 'extreme'];
-
 export const clamp01 = v => (Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : 0);
 export const pct = (v, max) => Math.round(100 * clamp01(max > 0 ? v / max : 0));
 

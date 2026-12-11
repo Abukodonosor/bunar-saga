@@ -65,11 +65,10 @@
             <button id="set-mode" class="btn"><span data-t="gameMode"></span> <b id="set-mode-v"></b></button>
           </div>
           <div class="set-row diff">
-            <span data-t="difficulty"></span>
-            <button id="diff-easy" class="btn d" data-diff="easy"></button>
-            <button id="diff-normal" class="btn d" data-diff="normal"></button>
-            <button id="diff-hard" class="btn d" data-diff="hard"></button>
-            <button id="diff-extreme" class="btn d" data-diff="extreme"></button>
+            <span><span data-t="difficulty"></span> <b id="level-v"></b></span>
+            <div id="levels" class="levels"></div>
+            <small id="level-info" class="hint"></small>
+            <button id="set-all" class="btn"><span data-t="levelAll"></span> <b id="set-all-v"></b></button>
           </div>
           <p class="keys" data-t="keysLobby"></p>
         </div>
@@ -87,6 +86,7 @@
             <small id="h-obj"></small>
           </div>
           <div class="tb stats">
+            <span class="st"><small data-t="difficulty"></small><b id="h-level"></b></span>
             <span class="st"><small data-t="time"></small><b id="h-time"></b></span>
             <span class="st"><small data-t="kills"></small><b id="h-kills"></b></span>
             <span class="st"><small data-t="wave"></small><b id="h-wave"></b></span>
@@ -129,6 +129,7 @@
       <div class="end-box">
         <h1 id="end-title"></h1>
         <p id="end-stats"></p>
+        <p id="end-level" class="end-level"></p>
         <table id="end-table"></table>
         <p class="hint" data-t="again"></p>
       </div>

@@ -11,7 +11,7 @@ export const HEROES = ['marko', 'perun', 'vesna', 'tesla', 'biberce', 'mravojed'
 const content = createRegistry(index);
 const map = content.map('dolina-osam');
 
-export function botMatch(n, { idle = false, seed = 7, maxMin = 40 } = {}) {
+export function botMatch(n, { idle = false, seed = 7, maxMin = 40, difficulty = 1 } = {}) {
   // nav po partiji: kapije ga menjaju tokom igre (blokade), pa se ne deli izmedju partija
   const s = createSiege({
     content,
@@ -20,6 +20,7 @@ export function botMatch(n, { idle = false, seed = 7, maxMin = 40 } = {}) {
     mode: 'opsada',
     players: HEROES.slice(0, n).map((heroId, i) => ({ id: 'p' + (i + 1), heroId, color: '#ff0000' })),
     seed,
+    difficulty,
   });
   const r = playMatch(s, { idle, maxMin, recall: true, push: true });
   const min = r.t / 60;

@@ -397,7 +397,11 @@ export function createSiegeDraw(r, vox, content, sprite) {
       // neprijatelji: horde u jednostavnijem LOD-u (300+ na ekranu), bosovi i elitni u punom
       for (const e of s.enemies ?? []) {
         if (!here(e)) continue;
-        const pos = unit(e, t, nav, { lod: e.boss || e.elite ? null : HORDE_LOD, barW: e.elite ? 1.4 : 0.8 });
+        const pos = unit(e, t, nav, {
+          lod: e.boss || e.elite ? null : HORDE_LOD,
+          barW: e.elite ? 1.4 : 0.8,
+          scale: e.champion ? 1.3 : 1, // elitno cudoviste visih tezina: veci isti model
+        });
         // tamnocrven krug ispod: neprijatelj se cita i na tamnom tlu
         if (pos) {
           const rr = (e.r ?? 0.4) + (e.boss ? 0.5 : 0.2);

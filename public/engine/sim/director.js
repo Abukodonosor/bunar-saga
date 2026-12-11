@@ -8,7 +8,7 @@ import { giveItem } from './shop.js';
 import { onHeroKill } from './upgrades.js';
 import { initTdPhase, tickTdPhase } from './td.js';
 import { bossDown } from './bosses.js';
-import { surgeOf, squadFor, roomLeft, nextChampion, superEvery, flankLanes } from './surge.js';
+import { surgeOf, squadFor, roomLeft, nextChampion, surgeSize, superEvery, flankLanes } from './surge.js';
 
 export const PHASE_KINDS = ['lanes', 'towers', 'final', 'arenas', 'maze'];
 export const EVENT_KINDS = ['survive', 'farm', 'guardian', 'hunt'];
@@ -102,7 +102,8 @@ function spawnGroup(s, units, at, { size = 1, max = Infinity, scale, ...opts }, 
   const per = s.mode.lanes?.perPlayer ?? 1;
   const share = Math.min(1, (s.heroes.length * per) / s.dir.lanes.length) ** (s.mode.playerScale?.laneShare ?? 0);
   for (const [kind, c] of units) {
-    const n = Math.max(1, Math.round(c * sc.count * share * size * (s.mods.count || 1)));
+    // dodatna grupa (size != 1) sme da ostane bez neke vrste; obican talas uvek ima bar po jedno
+    const n = Math.max(size === 1 ? 1 : 0, Math.round(c * sc.count * share * size * (s.mods.count || 1)));
     for (let i = 0; i < n && max > 0; i++, max--) {
       const p = spotNear(s, at, spread);
       spawnEnemy(s, kind, p.x, p.z, { scale: sc, champion: !opts.elite && nextChampion(s), ...opts });
@@ -131,13 +132,20 @@ function spawnWave(s, ph) {
       );
     }
     const q = S && squadFor(s, d.wave, i);
-    if (q) spawnGroup(s, q.units, sp, { lane: L.lane.id, size: S.squad, max: roomLeft(s) }, 2);
+    if (q) spawnGroup(s, q.units, sp, { lane: L.lane.id, size: S.squad * surgeSize(s), max: roomLeft(s) }, 2);
   }
   // horda sa strane: ide pravo na kapije i bunar (slabo je zanimaju junaci), pa ne moze samo da se farmira
   const flank = S ? flankLanes(s, d.wave) : [];
   for (const [i, lane] of flank.entries()) {
     const q = squadFor(s, d.wave, i + 1);
-    if (q) spawnGroup(s, q.units, lane.spawn, { lane: lane.id, size: S.flank, max: roomLeft(s), aggroR: 2 }, 2);
+    if (q)
+      spawnGroup(
+        s,
+        q.units,
+        lane.spawn,
+        { lane: lane.id, size: S.flank * surgeSize(s), max: roomLeft(s), aggroR: 2 },
+        2,
+      );
   }
   d.wave++;
   emit(s, {

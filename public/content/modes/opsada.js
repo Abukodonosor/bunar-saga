@@ -310,6 +310,7 @@ export default {
   // pojacani talasi za tezine od 2 navise (sim/surge.js; koliko su veliki kaze content/levels): cete se smenjuju po
   // talasima i stazama, pa nijedan junak ne moze sve sam
   surge: {
+    solo: 0.5, // sam igrac: pola dodatnih grupa i elitnih
     cap: 350, // ziva cudovista preko kojih ne dolaze dodatne grupe (performanse)
     champion: { hp: 2.5, dmg: 1.4, gold: 2.5, xp: 2.5 },
     squads: [

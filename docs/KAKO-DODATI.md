@@ -408,22 +408,22 @@ export default {
 `public/content/modes/<id>.js` + red u `modes/index.js`. Glavni mod je `opsada.js`; sve brojke koje određuju trajanje
 partije su tamo.
 
-| Polje                                                               | Značenje                                                                                           |
-| ------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| `objective`, `phases[].text`, `phases[].objective`, `events[].text` | ključevi teksta za telefon i ekran (prevod je posao UI-ja)                                         |
-| `statuses`, `combos`                                                | statusi i kombinacije (obično iz `rules.js`)                                                       |
-| `well`                                                              | `hp`, `armor`, `regen`, `r`, sopstveni napad `dmg`/`range`/`atkCd`, `bossMult` (boss jače udara)   |
-| `lanes`                                                             | `min`, `max` otvorenih staza (otvara se po broju igrača, redom po `order` iz mape)                 |
-| `economy`                                                           | `startGold`, `goldShare` (ostali dobijaju 25%), `xpShare`, `xpRadius`, `maxLevel`, `xp`, `respawn` |
-| `shop`                                                              | `items` (šta se prodaje), `sell`, `inArena`                                                        |
-| `playerScale`                                                       | `bossHp`, `structureHp` po igraču; `laneShare` (manji talasi kad je junaka manje nego staza)       |
-| `bossGrowth`                                                        | koliki deo rasta talasa dobijaju bosovi                                                            |
-| `phases`                                                            | niz faza, vrste ispod                                                                              |
-| `events`, `eventPhases`, `eventGap`                                 | događaji, u kojim fazama smeju da počnu, razmak između njih                                        |
-| `wishes`                                                            | `first`, `every`, `vote` (s), `offer`, `pool: [{ id, name, desc, stats ili well }]`                |
-| `difficulty`                                                        | `easy`, `normal`, `hard`, `extreme`: množioci (`hp`, `dmg`, `speed`, `count`, `gold`, `well`...)   |
-| `modifiers`                                                         | `[{ id, name, desc, mult }]` — isti množioci, biraju se pre partije                                |
-| `arenaWipe`                                                         | kad tim padne u areni bosa: `wellDamage` (deo bunara), `retry` (s do novog pokušaja)               |
+| Polje                                                               | Značenje                                                                                              |
+| ------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `objective`, `phases[].text`, `phases[].objective`, `events[].text` | ključevi teksta za telefon i ekran (prevod je posao UI-ja)                                            |
+| `statuses`, `combos`                                                | statusi i kombinacije (obično iz `rules.js`)                                                          |
+| `well`                                                              | `hp`, `armor`, `regen`, `r`, sopstveni napad `dmg`/`range`/`atkCd`, `bossMult` (boss jače udara)      |
+| `lanes`                                                             | `min`, `max` otvorenih staza (otvara se po broju igrača, redom po `order` iz mape)                    |
+| `economy`                                                           | `startGold`, `goldShare` (ostali dobijaju 25%), `xpShare`, `xpRadius`, `maxLevel`, `xp`, `respawn`    |
+| `shop`                                                              | `items` (šta se prodaje), `sell`, `inArena`                                                           |
+| `playerScale`                                                       | `bossHp`, `structureHp` po igraču; `laneShare` (manji talasi kad je junaka manje nego staza)          |
+| `bossGrowth`                                                        | koliki deo rasta talasa dobijaju bosovi                                                               |
+| `phases`                                                            | niz faza, vrste ispod                                                                                 |
+| `events`, `eventPhases`, `eventGap`                                 | događaji, u kojim fazama smeju da počnu, razmak između njih                                           |
+| `wishes`                                                            | `first`, `every`, `vote` (s), `offer`, `pool: [{ id, name, desc, stats ili well }]`                   |
+| `surge`                                                             | pojačani talasi za težine od 2 naviše: `squads` (čete), `champion`, `cap`, `solo`... (odeljak Težina) |
+| `modifiers`                                                         | `[{ id, name, desc, mult }]` — isti množioci, biraju se pre partije                                   |
+| `arenaWipe`                                                         | kad tim padne u areni bosa: `wellDamage` (deo bunara), `retry` (s do novog pokušaja)                  |
 
 Vrste faza: `lanes` (`waves`: `first`, `interval`, `growth`, `tiers`, `superEvery`, `super`; `barracks`),
 `towers` (`tower`: život, napad, `status` pri pogotku), `final` (`units`, `batches`, `every`, `boss`),
@@ -434,6 +434,35 @@ dostigne cilj ubistava), `survive` (`at`, `dur`, `boss`, `reward: { alive, dead 
 `guardian` (`kills`, `boss`, `hp`, `reward: { item, gold }`), `hunt` (`unit`, `count`, `dur`, `reward: { gold, item }`).
 Svaki ima `text` i `objective` (ključevi teksta). Događaj ide u sobu iz `map.rooms` iste vrste (`kind`), inače u arenu. Događaj se okida po vremenu (`at`, s) ili broju ubistava tima (`kills`), čeka miran
 trenutak i teleportuje tim u arenu; glavno bojište tada miruje.
+
+## Težina
+
+Težine su podaci u `public/content/levels/index.js`, redom `n: 1, 2, 3...`. Težina 1 je referenca (validator traži da
+bude prazna). Svaka sledeća mora da bude teža u svakoj brojci; to proverava `test/levels.test.js`.
+
+```js
+{
+  n: 5,
+  name: 'Kletva',
+  mods: { hp: 1.25, dmg: 1.23, bossHp: 1.24, gold: 0.9, respawn: 1.2, vote: 0.86 }, // isti množioci kao modifiers
+  surge: {
+    squad: 1.1, // veličina dodatne čete u svakom talasu
+    champion: 0.08, // deo čudovišta koja su elitna
+    superEvery: 3, superHp: 1.4, // super-creep
+    flankEvery: 4, flankLanes: 2, flank: 1.1, // horda sa zatvorenih staza, pravo na kapije
+    playerHp: 0.025, // dodatni život čudovišta po igraču posle prvog
+  },
+  boss: { cd: 0.88, abilities: [poziv, senka] }, // dodatne magije svih bosova (levels/boss-magije.js)
+  loot: 2, // koliko još junaka dobija predmet bosa
+}
+```
+
+Od čega se talasi sastoje kaže mod: `surge: { squads: [{ id, from?, units: [[id, n]] }], champion: { hp, dmg, gold, xp },
+cap, solo, size, ramp, late, super }`. `squads` se smenjuju po talasu i stazi (u TD modu po grani staze), `cap` je broj
+živih čudovišta preko kog dodatne grupe ne dolaze, `solo` deo koji dobija sam igrač, `ramp` i `late` su za TD (manje
+čete na početku, žilaviji kasni talasi). Mehanizam je u `engine/sim/surge.js`.
+
+Merenje botovima: `node tools/bot-balance.mjs --mode=opsada --levels=1,3,5 --players=1,4 --seeds=7,3`.
 
 ## Prodavnica (kula na mapi)
 
