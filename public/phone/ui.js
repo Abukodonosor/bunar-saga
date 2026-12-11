@@ -844,8 +844,13 @@ export function createPhoneUI(root, opts = {}) {
     if (!list.length && panel === 'acts') panel = null;
     const btns = list.map(a =>
       press(
-        h('button', { class: `act act-${a.msg.k}`, text: tr(a.key, a.params), ...(a.off ? { disabled: '' } : {}) }),
+        h('button', {
+          class: `act act-${a.msg?.k ?? 'info'}`,
+          text: tr(a.key, a.params),
+          ...(a.off ? { disabled: '' } : {}),
+        }),
         () => {
+          if (!a.msg) return; // samo obavestenje (TD: zasto se ovde ne gradi)
           send(a.msg);
           buzz(20);
         },

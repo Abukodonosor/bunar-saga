@@ -101,6 +101,24 @@ export function createSnapshotter({ content = null, radius = RADIUS, budget = BU
         ex: Math.round((st.r ?? 1) * 100),
       });
     }
+    // kule igraca (TD rezim): nasa strana, model po nivou
+    for (const t of s.td?.towers ?? []) {
+      const d = d2(t);
+      if (d > (radius + 6) ** 2) continue;
+      push(t, Math.sqrt(d) * 0.7, {
+        id: t.uid,
+        type: 'structure',
+        model: t.model,
+        x: t.x,
+        z: t.z,
+        face: 0,
+        anim: t.anim ?? 'idle',
+        animT: t.animT ?? 0,
+        hp: 1,
+        flags: 0,
+        ex: Math.round((t.r ?? 1) * 100),
+      });
+    }
     for (const p of s.projectiles ?? []) {
       if (!here(p)) continue;
       const d = d2(p);

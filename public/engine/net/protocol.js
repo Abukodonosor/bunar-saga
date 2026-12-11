@@ -171,8 +171,25 @@ export function parsePhoneMsg(d, opts = {}) {
       return gate ? { k: 'repair', gate } : { k: 'repair', tower };
     }
     case 'upgrade': {
+      // kula zamka ili kula igraca (TD: id 'td-N')
       const tower = safeId(d.tower);
       return tower ? { k: 'upgrade', tower } : null;
+    }
+    case 'build': {
+      // TD: vrsta kule; polje (gornji levi ugao) samo uz granice mape, bez njega domacin gradi ispred junaka
+      const type = safeId(d.type);
+      if (!type) return null;
+      if (d.cx === undefined && d.cz === undefined) return { k: 'build', type };
+      const w = opts.bounds?.w,
+        h = opts.bounds?.h;
+      if (!isNum(w) || !isNum(h)) return null;
+      const cx = intIn(d.cx, 0, Math.ceil(w) - 1),
+        cz = intIn(d.cz, 0, Math.ceil(h) - 1);
+      return cx === null || cz === null ? null : { k: 'build', type, cx, cz };
+    }
+    case 'sell': {
+      const tower = safeId(d.tower);
+      return tower ? { k: 'sell', tower } : null;
     }
     case 'vote': {
       const option = intIn(d.option, 0, LIMITS.opts - 1) ?? safeId(d.option);

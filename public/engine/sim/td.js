@@ -425,6 +425,7 @@ export function buildTower(s, h, cmd) {
   for (const i of cells) g.blocked[i] = 1;
   const t = {
     id: `td-${T.nextId++}`,
+    uid: s.nextId++, // broj za snimke telefona (id je niska zbog komandi)
     type: 'tower',
     kind: def.id,
     def,

@@ -135,6 +135,28 @@ export function toPhoneView(v, ctx) {
     gates: (v.gates || []).map(defense),
     towers: (v.towers || []).map(defense),
     job: v.job ? { id: v.job.id, left: v.job.t } : null,
+    // TD rezim: talas, gradnja ispred junaka, vrste kula, kula u blizini (telefon cita kroz parseViewExt)
+    td: v.td
+      ? {
+          state: v.td.state,
+          t: v.td.t,
+          wave: v.td.wave,
+          of: v.td.of,
+          boss: v.td.boss,
+          spot: v.td.spot ? { ok: v.td.spot.ok, reason: v.td.spot.reason } : null,
+          types: v.td.types,
+          here: v.td.here
+            ? {
+                id: v.td.here.id,
+                name: v.td.here.name,
+                level: v.td.here.level,
+                max: v.td.here.max,
+                up: v.td.here.up,
+                sell: v.td.here.sell,
+              }
+            : null,
+        }
+      : null,
     map: {
       w: ctx.mapW,
       h: ctx.mapH,

@@ -26,6 +26,13 @@ export function route(m) {
       return { cmd: m.gate ? { kind: 'repair', gate: m.gate } : { kind: 'repair', tower: m.tower } };
     case 'upgrade':
       return { cmd: { kind: 'upgrade', tower: m.tower } };
+    case 'build':
+      // TD: bez polja simulacija gradi ispred junaka
+      return {
+        cmd: m.cx === undefined ? { kind: 'build', type: m.type } : { kind: 'build', type: m.type, cx: m.cx, cz: m.cz },
+      };
+    case 'sell':
+      return { cmd: { kind: 'sell', tower: m.tower } };
     case 'vote':
       return { cmd: { kind: 'vote', option: m.option } };
     case 'pick':
