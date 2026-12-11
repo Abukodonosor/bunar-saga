@@ -2,6 +2,7 @@
 import { createNav } from './nav.js';
 import { gateCells } from './castle.js';
 import { GROUND, MAX_LEVEL } from './format.js';
+import { tdErrors } from './td.js';
 
 const ID = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 const MAX_SIZE = 512;
@@ -117,10 +118,15 @@ export function validateMap(map) {
   if (lanes.length < 2) err.push(`${where}: treba bar 2 staze`);
   const orders = lanes.map(l => l.order).sort((a, b) => a - b);
   if (!orders.every((o, i) => o === i + 1)) err.push(`${where}: order staza mora biti 1..${lanes.length} bez rupa`);
+  // TD mapa (mode: 'td') nema kasarne ni ledene kule: cudovista izlaze iz portala na spawn-u
+  const td = map.mode === 'td';
+  if (map.mode !== undefined && map.mode !== 'td' && map.mode !== 'siege')
+    err.push(`${where}: mode mora biti 'siege' ili 'td'`);
   for (const l of lanes) {
     uniq(l.id, 'staza');
     for (const key of ['spawn', 'barracks', 'iceTower']) {
       const p = l[key];
+      if (td && key !== 'spawn' && p === undefined) continue;
       if (!isPt(p)) {
         err.push(`${where}: staza '${l.id}' nema ${key}`);
         continue;
@@ -130,6 +136,10 @@ export function validateMap(map) {
       else if (!reach(p)) err.push(`${where}: staza '${l.id}': od ${key} se ne stize do bunara`);
     }
   }
+
+  // graf puteva (racvanje/spajanje), vlasnici staza, zone gradnje i pocetne tacke igraca
+  if (td || map.paths || map.starts || lanes.some(l => l.owner !== undefined))
+    err.push(...tdErrors(map, nav.walkable, where));
 
   // zamak (7.10): kapije su prohodne, svaka staza ima svoju kapiju, put od spawn-a do bunara ide kroz kapiju, a
   // kad su sve kapije zatvorene (dinamicki blok) do bunara se spolja ne stize: zidine su zatvorene

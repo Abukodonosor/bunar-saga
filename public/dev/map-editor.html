@@ -158,6 +158,40 @@
       <div style="margin-top: 6px">
         <label>Model (props) <input id="prop-model" value="fenjer" size="10" /></label>
       </div>
+      <div id="td-panel" hidden>
+        <h2>TD: staza, zona, putevi</h2>
+        <div id="td-tools" class="tools"></div>
+        <div style="margin-top: 6px">
+          <label
+            >Vlasnik (slot)
+            <select id="td-owner"></select
+          ></label>
+        </div>
+        <div style="margin-top: 6px">
+          <label
+            >Put
+            <select id="td-path"></select
+          ></label>
+          <button class="act" id="td-branch" title="Nova grana pored izabrane (isti pocetak i kraj)">+ grana</button>
+          <button class="act" id="td-del-path" title="Obrisi izabrani put i veze ka njemu">− put</button>
+        </div>
+        <div style="margin-top: 4px">
+          <label>next <input id="td-next" size="22" placeholder="id, id" /></label>
+        </div>
+        <div style="margin-top: 4px">
+          <label
+            >split
+            <select id="td-split">
+              <option value="even">even</option>
+              <option value="weights">weights</option>
+            </select></label
+          >
+          <label>weights <input id="td-weights" size="8" placeholder="2, 1" /></label>
+          <button class="act" id="td-apply">Primeni</button>
+        </div>
+        <div id="td-routes" class="hint"></div>
+        <button class="act" id="td-clear" title="Skloni probne kule">Skloni probne kule</button>
+      </div>
       <h2>Četka</h2>
       <label>Veličina <input id="brush" type="range" min="1" max="7" value="2" /></label>
       <label><input id="show-flow" type="checkbox" checked /> putevi čudovišta</label>
@@ -168,8 +202,10 @@
       <button class="act" id="do-copy">Kopiraj</button>
       <textarea id="export" spellcheck="false" placeholder="Tekst modula za public/content/maps/<id>.js"></textarea>
       <p class="hint">
-        Levi klik/prevlačenje: crtanje. Desni klik: briše props. 3D: točkić zumira, prevlačenje pomera, dupli klik
-        centrira. Shift+klik na plan centrira 3D pogled.
+        Levi klik/prevlačenje: crtanje. Desni klik: briše props. TD: „zona +“ prevlačenjem crta pravougaonik gradnje
+        izabrane staze, „tačka“ pomera najbližu tačku puta (prevlačenje), „probna kula“ proverava pravilo gradnje (put
+        do bunara se ne sme zatvoriti). 3D: točkić zumira, prevlačenje pomera, dupli klik centrira. Shift+klik na plan
+        centrira 3D pogled.
       </p>
     </div>
     <div id="plan-wrap">
