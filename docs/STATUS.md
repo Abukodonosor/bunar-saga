@@ -42,7 +42,7 @@ npm start            # ili: PORT=5577 npm start (podrazumevani port je 8080)
 **Botovi i gledanje**
 
 - **Bot partije na pravoj mapi `dolina-osam`** (test `test/sim-bot-*.test.js`):
-  - 1 / 4 / 8 igrača pobede za 25,6 / 28,3 / 26,0 min;
+  - 1 / 4 / 8 igrača pobede za 25,0 / 29,0 / 24,1 min (posle prerade bosova; ranije 25,6 / 28,3 / 26,0);
   - na drugim semenima izmereno 24-26 / 27-30,5 / 25-27 min (sa jednim igračem je 1 od 4 probana semena izgubio);
   - junaci bez akcije izgube za 7-8 min.
 - **TD bot partije** (`test/sim-td-bot.test.js`): 1 i 4 igrača pobede svih 20 talasa za ~17 min; bez akcije poraz u 9. talasu.
