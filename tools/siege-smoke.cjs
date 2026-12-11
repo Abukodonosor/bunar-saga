@@ -32,11 +32,14 @@ const OUT =
       phone.ev(
         `(()=>{const b=document.querySelector('${sel}'); b.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true})); return 1})()`,
       );
-    await phone.until(`document.querySelectorAll('.heroes button').length >= 3`, 30000); // spisak stize sa pogledom
-    await down('.heroes button:nth-child(3)'); // treci junak sa spiska
+    await phone.until(`document.querySelectorAll('.pk-strip .pk-pt').length >= 3`, 30000); // spisak stize sa pogledom
+    // treci junak: dve strelice pa Izaberi
+    await down('.pk-arrow.next');
+    await down('.pk-arrow.next');
+    await down('.pk-choose');
     await host.until('[...window.__siege.players.values()][0]?.hero !== undefined');
     await sleep(300);
-    await down('.ready');
+    await down('.pk-ready');
     await host.until(`window.__siege.mode === 'game'`, 30000); // sam krene 3 s posle "svi spremni"
     const heroId = await host.ev('Object.values(window.__siege.state.players)[0].heroId');
     console.log(`junak ${heroId}`);

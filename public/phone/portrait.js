@@ -1,10 +1,16 @@
-// Portreti junaka za izbor na telefonu: voxel model (isti kao u igri) nacrtan jednom u malo platno i zapamcen kao
-// dataURL (memorija + sessionStorage), jedan po jedan da telefon ne zastane. Isto platno sluzi i za veliki 3D
-// pregled koji se okrece prstom. Sve se ucitava tek kad zatreba (dinamicki import), a dispose() oslobadja WebGL
-// kad se izbor zavrsi (telefonu treba memorija za igru).
+// Portreti i pozornica junaka za izbor na telefonu. Jedno WebGL platno (telefonu treba memorija za igru) sluzi za
+// oboje: veliki 3D junak na pozornici (dise u idle pozi, okrece se prstom, klizi pri promeni junaka) i portreti za
+// traku (voxel model nacrtan jednom i zapamcen kao dataURL u memoriji + sessionStorage). Dok je pozornica otvorena,
+// portret se crta u istom kadru pre pozornice (izrez kvadrata iz platna u malo 2D platno), jedan na nekoliko
+// kadrova, pa traka dobija slike bez drugog konteksta. Sve se ucitava tek kad zatreba (dinamicki import), a
+// dispose() oslobadja WebGL kad se izbor zavrsi.
 const KEY = 'tda.portrait.v1.';
-const BG = [0.1, 0.08, 0.12]; // boja panela (tamna fantastika)
+const BG = [0.1, 0.08, 0.12]; // boja pozornice (tamna fantastika); CSS pozornice je ista
 const SIZE = 112; // CSS piksela portreta (crta se u dpr do 2)
+const RUNE = [0.85, 0.64, 0.25]; // zlatni krug pod junakom
+const BASE_YAW = -0.35; // junak malo iskosa (lepse od pravog lica)
+const SLIDE_MS = 280;
+const IDLE_FPS = 30; // bez dodira i prelaza dovoljno je 30 kadrova (telefon se manje greje)
 
 const ss = () => {
   try {
@@ -13,6 +19,8 @@ const ss = () => {
     return null;
   }
 };
+const dpr = () => Math.min(2, globalThis.devicePixelRatio || 1);
+const ease = t => 1 - (1 - t) ** 3;
 
 export function createPortraits() {
   const done = new Map(); // model -> dataURL | null
@@ -21,7 +29,7 @@ export function createPortraits() {
   let gfx = null, // { r, vox, content, modelHeight, mats, canvas }
     loading = null,
     busy = false,
-    view = null; // { box, model, yaw, raf, drag }
+    st = null; // otvorena pozornica
 
   async function load() {
     loading ??= Promise.all([
@@ -51,67 +59,124 @@ export function createPortraits() {
     return loading;
   }
 
-  // jedan kadar modela: portret (glava i ramena) ili ceo junak (pregled), yaw u stepenima
-  function shot(model, { yaw = 25, full = false, t = 0 } = {}) {
-    const { r, vox, content, modelHeight, mats } = gfx;
+  function camera(eye, target, aspect) {
+    const { mats } = gfx;
+    const v = mats.lookAt(eye, target);
+    return {
+      vp: mats.multiply(mats.perspective(0.6, aspect, 0.2, 200), v),
+      eye,
+      right: v.right,
+      up: v.up,
+      near: 0.2,
+      far: 200,
+    };
+  }
+
+  // portret (glava i ramena), kamera malo iskosa
+  function portraitShot(model) {
+    const { r, vox, content, modelHeight } = gfx;
     const md = content.model(model);
     if (!md) return false;
     const aspect = r.resize();
     r.begin();
     const h = modelHeight(md) * md.voxel;
-    vox.add(md, 0, 0, 0, 0, 'idle', t);
-    if (full) r.blob(0, 0, h * 0.35, 0.35, 0.005);
-    const dist = full ? h * 2.1 + 1.2 : h * 1.15 + 0.4,
-      a = (yaw * Math.PI) / 180,
-      p = (full ? 14 : 8) * (Math.PI / 180),
-      target = [0, h * (full ? 0.45 : 0.68), 0],
+    vox.add(md, 0, 0, 0, 0, 'idle', 0);
+    const dist = h * 1.15 + 0.4,
+      a = (25 * Math.PI) / 180,
+      p = (8 * Math.PI) / 180,
+      target = [0, h * 0.68, 0],
       eye = [Math.sin(a) * Math.cos(p) * dist, target[1] + Math.sin(p) * dist, Math.cos(a) * Math.cos(p) * dist];
-    const v = mats.lookAt(eye, target);
-    r.draw(
-      {
-        vp: mats.multiply(mats.perspective(0.6, aspect, 0.2, 200), v),
-        eye,
-        right: v.right,
-        up: v.up,
-        near: 0.2,
-        far: 200,
-      },
-      BG,
-    );
+    r.draw(camera(eye, target, aspect), BG);
     return true;
   }
 
+  // kvadrat iz sredine platna -> dataURL (isti zadatak kao crtanje: bez preserveDrawingBuffer)
+  let crop = null;
+  function grab() {
+    const c = gfx.canvas,
+      side = Math.min(c.width, c.height),
+      px = Math.round(SIZE * dpr());
+    if (c.width === c.height && c.width === px) return c.toDataURL('image/webp', 0.85);
+    crop ??= document.createElement('canvas');
+    crop.width = crop.height = px;
+    const g = crop.getContext('2d');
+    g.clearRect(0, 0, px, px);
+    g.drawImage(c, (c.width - side) / 2, (c.height - side) / 2, side, side, 0, 0, px, px);
+    return crop.toDataURL('image/webp', 0.85);
+  }
+
+  function finish(model, url) {
+    done.set(model, url);
+    try {
+      if (url) ss()?.setItem(KEY + model, url);
+    } catch {
+      /* puno skladiste: portret vazi do zatvaranja */
+    }
+    for (const f of waiting.get(model) ?? []) f(url);
+    waiting.delete(model);
+  }
+  function fail() {
+    // bez WebGL-a: portreti ostaju sa inicijalima
+    for (const [m, fs] of waiting) for (const f of fs) (done.set(m, null), f(null));
+    waiting.clear();
+    queue.length = 0;
+  }
+
+  // bez pozornice: portreti jedan po jedan u malom platnu van ekrana
   async function pump() {
     if (busy) return;
     busy = true;
     try {
-      while (queue.length && !view) {
+      while (queue.length && !st) {
         const model = queue.shift();
-        await load();
-        gfx.canvas.style.cssText = `width:${SIZE}px;height:${SIZE}px`;
-        // istim zadatkom: crtanje pa toDataURL (bez preserveDrawingBuffer)
-        const url = shot(model) ? gfx.canvas.toDataURL('image/webp', 0.85) : null;
-        done.set(model, url);
-        try {
-          if (url) ss()?.setItem(KEY + model, url);
-        } catch {
-          /* puno skladiste: portret vazi do zatvaranja */
+        const g = await load();
+        if (st || g !== gfx) {
+          // pozornica se otvorila dok se ucitavalo (ona nastavlja) ili je izbor zavrsen (dispose): portret ceka
+          queue.unshift(model);
+          break;
         }
-        for (const f of waiting.get(model) ?? []) f(url);
-        waiting.delete(model);
+        gfx.canvas.style.cssText = `width:${SIZE}px;height:${SIZE}px`;
+        finish(model, portraitShot(model) ? grab() : null);
         await new Promise(res => setTimeout(res, 16)); // pusti dodire izmedju dva portreta
       }
     } catch {
-      // bez WebGL-a: kartice ostaju sa inicijalima
-      for (const [m, fs] of waiting) for (const f of fs) (done.set(m, null), f(null));
-      waiting.clear();
-      queue.length = 0;
+      fail();
     }
     busy = false;
   }
 
+  // kadar pozornice: jedan ili (u prelazu) dva junaka, zlatni krug i senka
+  function stageShot(s, ms) {
+    const { r, vox, content, modelHeight } = gfx;
+    const aspect = r.resize();
+    r.begin();
+    const md = content.model(s.model);
+    const h = md ? modelHeight(md) * md.voxel : 2;
+    // kamera: ceo junak po visini (uspravno) i malo prostora za krug pod nogama
+    const dist = h * 2.05 + 0.8,
+      p = (10 * Math.PI) / 180,
+      target = [0, h * 0.47, 0],
+      eye = [0, target[1] + Math.sin(p) * dist, Math.cos(p) * dist];
+    const viewW = 2 * dist * Math.tan(0.3) * aspect;
+    const t = (ms - s.t0) / 1000;
+    const k = s.slide ? Math.min(1, (ms - s.slide.t0) / SLIDE_MS) : 1;
+    const off = s.slide ? (1 - ease(k)) * s.slide.dir * (viewW * 0.5 + h * 0.6) : 0;
+    const put = (m, x) => {
+      const d = m && content.model(m);
+      if (!d) return;
+      vox.add(d, x, 0, 0, s.yaw, 'idle', t);
+      r.blob(x, 0, h * 0.32, 0.45, 0.01);
+    };
+    r.ring(off, 0, h * 0.36, RUNE, 0.9);
+    r.ring(off, 0, h * 0.3, RUNE, 0.35);
+    put(s.model, off);
+    if (s.slide && k < 1) put(s.slide.from, off - s.slide.dir * (viewW * 0.5 + h * 0.6));
+    if (k >= 1) s.slide = null;
+    r.draw(camera(eye, target, aspect), BG);
+  }
+
   return {
-    // Promise<dataURL | null>; null = nema modela ili WebGL-a (kartica ostaje sa inicijalima)
+    // Promise<dataURL | null>; null = nema modela ili WebGL-a (portret ostaje sa inicijalima)
     get(model) {
       if (done.has(model)) return Promise.resolve(done.get(model));
       const saved = ss()?.getItem(KEY + model);
@@ -119,57 +184,88 @@ export function createPortraits() {
       return new Promise(res => {
         if (!waiting.has(model)) (waiting.set(model, []), queue.push(model));
         waiting.get(model).push(res);
-        pump();
+        if (!st) pump();
       });
     },
-    // veliki pregled u `box` (okrece se prstom, sam polako kad se ne dira); portreti cekaju dok je otvoren
-    async preview(box, model) {
-      this.closePreview();
-      const me = (view = { box, model, yaw: 25, raf: 0, drag: null, t0: performance.now() });
+    // Pozornica u `box`: vraca upravljac { show(model, dir), turn(deg), hold(on), warm(models) } ili null bez
+    // WebGL-a; zatvara je closeStage() ili dispose().
+    // Pokrete prsta prati ekran izbora (pick-carousel.js odlucuje); ovde je samo crtanje.
+    async stage(box) {
+      this.closeStage();
+      const s = (st = { box, model: null, yaw: BASE_YAW, held: false, idleAt: 0, t0: performance.now(), raf: 0 });
+      s.slide = null;
       await load().catch(() => null);
-      if (!gfx || view !== me) return false;
+      if (!gfx || st !== s) return null;
       gfx.canvas.style.cssText = '';
       gfx.canvas.classList.add('big');
-      box.append(gfx.canvas);
-      const down = e => {
-        me.drag = { x: e.clientX, yaw: me.yaw };
-        gfx.canvas.setPointerCapture?.(e.pointerId);
-      };
-      const move = e => me.drag && (me.yaw = me.drag.yaw - (e.clientX - me.drag.x) * 0.6);
-      const up = () => (me.drag = null);
-      gfx.canvas.addEventListener('pointerdown', down);
-      gfx.canvas.addEventListener('pointermove', move);
-      gfx.canvas.addEventListener('pointerup', up);
-      me.off = () => {
-        gfx.canvas.removeEventListener('pointerdown', down);
-        gfx.canvas.removeEventListener('pointermove', move);
-        gfx.canvas.removeEventListener('pointerup', up);
-      };
-      let last = performance.now();
+      box.prepend(gfx.canvas);
+      let last = 0,
+        frames = 0;
       const frame = ms => {
-        if (view !== me) return;
-        if (!me.drag) me.yaw += (ms - last) * 0.02; // ~20 stepeni u sekundi
+        if (st !== s) return;
+        s.raf = requestAnimationFrame(frame);
+        const busyFrame = s.held || s.slide;
+        if (!busyFrame && ms - last < 1000 / IDLE_FPS - 2) return;
+        const dt = Math.min(0.1, (ms - (last || ms)) / 1000);
         last = ms;
-        shot(model, { yaw: me.yaw, full: true, t: (ms - me.t0) / 1000 });
-        me.raf = requestAnimationFrame(frame);
+        // bez dodira: posle kratke pauze junak se vraca iskosa i blago se njise
+        if (!s.held && ms > s.idleAt) {
+          const want = BASE_YAW + 0.3 * Math.sin((ms - s.t0) / 1600);
+          s.yaw += (want - s.yaw) * Math.min(1, dt * 2.5);
+        }
+        try {
+          // portret za traku: jedan na svaka cetiri kadra, nacrtan pre pozornice (vidi se samo pozornica)
+          if (queue.length && ++frames % 4 === 0) {
+            const m = queue.shift();
+            finish(m, portraitShot(m) ? grab() : null);
+          }
+          if (s.model) stageShot(s, ms);
+        } catch {
+          fail();
+        }
       };
-      me.raf = requestAnimationFrame(frame);
-      return true;
+      s.raf = requestAnimationFrame(frame);
+      return {
+        // dir: +1 novi dolazi zdesna (sledeci), -1 sleva, 0 bez prelaza
+        show(model, dir = 0) {
+          if (model === s.model) return;
+          s.slide = dir && s.model ? { from: s.model, dir, t0: performance.now() } : null;
+          s.model = model;
+          s.yaw = BASE_YAW; // novi junak stize iskosa, bez okreta prethodnog
+          s.idleAt = 0;
+          const md = gfx?.content.model(model);
+          if (md) gfx.vox.warm(md);
+        },
+        turn(deg) {
+          s.yaw += (deg * Math.PI) / 180;
+        },
+        hold(on) {
+          s.held = on;
+          if (!on) s.idleAt = performance.now() + 2500;
+        },
+        // susedni modeli unapred (da prelaz ne zastane na pravljenju mreza)
+        warm(models) {
+          for (const m of models) {
+            const md = gfx?.content.model(m);
+            if (md) gfx.vox.warm(md);
+          }
+        },
+      };
     },
-    closePreview() {
-      if (!view) return;
-      cancelAnimationFrame(view.raf);
-      view.off?.();
-      view = null;
+    // resume = false: bez nastavka portreta (dispose)
+    closeStage(resume = true) {
+      if (!st) return;
+      cancelAnimationFrame(st.raf);
+      st = null;
       if (gfx) {
         gfx.canvas.classList.remove('big');
         document.body.append(gfx.canvas);
       }
-      pump();
+      if (resume) pump();
     },
-    // kraj izbora: oslobodi WebGL (portreti ostaju u memoriji kao slike)
+    // kraj izbora: oslobodi WebGL (gotovi portreti ostaju u memoriji kao slike; nedovrseni cekaju sledeci izbor)
     dispose() {
-      this.closePreview();
+      this.closeStage(false);
       if (!gfx) return;
       gfx.r.gl.getExtension('WEBGL_lose_context')?.loseContext();
       gfx.canvas.remove();

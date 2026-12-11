@@ -28,11 +28,16 @@ test('CSS: stranica bez zuma, selekcije i pull-to-refresh; liste skroluju', () =
   const body = rule(phone, 'html,\\s*body');
   for (const d of ['touch-action: none', 'user-select: none', '-webkit-user-select: none', 'overscroll-behavior: none'])
     assert.ok(body.includes(d), `phone.css html/body bez ${d}`);
-  // .heroes (izbor junaka) i ostale liste: skrol prstom gore-dole, bez povlacenja cele stranice
-  const heroes = rule(phone, '\\.heroes');
-  assert.ok(heroes.includes('touch-action: pan-y') && heroes.includes('overflow-y: auto'), '.heroes mora da skroluje');
-  const panY = phone.split('touch-action: pan-y;').length - 1;
-  assert.equal(phone.split('overscroll-behavior: contain').length - 1, panY, 'svaka skrol lista: overscroll contain');
+  // traka portreta (izbor junaka): skrol prstom levo-desno; ostale liste gore-dole; nijedna ne povlaci stranicu
+  const strip = rule(phone, '\\.pk-strip');
+  assert.ok(strip.includes('touch-action: pan-x') && strip.includes('overflow-x: auto'), '.pk-strip mora da skroluje');
+  // svaka lista koja se skroluje prstom (overflow auto + touch-action pan) ima overscroll contain
+  const lists = [...phone.matchAll(/\n([^{}\n]+)\{([^}]*)\}/g)].filter(
+    ([, , b]) => /overflow(-[xy])?: auto/.test(b) && /touch-action: pan-[xy]/.test(b),
+  );
+  assert.ok(lists.length >= 3);
+  for (const [, sel, b] of lists)
+    assert.ok(b.includes('overscroll-behavior: contain'), `${sel.trim()}: skrol lista bez overscroll contain`);
   const pad = rule(read('pad/pad.css'), 'html,\\s*body');
   for (const d of ['touch-action: manipulation', 'user-select: none', 'overscroll-behavior: none'])
     assert.ok(pad.includes(d), `pad.css html/body bez ${d}`);

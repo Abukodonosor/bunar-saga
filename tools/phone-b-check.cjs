@@ -120,12 +120,14 @@ const WIRE = `(async () => {
     };
 
     // izbor junaka: na izboru je i palica za hodanje duha
-    await phone.until(`document.querySelectorAll('.heroes button').length >= 3`, 30000);
+    await phone.until(`document.querySelectorAll('.pk-strip .pk-pt').length >= 3`, 30000);
     await front(phone, 500);
     report.pickStick = await phone.ev(`!!document.querySelector('.pick-sticks .stick-ring')`);
-    await down('.heroes button:nth-child(3)');
+    await down('.pk-arrow.next');
+    await down('.pk-arrow.next');
+    await down('.pk-choose');
     await sleep(300);
-    await down('.ready');
+    await down('.pk-ready');
     await host.until(`window.__siege.mode === 'game'`, 30000);
     await phone.until(`!document.querySelector('.scr-play')?.hidden`, 30000);
     const id = await host.ev('Object.keys(window.__siege.state.players)[0]');

@@ -1,6 +1,7 @@
 // Dev stranica telefona: isti UI kao /phone/, ali bez domacina - lazni view (pad-mock.js) i send koji samo belezi.
-// Adresa: /dev/pad.html?s=play|pick|shop|full|vote|dead|won|empty|tower|choice|join  &panel=inv|shop  &item=0..5
-//   &bare=1  &hero=id (detalj izbora)  &lang=sr|en  &view=A|B (B = 3D iz laznih snimaka, palica pomera junaka)  &set=1 (otvori podesavanja)
+// Adresa: /dev/pad.html?s=play|pick|picked|shop|full|vote|dead|won|empty|tower|choice|join  &panel=inv|shop  &item=0..5
+//   &bare=1  &hero=id (junak na pozornici izbora)  &abil=p|0..3 (otvoren opis magije)  &lang=sr|en
+//   &view=A|B (B = 3D iz laznih snimaka, palica pomera junaka)  &set=1 (otvori podesavanja)
 import { createPhoneUI } from '../phone/ui.js';
 import { mockView, mockWorld, MOCK_STATES } from './pad-mock.js';
 import { parsePhoneMsg } from '../engine/net/protocol.js';
@@ -70,4 +71,5 @@ if (q.get('view') === 'B') ui.setMode('B', { tell: false });
 if (q.get('panel')) ui.openPanel(q.get('panel'));
 if (q.get('item')) ui.selectItem(Number(q.get('item')));
 if (q.get('set')) ui.toggleSettings(true);
-if (q.get('hero')) ui.openHero(q.get('hero')); // izbor junaka: detalj sa 3D pregledom
+if (q.get('hero')) ui.openHero(q.get('hero')); // izbor junaka: ovaj junak na pozornici
+if (q.get('abil')) ui.openAbil(q.get('abil') === 'p' ? 'p' : Number(q.get('abil'))); // opis magije
