@@ -2,6 +2,9 @@
 // Oblik je onaj koji ocekuje parseView (public/engine/net/protocol.js); integrator mapira viewFor(sim) na njega.
 // mockWorld pravi lazne snimke (prikaz B) oko bunara, da se 3D na telefonu vidi bez domacina.
 import { encodeSnap, createStringTable, FLAG } from '../engine/net/snapshot.js';
+import contentIndex from '../content/index.js';
+import { createRegistry } from '../engine/content/registry.js';
+import { pickView } from '../siege/pick-view.js';
 export const MOCK_STATES = ['pick', 'play', 'shop', 'full', 'vote', 'dead', 'won', 'empty', 'tower', 'choice', 'auto'];
 
 // Dopune v2 (docs/ENGINE.md 7.1-7.4, 7.10; polja koja pravi GAMEPLAY): kula-prodavnica u dometu, brzi napici,
@@ -182,10 +185,20 @@ function base() {
 export function mockView(state = 'play') {
   const v = base();
   switch (state) {
-    case 'pick':
+    case 'pick': {
+      // pravi junaci iz sadrzaja (svih 20), kao sto ih salje domacin; Marka i Peruna su vec uzeli drugi igraci
       v.phase = 'pick';
       v.hero = {};
+      const players = new Map([
+        [1, { hero: 'marko', name: 'Ana' }],
+        [2, { hero: 'perun', name: 'Mile' }],
+        [3, { hero: 'tesla', name: 'Ja' }],
+      ]);
+      Object.assign(v, pickView(createRegistry(contentIndex), players, 3, { full: true }));
+      v.slot = 3;
+      v.count = 1;
       break;
+    }
     case 'shop':
       v.shop.near = true;
       v.target = { id: 17, name: 'Vukodlak', hp: 140, maxHp: 400 };

@@ -45,6 +45,13 @@ export const saveView = (v, store) => write('tda.phone.view', v === 'B' ? 'B' : 
 export const loadGfx = store => (read('tda.gfx', store) === 'high' ? 'high' : 'low');
 export const saveGfx = (v, store) => write('tda.gfx', v === 'high' ? 'high' : 'low', store);
 
+// izbor junaka ('tda.pick'): posle ponovnog ulaska telefon ga sam posalje domacinu
+export const loadPick = store => {
+  const v = read('tda.pick', store);
+  return typeof v === 'string' && /^[A-Za-z0-9_.-]{1,32}$/.test(v) ? v : null;
+};
+export const savePick = (id, store) => write('tda.pick', String(id ?? ''), store);
+
 // Slab uredjaj (za 'auto'): malo jezgara ili memorije, ili vrlo gust ekran sa malo jezgara. Grubo, ali bez merenja.
 export function weakDevice(nav = typeof navigator === 'undefined' ? {} : navigator) {
   const cores = nav.hardwareConcurrency ?? 4,

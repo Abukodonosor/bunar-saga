@@ -14,6 +14,7 @@ const ui = createPhoneUI(document.getElementById('app'), {
 const hello = () => {
   conn?.send({ k: 'hello' });
   ui.resendMode();
+  ui.resendPick();
   ui.resendInput();
 };
 

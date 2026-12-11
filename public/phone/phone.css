@@ -172,79 +172,342 @@ button.big {
   }
 }
 
-/* ---------- izbor junaka */
+/* ---------- izbor junaka: kartice sa portretom, filteri, dno sa Nasumicno i Spreman; detalj preko svega */
 .scr-pick {
   justify-content: flex-start;
-  gap: 10px;
+  gap: 8px;
+  padding: 8px 10px 10px;
 }
 .pick-top {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
   width: 100%;
-  max-width: 820px;
 }
 .pick-top .logo {
   flex: 1;
   font-size: 22px;
 }
+.pick-top .gear {
+  min-width: 44px;
+  padding: 4px 6px;
+  font-size: 20px;
+}
+.pick-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  width: 100%;
+}
+.pick-filters .seg {
+  flex-wrap: wrap;
+}
+.pick-filters .seg button {
+  flex: none;
+  min-height: 40px;
+  padding: 2px 10px;
+}
 .heroes {
   flex: 1;
   min-height: 0;
   width: 100%;
-  max-width: 820px;
   overflow-y: auto;
   touch-action: pan-y;
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  grid-auto-rows: minmax(64px, auto);
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  grid-auto-rows: max-content; /* dugme u gridu bez ovoga dobije samo min-height */
   align-content: start;
-  gap: 10px;
-  padding: 4px 2px 8px;
+  gap: 8px;
+  padding: 2px 2px 8px;
 }
-.hero {
+.hero-card {
+  position: relative;
   display: grid;
-  grid-template-columns: auto 1fr;
-  grid-template-rows: auto auto;
-  align-items: center;
-  column-gap: 10px;
+  grid-template-columns: 64px 1fr;
+  grid-template-rows: auto auto 1fr;
+  column-gap: 8px;
+  align-items: start;
+  min-height: 84px;
+  padding: 6px;
   text-align: left;
-  border-left: 10px solid var(--hc);
+  background: var(--panel2);
 }
-.hero-dot {
-  grid-row: span 2;
-  width: 22px;
-  height: 22px;
-  background: var(--hc);
-  border: 3px solid var(--ink);
+.hero-card .pt {
+  grid-row: span 3;
 }
-.hero b {
-  font-size: 16px;
-  line-height: 1.15;
+.hero-card b {
+  font-size: 15px;
+  line-height: 1.1;
+  color: var(--gold);
 }
-.hero small {
+.hero-card small {
   color: var(--dim);
-  font-size: 13px;
+  font-size: 12px;
 }
-.hero.sel {
-  background: #3a4a8a;
+.hero-card .cls {
+  justify-self: start;
+  align-self: end;
+}
+.hero-card.sel {
+  background: #3a2f22;
   outline: 4px solid var(--gold);
   outline-offset: -1px;
+}
+.hero-card.is-taken .pt {
+  filter: grayscale(0.7) brightness(0.7);
+}
+.taken {
+  font-style: normal;
+  font-size: 12px;
+  color: #ffb4a8;
+}
+.hero-card .taken {
+  position: absolute;
+  left: 4px;
+  top: 4px;
+  padding: 0 4px;
+  background: #4a1a1aee;
+  border: 2px solid var(--ink);
+  border-radius: 5px;
+}
+/* portret: slika voxel modela; dok se ne nacrta, inicijali u boji druzine */
+.pt {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  overflow: hidden;
+  background: radial-gradient(circle at 50% 35%, color-mix(in srgb, var(--hc) 45%, #1a141e), #120e15);
+  border: 2px solid var(--ink);
+  border-radius: 8px;
+  box-shadow: inset 0 0 0 1px var(--bronze);
+}
+.pt img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  image-rendering: auto;
+}
+.ini {
+  font-size: 22px;
+  color: var(--text);
+  text-shadow: 2px 2px 0 var(--ink);
+}
+.cls {
+  padding: 0 5px;
+  font-size: 11px;
+  line-height: 16px;
+  text-transform: uppercase;
+  border: 2px solid var(--ink);
+  border-radius: 5px;
+  color: var(--ink);
+  background: #c0705a;
+}
+.cls.ranged {
+  background: #6fa0d8;
 }
 .pick-bottom {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 10px;
   width: 100%;
-  max-width: 820px;
 }
-.pick-bottom p {
+.pick-who {
   flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.pick-who b {
+  color: var(--gold);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pick-who p {
   margin: 0;
+  font-size: 13px;
+}
+.pick-bottom .random {
+  min-height: 56px;
+  background: #4a3a5c;
 }
 .pick-bottom .big {
   width: auto;
-  min-width: 220px;
+  min-width: 160px;
+}
+
+/* detalj junaka: preko celog ekrana izbora, 3D pregled levo (uspravno: gore), magije desno */
+.pick-detail {
+  position: absolute;
+  inset: 0;
+  z-index: 8;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  background: var(--panel);
+  box-shadow:
+    inset 0 0 0 2px var(--bronze),
+    inset 0 0 0 4px var(--ink);
+}
+.pd-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.pd-head > div {
+  flex: 1;
+  min-width: 0;
+}
+.pd-head h2 {
+  color: var(--gold);
+  font-size: 22px;
+  text-shadow: 2px 2px 0 var(--ink);
+}
+.pd-head small {
+  color: var(--dim);
+  font-size: 13px;
+}
+.pd-body {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  gap: 10px;
+}
+.pv3d {
+  position: relative;
+  min-height: 0;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: #1a141e;
+  border: 3px solid var(--ink);
+  border-radius: 12px;
+  touch-action: none;
+}
+.pv3d .pt.big {
+  width: 70%;
+  height: auto;
+  aspect-ratio: 1;
+}
+.pv3d .pt.big .ini {
+  font-size: 48px;
+}
+.pv3d small {
+  position: absolute;
+  bottom: 4px;
+  font-size: 11px;
+  color: var(--dim);
+  pointer-events: none;
+}
+.portrait-gl {
+  position: fixed;
+  left: -400px;
+  top: 0;
+  pointer-events: none;
+}
+.portrait-gl.big {
+  position: absolute;
+  inset: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: auto;
+  touch-action: none;
+}
+.pd-abils {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-y: auto;
+  touch-action: pan-y;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.pd-abils li {
+  padding: 6px 8px;
+  background: var(--panel2);
+  border: 2px solid var(--ink);
+  border-left: 5px solid #5a6e96;
+  border-radius: 8px;
+}
+.pd-abils li.passive {
+  border-left-color: #6a9a50;
+}
+.pd-abils li.ult {
+  border-left-color: var(--gold);
+}
+.pd-abils b {
+  font-size: 15px;
+}
+.pd-abils em {
+  margin-left: 6px;
+  padding: 0 4px;
+  font-style: normal;
+  font-size: 11px;
+  text-transform: uppercase;
+  color: var(--ink);
+  background: #6a9a50;
+  border-radius: 4px;
+}
+.pd-abils .ult em {
+  background: var(--gold);
+}
+.pd-abils p {
+  margin: 3px 0 0;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--text);
+}
+.pd-foot {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.pd-foot .taken {
+  flex: 1;
+  font-size: 14px;
+}
+.pd-foot .choose {
+  flex: 1;
+  background: var(--green);
+}
+@media (orientation: portrait) {
+  .heroes {
+    grid-template-columns: 1fr 1fr;
+  }
+  .hero-card {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto;
+    justify-items: center;
+    text-align: center;
+    row-gap: 2px;
+  }
+  .hero-card .pt {
+    grid-row: auto;
+    width: 96px;
+    height: 96px;
+  }
+  .hero-card .cls {
+    justify-self: center;
+  }
+  .pick-bottom .big {
+    min-width: 0;
+    flex: 1;
+  }
+  .pd-body {
+    grid-template-columns: 1fr;
+    grid-template-rows: minmax(200px, 42%) 1fr;
+  }
+  .pv3d .pt.big {
+    width: auto;
+    height: 80%;
+  }
 }
 
 /* ---------- igra: palice */
@@ -1070,16 +1333,6 @@ button.sell {
     left: 70%;
     bottom: 34%;
   }
-  .heroes {
-    grid-template-columns: repeat(2, 1fr);
-  }
-  .pick-bottom {
-    flex-direction: column;
-    align-items: stretch;
-  }
-  .pick-bottom .big {
-    width: 100%;
-  }
   .pbody {
     grid-template-columns: 1fr;
     grid-template-rows: auto 1fr;
@@ -1099,62 +1352,8 @@ button.sell {
 }
 
 /* =====================================================================================================
-   v2: hodanje na izboru junaka, podesavanja palica, stvari u blizini, brza dugmad, izbor, prikaz B (3D)
+   v2: podesavanja palica, stvari u blizini, brza dugmad, izbor, prikaz B (3D)
    ===================================================================================================== */
-
-/* ---------- izbor junaka: leva strana je palica za duha, spisak junaka desno (levak: obrnuto) */
-.scr-pick {
-  padding: 0;
-}
-.pick-sticks .hint-walk {
-  left: 25%;
-  bottom: 40%;
-  transform: translateX(-50%);
-}
-.pick-sticks.walking .hint-walk {
-  display: none;
-}
-.pick-side {
-  position: absolute;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  width: 56%;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 8px 10px;
-  background: #141830ee;
-  border-left: 3px solid var(--ink);
-  pointer-events: none;
-}
-.pick-side > * {
-  pointer-events: auto;
-}
-.scr-pick.swap .pick-side {
-  right: auto;
-  left: 0;
-  border-left: 0;
-  border-right: 3px solid var(--ink);
-}
-.scr-pick.swap .pick-sticks .hint-walk {
-  left: 75%;
-}
-.pick-side .heroes {
-  grid-template-columns: repeat(2, 1fr);
-  gap: 6px;
-}
-.pick-side .hero {
-  min-height: 48px;
-  padding: 4px 8px;
-}
-.pick-side .pick-bottom .big {
-  min-width: 160px;
-}
-.or-tap {
-  margin: 0;
-  font-size: 13px;
-}
 
 /* ---------- palice: nepokretna se vidi i kad miruje */
 .stick-ring.idle {
@@ -1353,20 +1552,6 @@ button.sell {
     border-radius: 10px;
     animation: turn 1.6s ease-in-out infinite;
   }
-  .pick-side,
-  .scr-pick.swap .pick-side {
-    left: 0;
-    right: 0;
-    width: auto;
-    bottom: 42%;
-    border: 0;
-    border-bottom: 3px solid var(--ink);
-  }
-  .pick-sticks .hint-walk,
-  .scr-pick.swap .pick-sticks .hint-walk {
-    left: 50%;
-    bottom: 18%;
-  }
   .panel.settings {
     width: auto;
     left: 8px;
@@ -1391,8 +1576,7 @@ button.sell {
 .card,
 .panel,
 .ov.vote,
-.ov.choice,
-.pick-side {
+.ov.choice {
   box-shadow:
     inset 0 0 0 2px var(--bronze),
     inset 0 0 0 4px var(--ink),
@@ -1461,8 +1645,7 @@ button.sell {
 .stick-right .stick-knob {
   background: var(--red);
 }
-.seg button.on,
-.hero.sel {
+.seg button.on {
   outline-color: var(--gold);
 }
 

@@ -191,10 +191,41 @@ Opcije su u čistom jezgru palica (`createSticks({ mode, radius, swap, aim, anch
 `bindSticks(..., { mode, swap, aim, size, anchors })` → `setOptions`, `relayout`. Bez nišana `output()` nikad nema
 `ax/ay`. Testovi: `test/phone-sticks.test.js`.
 
-### 7.3 Izbor junaka hodanjem
+### 7.3 Izbor junaka (kartice, filteri, detalj sa 3D)
 
-Na izboru junaka telefon prikazuje levu palicu (po podešavanjima; bez nišana) i šalje `in { mx, my, seq }` kao u
-igri: duh igrača hoda do junaka oko fontane na velikom ekranu. Spisak junaka (dodir = `pick`) i **Spreman?** ostaju.
+Telefon prikazuje **sve junake** (20) kao kartice: **portret** (voxel model iz igre, nacrtan jednom u malo platno i
+zapamćen kao slika u `sessionStorage`; dok se crta: inicijali u boji družine), ime, uloga i oznaka **BLIZU / DALEKO**.
+Filteri: družina (Predanja, Bogovi i vile, Vizionari, Čudni i pali) i blizu/daleko. Junak kog je uzeo drugi igrač ima
+oznaku „P2 Mile” (i dalje može da se izabere). Dodir na karticu otvara **detalj**: veliki 3D model koji se okreće
+prstom (i sam polako), pasiva i 4 magije sa opisom (ultimate označen) i veliko dugme **Izaberi** (`pick { hero }`).
+Dole: izabrani junak, „Spremno: n/m”, **Nasumično** (među vidljivim, slobodnim) i **Spreman?**. Radi i uspravno.
+Duh se više ne vodi palicom (nema `in` na izboru). Izbor se pamti (`localStorage 'tda.pick'`) i posle ponovnog ulaska
+telefon ga sam pošalje (`pick` posle `hello`; domaćin ga prihvata samo na ekranu izbora). Po završetku izbora telefon
+oslobađa WebGL portreta (memorija ostaje igri).
+
+![izbor](img/phone-pick-grid.png) ![filteri](img/phone-pick-filters.png) ![detalj](img/phone-pick-detail.png)
+(i `img/phone-pick-grid-landscape.png`, `img/phone-pick-detail-landscape.png`)
+
+Podaci (domaćin, čisto: `public/siege/pick-view.js` → `pickView(content, players, me, { full })`):
+
+```js
+heroes: [{ id, name, role, cls: 'melee'|'ranged', group, model, color, takenBy: slot|null, takenName }],
+heroInfo: [{ id, abilities: [{ name, desc, ult }], passive: { name, desc } }], // samo kad je full
+```
+
+Tekstovi magija (`heroInfo`, ~17 KB za 20 junaka) idu **jednom** po ekranu izbora i posle ponovnog ulaska telefona,
+lak spisak (~3 KB) ide u svakom pogledu; telefon pamti tekstove po id-u. `parseView` sve ograničava (opis do 260 znakova,
+najviše 24 junaka, 4 magije). Test: `test/phone-pick.test.js` (svih 20 junaka, po 4 magije, zauzeti, veličina).
+
+**Integrator, `public/siege/main.js`** (bez drugih izmena):
+
+```js
+import { pickView } from './pick-view.js';
+// viewOf(), grana za lobi: umesto linije `heroes: HEROES.map(...)`
+      ...pickView(HEROES, players, id, { full: !p.pickInfo && (p.pickInfo = true) }),
+// onMessage, posle `if (l.k === 'hello') lastSeq.delete(id);` - ponovni ulazak dobija tekstove ponovo
+    if (l.k === 'hello') p.pickInfo = false;
+```
 
 ### 7.4 Prodavnice-kule, napici, povratak, izbor, kapije i kule zamka
 
