@@ -1,6 +1,7 @@
 # Kontrole i inventar (hero siege)
 
-Status: v2 (2026-12-11): prikazi A/B, podešavanja palica, snimci (odeljci 7-8). Dopuna za [ENGINE.md](ENGINE.md), odeljak 6, i [PLAN-HERO-SIEGE.md](PLAN-HERO-SIEGE.md),
+Status: v3 (2026-12-11): tastatura Z X C V / B N M, gledalac, Auto i botovi (odeljak 2); v2: prikazi A/B,
+podešavanja palica, snimci (odeljci 7-8). Dopuna za [ENGINE.md](ENGINE.md), odeljak 6, i [PLAN-HERO-SIEGE.md](PLAN-HERO-SIEGE.md),
 odeljak 11. Kod: `public/engine/input/`, `public/engine/net/protocol.js`, `public/phone/`, `public/dev/pad.html`.
 
 ## 1. Telefon kao kontroler (glavni način)
@@ -28,18 +29,81 @@ Telefon kratko vibrira na magiju, kupovinu, zaključavanje, glas, smrt i novi ni
 
 ## 2. Računar (tastatura + miš)
 
+U lobiju računar bira **„Igram sa računara (WASD + miš)"** ili **„Samo gledam"** (dugmad levo dole, pamti se u
+`localStorage 'tda.hostPlays'`; spisak igrača pokazuje „računar · igra" ili „Računar · samo gleda"). Izbor se menja
+i usred partije (taster **T** ili dugme u traci partije desno gore). Isti fizički taster znači jedno u jednom
+kontekstu: kad računar igra, WASD hoda junakom; kad gleda, WASD pomera kameru. Tasteri partije (P, zarez/tačka, T,
+O) važe u oba konteksta i ne preklapaju se ni sa jednim od njih (test: `test/input-keymap.test.js`).
+
+### 2.1 Igrač (računar igra)
+
 | Taster                      | Radnja                                                                   |
 | --------------------------- | ------------------------------------------------------------------------ |
 | W A S D / strelice          | hodanje (dijagonala iste brzine kao prava linija)                        |
 | desni taster miša (držanje) | nišan ka mišu; pušten = automatski napad (`aimMode: 'always'`: miš uvek) |
-| levi klik na neprijatelja   | zaključava metu                                                          |
-| Q E R F ili 1 2 3 4         | magije 1-4, uvek u smeru miša                                            |
-| Space                       | napitak                                                                  |
-| Tab ili I                   | torba                                                                    |
-| B                           | radnja                                                                   |
+| levi klik na neprijatelja   | zaključava metu (klik na kulu prodavnice otvara baš nju)                 |
+| **Z X C V**                 | magije 1-4 (**V = ultimate**), uvek u smeru miša                         |
+| Q E R F                     | zamena za Z X C V (ista radnja)                                          |
+| **B** / **N**               | brzo mesto 1 / 2 u torbi (napici; oznaka B/N je na mestu u torbi)        |
+| **M**                       | povratak do bunara (kanalisanje)                                         |
+| Tab                         | radnja (prodavnica)                                                      |
+| I                           | torba                                                                    |
+| 7 / 8 / 9                   | izbor poboljšanja na nivou                                               |
+| F2                          | **Auto**: bot vodi mog junaka dok ne pritisnem bilo koji taster igre     |
 | Esc                         | otključaj metu i zatvori panel                                           |
 
-Računar šalje **iste poruke** kao telefon, pa domaćin ima jedan put za unos u svim načinima igre.
+### 2.2 Gledalac (računar samo gleda)
+
+| Taster / miš                   | Radnja                                                                      |
+| ------------------------------ | --------------------------------------------------------------------------- |
+| W A S D / strelice             | **slobodna kamera** (prelazi u slobodnu i pomera je)                        |
+| levi taster miša + prevlačenje | slobodna kamera (tlo prati miš); miš uz ivicu ekrana pomera slobodnu kameru |
+| točak miša, + / −              | zum (slobodna: njen pogled; auto/prati: ručna korekcija kadra); 0 = vrati   |
+| Tab / Shift+Tab                | **prati** sledećeg / prethodnog junaka (redom kartica)                      |
+| 1 … 8                          | prati junaka na tom mestu (kartica 1-8)                                     |
+| klik na karticu junaka         | prati tog junaka                                                            |
+| **Space**                      | **automatska kamera**: svi junaci u kadru                                   |
+
+Natpis u traci partije (desno gore) uvek kaže ko je računar („GLEDALAC" / „IGRAŠ") i koja je kamera
+(„Kamera: svi junaci" / „prati Perun" / „slobodna"); praćena kartica je zlatno uokvirena.
+
+### 2.3 Partija (oba konteksta)
+
+| Taster       | Radnja                                                                                     |
+| ------------ | ------------------------------------------------------------------------------------------ |
+| P            | pauza / dalje                                                                              |
+| , / .        | brzina sporije / brže: 1x → 2x → 4x (i dugmad 1x 2x 4x) — samo kad u partiji nema telefona |
+| T            | igram ↔ samo gledam                                                                        |
+| O            | zvuk uključi / isključi                                                                    |
+| Enter (kraj) | nazad u lobi                                                                               |
+
+### 2.4 Lobi
+
+| Taster    | Radnja                                                                                |
+| --------- | ------------------------------------------------------------------------------------- |
+| Enter     | počni (sa „Popuni botovima": botovi dopune do izabranog broja junaka)                 |
+| B         | **Auto play**: botovi sami biraju junake (svih 20, različiti) i igraju; računar gleda |
+| [ / ]     | broj botova 1-8 (i dugmad − / +)                                                      |
+| U         | „Popuni botovima" da / ne                                                             |
+| T         | igram ↔ samo gledam                                                                   |
+| WASD      | duh računara (kad igra) bira junaka stajanjem pored njega                             |
+| L / G / F | jezik / težina / efekti                                                               |
+| O         | zvuk                                                                                  |
+
+### 2.5 Botovi, Auto i ulazak usred partije
+
+- Mozak bota je `public/engine/sim/bot.js` (čist, bez id-jeva sadržaja; isti u testovima balansa i u pregledaču).
+  Kupuje po `botPlan(content)` (knjige = `kind: 'book'`, napitak = najjeftiniji potrošni koji leči, po jedan običan
+  predmet do 600 zlata za `dmg, hp, atkSpeed, power, armor`). U pregledaču još: povratak kad je daleko a treba mu
+  prodavnica (`recall`) i napad na kasarnu kroz hordu dok je zdrav (`push`).
+- **Auto** (telefon: poruka `{ k: 'auto', v: true|false }`, računar: F2 ili dugme „Auto"): bot domaćina vodi junaka
+  tog igrača (hod, magije, kupovina, povratak). Prvi pravi unos — `in` sa pomerenom palicom ili nišanom, magija,
+  kupovina, predmet, meta, povratak — vraća kontrolu i gasi Auto (`route.takesControl`); glas, izbor poboljšanja i
+  nulti `in` ga ne gase. Kartica junaka nosi oznaku **AUTO**, telefon dobija `view.auto: true`.
+- **Samo gledam usred partije**: junaka računara preuzima bot (ne stoji AFK); **Igram** ga vraća. Ako računar nije
+  imao junaka, ulazi kod bunara sa **prosečnim nivoom i zlatom tima**, bez predmeta; poboljšanja za pređene nivoe
+  stižu kao ponude redom (`joinMidMatch`; kombinacije magija novog junaka se ne dodaju jer se prave na početku).
+- Brzina 2x/4x radi samo bez telefona u partiji (telefonima bi igra pobegla); pauza radi uvek.
 
 ## 3. Samo telefon (plan, za integratora)
 
@@ -71,6 +135,7 @@ Sve što stigne sa telefona prolazi `parsePhoneMsg(d, { bounds: { w, h } })`: vr
 | `choose`  | `option` (indeks 0..3 ili id poboljšanja) — izbor poboljšanja na nivou                                                    |
 | `repair`  | tačno jedno: `gate` ili `tower` (id) — popravka / podizanje srušene kapije ili kule                                       |
 | `upgrade` | `tower` (id) — unapređenje naše kule (nivo 1-3)                                                                           |
+| `auto`    | `v: true \| false` — bot domaćina vodi mog junaka dok ne dodirnem kontrole (odeljak 2.5); `view.auto` vraća stanje        |
 
 `in` se šalje samo pri promeni posle kvantizacije, najviše 20×/s; `seq` raste. Domaćin odbacuje staro sa
 `newerSeq(seq, last)` (veliki skok nazad = osvežen telefon, prihvata se). Posle `hello` telefon ponovo pošalje trenutni
@@ -93,7 +158,8 @@ Sve što stigne sa telefona prolazi `parsePhoneMsg(d, { bounds: { w, h } })`: vr
   map: { w, h, me: [qx, qz], al: [...], en: [...], bo: [...], well: [qx, qz], shop: [qx, qz], tg: [qx, qz] },
   target: null | { id, name, hp, maxHp },
   vote: null | { opts: [{ id, name, desc }] × 3, left /* s */, mine: indeks|null, counts: [n, n, n] },
-  well: { hp, maxHp }, stage, msg }
+  well: { hp, maxHp }, stage, msg,
+  auto /* true = bot domaćina vodi ovog junaka (dugme Auto) */ }
 ```
 
 ### Gameplay v2 (`parseView` ih uvek vraća, prazne kad ih nema)
@@ -129,8 +195,12 @@ kakav jeste.
 - `engine/input/sticks.js`: `createSticks({ width, radius, dead })` (čisto: `down/move/up(id, x, y)`, `output()`,
   `aim()`, `snapshot()`) i `bindSticks(layer, { onInput })`.
 - `engine/input/sender.js`: `createInputSender({ send })` (čisto, vreme spolja) i `timedSender(send)` (za browser).
-- `engine/input/desktop.js`: `createDesktop({ send, heroScreen, pick, potionSlot, onPanel, aimMode })` i
-  `bindDesktop(canvas, core)`. U režimu samo računar `send` ide direktno u simulaciju (iste poruke).
+- `engine/input/desktop.js`: `createDesktop({ send, heroScreen, pick, quickSlot, onPanel, aimMode, active })` i
+  `bindDesktop(canvas, core)`. U režimu samo računar `send` ide direktno u simulaciju (iste poruke). Gledalac:
+  `createWatch()` (čisto: `keyDown(code, { shift })` → radnja kamere, `pan()`), `cycleFollow`, `stepSpeed`, `edgePan`,
+  mape `KEYS`, `WATCH`, `GAME_KEYS` i oznake `CAST_LABELS` / `QUICK_LABELS` za HUD.
+- `engine/sim/bot.js`: `botPlan`, `createBots(s, pids, { plan, recall, push })`, `botsThink(s, bots, { fieldBudget })`,
+  `playMatch`, `pickBotHeroes`, `joinMidMatch`, `THINK_EVERY` (vidi 2.5).
 - `public/phone/`: stranica `/phone/?room=ABCD` (QR treba da vodi ovde: `joinUrl({ ..., path: '/phone/' })`).
 - `public/dev/pad.html?s=play|pick|shop|full|vote|dead|won|empty|join&panel=inv|shop&item=1&lang=sr`: telefon sa
   lažnim view-om, bez domaćina.

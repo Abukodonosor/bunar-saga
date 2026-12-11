@@ -45,7 +45,7 @@ function mapV2(mm, size) {
   };
 }
 
-// v: viewFor(s, pid); ctx: { content, phase ('play' | 'won' | 'lost'), slot, color, stageText, msgText }
+// v: viewFor(s, pid); ctx: { content, phase ('play' | 'won' | 'lost'), slot, color, stageText, msgText, auto }
 export function toPhoneView(v, ctx) {
   if (!v) return { k: 'view', phase: 'wait' };
   const { content } = ctx,
@@ -165,5 +165,6 @@ export function toPhoneView(v, ctx) {
     well: v.well,
     stage: ctx.stageText ?? '',
     msg: ctx.msgText ?? '',
+    auto: ctx.auto === true, // bot domacina vodi ovog junaka (dugme Auto; gasi se na prvi dodir kontrola)
   };
 }

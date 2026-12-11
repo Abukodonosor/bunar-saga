@@ -1,7 +1,7 @@
 // HUD i lobi velikog ekrana (vlasnik: HUD). main.js javlja stanje, ovaj modul crta HTML koji se cita sa kauca:
 // timska traka (bunar, faza, vreme, ubistva, talas), kartice igraca (zivot, iskustvo, zlato, 4 magije sa
-// hladjenjem), natpisi, traka bosa, zavrsni ekran i paneli za igraca na racunaru. Donji desni ugao (~25% x 25%)
-// ostaje slobodan za mini-mapu.
+// hladjenjem), natpisi, traka bosa, zavrsni ekran, paneli za igraca na racunaru i traka gledaoca (kamera, brzina,
+// igram/gledam). Donji desni ugao (~25% x 25%) ostaje slobodan za mini-mapu.
 import { tx, getLang, nextLang, onLang } from './lang.js';
 import { $, el, esc, setText, setHtml, setStyle, setClass, setHidden, replay } from './ui-dom.js';
 import {
@@ -22,8 +22,8 @@ import { minimapLayout } from './minimap.js';
 import { xpToNext } from '../engine/sim/heroes.js';
 import { phaseOf } from '../engine/sim/director.js';
 import { viewFor } from '../engine/sim/view.js';
+import { CAST_LABELS } from '../engine/input/desktop.js';
 
-const HOST_KEYS = ['Q', 'E', 'R', 'F'];
 const store = () => {
   try {
     return globalThis.window?.localStorage ?? null; // u node-u nema prozora (i bez upozorenja)
@@ -42,7 +42,9 @@ const save = (k, v) => {
 
 // Opcije: content (registar), hostId (id racunara kao igraca), map (za klik na kulu prodavnice) i send(msg) za
 // poruke racunara kao igraca (iste kao sa telefona; main.js: m => onMessage(HOST, m)).
-export function createHud({ content, hostId, map = null, send = null }) {
+// onLobby(a): dugmad lobija { k: 'host', v } | { k: 'bots', d } | { k: 'fill' } | { k: 'autoplay' } | { k: 'start' }
+// onWatch(a): traka partije { k: 'speed', v } | 'pause' | 'auto' | 'free' | { k: 'follow', id } | 'host' | 'autoMe'
+export function createHud({ content, hostId, map = null, send = null, onLobby = () => {}, onWatch = () => {} }) {
   let bannerUntil = 0,
     bannerText = '',
     stage = '',
@@ -55,6 +57,8 @@ export function createHud({ content, hostId, map = null, send = null }) {
     hostView = null,
     hostViewAt = -1e9,
     mmKey = '',
+    lobbyCfg = { hostPlays: false, botCount: 4, fillBots: false, bots: 0 },
+    watchKey = '',
     difficulty = load('tda.diff', DIFFICULTIES, 'normal'),
     fx = load('tda.fx', ['low', 'high'], 'high');
   const flash = new Map(); // id igraca -> do kada kartica treperi (novi nivo)
@@ -93,6 +97,26 @@ export function createHud({ content, hostId, map = null, send = null }) {
     if (b.id === 'set-lang') nextLang();
     if (b.id === 'set-fx') toggleFx();
     if (b.dataset.diff) setDifficulty(b.dataset.diff);
+  });
+  // dugmad lobija (igram / gledam, botovi) i trake partije: data-lobby / data-watch (+ data-v)
+  $('lobby').addEventListener('click', e => {
+    const b = e.target.closest('[data-lobby]');
+    if (!b) return;
+    const k = b.dataset.lobby;
+    if (k === 'host') onLobby({ k, v: b.dataset.v === '1' });
+    else if (k === 'bots') onLobby({ k, d: +b.dataset.v });
+    else onLobby({ k });
+  });
+  $('watchbar').addEventListener('click', e => {
+    const b = e.target.closest('[data-watch]');
+    if (!b) return;
+    const k = b.dataset.watch;
+    onWatch(k === 'speed' ? { k, v: +b.dataset.v } : { k });
+  });
+  // klik na karticu junaka: kamera ga prati (gledalac)
+  $('h-players').addEventListener('click', e => {
+    const c = e.target.closest('.pcard');
+    if (c?.dataset.id) onWatch({ k: 'follow', id: c.dataset.id });
   });
   addEventListener('keydown', e => {
     if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
@@ -142,7 +166,7 @@ export function createHud({ content, hostId, map = null, send = null }) {
               mk,
               el('i', 'sweep'),
               num,
-              isHost ? el('kbd', '', HOST_KEYS[i]) : null,
+              isHost ? el('kbd', '', CAST_LABELS[i]) : null,
             ]);
           a.title = ab.name;
           return { a, num, wasReady: true };
@@ -162,13 +186,17 @@ export function createHud({ content, hostId, map = null, send = null }) {
           ]),
           dead,
         ]);
-      if (isHost) card.append(el('span', 'kb-tag', tx('keyboard')));
+      const tag = el('span', 'kb-tag', isHost ? tx('keyboard') : p.bot ? tx('bot') : '');
+      tag.hidden = !isHost && !p.bot;
+      const autoTag = el('span', 'auto-tag', tx('autoBadge'));
+      card.append(tag, autoTag);
+      card.dataset.id = p.id;
       setStyle(card, '--pc', p.color);
       root.append(card);
-      cards.set(p.id, { card, lvl, tf, hpFill, hpTxt, xpFill, gold, abils, dead });
+      cards.set(p.id, { card, lvl, tf, hpFill, hpTxt, xpFill, gold, abils, dead, autoTag, bot: !!p.bot });
     }
   }
-  function updateCards(list, s, ms) {
+  function updateCards(list, s, ms, o) {
     const key = list.map(p => `${p.id}:${s.players[p.id].heroId}:${p.color}:${p.name}`).join('|');
     if (key !== cardsKey) ((cardsKey = key), buildCards(list, s));
     for (const p of list) {
@@ -180,6 +208,10 @@ export function createHud({ content, hostId, map = null, send = null }) {
       setClass(c.card, 'dead', h.dead);
       setClass(c.card, 'low', !h.dead && h.hp / h.maxHp < 0.3);
       setClass(c.card, 'flash', (flash.get(h.id) ?? 0) > ms);
+      // AUTO: bot vodi junaka igraca (botovi imaju svoju oznaku BOT); pracen junak je uokviren
+      setHidden(c.autoTag, c.bot || !o.auto?.has(p.id));
+      setClass(c.card, 'followed', o.cam === 'follow' && o.follow === p.id);
+      setClass(c.card, 'pickable', !!o.spectating);
       setStyle(c.hpFill, 'width', `${pct(h.hp, h.maxHp)}%`);
       setText(c.hpTxt, `${Math.ceil(Math.max(0, h.hp))} / ${Math.ceil(h.maxHp)}`);
       const need = xpToNext(s, h.level);
@@ -242,6 +274,40 @@ export function createHud({ content, hostId, map = null, send = null }) {
     );
   }
 
+  // ---------------- traka partije: ko je racunar (igra / gleda), kamera, brzina, pauza
+  function updateWatch(s, list, o) {
+    const fname = () => {
+      const h = s.players[o.follow];
+      return h ? displayNames(list.find(p => p.id === o.follow)?.name ?? '', h.name).main : '';
+    };
+    const camText =
+      o.cam === 'free' ? tx('camFree') : o.cam === 'follow' ? tx('camFollow', { name: fname() }) : tx('camAuto');
+    const meHero = !!s.players[hostId];
+    const key = [o.spectating, camText, o.speed, o.paused, o.canWarp, o.hostActive, meHero && o.auto?.has(hostId)].join(
+      '|',
+    );
+    if (key === watchKey) return;
+    watchKey = key;
+    const bar = $('watchbar');
+    bar.dataset.role = o.spectating ? 'watch' : 'play';
+    setText($('w-role'), o.spectating ? tx('spectator') : tx('playing'));
+    setText($('w-cam'), camText);
+    setHidden($('w-cam'), !o.spectating);
+    setHidden($('w-cams'), !o.spectating);
+    for (const b of bar.querySelectorAll('[data-watch="speed"]')) {
+      setClass(b, 'on', +b.dataset.v === o.speed);
+      b.disabled = !o.canWarp;
+    }
+    for (const k of ['auto', 'free', 'follow']) setClass(bar.querySelector(`[data-watch="${k}"]`), 'on', o.cam === k);
+    setClass($('w-pause'), 'on', !!o.paused);
+    setText($('w-pause'), o.paused ? `▶ ${tx('resume')}` : `❚❚ ${tx('pause')}`);
+    setText($('w-host'), o.spectating ? tx('switchPlay') : tx('switchWatch'));
+    setHidden($('w-autome'), o.spectating || !meHero);
+    setClass($('w-autome'), 'on', meHero && !!o.auto?.has(hostId));
+    setText($('w-keys'), o.spectating ? tx('keysWatch') : tx('keysPlay'));
+    setHidden($('w-paused'), !o.paused);
+  }
+
   const api = {
     get banner() {
       return bannerText;
@@ -279,30 +345,50 @@ export function createHud({ content, hostId, map = null, send = null }) {
       host.reset();
       if (m === 'lobby') api.lobby(lastList);
     },
-    lobby(list) {
+    // cfg: { hostPlays, botCount, fillBots, bots } (bots = koliko ce botova popuniti mesta na Enter)
+    lobby(list, cfg = lobbyCfg) {
       lastList = list;
+      lobbyCfg = cfg;
+      setClass($('host-play'), 'on', cfg.hostPlays);
+      setClass($('host-watch'), 'on', !cfg.hostPlays);
+      setText($('bot-count'), cfg.botCount);
+      setClass($('bot-fill'), 'on', cfg.fillBots);
+      setText($('bot-fill-v'), cfg.fillBots ? tx('on') : tx('off'));
+      // racunar koji samo gleda i botovi koji ce popuniti mesta: vidljivo u spisku, ali nisu igraci
+      const extra = [];
+      if (!cfg.hostPlays)
+        extra.push(
+          `<div class="seat ghost"><span class="who"><b>${esc(tx('keyboard'))}</b><small class="kb">${esc(tx('hostWatching'))}</small></span></div>`,
+        );
+      if (cfg.bots > 0)
+        extra.push(
+          `<div class="seat ghost"><span class="who"><b>${esc(tx('botsFill', { n: cfg.bots }))}</b></span></div>`,
+        );
+      const seats = list
+        .map(p => {
+          const def = content.hero(p.hero),
+            isHost = p.id === hostId,
+            n = displayNames(isHost ? '' : p.name, def?.name ?? p.hero),
+            ok = isHost || p.ready,
+            cls = heroClass(def);
+          return (
+            `<div class="seat" style="--pc:${esc(p.color)}"><span class="dot"></span>` +
+            `<span class="who"><b>${esc(n.main)}</b>${n.sub ? `<small>${esc(n.sub)}</small>` : ''}${isHost ? `<small class="kb">${esc(tx('hostPlaying'))}</small>` : ''}</span>` +
+            (p.auto ? `<span class="auto-tag in">${esc(tx('autoBadge'))}</span>` : '') +
+            `<span class="cls ${cls}">${esc(tx(`class.${cls}`))}</span>` +
+            `<span class="st ${ok ? 'ok' : ''}">${esc(ok ? tx('ready') : tx('picking'))}</span></div>`
+          );
+        })
+        .join('');
       setHtml(
         $('lobby-list'),
-        list.length
-          ? list
-              .map(p => {
-                const def = content.hero(p.hero),
-                  isHost = p.id === hostId,
-                  n = displayNames(isHost ? '' : p.name, def?.name ?? p.hero),
-                  ok = isHost || p.ready,
-                  cls = heroClass(def);
-                return (
-                  `<div class="seat" style="--pc:${esc(p.color)}"><span class="dot"></span>` +
-                  `<span class="who"><b>${esc(n.main)}</b>${n.sub ? `<small>${esc(n.sub)}</small>` : ''}${isHost ? `<small class="kb">${esc(tx('keyboard'))}</small>` : ''}</span>` +
-                  `<span class="cls ${cls}">${esc(tx(`class.${cls}`))}</span>` +
-                  `<span class="st ${ok ? 'ok' : ''}">${esc(ok ? tx('ready') : tx('picking'))}</span></div>`
-                );
-              })
-              .join('')
-          : `<p class="hint">${esc(tx('empty'))}</p>`,
+        list.length || extra.length ? seats + extra.join('') : `<p class="hint">${esc(tx('empty'))}</p>`,
       );
       const phones = list.filter(p => p.id !== hostId);
-      setText($('lobby-hint'), !list.length ? tx('empty') : phones.length ? tx('waitReady') : tx('start'));
+      setText(
+        $('lobby-hint'),
+        !list.length && !cfg.bots ? tx('emptyAuto') : phones.length ? tx('waitReady') : tx('start'),
+      );
     },
     // natpisi iz dogadjaja simulacije
     event(ev, s, ms) {
@@ -330,7 +416,8 @@ export function createHud({ content, hostId, map = null, send = null }) {
         else if (ev.start && ev.text) banner(tx(ev.text), ms, 3.5, 'phase');
       }
     },
-    update(s, ms, players) {
+    // o: { hostActive, spectating, auto (Set), speed, paused, canWarp, cam ('auto'|'follow'|'free'), follow (id) }
+    update(s, ms, players, o = {}) {
       if (ms > bannerUntil && bannerText) ((bannerText = ''), ($('banner').hidden = true));
       const w = s.well,
         ph = phaseOf(s),
@@ -350,8 +437,9 @@ export function createHud({ content, hostId, map = null, send = null }) {
       setText($('h-kills'), compact(s.kills ?? 0));
       setText($('h-wave'), s.dir?.wave ?? 0);
       const list = [...players.values()].filter(p => s.players[p.id]);
-      updateCards(list, s, ms);
+      updateCards(list, s, ms, o);
       updateBoss(s);
+      updateWatch(s, list, o);
       // mini-mapa menja velicinu sa mapom i prozorom: paneli racunara stoje levo od nje (CSS --mm-w, --mm-h).
       // Racuna se istim pravilom kao minimap.js (ne meri DOM: platno je skriveno dok se prvi put ne nacrta).
       if (map?.size && mmKey !== `${innerWidth}x${innerHeight}`) {
@@ -361,7 +449,7 @@ export function createHud({ content, hostId, map = null, send = null }) {
         setStyle(document.documentElement, '--mm-h', `${L.h + L.margin}px`);
       }
       // paneli racunara kao igraca: pogled 10x u sekundi (isti kao telefonu)
-      const me = s.players[hostId] && players.has(hostId);
+      const me = s.players[hostId] && players.has(hostId) && o.hostActive !== false;
       if (!me) host.update(null);
       else if (ms - hostViewAt > 100) {
         hostViewAt = ms;
@@ -375,8 +463,8 @@ export function createHud({ content, hostId, map = null, send = null }) {
     panel: name => host.panel(name),
     // klik na tlo { x, z } (posle pickGround): true = otvorena prodavnica, klik ne zakljucava metu
     groundClick: p => mode === 'game' && !!hostView && host.groundClick(p),
-    // desktop.potionSlot
-    potionSlot: () => host.potionSlot(),
+    // desktop.quickSlot(i): mesto i-tog brzog predmeta (B, N)
+    quickSlot: i => host.quickSlot(i),
   };
   onLang(relabel);
   relabel();
