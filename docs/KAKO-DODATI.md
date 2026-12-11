@@ -521,3 +521,39 @@ Mapa (`public/content/maps/<id>.js`), teren i navigacija su opisani u [MAPA.md](
 Simulacija od mape koristi samo: `size`, `well`, `shop` ili `shops`, `teleports`, `farms`, `castle`, `towers`, `rooms`,
 `lanes` (`spawn`, `barracks`, `iceTower`, `order`) i `arenas` (`rect`, `entry`, `bossSpawn`, `pillars`, `perches`), i
 nav funkcije iz [ENGINE.md](ENGINE.md), odeljak 3 (plus opciono `setBlock`/`clearBlock` iz 7.10).
+
+### TD mapa u editoru
+
+TD mapa (`mode: 'td'`, npr. `td-hodnici`, [MAPA.md](MAPA.md) odeljak 10) ima staze sa vlasnikom (slot igrača),
+zonom gradnje, početnom tačkom i grafom puteva koji se racva i spaja. Sve se menja u editoru:
+
+1. `npm start`, pa `http://localhost:8080/dev/map-editor.html?map=td-hodnici` (ili izaberi mapu u listi). Levo su
+   alati, u sredini plan odozgo, desno 3D. Kod TD mape se pojavi panel **„TD: staza, zona, putevi“**.
+2. **Izaberi stazu** (lista „Staza“). Njena zona je na planu jače obojena bojom vlasnika, tačke njenih puteva su
+   žuti kvadratići, izabrani put je beo. Ispod panela piše koliko ruta staza ima i kako se 120 čudovišta deli po
+   granama (`routeFor`).
+3. **Vlasnik:** „Vlasnik (slot)“ menja slot staze; boja se uzima iz `PLAYER_COLORS`. Ako je slot već imala druga
+   staza, njih dve zamene vlasnike (i početne tačke idu sa slotom).
+4. **Zona gradnje:** alat „zona +“ i prevlačenje po planu doda pravougaonik u `build` izabrane staze; „zona −“ i klik
+   na pravougaonik ga briše. Zona sme samo na prohodna polja (ostrva i zidovi ostaju van nje) i ne sme preko tuđe zone.
+5. **Početna tačka:** alat „start igrača“ i klik stavlja (ili pomera) X vlasnika izabrane staze; mora biti u zoni.
+6. **Putevi:** izaberi put (lista „Put“).
+   - „tačka (pomeri)“ + prevlačenje pomera najbližu tačku; ista tačka u susednim delovima (racvanje, spajanje) ide
+     zajedno, pa graf ostaje spojen.
+   - „tačka +“ umeće tačku u najbliži odsečak izabranog puta, „tačka −“ briše unutrašnju tačku.
+   - **Racvanje:** „+ grana“ pravi novu granu pored izabrane (isti početak i kraj, unutrašnje tačke 4 polja desno) i
+     dodaje je u `next` svakog dela koji je vodio u izabranu; zatim je pomeraj „tačkom“ kroz svoj hodnik. „− put“
+     briše deo i veze ka njemu.
+   - **Podela:** polja `next` (id-evi odvojeni zarezom), `split` (`even` = ravnomerno, `weights` = po težinama) i
+     `weights` (npr. `2, 1`), pa „Primeni“. Spajanje = više grana sa istim `next`.
+7. **Pravilo gradnje:** alat „probna kula“ i klik stavlja probnu prepreku (samo u editoru, ne izvozi se) proverom
+   `canBuild`: van zone kaže `zone`, a prepreka koja bi zatvorila poslednju otvorenu granu kaže `blocks`. Klik na
+   probnu kulu je skida; „Skloni probne kule“ briše sve.
+8. **Provera uživo:** lista „Provera“ prikazuje greške `validateMap` posle svake izmene (put preko zida, petlja,
+   start van zone, zone se preklapaju, spawn ne stiže do bunara...). Mapa je dobra kad piše „Mapa je ispravna.“
+9. **Izvoz:** „Napravi JS modul“ pa „Kopiraj“ i zalepi u `public/content/maps/<id>.js`. Generator pregazi ručne
+   izmene ako se ponovo pokrene: trajne izmene `td-hodnici` idu u `gen/td-hodnici.gen.js`, pa
+   `node public/content/maps/gen/build.mjs td-hodnici && npx prettier --write public/content/maps/td-hodnici.js`.
+   Nova TD mapa se registruje u `public/content/maps/index.js`.
+
+![Editor: TD alati, zona i putevi staze](img/map-td-editor.png)

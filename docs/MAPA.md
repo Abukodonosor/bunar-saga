@@ -1,6 +1,6 @@
 # Mapa „Dolina osam staza“ (raspored v3) i format mapa
 
-Status: v3 (2026-12-10). Mapa je podatak u `public/content/maps/dolina-osam.js` (napravljen generatorom
+Status: v3 (2026-12-10); TD mapa `td-hodnici` (td-v1, 2026-12-11) je u odeljku 10. Mapa je podatak u `public/content/maps/dolina-osam.js` (napravljen generatorom
 `public/content/maps/gen/dolina-osam.gen.js`); navigacija, provera i crtanje su u `public/engine/world/` i
 `public/engine/render/` i ne znaju za ovu mapu po imenu (vidi [ENGINE.md](ENGINE.md), odeljci 3, 7.1, 7.6 i 7.10).
 
@@ -282,3 +282,134 @@ ukrasne stvari su pravi voxel modeli, bunar je otvoren i ne zaklanja nikoga. Ono
 materijalu, tačkasta svetla i bloom (shader, ENGINE.md 7.11) još nisu u ovoj grani, pa je noć ravna i siva —
 materijali i svetla su u podacima i čekaju shader. Veliki ravni delovi (dvorište, arena, kameni trg) su monotoni dok
 ne stigne tekstura po materijalu.
+
+## 10. TD mapa „Hodnici osam zastava“ (`td-hodnici`, raspored `td-v1`)
+
+Mapa za **TD režim** (junaci grade kule i prave lavirint), odvojena od hero siege mape: `dolina-osam` ostaje kakva je i
+`siege/main.js` i dalje učitava nju. TD mapa je za sada podatak + provera + crtanje (teren, mini-mapa) + editor;
+pravila TD režima (talasi, gradnja kula u simulaciji) dolaze kasnije kao sadržaj preko istog engine-a. Pregled:
+`/dev/map-editor.html?map=td-hodnici` (plan + 3D, TD alati, vidi [KAKO-DODATI.md](KAKO-DODATI.md), „TD mapa u
+editoru“). Mapa: `public/content/maps/td-hodnici.js`, generator `gen/td-hodnici.gen.js`
+(`node public/content/maps/gen/build.mjs td-hodnici && npx prettier --write public/content/maps/td-hodnici.js`).
+
+![TD mapa: mini-mapa velikog ekrana](img/map-td-minimap.png) ![TD mapa: cela mapa](img/map-td-full.png)
+
+### Raspored (168 × 256 polja; skica nije u razmeri)
+
+```
+ z=0   ◆g ◆o   ◆r            ◆w           ◆b          ◆t            ◆p ◆y   ◆ = portal (izvor čudovišta)
+       ║  ║  ┌──║──┐       ┌──║──┐        ║        ┌──║──┐          ║  ║   ║ = uski prolaz 5 polja (ne gradi se)
+       ║  ║  │ ╱ ╲ │ blato │ ╱ ╲ │ ruš.   ║ četin. │ ╱ ╲ │ četinari ║  ║   ┌┐ = SOBA igrača (gradi se)
+       ║  ║  │▓▓ ▓▓│ voda  │▓ ▓ ▓│        ║        │▓▓ ▓▓│          ║  ║   ▓ = ostrvo (puna masa): put se RACVA
+       ║  ║  │ ╲X╱ │       │ ╲X╱ │        ║        │ ╲X╱ │          ║  ║       oko njega i SPAJA ispod u grlu
+ z=66  ║  ║  └──╥──┘       └──╥──┘        ║        └──╥──┘          ║  ║
+       ║  ║     ╚═════╗ ╔═════╝   ╔═══════╝           ╚═════╗       ║  ║
+ z=100 ║ ┌╨─────────┐ ║ ║   ┌─────╨─────────┐   ┌───────────╨┐      ║  ║
+       ║ │ ╱  ╲     │ ║ ║   │ ╱    │    ╲   │   │     ╱  ╲   │      ║  ║   sredina: narandžasta (levo, grane
+       ║ │▓▓  ▓▓    │ ║ ║   │▓ ▓  ▓ ▓   ▓ ▓ │   │    ▓▓  ▓▓  │      ║  ║   14:10), plava (tri grane),
+       ║ │ ╲X ╱     │ ║ ║   │ ╲   X│    ╱   │   │     ╲X ╱   │      ║  ║   ljubičasta (desno, 10:14)
+ z=150 ║ └────╥─────┘ ║ ║   └──────╥────────┘   └──────╥─────┘      ║  ║
+ z=160 ║      ╚══╗ ┏━━╪━╪━━━━━━━━━━╪━━━━━━━━━━━━━━━━━━━╪━━━━━┓ ╔════╝  ║   ┏━┓ zidine baze, ╪ kapija = grlo
+       ║         ╪ ┃                                          ┃ ╪       ║   (5-6 polja), uz svaku 2 kule
+ z=186 ┌──────┐    ┃   ╲   ╲   (unutrašnji zid)  ╱     ╱      ┃    ┌──────┐
+       │ ╱  ╲ │    ┃      ╲   ╲   prolazi    ╱  ╱             ┃    │ ╱  ╲ │
+       │▓▓  ▓▓│    ┃        ═══  ( B U N A R )  ═══           ┃    │▓▓  ▓▓│   dole: zelena (levo), žuta (desno)
+       │ ╲X ╱ │    ┃      ╱   prodavnice $ $ $ $  ╲           ┃    │ ╲X ╱ │
+ z=245 └──────┘════╪  kuće                           kuće     ╪════└──────┘
+                   ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+```
+
+Svaka od 8 staza ide istim redom: **portal gore → uski prolaz → soba igrača (racvanje u 2-3 grane oko ostrva) →
+spajanje u uskom grlu → prolaz do svoje kapije → unutrašnji zid oko bunara (uski prolazi samo gde idu putevi) →
+bunar.** Staze se međusobno ne dodiruju (zidovi i pune mase između njih; test to proverava), pa svaki igrač pravi
+lavirint samo za svoju stazu. Sobe su raspoređene kao pozicije igrača na uzoru: tri gore (crvena, bela, tirkizna),
+tri na srednjoj visini (narandžasta levo, plava u sredini, ljubičasta desno) i dve dole pored baze (zelena, žuta).
+Spoljni prolazi idu uz same ivice mape do donjih i bočnih soba (kao tanki spoljni hodnici na uzoru).
+
+| `order` | Staza              | Slot (boja)             | Soba (polja)       | Grane                 | Ruta (polja) |
+| ------- | ------------------ | ----------------------- | ------------------ | --------------------- | ------------ |
+| 1       | `staza-zapad-dno`  | 3 (zelena #8bd45c)      | [2, 186, 30, 60]   | 2, `even`             | 334          |
+| 2       | `staza-istok-gore` | 6 (tirkizna #5ee0c8)    | [123, 14, 29, 52]  | 2, `even`             | 237          |
+| 3       | `staza-istok-dno`  | 0 (žuta #f2c14e)        | [136, 186, 30, 60] | 2, `even`             | 334          |
+| 4       | `staza-zapad-gore` | 2 (crvena #ef5b7b)      | [16, 14, 29, 52]   | 2, `even`             | 237          |
+| 5       | `staza-srce`       | 1 (plava #4fc3f7)       | [66, 94, 36, 56]   | 3, `even`             | 236          |
+| 6       | `staza-zapad-bok`  | 5 (narandžasta #ff9a4a) | [9, 100, 32, 50]   | 2, `weights` [14, 10] | 254          |
+| 7       | `staza-istok-bok`  | 4 (ljubičasta #c08cf0)  | [127, 100, 32, 50] | 2, `weights` [10, 14] | 254          |
+| 8       | `staza-sever`      | 7 (bela #f5f5f5)        | [70, 14, 28, 52]   | 2, `even`             | 234          |
+
+Otvaranje po broju igrača (`openLanes`, najmanje 2, najviše 8) ide po `order`: generator ga bira pohlepno („najdalja
+tačka“) po sredinama soba, pa je svaki početni niz što rasprostranjeniji (2 igrača: dijagonala dole-levo i gore-desno;
+4: sva četiri ugla; 6: + bočne sobe; 8: + plava i bela). Ugao od bunara (`minLaneGap`) ovde ne pomaže: svi portali su
+gore.
+
+Boje su `PLAYER_COLORS[slot]` iz `public/logic/chars.js`. Zone (`build`) su sobe bez ostrva: grane su široke 8-14
+polja (lavirint ima mesta), prolazi (5 polja) i dvorište baze nisu za gradnju.
+
+### Novi podaci (opšti, ne vezani za id mape)
+
+```js
+  mode: 'td', // 'siege' (podrazumevano) ili 'td': validator ne trazi iceTower
+  lanes: [{ id, order,
+            owner, // slot igraca 0-7 (jedinstven)
+            color, // '#rrggbb' = PLAYER_COLORS[owner]
+            spawn, barracks, // barracks = portal (schema sadrzaja ga trazi na svakoj stazi)
+            path, // id prvog dela puta
+            gate, corridor: [sobaRect],
+            build: [[x, z, w, h], ...] }], // zona gradnje: samo prohodna polja, zone se ne preklapaju
+  starts: [{ slot, x, z }], // pocetna tacka igraca, u zoni njegove staze
+  paths: [{ id, lane, points: [[x, z], ...],
+            next: [id, ...], // prazno = kraj (do 6 polja od bunara); vise id-eva = racvanje
+            split: 'even' | 'weights', weights: [...] }], // spajanje = vise delova sa istim next
+```
+
+`public/engine/world/td.js` (ČISTO, testirano u `test/map-td-hodnici.test.js`):
+
+| Funkcija                                   | Šta radi                                                                         |
+| ------------------------------------------ | -------------------------------------------------------------------------------- |
+| `routeFor(map, laneId, i)`                 | ruta i-tog čudovišta `{ ids, points }`, deterministički                          |
+| `allRoutes(map, laneId)`                   | sve kombinacije grana (provera, editor)                                          |
+| `createTdGrid(map)`                        | mreža za gradnju: prohodno, čija zona, zauzeto, polja spawn-ova                  |
+| `canBuild(g, cx, cz, { owner, occupied })` | sme li prepreka na polje; razlog `zone`, `owner`, `occupied`, `mob` ili `blocks` |
+| `build` / `unbuild` / `allSpawnsReach`     | postavi/skloni prepreku, provera posle niza gradnji                              |
+| `tdErrors(map, walkable)`                  | greške grafa, zona i startova (zove ga `validateMap`)                            |
+
+- **Podela na racvanju:** `even` deli tačno ravnomerno (k % n, pa k / n za sledeće racvanje, pa su i ugnježdena
+  racvanja ravnomerna); `weights` po težinama (niz zlatnog preseka, udeo teži `weights[i] / zbir`).
+- **Pravilo gradnje** (kao `grid.canPlace` sa `main` grane, ali nad TD mapom): samo u zoni (i svojoj, ako je dat
+  `owner`), ne na zauzetom polju ni ispod čudovišta, i posle gradnje SVAKI spawn i svako čudovište i dalje stiže do
+  bunara bar jednom granom (BFS od bunara, ~0,8 ms po proveri). Jedna grana sme da se zatvori kulama; čudovišta te
+  rute tada prelaze na drugu granu (posao TD simulacije: sledeća ruta iste staze ili flow field). Sve grane ne smeju.
+
+**Validator** za TD: svaki spawn stiže do bunara i do svoje kapije, svaki deo puta je ceo na prohodnim poljima,
+delovi se nastavljaju (≤ 1,5 polja), nema petlji, svaka ruta se završava kod bunara, svaka TD staza se grana, `weights`
+odgovaraju broju grana, `owner` je jedinstven 0-7, `color` je `#rrggbb`, zone su prohodne i ne preklapaju se, start je
+u zoni svog slota. Zidine baze kao kod zamka (7.10): kad su sve kapije zatvorene, do bunara se spolja ne stiže.
+
+**Mini-mape:** velika mini-mapa (`siege/minimap.js`) boji pod svake zone bojom vlasnika (`laneZones(map)`, 50%),
+crta puteve u boji staze (vidi se racvanje i spajanje), portale (tamni romb sa okvirom u boji) i početne tačke (X u
+boji slota) — samo ako mapa ima vlasnike, pa `dolina-osam` izgleda isto kao pre. Telefonska mini-mapa (`view.js`,
+`phone-view.js`, `parseView`) za sada ne nosi zone: TD režim će poslati svoje markere kad bude simulacija.
+
+### Poređenje sa uzorom
+
+Uzor (mini-mapa klasične TD mape, nije u repou) i naša mini-mapa ([map-td-minimap.png](img/map-td-minimap.png)),
+gledane jedna pored druge:
+
+- **Isto:** izdužena mapa sa bazom i bunarom (fontanom) dole u sredini; tanki spoljni hodnici uz levu i desnu ivicu
+  od vrha do dna; tri kolone hodnika gore odvojene punim blokovima; uski prolazi (grla) na ulazu u bazu; početne
+  tačke igrača u istom rasporedu — tri gore (kod nas crvena, bela, tirkizna), po jedna levo i desno na sredini
+  (narandžasta, ljubičasta), dve dole u uglovima pored baze (zelena, žuta) i jedna u sredini (plava).
+- **Drugačije, namerno:** na uzoru su gornji hodnici otvorene trake koje se ulivaju u zajedničku poprečnu halu; kod
+  nas svaki igrač ima svoju zatvorenu sobu (zona u njegovoj boji) sa ostrvom oko kog se put racva i ispod kog se
+  spaja, pa niko ne gradi lavirint drugome. Srednji red uzora (poprečna hala sa „zupcima“) kod nas su tri zasebne
+  sobe na istoj visini. Unutar baze uzor ima poprečne staze i mostove; kod nas putevi idu zrakasto od 8 kapija ka
+  bunaru kroz unutrašnji zid sa uskim prolazima (drugo grlo). Južni izlaz uzora (siva oznaka) kod nas je deo
+  dvorišta sa prodavnicama i teleportom. Mase između hodnika nisu jednolične kao na uzoru: blato i voda levo,
+  ruševine u sredini, četinari i stene desno, šuma i polje dole (naše teme, materijali i svetla).
+
+### Brzina (node, `test/perf/world-td.test.js`)
+
+400 čudovišta prati svoje rute 300 tikova (`move` + `height`): ~40-50 ms (130-170 µs po tiku; opsada u
+`world-perf` ~36 ms). `canBuild` ~0,8 ms. Gradnja celog terena ~0,3 s (blizu ~96 000 kocki, daleko ~45 000).
+
+![Editor: TD alati](img/map-td-editor.png)
