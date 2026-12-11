@@ -1,11 +1,8 @@
-// Ciste pomocne funkcije ekrana izbora junaka (testiraju se u node-u): filteri, nasumican izbor, inicijali i
-// spajanje tekstova magija koji stizu jednom (view.heroInfo) sa lakim spiskom koji stize u svakom pogledu.
+// Ciste pomocne funkcije ekrana izbora junaka (testiraju se u node-u): nasumican izbor, inicijali i spajanje
+// tekstova magija koji stizu jednom (view.heroInfo) sa lakim spiskom koji stize u svakom pogledu.
+// (Vrteska, trake i potezi su u pick-carousel.js.)
 
-// filter: group = druzina ili 'all', cls = 'melee' | 'ranged' | 'all'; junak bez podatka prolazi samo 'all'
-export const filterHeroes = (heroes, { group = 'all', cls = 'all' } = {}) =>
-  (heroes ?? []).filter(h => (group === 'all' || h.group === group) && (cls === 'all' || h.cls === cls));
-
-// nasumicno medju vidljivim (posle filtera) koje niko drugi nije uzeo; bez slobodnih - medju svima; rnd() u [0, 1)
+// nasumicno medju junacima koje niko drugi nije uzeo; bez slobodnih - medju svima; rnd() u [0, 1)
 export function randomHero(heroes, rnd = Math.random, current = null) {
   const pool = (heroes ?? []).filter(h => h.takenBy === null || h.takenBy === undefined);
   const from = (pool.length ? pool : (heroes ?? [])).filter(h => h.id !== current);

@@ -174,105 +174,547 @@ button.big {
   }
 }
 
-/* ---------- izbor junaka: kartice sa portretom, filteri, dno sa Nasumicno i Spreman; detalj preko svega */
+/* ---------- izbor junaka (pick-screen.js): zaglavlje, veliki 3D junak na pozornici (prevlacenje, strelice, opis
+   magije preko donjeg dela), red magija, trake vrednosti, traka portreta po druzinama i dno sa Izaberi/Spreman.
+   Uspravno sve ide odozgo nadole; polozeno pozornica levo, ostalo desno. */
 .scr-pick {
   justify-content: flex-start;
-  gap: 8px;
-  padding: 8px 10px 10px;
+  align-items: stretch;
+  gap: 6px;
+  padding: 6px 8px 8px;
+  background:
+    radial-gradient(ellipse at 50% 0%, #2a1f2e 0, transparent 60%),
+    linear-gradient(#ffffff05 2px, transparent 2px) 0 0 / 24px 24px,
+    linear-gradient(90deg, #ffffff05 2px, transparent 2px) 0 0 / 24px 24px,
+    var(--bg);
 }
-.pick-top {
+.pk-head {
   display: flex;
   align-items: center;
-  gap: 10px;
-  width: 100%;
-}
-.pick-top .logo {
-  flex: 1;
-  font-size: 22px;
-}
-.pick-top .gear {
-  min-width: 44px;
-  padding: 4px 6px;
-  font-size: 20px;
-}
-.pick-filters {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px 12px;
-  width: 100%;
-}
-.pick-filters .seg {
-  flex-wrap: wrap;
-}
-.pick-filters .seg button {
-  flex: none;
-  min-height: 40px;
-  padding: 2px 10px;
-}
-.heroes {
-  flex: 1;
-  min-height: 0;
-  width: 100%;
-  overflow-y: auto;
-  touch-action: pan-y;
-  overscroll-behavior: contain; /* skrol liste ne povlaci stranicu (pull-to-refresh) */
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-  grid-auto-rows: max-content; /* dugme u gridu bez ovoga dobije samo min-height */
-  align-content: start;
   gap: 8px;
-  padding: 2px 2px 8px;
+  min-height: 44px;
 }
-.hero-card {
-  position: relative;
+.pk-slot {
   display: grid;
-  grid-template-columns: 64px 1fr;
-  grid-template-rows: auto auto 1fr;
-  column-gap: 8px;
-  align-items: start;
-  min-height: 84px;
-  padding: 6px;
-  text-align: left;
-  background: var(--panel2);
-}
-.hero-card .pt {
-  grid-row: span 3;
-}
-.hero-card b {
+  place-items: center;
+  min-width: 38px;
+  height: 38px;
+  padding: 0 4px;
   font-size: 15px;
+  color: var(--ink);
+  border: 3px solid var(--ink);
+  border-radius: 10px;
+  box-shadow: inset 0 2px 0 #ffffff55;
+}
+.pk-title {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.pk-title h1 {
+  font-size: 19px;
   line-height: 1.1;
   color: var(--gold);
+  letter-spacing: 1px;
+  text-shadow: 2px 2px 0 var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
-.hero-card small {
-  color: var(--dim);
+.pk-yours {
   font-size: 12px;
+  font-weight: 600;
+  color: var(--dim);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
-.hero-card .cls {
-  justify-self: start;
-  align-self: end;
+.pk-head .lang,
+.pk-head .gear {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 2px 6px;
+  font-size: 14px;
 }
-.hero-card.sel {
-  background: #3a2f22;
-  outline: 4px solid var(--gold);
-  outline-offset: -1px;
+.pk-head .gear {
+  font-size: 20px;
 }
-.hero-card.is-taken .pt {
-  filter: grayscale(0.7) brightness(0.7);
+.pk-main {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
 }
-.taken {
+.pk-side {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+/* pozornica: platno 3D junaka je prvo dete (portrait.js), preko njega senka ivica, natpisi i strelice */
+.pk-stage {
+  --gc: var(--bronze);
+  position: relative;
+  flex: 1;
+  min-height: 180px;
+  overflow: hidden;
+  background: radial-gradient(ellipse at 50% 60%, color-mix(in srgb, var(--gc) 22%, #1a141f), #1a141f 70%);
+  border: 3px solid var(--ink);
+  border-radius: 14px;
+  box-shadow:
+    inset 0 0 0 2px var(--bronze),
+    0 4px 0 var(--ink);
+  touch-action: none;
+}
+.pk-stage.is-mine {
+  box-shadow:
+    inset 0 0 0 2px var(--gold),
+    0 0 16px #d9a44155,
+    0 4px 0 var(--ink);
+}
+.pk-fx {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(to bottom, #0d0b10e0 0, #0d0b1000 26%, #0d0b1000 78%, #0d0b10b0 100%),
+    radial-gradient(ellipse at 50% 55%, transparent 55%, #0d0b10aa 100%);
+  box-shadow:
+    inset 0 0 0 5px #0d0b10,
+    inset 0 0 0 6px #d9a44166;
+  border-radius: 11px;
+}
+.pk-fallback {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+}
+.pk-fallback .pt.big {
+  width: min(60%, 220px);
+  height: auto;
+  aspect-ratio: 1;
+}
+.pk-fallback .pt.big .ini {
+  font-size: 56px;
+}
+.pk-info {
+  position: absolute;
+  left: 14px;
+  right: 64px;
+  top: 10px;
+  pointer-events: none;
+}
+.pk-name {
+  font-size: 26px;
+  line-height: 1.05;
+  color: var(--gold);
+  letter-spacing: 0.5px;
+  text-shadow:
+    3px 3px 0 var(--ink),
+    -1px -1px 0 var(--ink);
+}
+.pk-role {
+  margin: 3px 0 6px;
+  font-size: 13px;
+  color: var(--text);
+  text-shadow: 1px 1px 0 var(--ink);
+}
+.pk-tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.pk-taken {
+  padding: 1px 6px;
   font-style: normal;
   font-size: 12px;
-  color: #ffb4a8;
-}
-.hero-card .taken {
-  position: absolute;
-  left: 4px;
-  top: 4px;
-  padding: 0 4px;
-  background: #4a1a1aee;
+  color: #ffd0c8;
+  background: #5a1f1aee;
   border: 2px solid var(--ink);
-  border-radius: 5px;
+  border-radius: 6px;
 }
+.pk-idx {
+  position: absolute;
+  top: 12px;
+  right: 14px;
+  font-size: 12px;
+  color: var(--dim);
+  text-shadow: 1px 1px 0 var(--ink);
+  pointer-events: none;
+}
+.pk-arrow {
+  position: absolute;
+  top: 50%;
+  width: 44px;
+  min-width: 44px;
+  height: 72px;
+  padding: 0;
+  margin-top: -36px;
+  font-size: 34px;
+  line-height: 1;
+  color: var(--gold);
+  background: #0d0b10b0;
+  border: 2px solid #7a5a32cc;
+  border-radius: 10px;
+  box-shadow: none;
+}
+.pk-arrow:active {
+  transform: scale(0.94);
+  box-shadow: none;
+}
+.pk-arrow.prev {
+  left: 8px;
+}
+.pk-arrow.next {
+  right: 8px;
+}
+.pk-hint {
+  position: absolute;
+  left: 50%;
+  bottom: 10px;
+  transform: translateX(-50%);
+  margin: 0;
+  padding: 3px 10px;
+  max-width: calc(100% - 24px);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--dim);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  background: #0d0b10cc;
+  border-radius: 8px;
+  pointer-events: none;
+  transition: opacity 0.6s;
+}
+.pk-hint.gone {
+  opacity: 0;
+}
+/* opis magije preko donjeg dela pozornice (dodir zatvara) */
+.pk-pop {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: 8px;
+  z-index: 2;
+  max-height: 62%;
+  overflow-y: auto;
+  touch-action: pan-y;
+  overscroll-behavior: contain;
+  padding: 10px 12px;
+  background: linear-gradient(#211a26, #15111a); /* puna boja: hint i junak se ne naziru kroz tekst */
+  border: 2px solid var(--ink);
+  border-radius: 12px;
+  box-shadow:
+    inset 0 0 0 1px var(--gold),
+    0 4px 0 var(--ink);
+}
+.pk-pop-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+.pk-pop-head b {
+  font-size: 17px;
+  color: var(--gold);
+  text-shadow: 2px 2px 0 var(--ink);
+}
+.pk-pop-head em {
+  padding: 0 5px;
+  font-style: normal;
+  font-size: 11px;
+  line-height: 18px;
+  text-transform: uppercase;
+  color: var(--ink);
+  background: #8fa0c8;
+  border-radius: 4px;
+}
+.pk-pop-head em.ult {
+  background: var(--gold);
+}
+.pk-pop-head em.passive {
+  background: #7fb060;
+}
+.pk-pop p {
+  margin: 6px 0 0;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--text);
+}
+
+/* magije: pasiva (okrugla, manja) i cetiri ikonice; ultimate sa zlatnim okvirom */
+.pk-abils {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+}
+.pk-ab {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 58px;
+  height: 58px;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  background: radial-gradient(circle at 50% 40%, #2c2333, #120e16);
+  border: 3px solid var(--ink);
+  border-radius: 12px;
+  box-shadow:
+    inset 0 0 0 2px var(--bronze),
+    0 3px 0 var(--ink);
+}
+.pk-ab.passive {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+}
+.pk-ab.ult {
+  box-shadow:
+    inset 0 0 0 2px var(--gold),
+    0 0 12px #d9a44166,
+    0 3px 0 var(--ink);
+}
+.pk-ab.on {
+  background: radial-gradient(circle at 50% 40%, #4a3a28, #1e1710);
+  outline: 3px solid var(--gold);
+  outline-offset: 1px;
+}
+.pk-ab:disabled {
+  filter: grayscale(1) brightness(0.5);
+}
+.pk-ab i {
+  position: absolute;
+  right: 3px;
+  bottom: 1px;
+  font-style: normal;
+  font-size: 11px;
+  color: var(--dim);
+  text-shadow: 1px 1px 0 var(--ink);
+}
+.pk-ab.ult i {
+  color: var(--gold);
+}
+.pk-ab.passive i {
+  right: 50%;
+  bottom: -2px;
+  transform: translateX(50%);
+}
+
+/* trake vrednosti: dva stupca, tezina preko cele sirine */
+.pk-stats {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px 14px;
+  padding: 6px 10px;
+  background: var(--panel);
+  border: 2px solid var(--ink);
+  border-radius: 10px;
+  box-shadow: inset 0 0 0 1px #3b3140;
+}
+.pk-stat {
+  display: grid;
+  grid-template-columns: 50px 1fr 30px;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+}
+.pk-stat span {
+  color: var(--dim);
+  white-space: nowrap;
+}
+.pk-stat b {
+  height: 9px;
+  overflow: hidden;
+  background: #0b0806;
+  border: 1px solid #3b3140;
+  border-radius: 4px;
+}
+.pk-stat b i {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, var(--bronze), var(--gold));
+  border-radius: 3px;
+  transition: width 0.25s;
+}
+.pk-stat em {
+  font-style: normal;
+  text-align: right;
+  color: var(--text);
+}
+.pk-stat.s-hp b i {
+  background: linear-gradient(90deg, #2f6a34, #6fc060);
+}
+.pk-stat.s-dps b i {
+  background: linear-gradient(90deg, #7a2a20, #e0603e);
+}
+.pk-stat.s-range b i {
+  background: linear-gradient(90deg, #2a4a7a, #6fa0e8);
+}
+.pk-stat.s-speed b i {
+  background: linear-gradient(90deg, #2a6a62, #70d0c0);
+}
+.pk-stat.s-diff {
+  grid-column: 1 / -1;
+  grid-template-columns: minmax(50px, auto) 1fr 56px; /* "Difficulty" je duze od ostalih natpisa */
+}
+.pk-stat.s-diff b i {
+  background: linear-gradient(90deg, #4a3070, #b080e8);
+}
+
+/* traka portreta po druzinama (vodoravni skrol; dodir = klik, da skrolovanje ne bira) */
+.pk-strip {
+  position: relative;
+  display: flex;
+  gap: 12px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  touch-action: pan-x;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  padding: 2px 4px 5px;
+}
+.pk-strip::-webkit-scrollbar {
+  display: none;
+}
+.pk-grp {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.pk-grp-name {
+  padding: 0 2px 1px;
+  font-size: 10px;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: color-mix(in srgb, var(--gc) 70%, #ffffff);
+  border-bottom: 2px solid var(--gc);
+}
+.pk-grp-row {
+  display: flex;
+  gap: 5px;
+}
+.pk-pt {
+  position: relative;
+  width: 52px;
+  height: 52px;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 2px solid var(--ink);
+  border-radius: 10px;
+  box-shadow: 0 2px 0 var(--ink);
+  touch-action: pan-x;
+}
+.pk-pt .pt {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  border-radius: 0;
+}
+.pk-pt .ini {
+  font-size: 16px;
+}
+.pk-pt.cur {
+  border-color: var(--gold);
+  box-shadow:
+    0 0 0 2px var(--gold),
+    0 0 10px #d9a441aa;
+}
+.pk-pt.taken .pt {
+  filter: grayscale(0.75) brightness(0.6);
+}
+.pk-tk {
+  position: absolute;
+  left: 0;
+  top: 0;
+  padding: 0 3px;
+  font-style: normal;
+  font-size: 10px;
+  line-height: 14px;
+  color: #ffd0c8;
+  background: #5a1f1aee;
+  border-radius: 0 0 6px 0;
+}
+.pk-pt.mine .pk-tk {
+  color: #e6ffe0;
+  background: #2f6a3cee;
+}
+
+/* dno: Nasumicno (malo), Izaberi (veliko, pozlaceno), Spreman (posle izbora) */
+.pk-foot {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+}
+.pk-rand {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 60px;
+  min-height: 56px;
+  padding: 2px;
+  background: #3a2f48;
+}
+.pk-die {
+  font-size: 24px;
+  line-height: 1;
+}
+.pk-rand small {
+  font-size: 9px;
+  color: var(--dim);
+}
+button.pk-choose {
+  flex: 1;
+  min-width: 0;
+  width: auto;
+  white-space: nowrap;
+  overflow: hidden;
+  min-height: 56px;
+  font-size: 22px;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: var(--ink);
+  text-shadow: 0 1px 0 #fff5;
+  background: linear-gradient(#f0c062, #b4832e);
+  box-shadow:
+    0 4px 0 var(--ink),
+    inset 0 2px 0 #fff6,
+    inset 0 -3px 0 #7a5a32;
+}
+button.pk-choose.chosen {
+  font-size: 18px; /* "✓ Izabran" pored dugmeta Spreman staje u jedan red */
+  color: #e6ffe0;
+  text-shadow: 1px 1px 0 var(--ink);
+  background: linear-gradient(#3f7a4e, #2a5636);
+  box-shadow:
+    0 4px 0 var(--ink),
+    inset 0 0 0 2px var(--gold);
+}
+.pk-ready {
+  width: 112px;
+  min-height: 56px;
+  padding: 2px 6px;
+  font-size: 14px;
+  white-space: nowrap;
+  background: var(--blue);
+}
+.pk-ready.on {
+  background: var(--green);
+}
+
 /* portret: slika voxel modela; dok se ne nacrta, inicijali u boji druzine */
 .pt {
   position: relative;
@@ -310,102 +752,6 @@ button.big {
 .cls.ranged {
   background: #6fa0d8;
 }
-.pick-bottom {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  width: 100%;
-}
-.pick-who {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-}
-.pick-who b {
-  color: var(--gold);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.pick-who p {
-  margin: 0;
-  font-size: 13px;
-}
-.pick-bottom .random {
-  min-height: 56px;
-  background: #4a3a5c;
-}
-.pick-bottom .big {
-  width: auto;
-  min-width: 160px;
-}
-
-/* detalj junaka: preko celog ekrana izbora, 3D pregled levo (uspravno: gore), magije desno */
-.pick-detail {
-  position: absolute;
-  inset: 0;
-  z-index: 8;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 10px;
-  background: var(--panel);
-  box-shadow:
-    inset 0 0 0 2px var(--bronze),
-    inset 0 0 0 4px var(--ink);
-}
-.pd-head {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-.pd-head > div {
-  flex: 1;
-  min-width: 0;
-}
-.pd-head h2 {
-  color: var(--gold);
-  font-size: 22px;
-  text-shadow: 2px 2px 0 var(--ink);
-}
-.pd-head small {
-  color: var(--dim);
-  font-size: 13px;
-}
-.pd-body {
-  flex: 1;
-  min-height: 0;
-  display: grid;
-  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
-  gap: 10px;
-}
-.pv3d {
-  position: relative;
-  min-height: 0;
-  display: grid;
-  place-items: center;
-  overflow: hidden;
-  background: #1a141e;
-  border: 3px solid var(--ink);
-  border-radius: 12px;
-  touch-action: none;
-}
-.pv3d .pt.big {
-  width: 70%;
-  height: auto;
-  aspect-ratio: 1;
-}
-.pv3d .pt.big .ini {
-  font-size: 48px;
-}
-.pv3d small {
-  position: absolute;
-  bottom: 4px;
-  font-size: 11px;
-  color: var(--dim);
-  pointer-events: none;
-}
 .portrait-gl {
   position: fixed;
   left: -400px;
@@ -418,99 +764,56 @@ button.big {
   left: 0;
   width: 100%;
   height: 100%;
-  pointer-events: auto;
-  touch-action: none;
+  pointer-events: none; /* potez hvata pozornica (pick-screen.js) */
 }
-.pd-abils {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  overflow-y: auto;
-  touch-action: pan-y;
-  overscroll-behavior: contain; /* skrol liste ne povlaci stranicu (pull-to-refresh) */
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-.pd-abils li {
-  padding: 6px 8px;
-  background: var(--panel2);
-  border: 2px solid var(--ink);
-  border-left: 5px solid #5a6e96;
-  border-radius: 8px;
-}
-.pd-abils li.passive {
-  border-left-color: #6a9a50;
-}
-.pd-abils li.ult {
-  border-left-color: var(--gold);
-}
-.pd-abils b {
-  font-size: 15px;
-}
-.pd-abils em {
-  margin-left: 6px;
-  padding: 0 4px;
-  font-style: normal;
-  font-size: 11px;
-  text-transform: uppercase;
-  color: var(--ink);
-  background: #6a9a50;
-  border-radius: 4px;
-}
-.pd-abils .ult em {
-  background: var(--gold);
-}
-.pd-abils p {
-  margin: 3px 0 0;
-  font-size: 13px;
-  font-weight: 600;
-  line-height: 1.3;
-  color: var(--text);
-}
-.pd-foot {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-.pd-foot .taken {
-  flex: 1;
-  font-size: 14px;
-}
-.pd-foot .choose {
-  flex: 1;
-  background: var(--green);
-}
-@media (orientation: portrait) {
-  .heroes {
-    grid-template-columns: 1fr 1fr;
+
+/* polozeno: pozornica levo, magije/trake/traka/dno desno */
+@media (orientation: landscape) {
+  .scr-pick {
+    padding: 4px 8px 6px;
+    gap: 4px;
   }
-  .hero-card {
-    grid-template-columns: 1fr;
-    grid-template-rows: auto;
-    justify-items: center;
-    text-align: center;
-    row-gap: 2px;
+  .pk-head {
+    min-height: 40px;
   }
-  .hero-card .pt {
-    grid-row: auto;
-    width: 96px;
-    height: 96px;
+  .pk-main {
+    flex-direction: row;
+    gap: 8px;
   }
-  .hero-card .cls {
-    justify-self: center;
+  .pk-stage {
+    flex: 1 1 46%;
+    min-height: 0;
   }
-  .pick-bottom .big {
-    min-width: 0;
-    flex: 1;
+  .pk-side {
+    flex: 1 1 54%;
+    justify-content: space-between;
   }
-  .pd-body {
-    grid-template-columns: 1fr;
-    grid-template-rows: minmax(200px, 42%) 1fr;
+  .pk-name {
+    font-size: 22px;
   }
-  .pv3d .pt.big {
-    width: auto;
-    height: 80%;
+}
+/* nizak ekran (polozen mali telefon): manje ikonice i portreti */
+@media (max-height: 420px) {
+  .pk-ab {
+    width: 50px;
+    height: 50px;
+  }
+  .pk-ab.passive {
+    width: 44px;
+    height: 44px;
+  }
+  .pk-stats {
+    padding: 4px 8px;
+    gap: 2px 12px;
+  }
+  .pk-pt {
+    width: 46px;
+    height: 46px;
+  }
+  .pk-rand,
+  button.pk-choose,
+  .pk-ready {
+    min-height: 50px;
   }
 }
 

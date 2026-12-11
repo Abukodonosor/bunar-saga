@@ -5,7 +5,20 @@ import { encodeSnap, createStringTable, FLAG } from '../engine/net/snapshot.js';
 import contentIndex from '../content/index.js';
 import { createRegistry } from '../engine/content/registry.js';
 import { pickView } from '../siege/pick-view.js';
-export const MOCK_STATES = ['pick', 'play', 'shop', 'full', 'vote', 'dead', 'won', 'empty', 'tower', 'choice', 'auto'];
+export const MOCK_STATES = [
+  'pick',
+  'picked',
+  'play',
+  'shop',
+  'full',
+  'vote',
+  'dead',
+  'won',
+  'empty',
+  'tower',
+  'choice',
+  'auto',
+];
 
 // Dopune v2 (docs/ENGINE.md 7.1-7.4, 7.10; polja koja pravi GAMEPLAY): kula-prodavnica u dometu, brzi napici,
 // povratak, izbor poboljsanja, kapija i kula zamka. UI mora da radi i kad ih nema (stari domacin).
@@ -185,18 +198,24 @@ function base() {
 export function mockView(state = 'play') {
   const v = base();
   switch (state) {
-    case 'pick': {
-      // pravi junaci iz sadrzaja (svih 20), kao sto ih salje domacin; Marka i Peruna su vec uzeli drugi igraci
+    case 'pick':
+    case 'picked': {
+      // pravi junaci iz sadrzaja (svih 20, sa tekstovima, ikonicama magija i vrednostima za trake), kao sto ih
+      // salje domacin; Marka i Peruna su vec uzeli drugi igraci. 'pick' = jos nista nisam izabrao,
+      // 'picked' = izabrao sam Teslu i spreman sam
+      const mine = state === 'picked' ? 'tesla' : null;
       v.phase = 'pick';
       v.hero = {};
       const players = new Map([
         [1, { hero: 'marko', name: 'Ana' }],
         [2, { hero: 'perun', name: 'Mile' }],
-        [3, { hero: 'tesla', name: 'Ja' }],
+        [3, { hero: mine, name: 'Ja' }],
       ]);
       Object.assign(v, pickView(createRegistry(contentIndex), players, 3, { full: true }));
       v.slot = 3;
-      v.count = 1;
+      v.pick = mine;
+      v.ready = !!mine;
+      v.count = mine ? 2 : 1;
       break;
     }
     case 'shop':
