@@ -8,7 +8,7 @@ import { bindSticks } from '../engine/input/sticks.js';
 import { timedSender } from '../engine/input/sender.js';
 import { parseRoomCode } from '../logic/net.js';
 import { NAME_MAX } from '../logic/names.js';
-import { loadNick, saveNick } from '../net/nick.js';
+import { saveNick, nickField } from '../net/nick.js';
 import { tr, toggleLang, onLang, getLang, setLang, LANGS } from './i18n.js';
 import { statLines, shopBlock, cdFrac, fmtSec, mapRect, qToPx, tapToWorld, nearestIndex } from './logic.js';
 import { parseViewExt, shopInReach, contextActions, itemMeta, recipeParts } from './view-ext.js';
@@ -89,13 +89,7 @@ export function createPhoneUI(root, opts = {}) {
     inputmode: 'text',
   });
   const joinErr = h('p', { class: 'err' });
-  const nickIn = h('input', {
-    class: 'nick',
-    maxlength: String(NAME_MAX),
-    autocomplete: 'nickname',
-    spellcheck: 'false',
-  });
-  nickIn.value = loadNick();
+  const nickIn = nickField(h('input', { class: 'nick', maxlength: String(NAME_MAX), spellcheck: 'false' }));
   const pinIn = h('input', { class: 'code pin', maxlength: '8', inputmode: 'numeric', autocomplete: 'off' });
   const pinRow = h('div', { class: 'pin-row', hidden: '' }, h('label', { 'data-t': 'join.pin' }), pinIn);
   pinIn.addEventListener('input', () => (pinIn.value = pinIn.value.replace(/\D/g, '')));
@@ -778,6 +772,7 @@ export function createPhoneUI(root, opts = {}) {
   }
   function applyText() {
     root.querySelectorAll('[data-t]').forEach(el => (el.textContent = tr(el.dataset.t)));
+    nickIn.placeholder = tr('join.nick');
     root.querySelectorAll('.lang').forEach(el => (el.textContent = tr('lang')));
     // male ikonice: natpis za citace ekrana i dugi dodir (title)
     root.querySelectorAll('[data-tl]').forEach(el => {

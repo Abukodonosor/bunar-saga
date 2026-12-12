@@ -22,7 +22,7 @@ import { createTalentPanel } from './talent-panel.js';
 import { treeView, isOpen } from '../engine/sim/talents.js';
 import { minimapLayout } from './minimap.js';
 import { createProgress } from './progress.js';
-import { loadNick } from '../net/nick.js';
+import { loadNick, nickField } from '../net/nick.js';
 import { xpToNext } from '../engine/sim/heroes.js';
 import { phaseOf } from '../engine/sim/director.js';
 import { viewFor, voteView } from '../engine/sim/view.js';
@@ -189,7 +189,7 @@ export function createHud({ content, hostId, map = null, send = null, onLobby = 
   });
   // PIN i nadimak domacina se upisuju u polja; vazi ono sto prodje proveru (4-8 cifara, 2-16 znakova)
   $('room-pin').addEventListener('change', e => onLobby({ k: 'room', v: { pin: e.target.value.trim() || null } }));
-  $('host-nick').value = loadNick();
+  nickField($('host-nick'));
   $('host-nick').addEventListener('change', e => {
     onLobby({ k: 'nick', v: e.target.value });
     e.target.value = loadNick();
