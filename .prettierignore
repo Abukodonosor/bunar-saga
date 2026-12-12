@@ -1,3 +1,5 @@
 node_modules
 package-lock.json
 .claude
+# sablon sa __...__ redovima, nije ispravan YAML dok ga server.sh ne popuni
+deploy/bunar-saga.yaml
