@@ -1,5 +1,5 @@
 // Veliki ekran hero siege-a: soba i QR (lobby, izbor junaka na telefonu), pa partija na mapi izabranog moda
-// ("Opsada bunara" na "Dolini osam staza", "Odbrana kulama" na "Hodnicima osam zastava"; lobi: dugme Mod, Y).
+// ("Hero Siege" na "Dolini osam staza", "Odbrana kulama" na "Hodnicima osam zastava"; lobi: dugme Mod, Y).
 // Domacin je autoritet: poruke telefona prolaze parsePhoneMsg -> route -> simulacija. Racunar bira u lobiju
 // "Igram" (WASD + mis) ili "Samo gledam" (gledalac: slobodna kamera, pracenje junaka, brzina). Botovi (engine
 // sim/bot.js) igraju Auto play partiju, popunjavaju prazna mesta i preuzimaju junaka igraca koji upali Auto.
@@ -397,7 +397,7 @@ function openPad(code) {
   const frame = document.createElement('iframe');
   frame.className = 'pad-frame';
   frame.allow = 'fullscreen';
-  frame.src = `/phone/?room=${code}&desk=0`;
+  frame.src = `/phone/?room=${code}&desk=0&view=B`; // 3D: domacin na telefonu nema drugi ekran na kom vidi igru
   const btn = document.createElement('button');
   btn.className = 'btn pad-menu';
   const label = () => (btn.textContent = frame.hidden ? tx('padBack') : `☰ ${tx('padMenu')}`);

@@ -23,6 +23,7 @@ const ownPin = () => {
 let conn = null;
 const ui = createPhoneUI(document.getElementById('app'), {
   desk,
+  viewMode: new URLSearchParams(location.search).get('view') === 'B' ? 'B' : undefined,
   send: m => conn?.send(m),
   onJoin: room => connect(room),
   onPin: pin => (conn?.pin(pin), ui.showWait('wait.connecting')),
