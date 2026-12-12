@@ -3,6 +3,8 @@
 // Sve sto dodje sa servera prolazi kroz parseRooms i ide u DOM kao tekst.
 import { h } from '../phone/dom.js';
 import { tl } from './lang.js';
+import { logoSvg } from './logo.js';
+import { mountTitle } from './title.js';
 import { getLang, setLang, onLang, LANGS } from '../logic/i18n.js';
 import { parseRoomCode } from '../logic/net.js';
 import { cleanRoomName, cleanPin, NAME_MAX, ROOM_NAME_MAX } from '../logic/names.js';
@@ -19,6 +21,8 @@ try {
   // bez pamcenja: jezik browsera
 }
 const REFRESH_MS = 3000;
+// junaci na naslovnoj, redom kao na slici /lobby/img/junaci.webp (pravi je tools/title-shots.cjs)
+const HEROES = ['Perun', 'Marko', 'Vesna', 'Veles', 'Tesla', 'Biberče', 'Mravojed', 'Svetovid'];
 const app = document.getElementById('app');
 const progress = createProgress({ max: levels.length });
 const touch = () => matchMedia('(pointer: coarse)').matches;
@@ -29,7 +33,7 @@ let view = { '#svet': 'world', '#nova': 'create', '#kod': 'code' }[location.hash
   err = '';
 const form = { name: '', mode: modes[0].id, level: 1, public: true, pin: '', max: 8 };
 
-const nickIn = h('input', { id: 'nick', maxlength: String(NAME_MAX), autocomplete: 'nickname', spellcheck: 'false' });
+const nickIn = h('input', { id: 'nick', maxlength: String(NAME_MAX), autocomplete: 'off', spellcheck: 'false' });
 nickIn.value = nick;
 nickIn.addEventListener('change', () => ((nick = saveNick(nickIn.value)), (nickIn.value = nick || nickIn.value)));
 
@@ -97,6 +101,31 @@ const VIEWS = {
       tile('create', () => withNick(() => go('create'))),
       tile('code', () => withNick(() => go('code'))),
       tile('screen', () => (location.href = '/siege/')),
+    ),
+    h(
+      'div',
+      { class: 'heroes' },
+      h('h2', { text: tl('heroes') }),
+      h(
+        'ul',
+        {},
+        ...HEROES.map((n, i) =>
+          h(
+            'li',
+            {},
+            h('i', { style: `background-position:${(i / (HEROES.length - 1)) * 100}% 0` }),
+            h('span', { text: n }),
+          ),
+        ),
+      ),
+    ),
+    h(
+      'div',
+      { class: 'modes' },
+      h('h2', { text: tl('modes') }),
+      ...modes.map(m =>
+        h('p', { class: `m-${m.id}` }, h('b', { text: modeName(m.id) }), h('span', { text: tl(`about.${m.id}`) })),
+      ),
     ),
   ],
   world: () => [
@@ -218,20 +247,25 @@ function create() {
   });
 }
 
+// naslov: jedan red na sirokom ekranu, dva na telefonu (CSS bira); citac ekrana cita tekst
+const title = h('h1', { class: 'logo' });
+title.innerHTML = `<span class="sr">Bunar Saga</span><span class="one">${logoSvg(['BUNAR SAGA'], 'l1')}</span><span class="two">${logoSvg(['BUNAR', 'SAGA'], 'l2')}</span>`;
 const msg = h('p', { class: 'err', role: 'alert' });
 function draw() {
   document.documentElement.lang = getLang();
   document.title = tl('title');
+  document.body.dataset.view = view;
+  nickIn.placeholder = tl('nick');
+  nickIn.title = tl('nickHint');
   msg.textContent = err;
   app.replaceChildren(
-    h('header', {}, h('h1', { text: tl('title') }), h('p', { text: tl('sub') })),
+    h('header', {}, title, h('p', { text: tl('sub') })),
     h(
       'section',
       { class: 'nick' },
       h('label', { for: 'nick', text: tl('nick') }),
       nickIn,
       btn('lang', getLang().toUpperCase(), () => setLang(LANGS[(LANGS.indexOf(getLang()) + 1) % LANGS.length])),
-      h('small', { text: tl('nickHint') }),
     ),
     msg,
     h('section', { class: `view v-${view}` }, ...VIEWS[view]()),
@@ -240,3 +274,4 @@ function draw() {
 onLang(draw);
 draw();
 if (view === 'world') refresh();
+mountTitle();

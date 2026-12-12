@@ -12,6 +12,8 @@ make dev             # server na portu 5577, adrese i QR; `make` ispisuje sve ko
 
 - **Početna strana** (`/`): nadimak, „Svet lobi“ (javne igre ovog servera), „Napravi igru“ (javna ili privatna), „Uđi
   kodom“ i „Veliki ekran“ (`/siege/`).
+  Pozadina je živa 3D scena istog engine-a (`lobby/scene.js`), a na telefonu, slabom ili sporom uređaju slika iste scene.
+  Slike pravi `node tools/title-shots.cjs`, a `--check` proverava stranu (`test/title.test.js`). Muzika: dugme ♫.
 - **Sa drugog računara** ili telefona: ista adresa, pa „Uđi“. Računar igra tastaturom i mišem, telefon dodirom.
 - **Bez drugih igrača**: na `/siege/` izaberi „Igram sa računara“ ili **Auto play** (taster B u lobiju).
 - **Posle izmene `server.cjs` ili `rooms.cjs`** server mora ponovo da se pokrene (`make stop`, `make start`). Ostalo se vidi

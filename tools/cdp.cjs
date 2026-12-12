@@ -58,7 +58,13 @@ function hookExit() {
   });
 }
 
-const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json' };
+const MIME = {
+  '.html': 'text/html',
+  '.js': 'text/javascript',
+  '.css': 'text/css',
+  '.json': 'application/json',
+  '.webp': 'image/webp',
+};
 function fromDisk(root, { requestId, request }, headers = {}) {
   const rel = decodeURIComponent(new URL(request.url).pathname).replace(/\/$/, '/index.html');
   const file = path.join(root, path.normalize(rel));

@@ -28,6 +28,7 @@ const TYPES = {
   '.css': 'text/css',
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
+  '.webp': 'image/webp',
   // korisnikova muzika (public/music/)
   '.mp3': 'audio/mpeg',
   '.ogg': 'audio/ogg',

@@ -1,5 +1,6 @@
 /* Pocetna strana (Svet lobi): isti tamni kamen i zlato kao igra; jedna kolona, radi na telefonu i na racunaru. */
 :root {
+  color-scheme: dark;
   --ink: #07060a;
   --stone: #1b1920;
   --stone2: #2a2731;
@@ -19,7 +20,7 @@
 body {
   margin: 0;
   min-height: 100vh;
-  background: radial-gradient(120% 60% at 50% 0%, #2b2636, #101016 70%) fixed;
+  background: #0b0d18;
   color: var(--cream);
   font:
     16px/1.35 'Trebuchet MS',
@@ -28,10 +29,134 @@ body {
     system-ui,
     sans-serif;
 }
+/* Pozadina: slika scene, na racunaru preko nje ziva 3D scena. Pokret je samo transform i opacity (ne opterecuje). */
+#bg {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  z-index: -1;
+}
+#bg img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 66% 50%;
+  animation: drift 40s ease-in-out infinite alternate;
+}
+#bg canvas {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+  opacity: 0;
+  transition: opacity 1.2s;
+}
+#bg.live canvas {
+  opacity: 1;
+}
+#bg.live i,
+#bg.live img {
+  animation-play-state: paused;
+}
+#bg.live i {
+  display: none;
+}
+/* levo tamnije, ispod menija */
+#bg::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, #07080fe0 0%, #07080fa8 34%, #07080f00 56%);
+}
+#bg i {
+  position: absolute;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #ffe08a;
+  box-shadow: 0 0 10px 3px #ffb84080;
+  opacity: 0;
+  animation: fly 9s ease-in-out infinite;
+}
+#bg i:nth-of-type(1) {
+  left: 12%;
+  top: 46%;
+}
+#bg i:nth-of-type(2) {
+  left: 78%;
+  top: 38%;
+  animation-delay: -2s;
+}
+#bg i:nth-of-type(3) {
+  left: 34%;
+  top: 30%;
+  animation-delay: -4s;
+}
+#bg i:nth-of-type(4) {
+  left: 62%;
+  top: 52%;
+  animation-delay: -5.5s;
+}
+#bg i:nth-of-type(5) {
+  left: 88%;
+  top: 60%;
+  animation-delay: -1s;
+}
+#bg i:nth-of-type(6) {
+  left: 22%;
+  top: 24%;
+  animation-delay: -7s;
+}
+#bg i:nth-of-type(7) {
+  left: 52%;
+  top: 20%;
+  animation-delay: -3s;
+}
+#bg i:nth-of-type(8) {
+  left: 70%;
+  top: 70%;
+  animation-delay: -6.2s;
+}
+@keyframes drift {
+  from {
+    transform: scale(1.03);
+  }
+  to {
+    transform: scale(1.1) translateY(-1%);
+  }
+}
+@keyframes fly {
+  0%,
+  100% {
+    opacity: 0;
+    transform: translate(0, 0);
+  }
+  30% {
+    opacity: 0.9;
+  }
+  55% {
+    opacity: 0.25;
+    transform: translate(26px, -34px);
+  }
+  75% {
+    opacity: 0.8;
+  }
+  95% {
+    opacity: 0;
+    transform: translate(-14px, -60px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #bg * {
+    animation: none;
+  }
+}
 #app {
-  width: min(640px, 100%);
-  margin: 0 auto;
-  padding: 20px 16px 40px;
+  width: min(540px, 100%);
+  margin: 0 0 0 clamp(0px, 4vw, 90px);
+  padding: 16px 16px 14px;
 }
 h1,
 h2 {
@@ -39,8 +164,22 @@ h2 {
   color: var(--gold);
   font-family: Georgia, 'DejaVu Serif', serif;
 }
-h1 {
-  font-size: 34px;
+.logo {
+  filter: drop-shadow(0 0 16px #3f9bff66) drop-shadow(0 5px 5px #000c);
+}
+.logo svg {
+  display: block;
+  width: 100%;
+}
+.logo .two {
+  display: none;
+}
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
 }
 h2 {
   font-size: 22px;
@@ -49,8 +188,12 @@ header {
   text-align: center;
 }
 header p {
-  margin: 4px 0 16px;
-  color: var(--dim);
+  margin: 0 0 12px;
+  font-family: Georgia, 'DejaVu Serif', serif;
+  font-style: italic;
+  text-wrap: balance;
+  color: var(--cream);
+  text-shadow: 0 1px 4px #000;
 }
 input {
   width: 100%;
@@ -107,25 +250,23 @@ button.wide {
   gap: 4px 8px;
   align-items: center;
 }
-.nick label,
-.nick small {
+.nick label {
   grid-column: 1 / -1;
   margin: 0;
 }
-.nick small,
 .note {
   color: var(--dim);
   font-size: 13px;
 }
 .err {
-  min-height: 20px;
-  margin: 6px 0;
+  margin: 10px 0;
+  text-shadow: 0 1px 3px #000;
   color: var(--red);
   font-weight: 700;
 }
 .view {
   padding: 14px;
-  background: linear-gradient(180deg, var(--stone2), var(--stone));
+  background: linear-gradient(180deg, #2a2731e6, #1b1920f2);
   border: 2px solid var(--ink);
   border-radius: 10px;
   box-shadow: inset 0 0 0 1px #8a6f4266;
@@ -136,8 +277,15 @@ button.wide {
   gap: 10px;
 }
 .tile {
-  min-height: 92px;
-  font-size: 19px;
+  min-height: 62px;
+  font-size: 18px;
+}
+.tile small {
+  font-size: 13.5px;
+}
+.t-screen {
+  grid-column: 1 / -1;
+  min-height: 54px;
 }
 .t-world {
   grid-column: 1 / -1;
@@ -146,6 +294,66 @@ button.wide {
 }
 .t-world small {
   color: #3b2d12;
+}
+.v-home h2 {
+  margin: 12px 0 6px;
+  font-size: 16px;
+  text-wrap: balance;
+}
+.heroes ul {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  text-align: center;
+}
+.heroes i {
+  display: block;
+  aspect-ratio: 1;
+  background: #14111a url(/lobby/img/junaci.webp) 0 0 / 800% 100%;
+  border: 2px solid var(--ink);
+  border-radius: 8px;
+  box-shadow: 0 0 0 1px #8a6f42aa;
+}
+.heroes span {
+  display: block;
+  margin-top: 3px;
+  font-size: 11.5px;
+  color: var(--dim);
+}
+.modes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 14px;
+}
+.modes h2 {
+  grid-column: 1 / -1;
+}
+.modes p {
+  margin: 0;
+  font-size: 13.5px;
+  color: var(--dim);
+}
+.modes b {
+  display: block;
+  font-size: 15px;
+  color: var(--cream);
+}
+.music {
+  position: fixed;
+  top: 10px;
+  right: 10px;
+  width: 46px;
+  padding: 0;
+  font-size: 22px;
+  color: #8d8799;
+  background: #14121ad0;
+}
+.music.on {
+  color: var(--gold);
+  box-shadow: 0 0 0 1px var(--gilt);
 }
 .bar {
   display: flex;
@@ -224,5 +432,56 @@ button.wide {
   }
   .room .go {
     grid-column: 1 / -1;
+  }
+}
+/* Telefon i uspravan ekran: scena gore, meni preko njenog donjeg dela, naslov u dva reda. */
+@media (max-width: 900px), (orientation: portrait) {
+  #app {
+    margin: 0 auto;
+    padding: 12px 12px 24px;
+  }
+  #bg::after {
+    background: linear-gradient(180deg, #07080f66 0%, #07080f00 22%, #07080f80 48%, #07080fd9 100%);
+  }
+  #bg img {
+    object-position: 50% 0;
+    transform-origin: 50% 30%;
+  }
+}
+@media (max-width: 560px) {
+  .logo {
+    width: min(66vw, 260px);
+    margin: 0 auto;
+  }
+  .logo .one {
+    display: none;
+  }
+  .logo .two {
+    display: block;
+  }
+  /* uz naslov ostaje prozor kroz koji se vidi Bunar */
+  [data-view='home'] .nick {
+    margin-top: clamp(40px, 17vh, 160px);
+  }
+  [data-view='home'] header p {
+    font-size: 14px;
+  }
+  .tile {
+    padding: 8px 4px;
+    font-size: 17px;
+  }
+  .heroes ul {
+    grid-template-columns: repeat(4, 1fr);
+  }
+  .modes {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+}
+/* nizak a sirok ekran (telefon polozen, mali laptop): manji naslov */
+@media (max-height: 560px) {
+  .logo {
+    width: 280px;
+    margin: 0 auto;
   }
 }

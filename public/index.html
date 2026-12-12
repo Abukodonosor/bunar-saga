@@ -5,10 +5,19 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#101016" />
     <title>Bunar Saga</title>
+    <meta name="description" content="Bunar Saga: branite Bunar dobrih želja, svako sa svog ekrana. Igra u browseru." />
     <link rel="icon" href="data:," />
     <link rel="stylesheet" href="/lobby/lobby.css" />
   </head>
   <body>
+    <!-- slike pravi tools/title-shots.cjs iz lobby/scene.js; na racunaru je preko njih ziva scena (lobby/title.js) -->
+    <div id="bg" aria-hidden="true">
+      <picture>
+        <source media="(orientation: portrait)" srcset="/lobby/img/naslovna-tel.webp" />
+        <img src="/lobby/img/naslovna.webp" alt="" />
+      </picture>
+      <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+    </div>
     <main id="app"></main>
     <noscript><a href="/siege/">Bunar Saga</a></noscript>
     <script type="module" src="/lobby/lobby.js"></script>
