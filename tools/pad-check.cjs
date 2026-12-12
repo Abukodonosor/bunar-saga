@@ -8,7 +8,8 @@ const { launch, sleep } = require('./cdp.cjs');
 const OUT = process.argv.find(a => a.startsWith('--out='))?.split('=')[1] ?? path.join(__dirname, '..', 'docs', 'img');
 const csp = fs
   .readFileSync(path.join(__dirname, '..', 'deploy', 'Caddyfile'), 'utf8')
-  .match(/Content-Security-Policy "([^"]+)"/)[1];
+  .match(/Content-Security-Policy "([^"]+)"/)[1]
+  .replaceAll('__DOMAIN__', 'tda.local');
 
 (async () => {
   const chrome = await launch();
