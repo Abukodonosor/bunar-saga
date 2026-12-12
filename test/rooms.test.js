@@ -127,3 +127,109 @@ test('cuvar i dalje prekida vezu koja trajno preplavljuje server', () => {
   }
   assert.ok(closedAt !== null && closedAt < 5000, `zatvoreno posle ${closedAt} ms`);
 });
+
+// --- Svet lobi: lista, privatnost, PIN, zakljucavanje ------------------------------------------------------
+
+const PUB = { name: 'Kod Marka', mode: 'td', level: 3, public: true };
+
+test('lista: samo javne, sa domacinom i slobodnim mestom; izlaze tacno navedena polja', () => {
+  const { R } = setup();
+  const a = R.open('h1'),
+    b = R.open('h2');
+  assert.deepEqual(R.list(), [], 'nova soba je privatna dok domacin ne kaze drugacije');
+  R.setMeta(a.code, 'h1', PUB);
+  R.setMeta(b.code, 'h2', { ...PUB, public: false });
+  assert.deepEqual(R.list(), [
+    { code: a.code, name: 'Kod Marka', mode: 'td', level: 3, players: 1, max: 8, playing: false },
+  ]);
+  R.join(a.code, null, 'p');
+  R.setMeta(a.code, 'h1', { status: 'playing' });
+  assert.deepEqual([R.list()[0].players, R.list()[0].playing], [2, true], 'i partija u toku se vidi');
+  R.setMeta(a.code, 'h1', { max: 2 });
+  assert.deepEqual(R.list(), [], 'puna soba se ne vidi');
+  R.setMeta(a.code, 'h1', { max: 8, locked: true });
+  assert.deepEqual(R.list(), [], 'zakljucana se ne vidi');
+  R.setMeta(a.code, 'h1', { locked: false, pin: '1234' });
+  assert.deepEqual(R.list(), [], 'soba sa PIN-om se ne vidi ni kad je oznacena kao javna');
+  R.setMeta(a.code, 'h1', { pin: null });
+  assert.equal(R.list().length, 1);
+  R.hostGone(a.code, 'h1');
+  assert.deepEqual(R.list(), [], 'bez domacina nema igre');
+});
+
+test('lista nikad ne sadrzi PIN, token ni vezu; redosled: prvo one koje cekaju', () => {
+  const { R } = setup();
+  const rooms = ['h1', 'h2', 'h3'].map(h => R.open(h));
+  rooms.forEach((r, i) => R.setMeta(r.code, r.host, { ...PUB, name: `Soba ${i}`, status: i ? 'waiting' : 'playing' }));
+  R.join(rooms[2].code, null, 'p');
+  assert.deepEqual(
+    R.list().map(r => r.name),
+    ['Soba 2', 'Soba 1', 'Soba 0'],
+  );
+  assert.ok(!/tok|pin|host|conn|ip/i.test(JSON.stringify(R.list().map(Object.keys))));
+  assert.equal(R.list({ limit: 2 }).length, 2);
+});
+
+test('podesavanja sobe su spoljni podatak: ime se cisti, lose vrednosti se ignorisu', () => {
+  const { R } = setup();
+  const r = R.open('h');
+  const m = R.setMeta(r.code, 'h', {
+    name: '<b>Ana</b>  i   Bora!!',
+    mode: '../x',
+    level: 1e9,
+    public: 'da',
+    pin: '12',
+  });
+  assert.equal(m.name, 'bAnab i Bora');
+  assert.deepEqual([m.mode, m.level, m.public, m.pin], ['', 1, false, null]);
+  assert.equal(R.setMeta(r.code, 'h', { name: 'x'.repeat(5000) }).name.length, 24);
+  assert.equal(R.setMeta(r.code, 'h', { name: 'kurva 1' }).name, '');
+  R.setMeta(r.code, 'h', { public: true });
+  assert.equal(R.list()[0].name, `Soba ${r.code}`, 'ruzno ili prazno ime: podrazumevano');
+});
+
+test('PIN: trazi se, pogresan ne pusta, tacan pusta; povratak tokenom ga ne trazi', () => {
+  const { R } = setup();
+  const { code } = R.open('h');
+  R.setMeta(code, 'h', { pin: '4821' });
+  assert.deepEqual(R.join(code, null, 'a', { who: '1' }), { needPin: true });
+  assert.deepEqual(R.join(code, null, 'a', { who: '1', pin: '0000' }), { needPin: true, wrong: true });
+  const ok = R.join(code, null, 'a', { who: '1', pin: '4821' });
+  assert.equal(ok.pid, 0);
+  R.phoneGone(code, 0, 'a');
+  assert.equal(R.join(code, ok.token, 'a2').resumed, true);
+});
+
+test('PIN: posle 5 promasaja adresa ceka i sa tacnim PIN-om; druga adresa ne, dok i soba ne predje granicu', () => {
+  const { R, tick } = setup({ pinTries: 5, pinRoomTries: 12, pinBlockMs: 1000 });
+  const { code } = R.open('h');
+  R.setMeta(code, 'h', { pin: '4821' });
+  const bad = who => R.join(code, null, 'x', { who, pin: '1111' });
+  for (let i = 0; i < 5; i++) assert.equal(bad('zli').wrong, true);
+  assert.match(R.join(code, null, 'x', { who: 'zli', pin: '4821' }).error, /Previse/);
+  assert.equal(R.join(code, null, 'dobar', { who: 'dobar', pin: '4821' }).pid, 0);
+  for (let i = 0; i < 7; i++) bad(`bot${i}`);
+  assert.match(R.join(code, null, 'x', { who: 'novi', pin: '4821' }).error, /Previse/, 'granica za celu sobu');
+  tick(1000);
+  assert.equal(R.join(code, null, 'x', { who: 'zli', pin: '4821' }).pid, 1, 'posle roka moze ponovo');
+});
+
+test('zakljucana soba: niko nov, ali ko je bio unutra se vraca', () => {
+  const { R } = setup();
+  const { code } = R.open('h');
+  const a = R.join(code, null, 'a');
+  R.setMeta(code, 'h', { locked: true });
+  assert.match(R.join(code, null, 'b').error, /zakljucao/);
+  R.phoneGone(code, a.pid, 'a');
+  assert.equal(R.join(code, a.token, 'a2').resumed, true);
+});
+
+test('domacin koji samo gleda ne zauzima mesto', () => {
+  const { R } = setup();
+  const { code } = R.open('h');
+  R.setMeta(code, 'h', { ...PUB, max: 2, seat: false });
+  assert.equal(R.list()[0].players, 0);
+  assert.equal(R.join(code, null, 'a').pid, 0);
+  assert.equal(R.join(code, null, 'b').pid, 1);
+  assert.match(R.join(code, null, 'c').error, /puna/);
+});

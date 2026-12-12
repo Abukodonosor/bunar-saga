@@ -168,3 +168,101 @@ test('server: domacin sme da posalje pogled veci od 2 KB i 80 poruka u sekundi, 
     await stop(200);
   }
 });
+
+const hostWith = async (port, meta) => {
+  const h = await open(`ws://127.0.0.1:${port}/ws?role=host`);
+  const { code } = await h.next(m => m.t === 'room');
+  h.send2({ t: 'meta', meta });
+  return { h, code };
+};
+const rooms = async port => (await (await fetch(`http://127.0.0.1:${port}/rooms`)).json()).rooms;
+const until = async f => {
+  for (let i = 0; i < 100; i++) {
+    const v = await f();
+    if (v) return v;
+    await new Promise(r => setTimeout(r, 20));
+  }
+  throw new Error('nije se desilo');
+};
+
+test('server: /rooms daje samo javne sobe, bez adresa i tajni, i ogranicava brzinu', async () => {
+  const { port, stop } = await start(0);
+  try {
+    const a = await hostWith(port, { name: 'Javna', mode: 'opsada', level: 2, public: true });
+    const b = await hostWith(port, { name: 'Tajna', mode: 'td', public: false, pin: '4821' });
+    const list = await until(async () => ((await rooms(port)).length ? rooms(port) : null));
+    assert.deepEqual(list, [
+      { code: a.code, name: 'Javna', mode: 'opsada', level: 2, players: 1, max: 8, playing: false },
+    ]);
+    const raw = await (await fetch(`http://127.0.0.1:${port}/rooms`)).text();
+    assert.ok(!/127\.0|4821|Tajna|token/.test(raw), raw);
+    const codes = [];
+    for (let i = 0; i < 40; i++) {
+      const r = await fetch(`http://127.0.0.1:${port}/rooms`);
+      codes.push(r.status);
+      await r.text();
+    }
+    assert.ok(codes.includes(429), 'stalno osvezavanje se odbija');
+    for (const x of [a, b]) x.h.close();
+  } finally {
+    await stop(200);
+  }
+});
+
+test('server: PIN se trazi porukom; bez njega nista ne stize domacinu; pogresan se prijavi', async () => {
+  const { port, stop } = await start(0);
+  try {
+    const { h, code } = await hostWith(port, { pin: '4821' });
+    await new Promise(r => setTimeout(r, 50));
+    const p = await open(`ws://127.0.0.1:${port}/ws?role=phone&room=${code}`);
+    assert.deepEqual(await p.next(), { t: 'pin', wrong: false });
+    p.send2({ k: 'cast', slot: 1 }); // jos nije u sobi
+    p.send2({ t: 'leave' });
+    p.send2({ t: 'pin', pin: '0000' });
+    assert.deepEqual(await p.next(), { t: 'pin', wrong: true });
+    p.send2({ t: 'pin', pin: '4821' });
+    assert.equal((await p.next(m => m.t === 'hello')).pid, 0);
+    assert.equal((await h.next()).t, 'join', 'prva poruka domacinu je ulazak, nista pre toga');
+    p.send2({ k: 'cast', slot: 2 });
+    assert.deepEqual((await h.next(m => m.t === 'from')).data, { k: 'cast', slot: 2 });
+    for (const ws of [h, p]) ws.close();
+  } finally {
+    await stop(200);
+  }
+});
+
+test('server: ko ne unese PIN na vreme biva iskljucen', async () => {
+  const { port, stop } = await start(0, { pinWaitMs: 100, log: () => {} });
+  try {
+    const { h, code } = await hostWith(port, { pin: '4821' });
+    await new Promise(r => setTimeout(r, 50));
+    const p = await open(`ws://127.0.0.1:${port}/ws?role=phone&room=${code}`);
+    assert.match((await p.next(m => m.t === 'error')).reason, /PIN/);
+    h.close();
+  } finally {
+    await stop(200);
+  }
+});
+
+test('server: nadimak u poruci hello stize domacinu ociscen (HTML, predug, ruzan, prekratak)', async () => {
+  const { port, stop } = await start(0);
+  try {
+    const { h, code } = await hostWith(port, {});
+    const p = await open(`ws://127.0.0.1:${port}/ws?role=phone&room=${code}`);
+    await p.next(m => m.t === 'hello');
+    for (const [raw, want] of [
+      ['Žika Šarac', 'Žika Šarac'],
+      ['<img src=x>', 'img srcx'],
+      ['x'.repeat(50), 'x'.repeat(16)],
+      ['kurva', ''],
+      ['A', ''],
+      [{ a: 1 }, ''],
+    ]) {
+      p.send2({ k: 'hello', name: raw });
+      assert.equal((await h.next(m => m.t === 'from')).data.name, want);
+    }
+    for (const ws of [h, p]) ws.close();
+  } finally {
+    await stop(200);
+  }
+});

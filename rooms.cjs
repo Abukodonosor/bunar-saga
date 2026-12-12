@@ -1,17 +1,40 @@
 // Sobe za igru preko mreze: CISTA logika (bez soketa i tajmera), pa se testira u node-u. server.cjs je tanak sloj oko nje.
-// Preuzeto iz Adventure Pack-a (rooms.cjs), skraceno: bez javne liste soba, imena sobe i PIN-a (vidi TICKETS T22).
+// Preuzeto iz Adventure Pack-a (rooms.cjs). Soba ima ime, mod i tezinu za listu otvorenih igara (Svet lobi).
+// Na listi su SAMO javne sobe sa prisutnim domacinom i slobodnim mestom; privatna se nalazi kodom, uz PIN ako ga ima.
 // Soba: host (ekran sa igrom) + do 8 telefona. Svako dobija tajni token: sa njim se vraca u istu sobu posle prekida
 // (isti pid, isto mesto). Host koji padne ima rok da se vrati; sa tokenom sobe moze da je preuzme i drugi ekran.
 // Telefon koji padne ostaje "odsutan" (mesto se cuva) dok ne istekne rok. Izbacen igrac ne moze nazad sa istim tokenom.
 
+const { cleanRoomName, cleanPin } = require('./public/logic/names.js'); // ista pravila kao u browseru
+
 const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ'; // bez I i O (lako se pomesaju sa 1 i 0)
-// Podesavanja sobe (domacin ih menja): najvise igraca (sa domacinom, 2-8) i da li igra traje (duzi rok za povratak).
-const META = { max: 8, status: 'waiting' };
+// Podesavanja sobe (domacin ih menja): najvise igraca (2-8), da li domacin zauzima mesto (seat: igra i on), da li igra
+// traje (duzi rok za povratak) i podaci za listu. Nova soba je privatna i bez PIN-a: ulazi se kodom, kao i do sada.
+// `pin` nikad ne izlazi iz servera (list() navodi polja jedno po jedno).
+const META = {
+  max: 8,
+  status: 'waiting',
+  seat: true,
+  name: '',
+  mode: '',
+  level: 1,
+  public: false,
+  pin: null,
+  locked: false,
+};
+const MODE_RE = /^[a-z0-9][a-z0-9-]{0,23}$/;
 function cleanMeta(m, old = META) {
   const o = m && typeof m === 'object' ? m : {};
   return {
     max: Number.isInteger(o.max) && o.max >= 2 && o.max <= 8 ? o.max : old.max,
     status: o.status === 'playing' || o.status === 'waiting' ? o.status : old.status,
+    seat: typeof o.seat === 'boolean' ? o.seat : old.seat,
+    name: o.name === undefined ? old.name : cleanRoomName(o.name),
+    mode: typeof o.mode === 'string' && MODE_RE.test(o.mode) ? o.mode : old.mode,
+    level: Number.isInteger(o.level) && o.level >= 1 && o.level <= 99 ? o.level : old.level,
+    public: typeof o.public === 'boolean' ? o.public : old.public,
+    pin: o.pin === undefined ? old.pin : cleanPin(o.pin),
+    locked: typeof o.locked === 'boolean' ? o.locked : old.locked, // niko nov ne ulazi; ko je bio unutra se vraca
   };
 }
 
@@ -26,6 +49,11 @@ function createRooms({
   phoneGraceMs = 120_000,
   phoneGameGraceMs = 300_000,
   maxRooms = 2000, // gornja granica memorije servera
+  // Pogadjanje PIN-a: ko (adresa) pogresi `pinTries` puta ceka `pinBlockMs`; i cela soba ima granicu promasaja u
+  // istom roku, da ni vise adresa zajedno ne moze da isproba sve PIN-ove.
+  pinTries = 5,
+  pinRoomTries = 40,
+  pinBlockMs = 60_000,
 } = {}) {
   const rooms = new Map();
   const newCode = () => {
@@ -38,6 +66,29 @@ function createRooms({
     return null;
   };
   const get = code => rooms.get(String(code ?? '').toUpperCase());
+  const capOf = room => Math.min(maxPhones, room.meta.max - (room.meta.seat ? 1 : 0)); // mesta za telefone i racunare
+
+  // promasaji PIN-a po kljucu (adresa ili '*' za celu sobu) u tekucem roku
+  const misses = (room, key) => {
+    const m = room.pinMiss.get(key);
+    return m && now() - m.t < pinBlockMs ? m.n : 0;
+  };
+  const addMiss = (room, key) => {
+    if (room.pinMiss.size > 1000) room.pinMiss.clear(); // granica memorije
+    const n = misses(room, key);
+    room.pinMiss.set(key, { n: n + 1, t: n ? room.pinMiss.get(key).t : now() });
+  };
+  // null = u redu; inace { needPin, wrong } ili { error }
+  function checkPin(room, pin, who) {
+    if (!room.meta.pin) return null;
+    if (pin === null || pin === undefined) return { needPin: true };
+    if (misses(room, who) >= pinTries || misses(room, '*') >= pinRoomTries)
+      return { error: 'Previse pogresnih PIN-ova. Sacekaj minut.' };
+    if (pin === room.meta.pin) return null;
+    addMiss(room, who);
+    addMiss(room, '*');
+    return { needPin: true, wrong: true };
+  }
 
   return {
     rooms,
@@ -53,6 +104,7 @@ function createRooms({
         hostAway: null,
         phones: new Map(),
         kicked: new Set(),
+        pinMiss: new Map(),
         meta: { ...META },
         nextPid: 0,
       };
@@ -82,8 +134,28 @@ function createRooms({
       room.meta = cleanMeta(m, room.meta);
       return room.meta;
     },
-    // Telefon ulazi; sa poznatim tokenom dobija svoje staro mesto.
-    join(code, tok, conn) {
+    // Lista otvorenih igara: javne, sa prisutnim domacinom i slobodnim mestom; prvo one koje cekaju igrace. Samo
+    // navedena polja izlaze (nikad PIN, token, veza ili adresa).
+    list({ limit = 50 } = {}) {
+      const out = [];
+      for (const room of rooms.values()) {
+        const m = room.meta;
+        if (!m.public || m.pin || m.locked || !room.host || room.phones.size >= capOf(room)) continue;
+        out.push({
+          code: room.code,
+          name: m.name || `Soba ${room.code}`,
+          mode: m.mode,
+          level: m.level,
+          players: room.phones.size + (m.seat ? 1 : 0),
+          max: m.max,
+          playing: m.status === 'playing',
+        });
+      }
+      return out.sort((a, b) => a.playing - b.playing || b.players - a.players).slice(0, limit);
+    },
+    // Telefon ili racunar ulazi; sa poznatim tokenom dobija svoje staro mesto (bez PIN-a, vec je bio unutra).
+    // who = ko pokusava (adresa), za granicu pogresnih PIN-ova. { needPin, wrong } = soba trazi PIN.
+    join(code, tok, conn, { pin = null, who = '' } = {}) {
       const room = get(code);
       if (!room) return { error: 'Soba ne postoji. Proveri kod.' };
       if (tok && room.kicked.has(tok)) return { error: 'Host te je izbacio iz ove sobe.' };
@@ -94,8 +166,10 @@ function createRooms({
           p.away = null;
           return { room, pid, token: p.token, resumed: true, old };
         }
-      const cap = Math.min(maxPhones, room.meta.max - 1); // domacin je jedno mesto
-      if (room.phones.size >= cap) return { error: `Soba je puna (${room.meta.max} igraca).` };
+      if (room.meta.locked) return { error: 'Domacin je zakljucao sobu.' };
+      const bad = checkPin(room, pin, `ip:${who}`);
+      if (bad) return bad;
+      if (room.phones.size >= capOf(room)) return { error: `Soba je puna (${room.meta.max} igraca).` };
       // pid se ne ponavlja u sobi: novi igrac nikad ne nasledi mesto (kursor, kule) onoga ko je otisao
       const pid = room.nextPid++;
       const p = { token: token(), conn, away: null };

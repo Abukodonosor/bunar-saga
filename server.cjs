@@ -1,5 +1,6 @@
 // Server: servira public/ (bez kesa) + WebSocket sobe za telefone kao kontrolere + QR kod.
-// Preuzeto iz Adventure Pack-a (server.cjs), skraceno: bez javne liste soba. Server samo prosledjuje poruke;
+// Preuzeto iz Adventure Pack-a (server.cjs). Lista otvorenih igara je na /rooms.
+// Lista pokazuje samo sobe OVOG servera: vide je oni koji dodju na istu adresu (LAN ili gde je postavljen). Server samo prosledjuje poruke;
 // pravila igre su u browseru domacina. Pokretanje: npm start -> http://localhost:8080/host/ (telefon: /pad/)
 const http = require('http'),
   fs = require('fs'),
@@ -8,7 +9,7 @@ const http = require('http'),
 const crypto = require('crypto');
 const { WebSocketServer } = require('ws');
 const { createRooms, rateLimiter, abuseGuard, byteBucket } = require('./rooms.cjs');
-const { isValidName } = require('./public/logic/names.js'); // ista pravila kao telefon i domacin
+const { isValidName, cleanNick } = require('./public/logic/names.js'); // ista pravila kao telefon i domacin
 const QRCode = require('qrcode');
 
 const PORT = +process.env.PORT || 8080,
@@ -86,7 +87,16 @@ function start(port = PORT, opts = {}) {
       res.statusCode = 400; // npr. "%E0%A4%A": losa adresa ne sme da obori server
       return res.end('400');
     }
-    // zdravlje (za HEALTHCHECK, quadlet, proxy) i otvorene sobe (telefon bira sobu sa liste)
+    // otvorene igre (Svet lobi): samo javne sobe sa slobodnim mestom, bez adresa i PIN-a
+    if (url.pathname === '/rooms') {
+      res.setHeader('Content-Type', 'application/json');
+      if (!limit(listLimits, clientIp(req), { rate: 2, burst: 20 })) {
+        res.statusCode = 429;
+        return res.end('{"rooms":[]}');
+      }
+      return res.end(JSON.stringify({ rooms: R.list() }));
+    }
+    // zdravlje (za HEALTHCHECK, quadlet, proxy)
     if (url.pathname === '/health') {
       res.setHeader('Content-Type', 'application/json');
       return res.end(JSON.stringify({ ok: true, rooms: R.rooms.size }));
@@ -166,13 +176,14 @@ function start(port = PORT, opts = {}) {
   const MAX_HOSTS_PER_IP = 8;
   const hostConns = new Map(),
     roomLimits = new Map(),
-    joinLimits = new Map();
+    joinLimits = new Map(),
+    listLimits = new Map();
   const limit = (map, ip, opts) => {
     if (!map.has(ip)) map.set(ip, rateLimiter(opts));
     return map.get(ip).allow();
   };
   const sweep = setInterval(() => {
-    for (const m of [roomLimits, joinLimits]) if (m.size > 5000) m.clear();
+    for (const m of [roomLimits, joinLimits, listLimits]) if (m.size > 5000) m.clear();
     for (const [ip, n] of hostConns) if (!n) hostConns.delete(ip);
     const { closed, left } = R.sweep();
     for (const room of closed) room.phones.forEach(p => bye(p.conn, 'Host je zatvorio sobu.', 'soba-istekla'));
@@ -284,25 +295,49 @@ function start(port = PORT, opts = {}) {
       // pogadjanje kodova soba: ograniceno po adresi
       if (!limit(joinLimits, ip, { rate: 1, burst: 20 }))
         return bye(ws, 'Previse pokusaja. Sacekaj malo.', 'previse-pokusaja');
-      const r = R.join(q.get('room'), q.get('token'), ws);
-      if (r.error) return bye(ws, r.error, 'ulazak-odbijen');
-      const { room, pid } = r;
-      Object.assign(ws.__meta, { room: room.code, pid });
-      if (r.old && r.old !== ws) closeWith(r.old, 'zamenjena-novom-vezom'); // stara (polumrtva) veza istog igraca
-      send(ws, { t: 'hello', pid, room: room.code, token: r.token, resumed: r.resumed });
-      send(room.host, { t: 'join', pid, resumed: r.resumed });
+      // Soba sa PIN-om: server ga trazi porukom { t: 'pin' }, pa PIN nikad nije u adresi (dnevnici proxy-ja, istorija
+      // browsera). Dok ne udje, veza sme da posalje samo PIN i ceka najvise dva minuta.
+      const enter = pin => {
+        const r = R.join(q.get('room'), q.get('token'), ws, { pin, who: ip });
+        if (r.needPin) return send(ws, { t: 'pin', wrong: !!r.wrong });
+        if (r.error) return bye(ws, r.error, 'ulazak-odbijen');
+        clearTimeout(waiting);
+        entered(r);
+      };
+      const waiting = setTimeout(
+        () => ws.__inRoom || bye(ws, 'PIN nije unet na vreme.', 'bez-pina'),
+        opts.pinWaitMs ?? 120_000,
+      );
+      waiting.unref();
+      ws.on('close', () => clearTimeout(waiting));
+      let inRoom = null; // { room, pid } posle ulaska
       limited(ws, m => {
+        if (inRoom) return fromPlayer(inRoom, m);
+        if (m.t === 'pin' && ws.readyState === 1) enter(typeof m.pin === 'string' ? m.pin.slice(0, 16) : '');
+      });
+      const entered = r => {
+        const { room, pid } = r;
+        inRoom = { room, pid };
+        ws.__inRoom = true;
+        Object.assign(ws.__meta, { room: room.code, pid });
+        if (r.old && r.old !== ws) closeWith(r.old, 'zamenjena-novom-vezom'); // stara (polumrtva) veza istog igraca
+        send(ws, { t: 'hello', pid, room: room.code, token: r.token, resumed: r.resumed });
+        send(room.host, { t: 'join', pid, resumed: r.resumed });
+        ws.on('close', () => {
+          if (R.phoneGone(room.code, pid, ws)) send(room.host, { t: 'away', pid });
+        });
+      };
+      const fromPlayer = ({ room, pid }, m) => {
         if (m.t === 'leave') {
           // 'Napusti sobu' na telefonu: mesto se oslobadja odmah, domacin to vidi
           if (R.leave(room.code, pid, ws)) send(room.host, { t: 'leave', pid });
           return closeWith(ws, 'igrac-napustio');
         }
         if (m.k === 'name' && !isValidName(m.v)) return; // nevalidan nadimak (HTML, predug, ruzan): odbaci
+        if (m.k === 'hello' && m.name !== undefined) m.name = cleanNick(m.name); // isti filter i za ulazak
         if (room.phones.get(pid)?.conn === ws) send(room.host, { t: 'from', pid, data: m });
-      });
-      ws.on('close', () => {
-        if (R.phoneGone(room.code, pid, ws)) send(room.host, { t: 'away', pid });
-      });
+      };
+      enter(null);
     } else closeWith(ws, 'nepoznata-uloga');
   });
   // ping/pong: veza koja ne odgovori do sledeceg pinga je mrtva (telefon u dzepu, pukao Wi-Fi) i zatvara se
