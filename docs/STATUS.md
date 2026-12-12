@@ -1,6 +1,6 @@
 # Status: Bunar Saga (grana `hero-siege`)
 
-Stanje na dan 2026-12-11. Sve je lokalno: nema push-a ni deploy-a. Stara 2D TD igra je i dalje netaknuta na grani `main`.
+Stanje na dan 2026-12-12. Sve je lokalno: nema push-a ni deploy-a. Stara 2D TD igra je i dalje netaknuta na grani `main`.
 
 ## Kako probati
 

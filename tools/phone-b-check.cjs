@@ -87,6 +87,7 @@ const WIRE = `(async () => {
       height: H,
       mobile: true,
       label: 'telefon',
+      init: `localStorage.setItem('tda.nick','Proba')`, // bez nadimka bi se prvo pitalo za njega
     });
     await phone.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
     // slike na srpskom (igra je na srpskom; headless browser javlja engleski)

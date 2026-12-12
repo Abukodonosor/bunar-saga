@@ -25,6 +25,7 @@ const OUT =
       height: 390,
       mobile: true,
       label: 'telefon',
+      init: `localStorage.setItem('tda.nick','Proba')`, // bez nadimka bi se prvo pitalo za njega
     });
     await phone.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
     await phone.until(`!document.querySelector('.scr-pick')?.hidden`, 20000);
