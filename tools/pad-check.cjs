@@ -9,7 +9,7 @@ const OUT = process.argv.find(a => a.startsWith('--out='))?.split('=')[1] ?? pat
 const csp = fs
   .readFileSync(path.join(__dirname, '..', 'deploy', 'Caddyfile'), 'utf8')
   .match(/Content-Security-Policy "([^"]+)"/)[1]
-  .replaceAll('__DOMAIN__', 'tda.local');
+  .replaceAll('bunar-saga.game.energma.co', 'tda.local');
 
 (async () => {
   const chrome = await launch();

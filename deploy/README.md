@@ -1,115 +1,122 @@
-# Bunar Saga: postavljanje / deploy
+# Bunar Saga na serveru / on a server
 
 [Srpski](#srpski) · [English](#english)
 
-Adresa / address: **bunar-saga.game.energma.co**. Cilj / target: sandbox.
-
-| Fajl / file                 | Čemu služi / purpose                                                          |
-| --------------------------- | ----------------------------------------------------------------------------- |
-| `../Containerfile`          | slika: node:22-alpine, korisnik `node`, HEALTHCHECK, uredno gašenje / image   |
-| `bunar-saga.container`      | Quadlet (systemd) jedinica / unit                                             |
-| `bunar-saga.env.example`    | okruženje kontejnera: `TRUST_PROXY`, `PORT`... / container environment        |
-| `Caddyfile`                 | HTTPS, WebSocket `/ws`, kompresija, bezbednosna zaglavlja / reverse proxy     |
-| `compose.yaml`              | alternativa Quadlet-u / alternative to Quadlet                                |
-| `deploy.sh`, `.env.example` | ono što pokreće `make deploy` i njegova podešavanja / script and its settings |
-
-Ništa se ne postavlja samo od sebe: `make deploy` i `make rollback` uvek prvo pitaju.
-Nothing runs on its own: `make deploy` and `make rollback` always ask first.
+Adresa / address: **https://bunar-saga.game.energma.co** → Caddy (443) → `127.0.0.1:8845` → igra u podman kontejneru.
 
 ---
 
 ## Srpski
 
-Igra je jedan Node proces: statičke stranice i WebSocket na `/ws`. Sobe su u memoriji, baze nema, na disk se ne piše.
-Spolja se ulazi samo kroz Caddy (443); kontejner sluša na `127.0.0.1:DEPLOY_PORT`.
+### Postavljanje
 
-### Šta treba odlučiti pre prvog postavljanja
+1. `ssh korisnik@server` (običan korisnik, ne root; prijavi se direktno, ne preko `su`).
+2. ```bash
+   git clone https://github.com/Abukodonosor/bunar-saga.git && cd bunar-saga && make server-up
+   ```
+   Proveri šta fali, napravi sliku, pokrene igru i sačeka da proradi. Ako nešto fali, stane i napiše tačnu komandu za
+   popravku; posle nje ponovi `make server-up`.
+3. Na kraju, u istaknutom okviru, stoje komande koje traže `sudo` (Caddy). Kopiraj ih i pokreni.
+4. DNS: A zapis `bunar-saga.game.energma.co` pokazuje na javnu adresu servera, a portovi 80 i 443 su otvoreni.
+5. Provera: `curl https://bunar-saga.game.energma.co/health` vraća `{"ok":true,...}`.
+6. Otvori https://bunar-saga.game.energma.co i odigraj partiju: računar i telefon zajedno.
 
-Ovo nije u repou i skripta ne pogađa: `DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_SSH_PORT` i `DEPLOY_PORT` (bilo koji slobodan
-port na toj mašini, 1024-65535).
+**Nova verzija**: u istom folderu opet `make server-up`. Preuzme kod, napravi novu sliku i pokrene je; ako ne proradi za
+60 s, sama vrati staru. Bez novog koda ništa se ne prekida. Nova verzija prekida partije u toku (sobe su u memoriji).
 
-### Prvi put
+### Caddy
 
-1. **DNS**: `bunar-saga.game.energma.co` mora da pokazuje na tu mašinu (A, i AAAA ako ima IPv6). Portovi 80 i 443 otvoreni.
-2. **Na serveru**: `podman` 4.4+ i `caddy`. Korisnik igre bez sudo prava, sa tvojim SSH ključem, i
-   `sudo loginctl enable-linger KORISNIK` (da igra radi i posle odjave i restarta mašine).
-3. **Kod tebe**: `cp deploy/.env.example deploy/.env` i popuni. Fajl nije u git-u. Prijava ide SSH ključem; lozinki nema.
-4. **Proba na svom računaru**: `make run`, otvori `http://127.0.0.1:5578/`, pa `make run-stop`.
-5. **Postavljanje**: `make deploy`. Napravi sliku, prenese je preko SSH-a, postavi Quadlet i okruženje, pokrene i čeka
-   zdravlje. Ako nova verzija nije zdrava za 60 s, vrati prethodnu i javi grešku.
-6. **Caddy** (na serveru, sudo): dodaj blok iz `deploy/Caddyfile` u `/etc/caddy/Caddyfile`, zameni `__DEPLOY_PORT__`, pa
-   `sudo caddy validate --config /etc/caddy/Caddyfile && sudo systemctl reload caddy`. Sertifikat uzima sam.
-7. Provera: `curl https://bunar-saga.game.energma.co/health` vraća `{"ok":true,...}`, pa odigraj partiju telefon + računar.
+`make server-caddy` ispiše blok, proveri ga (`caddy validate`) i kaže gde ide. Isti blok je u [Caddyfile](Caddyfile):
 
-### Svakodnevno
+```
+bunar-saga.game.energma.co {
+	reverse_proxy 127.0.0.1:8845 {
+		flush_interval -1
+		stream_close_delay 10m
+	}
+	...kompresija, zaglavlja i dnevnik
+}
+```
 
-| Komanda                               | Radnja                                                                                         |
-| ------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| `make deploy`                         | nova verzija; partije u toku se prekidaju (sobe su u memoriji), pa postavljaj kad niko ne igra |
-| `make rollback`                       | prethodna verzija; ponovljen vraća nazad                                                       |
-| `make logs` / `make deploy-status`    | dnevnik i stanje                                                                               |
-| `systemctl --user restart bunar-saga` | restart, na serveru                                                                            |
-| `systemctl --user stop bunar-saga`    | gašenje, na serveru                                                                            |
+- WebSocket (`/ws`) prolazi kroz isti `reverse_proxy`, bez posebnog pravila.
+- Dodaje se **ili** kao `/etc/caddy/conf.d/bunar-saga.caddy` (glavni Caddyfile tada ima `import /etc/caddy/conf.d/*.caddy`),
+  **ili** nalepljen na kraj `/etc/caddy/Caddyfile`. Ne na oba mesta. Posle toga `sudo systemctl reload caddy`.
+- Ako tvoj korisnik sme da piše u taj folder: `make server-caddy CADDY_CONF_DIR=/etc/caddy/conf.d` ga postavi sam.
+- Caddy u kontejneru ne vidi `127.0.0.1` servera; tada mora da radi na mreži servera (`--network=host`).
 
-Igrači pri restartu dobiju poruku da se server restartuje i treba da naprave novu sobu.
+### Ostale komande (nisu obavezne)
 
-### Podešavanja
+| Komanda                                 | Radnja                                                    |
+| --------------------------------------- | --------------------------------------------------------- |
+| `make server-check`                     | šta fali i kako se popravlja                              |
+| `make server-status`                    | da li radi, verzija, port, memorija, javna adresa         |
+| `make server-logs`                      | dnevnik uživo                                             |
+| `make server-rollback`                  | prethodna verzija; ponovljen vraća nazad                  |
+| `make server-update` / `server-install` | samo ažuriranje / samo slika i servis, bez Caddy koraka   |
+| `make server-restart` / `server-stop`   | restart / gašenje (posle restarta mašine igra krene sama) |
+| `make server-uninstall`                 | ukloni servis i slike (pita)                              |
 
-Na serveru su u `~/.config/bunar-saga/env` (prvi `make deploy` ga napravi, kasniji ga ne menjaju). Posle izmene: restart.
+Podešavanja se zadaju jednom i pamte: `make server-up PORT=9000 MEMORY=512m DOMAIN=...`. Podrazumevano: port **8845**,
+256 MB. Promenu porta ponovi i u Caddy-ju (`make server-caddy`). Okruženje igre (`TRUST_PROXY`, protok) je u
+`~/.config/bunar-saga/env`; posle izmene `make server-restart`. `TRUST_PROXY=1` je ispravno iza Caddy-ja.
 
-- **`TRUST_PROXY=1`** samo iza Caddy-ja. Tada se ograničenja brzine računaju po pravoj adresi igrača. Bez proxy-ja mora `0`,
-  jer bi svako mogao da izmisli zaglavlje. Iza proxy-ja sa `0` svi igrači dele jedno ograničenje.
-- **`PORT`** je port u kontejneru (8080) i ne treba ga menjati; spoljni je `DEPLOY_PORT` u `deploy/.env`.
-- **Memorija**: 256 MB (`PodmanArgs` u `bunar-saga.container`). Server samo prosleđuje poruke; partija se računa kod
-  domaćina. Ako server ne da korisniku ograničenje memorije (cgroups), skloni `--memory` i `--pids-limit`.
-- **Protok** je ono što prvo ponestane: soba sa 8 igrača u 3D prikazu troši do oko 1 MB/s ka igračima (`ROOM_BW_KBPS`).
+### Ako ne uspe
 
-### Kad nešto ne radi
+| Šta vidiš                                   | Uradi                                                                   |
+| ------------------------------------------- | ----------------------------------------------------------------------- |
+| `FALI` u proveri                            | pokreni ispisanu popravku, pa `make server-up`                          |
+| `systemctl --user ne radi`                  | prijavi se direktno preko ssh, ne preko `su` ili `sudo -i`              |
+| port 8845 je zauzet                         | `ss -ltnp` pokaže ko ga drži; ili `make server-up PORT=...`             |
+| `git pull nije uspeo`                       | neko je menjao fajlove na serveru: `git status`, pa `git checkout -- .` |
+| nova verzija ne radi                        | stara je već vraćena; pošalji ispisani dnevnik                          |
+| `make server-status`: zdravlje ok, javno ne | DNS, portovi 80/443 ili Caddy: `sudo journalctl -u caddy -n 50`         |
+| sajt se otvori, a „server se ne javlja“     | Caddy šalje na pogrešan port; uporedi sa `make server-status`           |
+| igra stane kad se odjaviš                   | `sudo loginctl enable-linger $USER`                                     |
 
-- **Igra se otvori, ali „server se ne javlja“**: WebSocket ne prolazi. Proveri `handle /ws` i port u Caddyfile-u.
-- **QR vodi na pogrešnu adresu**: veliki ekran otvori preko domena, ne preko IP-a ili `localhost`.
-- **Posle restarta mašine ne radi**: nije uključen `enable-linger`.
-- **Port zauzet**: `ss -ltnp | grep PORT`, izaberi drugi `DEPLOY_PORT` i promeni ga i u Caddyfile-u.
-
-Rezervna kopija nije potrebna: napredak igrača je u njihovom browseru. Sačuvaj `deploy/.env`, Caddyfile i `env` sa servera.
+Rezervna kopija nije potrebna: server ne čuva ništa, a napredak igrača je u njihovom browseru.
 
 ---
 
 ## English
 
-One Node process: static pages plus a WebSocket on `/ws`. Rooms live in memory, there is no database and nothing is
-written to disk. The outside world only reaches Caddy (443); the container listens on `127.0.0.1:DEPLOY_PORT`.
+### Setup
 
-### Decide before the first deploy
+1. `ssh user@server` (a normal user, not root; log in directly, not through `su`).
+2. ```bash
+   git clone https://github.com/Abukodonosor/bunar-saga.git && cd bunar-saga && make server-up
+   ```
+   Checks what is missing, builds the image, starts the game and waits until it answers. If something is missing it stops
+   and prints the exact fix; run that, then `make server-up` again.
+3. At the end a highlighted box lists the commands that need `sudo` (Caddy). Copy and run them.
+4. DNS: an A record for `bunar-saga.game.energma.co` points to the server, ports 80 and 443 are open.
+5. Check: `curl https://bunar-saga.game.energma.co/health` returns `{"ok":true,...}`.
+6. Open https://bunar-saga.game.energma.co and play a match, computer and phone together.
 
-Not in the repository and never guessed: `DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_SSH_PORT` and `DEPLOY_PORT` (any free port
-on that machine, 1024-65535).
+**New version**: run `make server-up` again in the same folder. It pulls the code, builds and starts it; if it does not
+answer within 60 s the old version comes back. Without new code nothing is interrupted. A new version ends running matches.
 
-### First time
+### Caddy
 
-1. **DNS**: `bunar-saga.game.energma.co` points to the machine (A, plus AAAA with IPv6). Ports 80 and 443 open.
-2. **On the server**: `podman` 4.4+ and `caddy`. A game user without sudo, with your SSH key, and
-   `sudo loginctl enable-linger USER` so the game survives logout and reboot.
-3. **On your computer**: `cp deploy/.env.example deploy/.env` and fill it in. It is not in git. SSH key login, no passwords.
-4. **Local try**: `make run`, open `http://127.0.0.1:5578/`, then `make run-stop`.
-5. **Deploy**: `make deploy` builds the image, copies it over SSH, installs the Quadlet unit and environment, starts it and
-   waits for health. If it is not healthy within 60 s the previous version comes back and the command fails.
-6. **Caddy** (on the server, sudo): add the block from `deploy/Caddyfile`, replace `__DEPLOY_PORT__`, then
-   `sudo caddy validate --config /etc/caddy/Caddyfile && sudo systemctl reload caddy`. Certificates are automatic.
-7. Check: `curl https://bunar-saga.game.energma.co/health` returns `{"ok":true,...}`, then play a match phone + computer.
+`make server-caddy` prints the block, validates it and says where it goes. The same block is in [Caddyfile](Caddyfile).
+Add it **either** as `/etc/caddy/conf.d/bunar-saga.caddy` (the main Caddyfile then has `import /etc/caddy/conf.d/*.caddy`)
+**or** at the end of `/etc/caddy/Caddyfile`, not both, then `sudo systemctl reload caddy`. WebSocket (`/ws`) needs no extra
+rule. If your user may write there, `make server-caddy CADDY_CONF_DIR=/etc/caddy/conf.d` installs it. A Caddy running in a
+container needs `--network=host` to reach `127.0.0.1:8845`.
 
-### Day to day
+### Other commands (optional)
 
-`make deploy` (ends running matches, rooms are in memory), `make rollback` (run again to go forward), `make logs`,
-`make deploy-status`. On the server: `systemctl --user restart|stop bunar-saga`.
+`make server-check`, `server-status`, `server-logs`, `server-rollback` (again to go forward), `server-update`,
+`server-install`, `server-restart`, `server-stop`, `server-uninstall`. Settings are given once and remembered:
+`make server-up PORT=9000 MEMORY=512m DOMAIN=...` (defaults: port **8845**, 256 MB; after a port change run
+`make server-caddy` again). Game environment: `~/.config/bunar-saga/env`, then `make server-restart`.
 
-### Settings
+### If it fails
 
-On the server in `~/.config/bunar-saga/env`, created by the first deploy and never overwritten. Restart after a change.
+- `FALI` in the check: run the printed fix, then `make server-up`.
+- `systemctl --user` does not work: log in directly over ssh, not with `su` or `sudo -i`.
+- Port 8845 is taken: `ss -ltnp` shows by whom, or `make server-up PORT=...`.
+- `git pull` failed: files were edited on the server; `git status`, then `git checkout -- .`.
+- Health is fine but the public address is not: DNS, ports 80/443 or Caddy (`sudo journalctl -u caddy -n 50`).
+- The game stops when you log out: `sudo loginctl enable-linger $USER`.
 
-- **`TRUST_PROXY=1`** only behind Caddy, so rate limits use the player's real address. Without a proxy it must be `0`,
-  otherwise anyone can fake the header.
-- **`PORT`** is the port inside the container (8080), leave it; the outer one is `DEPLOY_PORT` in `deploy/.env`.
-- **Memory**: 256 MB. The server only relays messages, the match is computed by the host's browser. If the user has no
-  cgroup limits, remove `--memory` and `--pids-limit` from `bunar-saga.container`.
-- **Bandwidth** runs out first: a room with 8 players in the 3D view sends up to about 1 MB/s (`ROOM_BW_KBPS`).
+No backup is needed: the server stores nothing, players' progress lives in their browsers.

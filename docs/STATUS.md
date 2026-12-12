@@ -1,6 +1,7 @@
 # Status: Bunar Saga (grana `hero-siege`)
 
-Stanje na dan 2026-12-12. Sve je lokalno: nema push-a ni deploy-a. Stara 2D TD igra je i dalje netaknuta na grani `main`.
+Stanje na dan 2026-12-12. Kod je na GitHub-u (`origin/main`); na server još nije postavljen.
+Stara 2D TD igra je u istoriji repoa (commit `0a8f34e`).
 
 ## Kako probati
 
@@ -37,10 +38,14 @@ igram/gledam (`docs/KONTROLE.md`, test `test/input-keymap.test.js`).
 **Novi nivo**: „LEVEL N!“ iznad junaka sa zvukom, pa zlatna oznaka „★ N · Izaberi magiju“ dok poeni ne budu potrošeni,
 na svim ekranima, mini-mapama i kartici junaka (`test/name-tags.test.js`).
 
-**Postavljanje (pripremljeno, NIJE izvršeno)**: slika, Quadlet, Caddyfile za `bunar-saga.game.energma.co`, `make deploy` i
-`make rollback`, uputstvo u `deploy/README.md`. Slika je probana na ovom računaru (176 MB, oko 18 MB memorije u
-mirovanju), Caddyfile je prošao `caddy validate`, a skripta je probana sa lažnim `ssh` i `podman`. Pre prvog puta treba
-upisati `DEPLOY_HOST` i `DEPLOY_PORT` u `deploy/.env` i podesiti DNS.
+**Postavljanje (pripremljeno, NIJE izvršeno na serveru)**: na serveru se klonira repo i pokrene jedna komanda,
+`make server-up`. Ona proveri preduslove, napravi sliku, postavi Quadlet servis na `127.0.0.1:8845`, sačeka `/health`,
+pripremi Caddy blok za `bunar-saga.game.energma.co` i na kraju ispiše komande koje traže `sudo`. Ista komanda kasnije
+ažurira igru i sama vraća staru verziju ako nova ne radi. Uputstvo: `deploy/README.md`.
+
+- Ceo tok je proban na ovom računaru sa privremenim servisom, klonom i portom: prvo postavljanje, ponavljanje bez
+  prekida, ažuriranje, pokvarena verzija sa povratkom, rollback, stop i restart, zauzet port, izmene na serveru, Caddy
+  sa dozvolom pisanja i bez nje, uklanjanje. Nije probano na pravom serveru, sa pravim domenom i sertifikatom.
 
 **Tempo**: cela igra (oba moda) ide **1,25x** brže. Jedna konstanta: `TEMPO` u `public/engine/sim/tempo.js`. Brojke u
 sadržaju i opisima magija ostaju u „sekundama igre“; odbrojavanja, hlađenja i sat partije na ekranima su prave sekunde.

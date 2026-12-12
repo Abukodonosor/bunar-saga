@@ -2,7 +2,7 @@
 # Bunar Saga na serveru: sve se radi NA toj masini, bez SSH-a i bez sudo (rootless podman + Quadlet).
 # Zovu ga ciljevi `make server-*`; svaka komanda sme da se ponovi. Uputstvo: deploy/README.md
 #
-# Podesavanja (make server-up PORT=8090 ...) se pamte u ~/.config/bunar-saga/server.conf, pa ih server-update i
+# Podesavanja (make server-up PORT=9000 ...) se pamte u ~/.config/bunar-saga/server.conf, pa ih server-update i
 # ostale komande znaju bez ponavljanja. Redosled: komanda, pa zapamceno, pa podrazumevano.
 set -euo pipefail
 
@@ -13,12 +13,11 @@ cd "$root"
 NAME=${SERVICE:-bunar-saga}
 CONF_DIR=${CONF_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/$NAME}
 CONF=$CONF_DIR/server.conf
-PORT_GIVEN=${PORT:-}
 
 saved() { [[ -f $CONF ]] && sed -n "s/^$1=//p" "$CONF" | tail -1 || true; }
 PORT=${PORT:-$(saved PORT)}
 PORT_SAVED=$(saved PORT)
-PORT=${PORT:-8080}
+PORT=${PORT:-8845}
 MEMORY=${MEMORY:-$(saved MEMORY)}
 MEMORY=${MEMORY:-256m}
 DOMAIN=${DOMAIN:-$(saved DOMAIN)}
@@ -129,9 +128,10 @@ check() {
 
   if ! busy "$PORT"; then ok "port $PORT je slobodan"
   elif running && [[ $PORT == "$PORT_SAVED" ]]; then ok "port $PORT drzi ova igra"
-  elif [[ -n $PORT_GIVEN || -n $PORT_SAVED ]]; then
-    miss "port $PORT je zauzet" "izaberi drugi: make server-install PORT=$(free_port || echo ...)   (ko ga drzi: ss -ltnp)"
-  else note "port $PORT je zauzet; server-install ce uzeti $(free_port || echo 'prvi slobodan')"; fi
+  else
+    miss "port $PORT je zauzet (ko ga drzi: ss -ltnp | grep $PORT)" \
+      "oslobodi ga, ili izaberi drugi: make server-up PORT=$(free_port || echo ...)   (Caddy blok ce dobiti isti port)"
+  fi
 
   if has caddy; then
     ok "caddy $(caddy version 2>/dev/null | cut -d' ' -f1)"
@@ -151,7 +151,7 @@ check() {
 
 free_port() {
   local p
-  for p in $(seq 8080 8120); do busy "$p" || { echo "$p"; return 0; }; done
+  for p in $(seq 8846 8899); do busy "$p" || { echo "$p"; return 0; }; done
   return 1
 }
 
@@ -175,7 +175,7 @@ render_unit() {
 }
 save_conf() {
   mkdir -p "$CONF_DIR"
-  printf '# pise make server-install; menja se ponovnim pokretanjem, npr. make server-install PORT=8090\n' >"$CONF"
+  printf '# pise make server-install; menja se ponovnim pokretanjem, npr. make server-install PORT=9000\n' >"$CONF"
   printf '%s=%s\n' PORT "$PORT" MEMORY "$MEMORY" DOMAIN "$DOMAIN" QUADLET_DIR "$QUADLET_DIR" >>"$CONF"
 }
 restart_unit() { systemctl --user daemon-reload && systemctl --user restart "$NAME.service"; }
@@ -232,12 +232,8 @@ clean_images() {
 
 # ---------------------------------------------------------------- server-install / update / rollback
 linger_on() { [[ $(loginctl show-user "$(id -un)" -p Linger --value 2>/dev/null) == yes ]]; }
-# slobodan port, slika i linger; zajednicko za server-install i server-up
+# slika i linger; zajednicko za server-install i server-up
 prepare() {
-  if busy "$PORT" && ! { running && [[ $PORT == "$PORT_SAVED" ]]; }; then
-    PORT=$(free_port) || die "nema slobodnog porta 8080-8120; zadaj ga: make server-install PORT=..."
-    say "uzimam slobodan port $PORT"
-  fi
   build
   linger_on || loginctl enable-linger 2>/dev/null ||
     note "linger nije ukljucen: igra staje kad se odjavis" "pokreni: sudo loginctl enable-linger $(id -un)"
@@ -329,7 +325,7 @@ uninstall() {
 }
 
 # ---------------------------------------------------------------- server-caddy
-caddy_block() { sed -e "s|__DOMAIN__|$DOMAIN|g" -e "s|__PORT__|$PORT|g" deploy/Caddyfile; }
+caddy_block() { sed -e "s|bunar-saga\.game\.energma\.co|$DOMAIN|g" -e "s|127\.0\.0\.1:8845|127.0.0.1:$PORT|g" deploy/Caddyfile; }
 
 # Sta korisnik jos treba sam da uradi (sudo, DNS); server-up ga ispise na kraju.
 todo=()
@@ -383,7 +379,14 @@ caddy_cmd() {
   caddy_block
   echo
   caddy_step || exit 1
-  show_todo
+  cat <<TXT
+
+Gde se dodaje (jedno od ta dva, ne oba):
+  A) poseban fajl: ${CADDY_CONF_DIR:-/etc/caddy/conf.d}/$NAME.caddy, uz red "import ${CADDY_CONF_DIR:-/etc/caddy/conf.d}/*.caddy" u $CADDY_MAIN
+  B) ceo blok odozgo nalepi na kraj fajla $CADDY_MAIN
+Za B na kraju i dalje vazi provera i reload. Komande za A:
+TXT
+  ((${#todo[@]})) && show_todo || echo "  nista, vec je postavljeno"
 }
 
 # Samo kad je CADDY_CONF_DIR zadat i korisnik tu sme da pise. Neispravna celina vraca stari fajl.

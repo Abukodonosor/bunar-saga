@@ -16,7 +16,7 @@ LABEL org.opencontainers.image.title="bunar-saga" \
 RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx \
            /opt/yarn-* /usr/local/bin/yarn /usr/local/bin/yarnpkg
 ENV NODE_ENV=production \
-    PORT=8080
+    PORT=8845
 WORKDIR /app
 
 # Sve sto server cita. Nista ne pise na disk (sobe su u memoriji), pa fajlovi ostaju root-ovi i samo za citanje.
@@ -25,7 +25,7 @@ COPY package.json server.cjs rooms.cjs ./
 COPY public ./public
 
 USER node
-EXPOSE 8080
+EXPOSE 8845
 STOPSIGNAL SIGTERM
 HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
   CMD wget -qO /dev/null "http://127.0.0.1:${PORT}/health" || exit 1

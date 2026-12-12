@@ -1,10 +1,17 @@
-# Caddy za Bunar Saga: sam uzima i obnavlja HTTPS sertifikat, prosledjuje WebSocket i postavlja X-Forwarded-*.
-# Ovo je uzor: `make server-caddy` upise domen i port, proveri ga i kaze gde ide.
-# X-Forwarded-For: Caddy ga PREPISUJE pravom adresom klijenta (ono sto klijent posalje se odbacuje), a server sa
-# TRUST_PROXY=1 uzima poslednju adresu, pa ogranicenja brzine ne mogu da se prevare.
+# Caddy blok za Bunar Saga. `make server-caddy` ispise bas ovaj blok, proveri ga i kaze gde se dodaje.
+# HTTPS sertifikat Caddy uzima i obnavlja sam. WebSocket (/ws) prolazi kroz isti reverse_proxy, bez dodatnih pravila.
+# X-Forwarded-For: Caddy ga PREPISUJE pravom adresom klijenta, pa ogranicenja brzine u igri (TRUST_PROXY=1) ne mogu da
+# se prevare izmisljenim zaglavljem.
 
-__DOMAIN__ {
-	# ~350 malih JS modula: kompresija ubrzava prvo ucitavanje (server sam ne kompresuje)
+bunar-saga.game.energma.co {
+	reverse_proxy 127.0.0.1:8845 {
+		# bez zadrzavanja u baferu: poruke igre idu odmah
+		flush_interval -1
+		# promena Caddy podesavanja ne prekida partije u toku
+		stream_close_delay 10m
+	}
+
+	# ~350 malih JS modula: kompresija ubrzava prvo ucitavanje
 	encode zstd gzip
 
 	header {
@@ -15,25 +22,11 @@ __DOMAIN__ {
 		X-Frame-Options SAMEORIGIN
 		Permissions-Policy "camera=(), microphone=(), geolocation=()"
 		# sve sa ovog domena; blob: za radnika koji drzi igru u pozadini, data: za male ukrase u CSS-u
-		Content-Security-Policy "default-src 'self'; script-src 'self'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' wss://__DOMAIN__; frame-ancestors 'self'; base-uri 'self'; form-action 'self'"
+		Content-Security-Policy "default-src 'self'; script-src 'self'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' wss://bunar-saga.game.energma.co; frame-ancestors 'self'; base-uri 'self'; form-action 'self'"
 		-Server
 	}
 
-	# igra u toku: veza traje koliko i partija; promena Caddyfile-a ne prekida igrace odmah
-	handle /ws {
-		reverse_proxy 127.0.0.1:__PORT__ {
-			stream_close_delay 10m
-		}
-	}
-
-	handle {
-		reverse_proxy 127.0.0.1:__PORT__ {
-			health_uri /health
-			health_interval 30s
-		}
-	}
-
-	# u dnevniku nema parametara adrese: tu su kod sobe i token igraca
+	# u dnevniku nema koda sobe ni tokena igraca
 	log {
 		output stdout
 		format filter {

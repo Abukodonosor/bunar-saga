@@ -11,7 +11,7 @@ TELEFONA ?= 3
 NICE     := nice -n 15
 SHELL    := bash
 
-# PORT vazi i za make start (5577) i za server-* (8080), pa se server-* prosledjuje samo ako si ga ti zadao
+# PORT vazi i za make start (5577) i za server-* (8845), pa se server-* prosledjuje samo ako si ga ti zadao
 SERVER   := $(if $(filter command environment,$(origin PORT)),PORT='$(PORT)',env -u PORT) deploy/server.sh
 export SERVICE MEMORY DOMAIN CADDY_CONF_DIR CADDY_MAIN QUADLET_DIR CONF_DIR HEALTH_TIMEOUT
 
@@ -82,7 +82,7 @@ install: server-up  ## Isto sto i server-up
 server-check: ## Server: sta fali i kojom komandom se popravlja
 	@$(SERVER) check
 
-server-install: ## Server: napravi sliku, postavi servis i sacekaj da proradi (PORT=8080 MEMORY=256m)
+server-install: ## Server: napravi sliku, postavi servis i sacekaj da proradi (PORT=8845 MEMORY=256m)
 	@$(SERVER) install
 
 server-caddy: ## Server: ispisi i proveri Caddy blok za domen (CADDY_CONF_DIR=... ga i postavi)

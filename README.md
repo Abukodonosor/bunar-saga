@@ -16,17 +16,16 @@ make dev             # server na portu 5577, ispiše adrese i QR kod
 
 `make` ispisuje sve komande. Treba Node 20+ i browser sa WebGL2. Server drži sobe samo u memoriji i ništa ne piše na disk.
 
-| Komanda                                 | Šta radi                                                                 |
-| --------------------------------------- | ------------------------------------------------------------------------ |
-| `make start` / `make dev` / `make stop` | pokreni, pokreni uz adrese i QR, ugasi (`PORT=5577`)                     |
-| `make status`                           | grana, izmene, commiti, da li server radi                                |
-| `make check`                            | sve provere pre commita; `make test`, `make lint`, `make format` posebno |
-| `make sim N=4 T=1`                      | partija botova bez ekrana: trajanje i ishod (`MOD=td`, `SEME=3`)         |
-| `make soak`                             | proba izdržljivosti veze                                                 |
-| `make shots`, `make smoke`              | slike i dim-test u headless Chrome-u; ne dok neko igra                   |
-| `make clean-chrome`                     | ispiše stare testne profile i pita pre brisanja                          |
-| `make build`, `make run`                | produkcijska slika i proba na ovom računaru                              |
-| `make deploy`, `make rollback`          | postavljanje na server, vidi [deploy/README.md](deploy/README.md)        |
+| Komanda                                 | Šta radi                                                                         |
+| --------------------------------------- | -------------------------------------------------------------------------------- |
+| `make start` / `make dev` / `make stop` | pokreni, pokreni uz adrese i QR, ugasi (`PORT=5577`)                             |
+| `make status`                           | grana, izmene, commiti, da li server radi                                        |
+| `make check`                            | sve provere pre commita; `make test`, `make lint`, `make format` posebno         |
+| `make sim N=4 T=1`                      | partija botova bez ekrana: trajanje i ishod (`MOD=td`, `SEME=3`)                 |
+| `make soak`                             | proba izdržljivosti veze                                                         |
+| `make shots`, `make smoke`              | slike i dim-test u headless Chrome-u; ne dok neko igra                           |
+| `make clean-chrome`                     | ispiše stare testne profile i pita pre brisanja                                  |
+| `make server-up`                        | na serveru: postavi ili ažuriraj igru, vidi [deploy/README.md](deploy/README.md) |
 
 ## Kako se igra
 

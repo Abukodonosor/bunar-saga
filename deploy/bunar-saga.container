@@ -11,9 +11,9 @@ After=network-online.target
 Image=localhost/__NAME__:current
 ContainerName=__NAME__
 # samo localhost: spolja se ulazi kroz Caddy (443)
-PublishPort=127.0.0.1:__PORT__:8080
+PublishPort=127.0.0.1:__PORT__:8845
 EnvironmentFile=__ENV_FILE__
-HealthCmd=wget -qO /dev/null http://127.0.0.1:8080/health
+HealthCmd=wget -qO /dev/null http://127.0.0.1:8845/health
 HealthInterval=30s
 HealthTimeout=3s
 HealthRetries=3
