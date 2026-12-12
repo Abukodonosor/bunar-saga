@@ -9,6 +9,7 @@ import { timedSender } from '../engine/input/sender.js';
 import { parseRoomCode } from '../logic/net.js';
 import { NAME_MAX } from '../logic/names.js';
 import { saveNick, nickField } from '../net/nick.js';
+import { logoSvg } from '../lobby/logo.js';
 import { tr, toggleLang, onLang, getLang, setLang, LANGS } from './i18n.js';
 import { statLines, shopBlock, cdFrac, fmtSec, mapRect, qToPx, tapToWorld, nearestIndex } from './logic.js';
 import { parseViewExt, shopInReach, contextActions, itemMeta, recipeParts } from './view-ext.js';
@@ -103,11 +104,14 @@ export function createPhoneUI(root, opts = {}) {
     opts.onPin?.(pinIn.value);
   };
   for (const e of [codeIn, nickIn, pinIn]) e.addEventListener('keydown', ev => ev.key === 'Enter' && doJoin());
+  // isti nacrtan naslov kao na pocetnoj; tekst je za citace ekrana
+  const logo = h('h1', { class: 'title' }, h('span', { class: 'sr', 'data-t': 'join.title' }));
+  logo.insertAdjacentHTML('beforeend', logoSvg(['BUNAR SAGA'], 'pl'));
   scr.join.append(
+    logo,
     h(
       'div',
       { class: 'card join' },
-      h('h1', { class: 'logo', 'data-t': 'join.title' }),
       h('label', { 'data-t': 'join.nick' }),
       nickIn,
       h('label', { 'data-t': 'join.code' }),

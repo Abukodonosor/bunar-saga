@@ -58,3 +58,9 @@ test('nijedno polje ne trazi od browsera da samo upise nadimak', () => {
   for (const f of ['phone/ui.js', 'lobby/lobby.js', 'siege/index.html', 'siege/hud.js'])
     assert.ok(!/["']nickname["']/.test(readFileSync(new URL(`../public/${f}`, import.meta.url), 'utf8')), f);
 });
+
+test('telefon pre partije koristi slike sa pocetne strane, bez novih fajlova', () => {
+  const css = readFileSync(new URL('../public/phone/phone.css', import.meta.url), 'utf8');
+  const urls = [...css.matchAll(/url\((\/[^)]+)\)/g)].map(m => m[1]);
+  assert.deepEqual([...new Set(urls)].sort(), ['/lobby/img/naslovna-tel.webp', '/lobby/img/naslovna.webp']);
+});

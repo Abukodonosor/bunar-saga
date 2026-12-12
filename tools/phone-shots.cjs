@@ -32,6 +32,18 @@ for (const [w, h] of [
     ['izbor-nivoa', 's=choice'],
   ])
     SHOTS.push({ name: `phone-A-${name}-${w}x${h}`, w, h, q: `${q}&view=A` });
+// pre partije: ulaz, cekanje i izbor junaka na nocnoj sceni sa pocetne strane
+for (const [w, h] of [
+  [360, 780],
+  [390, 844],
+  [844, 390],
+])
+  for (const [name, q] of [
+    ['ulaz', 's=join'],
+    ['cekanje', 's=wait'],
+    ['izbor', 's=pick'],
+  ])
+    SHOTS.push({ name: `phone-pozadina-${name}-${w}x${h}`, w, h, q });
 SHOTS.push({ name: 'phone-A-igra-844x390', w: 844, h: 390, q: 's=full&view=A' });
 
 (async () => {
@@ -42,7 +54,20 @@ SHOTS.push({ name: 'phone-A-igra-844x390', w: 844, h: 390, q: 's=full&view=A' })
       const t = await chrome.tab(url, { width: s.w, height: s.h, mobile: true, label: s.name, files: ROOT, dpr: 2 });
       await t.until('!!window.__ui', 20000);
       if (s.q.includes('view=B')) await t.until('window.__ui.g3d?.ready', 40000).catch(e => console.log(e.message));
-      await sleep(1500);
+      if (s.q === 's=pick') await t.until(`!!document.querySelector('.pk-stage canvas')`, 30000);
+      await sleep(s.q === 's=pick' ? 4000 : 1500);
+      if (s.q === 's=join') {
+        // pravo kucanje (ne skripta) ostaje u polju; pre toga je prazno, uz natpis
+        const nick = `document.querySelector('input.nick')`;
+        if (await t.ev(`${nick}.value || !${nick}.placeholder`)) throw new Error('polje za nadimak nije prazno');
+        await t.shot(path.join(OUT, `${s.name}.png`));
+        await t.ev(`(${nick}.focus(), 1)`);
+        await t.send('Input.insertText', { text: 'Vila' });
+        if ((await t.ev(`${nick}.value`)) !== 'Vila') throw new Error('kucanje u polje za nadimak ne radi');
+        console.log(s.name);
+        await t.send('Page.close');
+        continue;
+      }
       await t.shot(path.join(OUT, `${s.name}.png`));
       console.log(s.name);
       await t.send('Page.close');

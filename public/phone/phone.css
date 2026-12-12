@@ -132,9 +132,6 @@ h3 {
   box-shadow: 0 6px 0 var(--ink);
   text-align: center;
 }
-.card .logo {
-  font-size: 24px;
-}
 input.nick {
   width: 100%;
   min-height: 46px;
@@ -2403,23 +2400,23 @@ button.sell {
     gap: 4px 12px;
     padding: 8px 14px;
   }
-  .card.join .logo,
   .card.join .err {
+    order: 1;
     grid-column: 1 / -1;
     margin: 0;
     text-align: center;
   }
   .card.join input.nick {
-    grid-area: 3 / 1;
-  }
-  .card.join > label:nth-of-type(1) {
     grid-area: 2 / 1;
   }
+  .card.join > label:nth-of-type(1) {
+    grid-area: 1 / 1;
+  }
   .card.join > label:nth-of-type(2) {
-    grid-area: 2 / 2;
+    grid-area: 1 / 2;
   }
   .card.join > input.code {
-    grid-area: 3 / 2;
+    grid-area: 2 / 2;
   }
   .card.join .pin-row {
     grid-column: 1 / -1;
@@ -2501,4 +2498,73 @@ button.sell {
 .desk .scr-play .ov.vote:not(.done) {
   top: auto;
   bottom: 10px;
+}
+
+/* =====================================================================================================
+   pozadina pre partije: ista nocna scena (Bunar, zamak, mesec) kao na pocetnoj, iste slike (lobby/img), preko nje
+   tamni sloj da tekst ostane citljiv. Samo staticna slika: telefon nista ne crta.
+   ===================================================================================================== */
+.scr-join,
+.scr-wait,
+.scr-pick {
+  --scena: url(/lobby/img/naslovna-tel.webp);
+  background:
+    linear-gradient(#0d0b1040, #0d0b1080 45%, #0d0b10cc),
+    var(--scena) 50% 0 / cover no-repeat,
+    var(--bg);
+}
+/* izbor junaka ima sitan tekst po celom ekranu: tamniji sloj */
+.scr-pick {
+  background:
+    linear-gradient(#0d0b1099, #0d0b10c0),
+    var(--scena) 50% 0 / cover no-repeat,
+    var(--bg);
+}
+@media (orientation: landscape) {
+  .scr-join,
+  .scr-wait,
+  .scr-pick {
+    --scena: url(/lobby/img/naslovna.webp);
+    background-position:
+      0 0,
+      50% 40%,
+      0 0;
+  }
+}
+.scr-join {
+  justify-content: flex-start; /* margine auto: kad iskoci tastatura, vrh ostaje dostupan klizanjem */
+}
+.title {
+  flex: none;
+  width: min(86%, 420px);
+  margin: 4px 0 auto;
+  filter: drop-shadow(0 4px 4px #000c);
+}
+.title svg {
+  display: block;
+  width: 100%;
+}
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.card.join {
+  flex: none;
+  margin: 8px 0 clamp(4px, 5vh, 48px);
+  background: #18141de8;
+}
+.scr-wait .card {
+  background: #18141dd9;
+}
+@media (orientation: landscape) {
+  .card.join {
+    margin: auto 0;
+  }
+  .title {
+    width: min(46%, 340px);
+    margin-bottom: 0;
+  }
 }
