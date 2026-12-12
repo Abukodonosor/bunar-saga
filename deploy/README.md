@@ -2,7 +2,12 @@
 
 [Srpski](#srpski) · [English](#english)
 
-Adresa / address: **https://bunar-saga.game.energma.co** → Caddy (443) → `127.0.0.1:8845` → igra u podman kontejneru.
+Jedna komanda postavlja igru na server; HTTPS i domen drži tvoj postojeći proxy. / One command installs the game; your
+existing proxy handles HTTPS and the domain.
+
+```
+internet → 443 tvoj Caddy / your Caddy (bilo gde / anywhere) → <server>:8845 igra / game
+```
 
 ---
 
@@ -10,68 +15,73 @@ Adresa / address: **https://bunar-saga.game.energma.co** → Caddy (443) → `12
 
 ### Postavljanje
 
-1. `ssh korisnik@server` (običan korisnik, ne root; prijavi se direktno, ne preko `su`).
+1. `ssh root@server` (radi i običan korisnik). Ako fale: `apt install -y podman git make`
 2. ```bash
    git clone https://github.com/Abukodonosor/bunar-saga.git && cd bunar-saga && make server-up
    ```
-   Proveri šta fali, napravi sliku, pokrene igru i sačeka da proradi. Ako nešto fali, stane i napiše tačnu komandu za
-   popravku; posle nje ponovi `make server-up`.
-3. Na kraju, u istaknutom okviru, stoje komande koje traže `sudo` (Caddy). Kopiraj ih i pokreni.
-4. DNS: A zapis `bunar-saga.game.energma.co` pokazuje na javnu adresu servera, a portovi 80 i 443 su otvoreni.
-5. Provera: `curl https://bunar-saga.game.energma.co/health` vraća `{"ok":true,...}`.
-6. Otvori https://bunar-saga.game.energma.co i odigraj partiju: računar i telefon zajedno.
+3. Na kraju piše `Igra radi na http://<ip>:8845` i **Caddy blok** sa pravom adresom. Nalepi ga u Caddyfile tamo gde je
+   tvoj proxy, pa `caddy reload`. Drugi domen: `make server-up DOMAIN=igra.primer.com`. Ponovo ga ispiše
+   `make server-caddy`.
+4. DNS za domen pokazuje na mašinu sa proxy-jem.
+5. Provera: `curl https://bunar-saga.game.energma.co/health` vraća `{"ok":true,...}`, pa odigraj partiju.
 
-**Nova verzija**: u istom folderu opet `make server-up`. Preuzme kod, napravi novu sliku i pokrene je; ako ne proradi za
-60 s, sama vrati staru. Bez novog koda ništa se ne prekida. Nova verzija prekida partije u toku (sobe su u memoriji).
+Ako nešto **obavezno** fali, skripta stane pre instalacije i ispiše tačnu komandu. Upozorenja (npr. DNS) ne zaustavljaju
+ništa. Portove 80 i 443 ne dira, tuđe servise nikad ne gasi.
 
-### Caddy
+**Nova verzija**: opet `make server-up`. Preuzme kod, napravi sliku i pokrene je; ako ne proradi, sama vrati staru. Bez
+novog koda ništa se ne prekida. Nova verzija prekida partije u toku (sobe su u memoriji).
 
-`make server-caddy` ispiše blok, proveri ga (`caddy validate`) i kaže gde ide. Isti blok je u [Caddyfile](Caddyfile):
+**Igra je već pokrenuta ručno** (`podman run`)? `make server-up` kaže koji kontejner drži port. Ukloni ga ispisanom
+komandom, pa ponovi.
 
+### Ko sme do porta 8845
+
+Igra sluša na `0.0.0.0` jer proxy može da bude na drugoj mašini. Veruje adresi igrača koju javi proxy (`TRUST_PROXY=1`),
+pa onaj ko dođe pravo na 8845 može da je izmisli i zaobiđe ograničenja brzine. Zato u firewall-u provajdera pusti 8845 samo
+sa adrese proxy-ja. `ufw` na serveru nije dovoljan: Podman kao root portove otvara mimo njega.
+
+Proxy je na istoj mašini: `make server-up BIND_ADDR=127.0.0.1`, i port se spolja ne vidi.
+
+### Prazan server, bez proxy-ja
+
+```bash
+make server-up CADDY_MODE=bundled
 ```
-bunar-saga.game.energma.co {
-	reverse_proxy 127.0.0.1:8845 {
-		flush_interval -1
-		stream_close_delay 10m
-	}
-	...kompresija, zaglavlja i dnevnik
-}
-```
 
-- WebSocket (`/ws`) prolazi kroz isti `reverse_proxy`, bez posebnog pravila.
-- Dodaje se **ili** kao `/etc/caddy/conf.d/bunar-saga.caddy` (glavni Caddyfile tada ima `import /etc/caddy/conf.d/*.caddy`),
-  **ili** nalepljen na kraj `/etc/caddy/Caddyfile`. Ne na oba mesta. Posle toga `sudo systemctl reload caddy`.
-- Ako tvoj korisnik sme da piše u taj folder: `make server-caddy CADDY_CONF_DIR=/etc/caddy/conf.d` ga postavi sam.
-- Caddy u kontejneru ne vidi `127.0.0.1` servera; tada mora da radi na mreži servera (`--network=host`).
+Tada je i Caddy u istom podu: drži 80 i 443 i sam uzima sertifikat, a igra je samo na `127.0.0.1`. Portovi 80 i 443
+moraju da budu slobodni i otvoreni, a DNS da pokazuje na ovaj server. Običnom korisniku treba i jedno sistemsko
+podešavanje, koje `make server-check CADDY_MODE=bundled` ispiše. Nazad: `make server-up CADDY_MODE=external`.
 
 ### Ostale komande (nisu obavezne)
 
-| Komanda                                 | Radnja                                                    |
-| --------------------------------------- | --------------------------------------------------------- |
-| `make server-check`                     | šta fali i kako se popravlja                              |
-| `make server-status`                    | da li radi, verzija, port, memorija, javna adresa         |
-| `make server-logs`                      | dnevnik uživo                                             |
-| `make server-rollback`                  | prethodna verzija; ponovljen vraća nazad                  |
-| `make server-update` / `server-install` | samo ažuriranje / samo slika i servis, bez Caddy koraka   |
-| `make server-restart` / `server-stop`   | restart / gašenje (posle restarta mašine igra krene sama) |
-| `make server-uninstall`                 | ukloni servis i slike (pita)                              |
+| Komanda                               | Radnja                                                   |
+| ------------------------------------- | -------------------------------------------------------- |
+| `make server-check`                   | preduslovi, i ko drži port                               |
+| `make server-status`                  | stanje, verzija, memorija, javna adresa                  |
+| `make server-logs`                    | dnevnik uživo                                            |
+| `make server-caddy`                   | Caddy blok za tvoj proxy                                 |
+| `make server-rollback`                | prethodna verzija; ponovljen vraća nazad                 |
+| `make server-update`                  | samo nova verzija, bez provere preduslova                |
+| `make server-restart` / `server-stop` | restart / gašenje; posle restarta mašine igra kreće sama |
+| `make server-uninstall`               | ukloni servis i slike (pita pre toga)                    |
 
-Podešavanja se zadaju jednom i pamte: `make server-up PORT=9000 MEMORY=512m DOMAIN=...`. Podrazumevano: port **8845**,
-256 MB. Promenu porta ponovi i u Caddy-ju (`make server-caddy`). Okruženje igre (`TRUST_PROXY`, protok) je u
-`~/.config/bunar-saga/env`; posle izmene `make server-restart`. `TRUST_PROXY=1` je ispravno iza Caddy-ja.
+Podešavanja se zadaju jednom i pamte: `make server-up PORT=9000 MEMORY=512m DOMAIN=... BIND_ADDR=...`. Sve je kod
+korisnika koji pokreće skriptu, i kad je to root: servis u `~/.config/containers/systemd/`, ostalo u
+`~/.config/bunar-saga/`. Okruženje igre je tamo u fajlu `env`; posle izmene `make server-up`. Treba Podman 4.5 ili
+noviji (Ubuntu 24.04 ima 4.9).
 
 ### Ako ne uspe
 
-| Šta vidiš                                   | Uradi                                                                   |
-| ------------------------------------------- | ----------------------------------------------------------------------- |
-| `FALI` u proveri                            | pokreni ispisanu popravku, pa `make server-up`                          |
-| `systemctl --user ne radi`                  | prijavi se direktno preko ssh, ne preko `su` ili `sudo -i`              |
-| port 8845 je zauzet                         | `ss -ltnp` pokaže ko ga drži; ili `make server-up PORT=...`             |
-| `git pull nije uspeo`                       | neko je menjao fajlove na serveru: `git status`, pa `git checkout -- .` |
-| nova verzija ne radi                        | stara je već vraćena; pošalji ispisani dnevnik                          |
-| `make server-status`: zdravlje ok, javno ne | DNS, portovi 80/443 ili Caddy: `sudo journalctl -u caddy -n 50`         |
-| sajt se otvori, a „server se ne javlja“     | Caddy šalje na pogrešan port; uporedi sa `make server-status`           |
-| igra stane kad se odjaviš                   | `sudo loginctl enable-linger $USER`                                     |
+| Šta vidiš                  | Uradi                                                                           |
+| -------------------------- | ------------------------------------------------------------------------------- |
+| `OBAVEZNO popraviti`       | pokreni ispisanu komandu, pa opet `make server-up`                              |
+| proxy vraća 502            | sa mašine proxy-ja: `curl http://<ip>:8845/health`; ako ne radi, to je firewall |
+| `git pull nije uspeo`      | neko je menjao fajlove na serveru: `git status`, pa `git checkout -- .`         |
+| nova verzija ne radi       | stara je već vraćena; pošalji ispisani dnevnik                                  |
+| `systemctl --user ne radi` | prijavi se direktno preko ssh, ne preko `su`                                    |
+
+Nginx umesto Caddy-ja: prosledi na istu adresu, uz `proxy_http_version 1.1`, zaglavlja `Upgrade`, `Connection upgrade`,
+`Host` i `X-Forwarded-For $remote_addr`, i `proxy_read_timeout 1h`.
 
 Rezervna kopija nije potrebna: server ne čuva ništa, a napredak igrača je u njihovom browseru.
 
@@ -81,42 +91,51 @@ Rezervna kopija nije potrebna: server ne čuva ništa, a napredak igrača je u n
 
 ### Setup
 
-1. `ssh user@server` (a normal user, not root; log in directly, not through `su`).
+1. `ssh root@server` (a normal user works too). If missing: `apt install -y podman git make`
 2. ```bash
    git clone https://github.com/Abukodonosor/bunar-saga.git && cd bunar-saga && make server-up
    ```
-   Checks what is missing, builds the image, starts the game and waits until it answers. If something is missing it stops
-   and prints the exact fix; run that, then `make server-up` again.
-3. At the end a highlighted box lists the commands that need `sudo` (Caddy). Copy and run them.
-4. DNS: an A record for `bunar-saga.game.energma.co` points to the server, ports 80 and 443 are open.
-5. Check: `curl https://bunar-saga.game.energma.co/health` returns `{"ok":true,...}`.
-6. Open https://bunar-saga.game.energma.co and play a match, computer and phone together.
+3. It ends with `Igra radi na http://<ip>:8845` (the game runs at) and a **Caddy block** with the real address. Paste it
+   into the Caddyfile where your proxy runs, then `caddy reload`. Another domain: `make server-up DOMAIN=game.example.com`.
+   `make server-caddy` prints it again.
+4. DNS for the domain points to the machine with the proxy.
+5. Check: `curl https://bunar-saga.game.energma.co/health` returns `{"ok":true,...}`, then play a match.
 
-**New version**: run `make server-up` again in the same folder. It pulls the code, builds and starts it; if it does not
-answer within 60 s the old version comes back. Without new code nothing is interrupted. A new version ends running matches.
+If something **required** is missing it stops before installing and prints the exact command. Warnings (like DNS) stop
+nothing. It does not touch ports 80 and 443 and never stops other services.
 
-### Caddy
+**New version**: run `make server-up` again. It pulls, builds and starts it, and restores the old one if it does not work.
+Without new code nothing is interrupted. A new version ends running matches.
 
-`make server-caddy` prints the block, validates it and says where it goes. The same block is in [Caddyfile](Caddyfile).
-Add it **either** as `/etc/caddy/conf.d/bunar-saga.caddy` (the main Caddyfile then has `import /etc/caddy/conf.d/*.caddy`)
-**or** at the end of `/etc/caddy/Caddyfile`, not both, then `sudo systemctl reload caddy`. WebSocket (`/ws`) needs no extra
-rule. If your user may write there, `make server-caddy CADDY_CONF_DIR=/etc/caddy/conf.d` installs it. A Caddy running in a
-container needs `--network=host` to reach `127.0.0.1:8845`.
+**Game already started by hand** (`podman run`)? `make server-up` names the container holding the port. Remove it with the
+printed command and run again.
+
+### Who can reach port 8845
+
+The game listens on `0.0.0.0` because the proxy may be on another machine. It trusts the player address the proxy reports
+(`TRUST_PROXY=1`), so anyone reaching 8845 directly can fake it and get around the rate limits. Allow 8845 only from the
+proxy's address in the provider's firewall; `ufw` on the server is not enough, because rootful Podman opens ports past it. If the
+proxy is on the same machine: `make server-up BIND_ADDR=127.0.0.1`.
+
+### Empty server, no proxy
+
+`make server-up CADDY_MODE=bundled` adds Caddy to the same pod: it takes 80 and 443 and gets the certificate itself, and the
+game listens only on `127.0.0.1`. Ports 80 and 443 must be free and open, and DNS must point to this server. Back:
+`CADDY_MODE=external`.
 
 ### Other commands (optional)
 
-`make server-check`, `server-status`, `server-logs`, `server-rollback` (again to go forward), `server-update`,
-`server-install`, `server-restart`, `server-stop`, `server-uninstall`. Settings are given once and remembered:
-`make server-up PORT=9000 MEMORY=512m DOMAIN=...` (defaults: port **8845**, 256 MB; after a port change run
-`make server-caddy` again). Game environment: `~/.config/bunar-saga/env`, then `make server-restart`.
+`make server-check`, `server-status`, `server-logs`, `server-caddy`, `server-rollback` (again to go forward),
+`server-update`, `server-restart`, `server-stop`, `server-uninstall`. Settings are given once and remembered:
+`make server-up PORT=9000 MEMORY=512m DOMAIN=... BIND_ADDR=...`. Everything lives with the user who runs it, root included:
+`~/.config/containers/systemd/` and `~/.config/bunar-saga/` (game environment: the `env` file, then `make server-up`).
+Podman 4.5 or newer.
 
 ### If it fails
 
-- `FALI` in the check: run the printed fix, then `make server-up`.
-- `systemctl --user` does not work: log in directly over ssh, not with `su` or `sudo -i`.
-- Port 8845 is taken: `ss -ltnp` shows by whom, or `make server-up PORT=...`.
+- `OBAVEZNO popraviti` (required): run the printed command, then `make server-up`.
+- The proxy returns 502: from the proxy machine run `curl http://<ip>:8845/health`; if that fails, it is the firewall.
 - `git pull` failed: files were edited on the server; `git status`, then `git checkout -- .`.
-- Health is fine but the public address is not: DNS, ports 80/443 or Caddy (`sudo journalctl -u caddy -n 50`).
-- The game stops when you log out: `sudo loginctl enable-linger $USER`.
+- `systemctl --user` does not work: log in directly over ssh, not through `su`.
 
 No backup is needed: the server stores nothing, players' progress lives in their browsers.

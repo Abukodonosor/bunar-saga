@@ -1,5 +1,5 @@
-# Caddy blok za Bunar Saga. `make server-caddy` ispise bas ovaj blok, proveri ga i kaze gde se dodaje.
-# HTTPS sertifikat Caddy uzima i obnavlja sam. WebSocket (/ws) prolazi kroz isti reverse_proxy, bez dodatnih pravila.
+# Caddy blok za Bunar Saga. `make server-up` i `make server-caddy` ga ispisu sa pravom adresom servera i domenom, spreman
+# da se nalepi u tvoj Caddyfile; uz CADDY_MODE=bundled ga koristi Caddy u podu. WebSocket (/ws) ide kroz isti reverse_proxy.
 # X-Forwarded-For: Caddy ga PREPISUJE pravom adresom klijenta, pa ogranicenja brzine u igri (TRUST_PROXY=1) ne mogu da
 # se prevare izmisljenim zaglavljem.
 

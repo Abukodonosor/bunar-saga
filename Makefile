@@ -13,7 +13,7 @@ SHELL    := bash
 
 # PORT vazi i za make start (5577) i za server-* (8845), pa se server-* prosledjuje samo ako si ga ti zadao
 SERVER   := $(if $(filter command environment,$(origin PORT)),PORT='$(PORT)',env -u PORT) deploy/server.sh
-export SERVICE MEMORY DOMAIN CADDY_CONF_DIR CADDY_MAIN QUADLET_DIR CONF_DIR HEALTH_TIMEOUT
+export SERVICE MEMORY DOMAIN BIND_ADDR CADDY_MODE CADDY_IMAGE HTTP_PORT HTTPS_PORT CADDY_CONF_DIR CADDY_MAIN QUADLET_DIR CONF_DIR HEALTH_TIMEOUT
 
 .DEFAULT_GOAL := help
 .PHONY: help start dev stop status test check lint format smoke soak sim shots clean-chrome \
@@ -74,7 +74,7 @@ clean-chrome: ## Ispisi testne profile /tmp/tda-* i pitaj pre brisanja
 	@node tools/clean-chrome.cjs
 
 # --- postavljanje: sve se pokrece NA serveru, u kloniranom repou (deploy/README.md)
-server-up: ## SERVER, JEDNA KOMANDA: proveri, postavi ili azuriraj, pripremi Caddy i ispisi sta jos treba
+server-up: ## SERVER, JEDNA KOMANDA: proveri, pa postavi ili azuriraj igru, pa ispisi Caddy blok
 	@$(SERVER) up
 
 install: server-up  ## Isto sto i server-up
@@ -82,10 +82,10 @@ install: server-up  ## Isto sto i server-up
 server-check: ## Server: sta fali i kojom komandom se popravlja
 	@$(SERVER) check
 
-server-install: ## Server: napravi sliku, postavi servis i sacekaj da proradi (PORT=8845 MEMORY=256m)
+server-install: ## Server: samo slika i servis, bez preuzimanja novog koda
 	@$(SERVER) install
 
-server-caddy: ## Server: ispisi i proveri Caddy blok za domen (CADDY_CONF_DIR=... ga i postavi)
+server-caddy: ## Server: ispisi Caddy blok za tvoj proxy
 	@$(SERVER) caddy
 
 server-update: ## Server: git pull, nova slika, restart; sam vraca staru verziju ako nova ne radi
@@ -94,7 +94,7 @@ server-update: ## Server: git pull, nova slika, restart; sam vraca staru verziju
 server-rollback: ## Server: vrati prethodnu verziju
 	@$(SERVER) rollback
 
-server-status: ## Server: da li radi, verzija, port, memorija, javna adresa
+server-status: ## Server: igra, verzija, memorija, javna adresa
 	@$(SERVER) status
 
 server-logs: ## Server: prati dnevnik igre

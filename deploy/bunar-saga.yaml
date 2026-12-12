@@ -1,0 +1,57 @@
+# Igra u jednom podu (port 8845). `make server-up` popuni __...__. Deo izmedju oznaka `caddy>` i `<caddy` ulazi samo uz
+# CADDY_MODE=bundled: tada je u istom podu i Caddy (80, 443, HTTPS), koji igru nalazi na 127.0.0.1:8845.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: __NAME__
+spec:
+  restartPolicy: Always
+  terminationGracePeriodSeconds: 15
+  containers:
+    - name: igra
+      image: localhost/__NAME__:current
+      imagePullPolicy: Never
+      ports:
+        - { containerPort: 8845, hostPort: __PORT__, hostIP: __BIND__ } # za 0.0.0.0 server.sh izostavlja hostIP
+      env:
+__ENV__
+      resources:
+        limits: { memory: __MEMORY__ }
+      # server nista ne pise na disk; sobe su u memoriji
+      securityContext:
+        readOnlyRootFilesystem: true
+        allowPrivilegeEscalation: false
+        capabilities: { drop: [ALL] }
+      livenessProbe:
+        exec: { command: [wget, -qO, /dev/null, 'http://127.0.0.1:8845/health'] }
+        initialDelaySeconds: 5
+        periodSeconds: 30
+        timeoutSeconds: 3
+        failureThreshold: 3
+    # caddy>
+    - name: caddy
+      image: __CADDY_IMAGE__
+      imagePullPolicy: IfNotPresent
+      ports:
+        - { containerPort: 80, hostPort: __HTTP_PORT__ }
+        - { containerPort: 443, hostPort: __HTTPS_PORT__ }
+        - { containerPort: 443, hostPort: __HTTPS_PORT__, protocol: UDP }
+      resources:
+        limits: { memory: 256Mi }
+      securityContext:
+        readOnlyRootFilesystem: true
+        allowPrivilegeEscalation: false
+        capabilities: { drop: [ALL], add: [NET_BIND_SERVICE] }
+      volumeMounts:
+        - { name: caddyfile, mountPath: /etc/caddy/Caddyfile, readOnly: true }
+        # sertifikati i nalog kod Let's Encrypt-a: prezivljavaju azuriranje i restart
+        - { name: podaci, mountPath: /data }
+        - { name: podesavanja, mountPath: /config }
+  volumes:
+    - name: caddyfile
+      hostPath: { path: __CADDYFILE__, type: File }
+    - name: podaci
+      persistentVolumeClaim: { claimName: __NAME__-caddy-data }
+    - name: podesavanja
+      persistentVolumeClaim: { claimName: __NAME__-caddy-config }
+    # <caddy

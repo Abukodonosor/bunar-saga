@@ -38,14 +38,16 @@ igram/gledam (`docs/KONTROLE.md`, test `test/input-keymap.test.js`).
 **Novi nivo**: „LEVEL N!“ iznad junaka sa zvukom, pa zlatna oznaka „★ N · Izaberi magiju“ dok poeni ne budu potrošeni,
 na svim ekranima, mini-mapama i kartici junaka (`test/name-tags.test.js`).
 
-**Postavljanje (pripremljeno, NIJE izvršeno na serveru)**: na serveru se klonira repo i pokrene jedna komanda,
-`make server-up`. Ona proveri preduslove, napravi sliku, postavi Quadlet servis na `127.0.0.1:8845`, sačeka `/health`,
-pripremi Caddy blok za `bunar-saga.game.energma.co` i na kraju ispiše komande koje traže `sudo`. Ista komanda kasnije
-ažurira igru i sama vraća staru verziju ako nova ne radi. Uputstvo: `deploy/README.md`.
+**Postavljanje**: na serveru se klonira repo i pokrene jedna komanda, `make server-up`. Igra radi na `0.0.0.0:8845` kao
+Podman pod koji vodi `systemctl --user` (i za root), a na kraju se ispiše Caddy blok za postojeći proxy, ovde ili na drugoj
+mašini. Ista komanda kasnije ažurira i sama vraća staru verziju ako nova ne radi. Samo za prazan server:
+`CADDY_MODE=bundled` (Caddy u istom podu). Uputstvo: `deploy/README.md`, test: `test/deploy.test.js`.
 
-- Ceo tok je proban na ovom računaru sa privremenim servisom, klonom i portom: prvo postavljanje, ponavljanje bez
-  prekida, ažuriranje, pokvarena verzija sa povratkom, rollback, stop i restart, zauzet port, izmene na serveru, Caddy
-  sa dozvolom pisanja i bez nje, uklanjanje. Nije probano na pravom serveru, sa pravim domenom i sertifikatom.
+- Probano kao **root na Ubuntu 24.04 sa Podmanom 4.9.3** (izolovana mašina u kontejneru) i kao **običan korisnik** sa
+  Podmanom 6.2: prvo postavljanje, ponavljanje bez prekida, pokvarena verzija sa povratkom, rollback, stop i restart,
+  restart cele mašine, tuđi servis na 80 (ostaje netaknut), ručno pokrenut kontejner na 8845, `127.0.0.1`, `bundled`,
+  uklanjanje.
+- **Nije probano**: pravi server, pravi domen, udaljeni proxy i Let's Encrypt; običan korisnik sa Podmanom 4.9.
 
 **Tempo**: cela igra (oba moda) ide **1,25x** brže. Jedna konstanta: `TEMPO` u `public/engine/sim/tempo.js`. Brojke u
 sadržaju i opisima magija ostaju u „sekundama igre“; odbrojavanja, hlađenja i sat partije na ekranima su prave sekunde.

@@ -1,0 +1,23 @@
+# Quadlet: systemd vodi pod iz bunar-saga.yaml. `make server-up` popuni __...__ i
+# postavi ga u ~/.config/containers/systemd/. Postavljeni fajl ne menjaj rucno: sledeci server-up ga ponovo pravi.
+
+[Unit]
+Description=Bunar Saga (igra)
+Wants=network-online.target
+After=network-online.target
+
+[Kube]
+Yaml=__YAML__
+# pasta cuva pravu adresu igraca; obican most bi sve prikazao kao jednu adresu i pokvario ogranicenja brzine
+Network=__NETWORK__
+
+[Service]
+Restart=always
+RestartSec=3
+# prvo pokretanje moze da ceka na preuzimanje Caddy slike
+TimeoutStartSec=300
+TimeoutStopSec=30
+
+# krece sam posle restarta masine (uz linger); Quadlet jedinice se ne ukljucuju sa `enable`
+[Install]
+WantedBy=default.target
