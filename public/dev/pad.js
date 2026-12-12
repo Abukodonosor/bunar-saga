@@ -16,6 +16,7 @@ const sent = (window.__sent = []);
 const log = document.getElementById('log');
 const world = mockWorld({ foes: Math.min(400, Math.max(0, +q.get('foes') || 40)) });
 const ui = createPhoneUI(document.getElementById('app'), {
+  desk: q.get('desk') === '1',
   viewMode: q.get('view') === 'B' ? 'B' : q.get('view') === 'A' ? 'A' : undefined,
   send: m => {
     // isti parser kao domacin: ono sto telefon salje mora da prodje (recall/choose/repair dodaje GAMEPLAY)

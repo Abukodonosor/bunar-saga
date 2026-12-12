@@ -262,6 +262,7 @@ export function mockView(state = 'play') {
         dur: 12,
         mine: null,
         counts: [1, 0, 0],
+        by: [['Bora'], [], []],
         voted: 1,
         of: 3,
       };

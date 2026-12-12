@@ -4,7 +4,7 @@ import { shopsInReach, priceOf, sellValue, recipeSlots, quickSlots } from './sho
 import { phaseOf, voters } from './director.js';
 import { recallView } from './recall.js';
 import { choiceView } from './upgrades.js';
-import { talentsView, slotMod, isOpen } from './talents.js';
+import { talentsView, slotMod, isOpen, levelMark } from './talents.js';
 import { campsView } from './camps.js';
 import { defensesView, jobView, minimapDefenses } from './castle.js';
 import { tdView } from './td.js';
@@ -61,7 +61,15 @@ export function mapMarkers(s) {
   });
   const shops = map.shops?.length ? map.shops.map(o => ({ x: o.x, z: o.z, kind: o.kind })) : map.shop ? [map.shop] : [];
   return {
-    heroes: (s.heroes || []).map(h => ({ id: h.id, x: h.x, z: h.z, color: h.color, dead: h.dead, area: h.area })),
+    heroes: (s.heroes || []).map(h => ({
+      id: h.id,
+      x: h.x,
+      z: h.z,
+      color: h.color,
+      dead: h.dead,
+      area: h.area,
+      mark: levelMark(h), // nepotroseni poeni talenta (zvezdica)
+    })),
     bosses: (s.enemies || []).filter(e => e.boss && !e.dead).map(e => ({ x: e.x, z: e.z, area: e.area })),
     barracks: enemyBase('barracks', 'barracks'),
     ice: enemyBase('iceTower', 'tower'),
@@ -206,7 +214,7 @@ export function viewFor(s, pid) {
       size: MINIMAP,
       enemies,
       boss,
-      heroes: s.heroes.filter(o => !o.dead).map(o => [...q(o.x, o.z), o.color, o === h ? 1 : 0]),
+      heroes: s.heroes.filter(o => !o.dead).map(o => [...q(o.x, o.z), o.color, o === h ? 1 : 0, levelMark(o)]),
       structures: s.structures.filter(o => !o.dead && s.area === 'main').map(o => [...q(o.x, o.z), o.kind]),
       well: s.area === 'main' ? q(s.well.x, s.well.z) : null,
       shop: s.area === 'main' && s.map.shop ? q(s.map.shop.x, s.map.shop.z) : null,
@@ -270,7 +278,13 @@ export function voteView(s, pid) {
     dur: secs(v.dur),
     options: v.options.map((id, i) => {
       const w = wishDef(s, id);
-      return { id, name: w.name, desc: w.desc, votes: all.filter(x => x === i).length };
+      return {
+        id,
+        name: w.name,
+        desc: w.desc,
+        votes: all.filter(x => x === i).length,
+        by: Object.keys(v.votes).filter(p => v.votes[p] === i),
+      };
     }),
     mine: v.votes[pid] ?? null,
     voted: all.length,

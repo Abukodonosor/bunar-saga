@@ -24,6 +24,10 @@ function mapV2(mm, size) {
   if (!mm.gates && !mm.barracks) return {};
   const others = mm.heroes.filter(p => p[3] !== 1);
   return {
+    mk: flatQ(
+      mm.heroes.filter(p => p[4]),
+      size,
+    ), // junaci sa nepotrosenim poenom (zvezdica)
     ac: others.map(p => p[2]), // boje saveznika, istim redom kao `al`
     bs: flatQ(mm.bosses || [], size),
     br: flatQ(mm.barracks || [], size),
@@ -213,8 +217,11 @@ export function toPhoneView(v, ctx) {
           dur: v.vote.dur,
           voted: v.vote.voted,
           of: v.vote.of,
+          by: v.vote.options.map(o => (o.by ?? []).map(id => ctx.nameOf?.(id) || '').filter(Boolean)),
         }
       : null,
+    // natpisi iznad junaka u prikazu B: [id entiteta, nadimak, boja, nivo, nepotroseni poeni]
+    team: ctx.team ?? [],
     wish: v.wish ? { id: v.wish.id, name: v.wish.name, desc: v.wish.desc } : null,
     well: v.well,
     // bosovi u oblasti: ime, zivot kao udeo (0..1, dve decimale), faza n/of, oklop (ptica ziva)

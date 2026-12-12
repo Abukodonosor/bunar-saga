@@ -106,6 +106,7 @@ export function createGame3D(parent, opts = {}) {
       sdraw.draw(f, heightAt, gfx, ms / 1000);
     } else updateCamera(cam, { points: [{ x: cam.cx, z: cam.cz }], aspect, dt });
     r.draw(cam);
+    api.onFrame?.(f?.ents ?? [], toScreen);
     st.frames++;
     if (auto && prevMs !== null && auto.feed(ms - prevMs)) applyGfx();
     prevMs = ms;
@@ -116,7 +117,7 @@ export function createGame3D(parent, opts = {}) {
     }
   }
 
-  return {
+  const api = {
     canvas,
     // poruka { k: 'snap' } sa domacina; vraca false kad fale niske (ui javlja domacinu da posalje ponovo)
     push(d, size = 0) {
@@ -200,7 +201,15 @@ export function createGame3D(parent, opts = {}) {
       };
     },
     entities: () => lastFrame?.ents ?? [],
+    // moj junak na ekranu (mis nisani u odnosu na njega), ili null
+    heroScreen() {
+      const me = lastFrame?.ents.find(e => e.id === lastFrame.me);
+      return me ? toScreen(me.x, me.z, 1) : null;
+    },
+    // poziva se posle svakog frejma (natpisi iznad junaka): f(entiteti, toScreen)
+    onFrame: null,
     // tacka sveta -> CSS pikseli prozora (za proveru: gde je neprijatelj na ekranu)
     toScreen: (x, z) => toScreen(x, z),
   };
+  return api;
 }

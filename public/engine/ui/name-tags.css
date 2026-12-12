@@ -1,0 +1,93 @@
+/* Natpisi iznad junaka (name-tags.js): nadimak, oznaka nepotrosenih poena i „LEVEL N!" */
+.ntags {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.ntag {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  white-space: nowrap;
+  will-change: transform;
+}
+.nt-name {
+  font:
+    700 14px 'Trebuchet MS',
+    Verdana,
+    'DejaVu Sans',
+    sans-serif;
+  text-shadow:
+    1px 0 0 #000,
+    -1px 0 0 #000,
+    0 1px 0 #000,
+    0 -1px 0 #000,
+    0 0 4px #000;
+}
+.nt-mark {
+  padding: 1px 8px;
+  font:
+    800 13px 'Trebuchet MS',
+    Verdana,
+    'DejaVu Sans',
+    sans-serif;
+  color: #1a1206;
+  background: linear-gradient(180deg, #ffe9a6, #e0a93a);
+  border: 2px solid #1a1206;
+  border-radius: 10px;
+  box-shadow: 0 0 10px #ffd46a;
+  animation: nt-pulse 1s ease-in-out infinite alternate;
+}
+.nt-level {
+  font:
+    900 26px Georgia,
+    'DejaVu Serif',
+    serif;
+  color: #ffe9a6;
+  text-shadow:
+    2px 0 0 #3a2406,
+    -2px 0 0 #3a2406,
+    0 2px 0 #3a2406,
+    0 -2px 0 #3a2406,
+    0 0 16px #ffcf4a,
+    0 0 30px #ff9a2a;
+  animation: nt-level 2.2s ease-out forwards;
+}
+@keyframes nt-pulse {
+  from {
+    box-shadow: 0 0 4px #ffd46a88;
+  }
+  to {
+    box-shadow: 0 0 16px #ffd46a;
+  }
+}
+@keyframes nt-level {
+  0% {
+    transform: translateY(16px) scale(0.5);
+    opacity: 0;
+  }
+  15% {
+    transform: translateY(0) scale(1.2);
+    opacity: 1;
+  }
+  30% {
+    transform: scale(1);
+  }
+  75% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(-34px);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .nt-mark {
+    animation: none;
+  }
+}

@@ -473,3 +473,19 @@ kao novu partiju (nova tabela niski).
   uspravno („Okreni telefon”), nazad u A; bez grešaka u konzoli. Slike: `docs/img/phone-b-*.png`,
   `docs/img/phone-settings-*.png`. Dok main.js nije vezan, alat sam ubaci isto vezivanje u stranicu domaćina.
 - `/dev/pad.html?s=tower|choice&view=B&panel=shop&set=1`: telefon bez domaćina, lažni snimci (palica pomera junaka).
+
+## 12. Igranje sa svog računara u tuđoj igri
+
+Računar koji uđe u sobu (Svet lobi, kod ili link) otvara istu stranicu kao telefon (`/phone/?room=KOD`), ali bez palica:
+kad je glavni pokazivač miš, `phone.js` uključi `desk` (ručno: `&desk=1` / `&desk=0`). Uvek je prikaz B (3D iz snimaka
+domaćina, 12 u sekundi), a tasteri i miš su **ista mapa** kao na računaru domaćina (2.1, `engine/input/desktop.js`).
+Oznake tastera stoje na magijama i mestima u torbi. Izbor junaka: strelice ili A/D, Enter izabere, pa Enter = spreman.
+
+- **Ulazak usred partije**: igrač bira junaka, a na „Spreman“ ulazi sa prosečnim nivoom tima. Kad je već osam junaka,
+  preuzima junaka igrača koji je otišao (njega do tada vodi bot).
+- **Domaćin u pozadini**: crtanje stoji, ali simulaciju i slanje nastavlja radnik (`engine/ui/ticker.js`), pa drugima igra
+  ne stane. Zatvoren tab ili ugašen telefon domaćina prekida igru posle 2 minuta.
+- **Domaćin na telefonu**: stranica vodi igru, a preko nje stoji njegov ekran igrača; dugme „Soba“ prikazuje lobi.
+- **Natpisi iznad junaka** (`engine/ui/name-tags.js`): nadimak, „LEVEL N!“ i zlatna oznaka „★ N · Izaberi magiju“ dok
+  poeni ne budu potrošeni. Zvezdica stoji i na mini-mapama i na kartici junaka. Telefon ih dobija u `view.team`:
+  `[id entiteta, nadimak, boja, nivo, poeni]`, a zvezdice na mapi u `map.mk`.

@@ -16,6 +16,7 @@ export function h(tag, props = {}, ...kids) {
 // dugme koje reaguje na pointerdown (bez kasnjenja klika), ali ne pokrece palicu ispod
 export function press(el, f) {
   el.addEventListener('pointerdown', e => {
+    if (e.button > 0) return; // mis: samo levi taster
     e.preventDefault();
     e.stopPropagation();
     if (!el.disabled) f(e);

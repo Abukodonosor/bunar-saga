@@ -569,6 +569,7 @@ export function parseView(d) {
       tg: parsePoint(m.tg), // zakljucana meta (opciono)
       // v2 mini-mapa (sve opciono; stari domacin ih ne salje, pa su prazni nizovi)
       ac: list(m.ac, 16, c => (typeof c === 'string' && COLOR_RE.test(c) ? c : '#e8eefc')), // boje za `al`
+      mk: parsePoints(m.mk, 16), // junaci sa nepotrosenim poenom talenta
       bs: parsePoints(m.bs, 16), // bosovi
       br: parsePoints(m.br, 16), // kasarne
       ic: parsePoints(m.ic, 16), // ledene kule
@@ -599,8 +600,22 @@ export function parseView(d) {
             dur: numIn(vt.dur, 0, 999, 0),
             voted: Math.round(numIn(vt.voted, 0, 8, 0)),
             of: Math.round(numIn(vt.of, 0, 8, 0)),
+            by: vopts.map((_, i) =>
+              list(Array.isArray(vt.by) ? vt.by[i] : [], 8, n => safeText(n, LIMITS.name) || null),
+            ),
           }
         : null,
+    team: list(d.team, 16, t =>
+      Array.isArray(t) && Number.isInteger(t[0])
+        ? {
+            id: t[0],
+            name: cleanName(t[1]),
+            color: typeof t[2] === 'string' && COLOR_RE.test(t[2]) ? t[2] : '#ffffff',
+            level: Math.round(numIn(t[3], 1, 99, 1)),
+            mark: Math.round(numIn(t[4], 0, 99, 0)),
+          }
+        : null,
+    ),
     // izabrana zelja, kratko posle glasanja
     wish: isObj(d.wish) ? { name: safeText(d.wish.name, LIMITS.name), desc: safeText(d.wish.desc) } : null,
     well: { hp: numIn(d.well?.hp, 0, 1e9, 0), maxHp: numIn(d.well?.maxHp, 1, 1e9, 1) },

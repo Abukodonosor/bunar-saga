@@ -44,8 +44,11 @@ import { createFx } from './fx.js';
 import { createHud } from './hud.js';
 import { createLobbyScene } from './lobby-scene.js';
 import { pickView, abilityIcon } from './pick-view.js';
-import { treeView } from '../engine/sim/talents.js';
+import { treeView, levelMark } from '../engine/sim/talents.js';
 import { createSoundButtons } from './sound-buttons.js';
+import { createNameTags } from '../engine/ui/name-tags.js';
+import { createTicker } from '../engine/ui/ticker.js';
+import { tx } from './lang.js';
 import { createAutoQuality, createFrameStats } from '../engine/render/autoquality.js';
 
 const $ = id => document.getElementById(id);
@@ -222,6 +225,7 @@ const net = hostRoom({
     roomCode = code;
     hud.room(code);
     setRoom({});
+    if (setup.pad) openPad(code);
     hud.joinUrl(await fetchJoinUrl({ room: code, path: '/phone/' }));
   },
   onJoin: pid => {
@@ -231,16 +235,42 @@ const net = hostRoom({
     lobbyChanged();
   },
   onLeave: pid => {
-    if (mode === 'lobby') players.delete(idOf(pid)); // u partiji junak ostaje (njegov napredak je deo tima)
+    const id = idOf(pid);
+    // u partiji junak ostaje (njegov napredak je deo tima): vodi ga bot dok ga ne preuzme neko ko udje
+    if (mode === 'lobby') players.delete(id);
+    else if (players.has(id)) ((players.get(id).gone = true), setAuto(id, true));
+    if (!s?.players[id]) players.delete(id);
     lobbyChanged();
   },
   onAway: () => lobbyChanged(),
   onMessage: (pid, raw) => onMessage(idOf(pid), raw),
 });
 
-// Junak telefona koji udje usred partije: simulacija ga nema, pa se racuna kao posmatrac do sledece partije.
+// Ulazak usred partije: igrac prvo bira junaka (isti ekran kao u lobiju), a na „Spreman" ulazi u igru: kao nov junak
+// sa prosecnim nivoom tima, ili preuzima junaka nekoga ko je otisao kad ih je vec osam.
+const MAX_HEROES = 8;
+const orphan = () => [...players.values()].find(p => p.gone && s?.players[p.id]);
+const canEnter = id =>
+  mode === 'game' && s && !s.over && !s.players[id] && (s.heroes.length < MAX_HEROES || !!orphan());
 function joinMidGame(id) {
   sendView(id, true);
+}
+function enterMatch(id) {
+  const p = players.get(id);
+  if (!p || !canEnter(id)) return;
+  if (s.heroes.length < MAX_HEROES) joinMidMatch(s, { id, heroId: p.hero, color: p.color, slot: slotOf(p.color) });
+  else {
+    const old = orphan(),
+      h = s.players[old.id];
+    s.players[id] = h;
+    h.pid = id;
+    delete s.players[old.id];
+    if (s.vote) delete s.vote.votes[old.id];
+    Object.assign(p, { hero: h.heroId, color: h.color });
+    auto.delete(old.id);
+    players.delete(old.id);
+  }
+  resetBots();
 }
 
 const lastSeq = new Map();
@@ -267,8 +297,10 @@ function onMessage(id, raw) {
   }
   if (rt.lobby) {
     const l = rt.lobby;
-    if (l.k === 'pick' && mode === 'lobby' && HEROES.some(h => h.id === l.hero)) ((p.hero = l.hero), (p.ready = false));
-    if (l.k === 'ready' && mode === 'lobby') p.ready = l.v;
+    const choosing = mode === 'lobby' || canEnter(id);
+    if (l.k === 'pick' && choosing && HEROES.some(h => h.id === l.hero)) ((p.hero = l.hero), (p.ready = false));
+    if (l.k === 'ready' && choosing) p.ready = l.v;
+    if (l.k === 'ready' && l.v) enterMatch(id);
     // dva ista nadimka u sobi: drugi dobija broj (Ana 2); ponovni ulazak zadrzava svoj
     if (l.k === 'hello' && cleanNick(l.name)) p.name = freeNick(cleanNick(l.name), namesOf(id));
     if (l.k === 'hello') (lastSeq.delete(id), (p.pickInfo = false), (p.treeOf = null));
@@ -304,7 +336,7 @@ function viewOf(id, { full = false } = {}) {
   if (mode === 'lobby' || !s?.players[id])
     return {
       k: 'view',
-      phase: mode === 'lobby' ? 'pick' : 'wait',
+      phase: mode === 'lobby' || canEnter(id) ? 'pick' : 'wait',
       slot,
       color: p.color,
       ...pickView(HEROES, players, id, { full }),
@@ -326,8 +358,12 @@ function viewOf(id, { full = false } = {}) {
     msgText: f && f.until > performance.now() ? f.reason : hud.banner,
     auto: auto.has(id),
     tree: full ? treeOf(s.players[id]) : null,
+    team: s.heroes.map(h => [h.id, nameOf(h.pid), h.color, h.level, markOf(h)]),
+    nameOf: pid => nameOf(pid) || s.players[pid]?.name,
   });
 }
+const nameOf = pid => players.get(pid)?.name ?? '';
+const markOf = h => levelMark(h, { auto: auto.has(h.pid) });
 // tekst talent stabla junaka, sa ikonicom svake magije
 const treeOf = h =>
   treeView(h)?.map(n => (n.type === 'unlock' ? { ...n, ...abilityIcon(h.def.abilities[n.slot]) } : n)) ?? null;
@@ -337,7 +373,7 @@ function sendView(id, force = false) {
   // tekstovi magija idu jednom po ekranu izbora (i posle ponovnog 'hello'); telefon ih pamti po junaku
   // tekst talent stabla ide isto jednom, na pocetku partije
   const inGame = mode === 'game' && !!s?.players[id];
-  const full = inGame ? p.treeOf !== s : mode === 'lobby' && !p.pickInfo;
+  const full = inGame ? p.treeOf !== s : (mode === 'lobby' || canEnter(id)) && !p.pickInfo;
   const v = viewOf(id, { full }),
     str = JSON.stringify(v);
   if (full && inGame) p.treeOf = s;
@@ -352,6 +388,25 @@ function sendViews(ms) {
   for (const id of players.keys()) sendView(id);
   dirty.clear();
 }
+
+// Domacin na uredjaju sa dodirom: ova stranica vodi igru, a preko nje stoji isti ekran koji imaju i ostali telefoni.
+// Dugme „Soba" prikaze lobi (podesavanja, izbacivanje, pocetak). Dok je pokriven, svet se ne crta dvaput.
+let pad = null;
+function openPad(code) {
+  if (pad) return;
+  const frame = document.createElement('iframe');
+  frame.className = 'pad-frame';
+  frame.allow = 'fullscreen';
+  frame.src = `/phone/?room=${code}&desk=0`;
+  const btn = document.createElement('button');
+  btn.className = 'btn pad-menu';
+  const label = () => (btn.textContent = frame.hidden ? tx('padBack') : `☰ ${tx('padMenu')}`);
+  btn.addEventListener('click', () => ((frame.hidden = !frame.hidden), label()));
+  label();
+  document.body.append(frame, btn);
+  pad = { frame, show: v => ((frame.hidden = !v), label()) };
+}
+const covered = () => !!pad && !pad.frame.hidden;
 
 // Podesavanja sobe (ime, javna/privatna, PIN, zakljucana, najvise igraca) i podaci za listu otvorenih igara.
 function setRoom(patch) {
@@ -433,6 +488,7 @@ function startGame({ autoPlay = false } = {}) {
   for (const p of list) if (p.bot || p.auto) auto.add(p.id);
   resetBots();
   thinkAt = -THINK_EVERY;
+  pad?.show(true);
   speed = 1;
   paused = false;
   director.setMode('auto');
@@ -448,7 +504,7 @@ function backToLobby() {
   useWorld(LOBBY_MAP);
   auto.clear();
   botBrains = [];
-  for (const id of [...players.keys()]) if (players.get(id).bot) players.delete(id);
+  for (const [id, p] of [...players]) if (p.bot || p.gone) players.delete(id);
   for (const p of players.values()) p.ready = false;
   net.meta({ status: 'waiting' });
   hud.show('lobby');
@@ -547,6 +603,7 @@ const desktop = createDesktop({
   },
 });
 bindDesktop($('view'), desktop);
+$('end-again').addEventListener('click', () => s?.over && backToLobby());
 
 // ---------------- gledalac: tastatura (WASD kamera, Tab/1-8 pracenje, Space auto) i mis (prevlacenje, ivica)
 const watch = createWatch();
@@ -586,7 +643,7 @@ addEventListener('keydown', e => {
     if (e.code === 'KeyU') lobbyAction({ k: 'fill' });
     return;
   }
-  if (s?.over && e.code === 'Enter') return backToLobby();
+  if (s?.over && (e.code === 'Enter' || e.code === 'NumpadEnter')) return backToLobby();
   if (g) {
     e.preventDefault();
     if (!e.repeat) watchAction({ k: g === 'toggleHost' ? 'host' : g });
@@ -669,6 +726,69 @@ addEventListener('keydown', e => {
   document.body.appendChild(perfEl);
 });
 
+// ---------------- igraci na drugim uredjajima: pogled (10x/s) i snimak sveta za prikaz B (12x/s)
+function broadcast(ms) {
+  sendViews(ms);
+  for (const [id, v] of phoneMode) {
+    const p = players.get(id);
+    if (v !== 'B' || p?.pid === null || p?.pid === undefined) continue;
+    const snap = snaps.forPlayer(s, id, ms);
+    if (snap) net.to(p.pid, snap);
+  }
+}
+
+// Tab domacina u pozadini: crtanje stoji, ali igra ide dalje dok ima drugih igraca (inace bi svima stala).
+let hiddenAt = 0;
+const ticker = createTicker(() => {
+  const ms = performance.now(),
+    dt = Math.min(0.25, (ms - hiddenAt) / 1000);
+  hiddenAt = ms;
+  if (mode !== 'game' || !s || !phonesInMatch()) return;
+  simulate(dt);
+  for (const ev of takeEvents(s)) hud.event(ev, s, ms);
+  broadcast(ms);
+});
+document.addEventListener('visibilitychange', () => {
+  hiddenAt = performance.now();
+  if (document.hidden) ticker.start();
+  else (ticker.stop(), (last = performance.now()));
+});
+
+// ---------------- natpisi iznad junaka: nadimak, oznaka nepotrosenih poena, „LEVEL N!"
+const tagBox = document.createElement('div');
+tagBox.className = 'ntags';
+$('view').after(tagBox);
+const tags = createNameTags(tagBox, {
+  text: {
+    level: n => tx('levelPop', { n }),
+    pick: n => (n > 1 ? `★ ${n} · ${tx('pickTalent')}` : `★ ${tx('pickTalent')}`),
+  },
+});
+const HEAD = 2.7; // iznad modela i trake zivota
+function project(x, y, z) {
+  const v = cam.vp;
+  if (!v) return null;
+  const w = v[3] * x + v[7] * y + v[11] * z + v[15];
+  if (w <= 0) return null;
+  const c = $('view'),
+    nx = (v[0] * x + v[4] * y + v[8] * z + v[12]) / w,
+    ny = (v[1] * x + v[5] * y + v[9] * z + v[13]) / w;
+  if (Math.abs(nx) > 1.05 || Math.abs(ny) > 1.05) return null;
+  return { x: ((nx + 1) / 2) * c.clientWidth, y: ((1 - ny) / 2) * c.clientHeight };
+}
+function drawTags() {
+  tags.update(
+    s.heroes.map(h => ({
+      id: h.id,
+      name: nameOf(h.pid),
+      color: h.color,
+      level: h.level,
+      mark: h.dead ? 0 : markOf(h),
+      pos: h.area === s.area ? project(h.x, nav.height(h.x, h.z) + HEAD, h.z) : null,
+    })),
+  );
+}
+
 let last = performance.now();
 function frame(ms) {
   // sledeci frejm se trazi odmah: greska u jednom frejmu (npr. u efektu) ne sme da zaustavi celu igru
@@ -683,6 +803,7 @@ function frame(ms) {
   r.begin();
   if (mode === 'game' && s) {
     simulate(dt);
+    broadcast(ms);
     if (spectating()) {
       const [px, py] = watch.pan();
       if (px || py) director.pan(px, py, dt);
@@ -695,6 +816,8 @@ function frame(ms) {
     // tema po fazi (staze / napad / boss / pobeda / poraz; ista tema = nista) i jacina borbe za slojeve muzike
     audio.music(musicThemeFor(s));
     audio.setIntensity(combatIntensity(s));
+    if (s.over && covered()) pad.show(false); // kraj partije: domacin vidi rezultat i dugme za novu
+    if (covered()) return loadFrame();
     director.game(s, dt, aspect);
     if (!dbg.noTerrain) terrain.draw(cam, t, Math.max(0, s.well.hp / s.well.maxHp));
     if (!dbg.noUnits) sdraw.draw(s, s.t, nav);
@@ -712,14 +835,9 @@ function frame(ms) {
       follow: director.followId,
     });
     minimap.draw(s, cam);
-    sendViews(ms);
-    for (const [id, v] of phoneMode) {
-      const p = players.get(id);
-      if (v !== 'B' || p?.pid === null || p?.pid === undefined) continue;
-      const snap = snaps.forPlayer(s, id, ms);
-      if (snap) net.to(p.pid, snap);
-    }
+    drawTags();
   } else {
+    tags.clear();
     view = lobbyScene.draw(t, players, aspect);
     for (const { id, hero } of lobbyScene.step(dt, players)) {
       const p = players.get(id);
@@ -760,6 +878,10 @@ window.__siege = {
   },
   get code() {
     return roomCode;
+  },
+  // PIN sobe za sopstveni ekran u ovom prozoru (phone.js, ownPin)
+  get roomPin() {
+    return roomCfg.pin;
   },
   start: startGame,
   autoPlay: () => startGame({ autoPlay: true }),

@@ -21,6 +21,7 @@ export function createVotePanel({ root, send = () => {} }) {
   const dbl = createDouble();
   let view = null,
     can = false,
+    who = () => '',
     mark = null;
 
   const key = v => v.options.map(o => o.id).join();
@@ -49,11 +50,12 @@ export function createVotePanel({ root, send = () => {} }) {
     setHidden(box, !view);
     if (!view) return;
     const mine = view.mine;
-    setText(title, tx('vote.title'));
+    setText(title, mine === null ? tx('vote.title') : `✓ ${view.options[mine]?.name ?? ''}`);
     setText(count, tx('vote.count', { n: view.voted, of: view.of }));
     setText(time, Math.ceil(view.t));
     setClass(box, 'hurry', view.t <= 4);
     setClass(box, 'can', open());
+    setClass(box, 'done', mine !== null); // posle glasa: mala traka u uglu
     setStyle(meter, 'width', `${Math.round((100 * view.t) / Math.max(0.1, view.dur))}%`);
     setHtml(
       opts,
@@ -63,7 +65,7 @@ export function createVotePanel({ root, send = () => {} }) {
           return (
             `<button class="choice ${on ? 'on' : ''}" data-vote="${i}">${can ? `<kbd>${i + 7}</kbd>` : ''}` +
             `<b>${esc(o.name)}</b><small>${esc(o.desc)}</small>` +
-            `<i class="vt-votes">${o.votes ? '●'.repeat(Math.min(8, o.votes)) : ''}</i></button>`
+            `<i class="vt-votes">${esc((o.by ?? []).map(who).filter(Boolean).join(', '))}</i></button>`
           );
         })
         .join(''),
@@ -78,8 +80,9 @@ export function createVotePanel({ root, send = () => {} }) {
   }
 
   return {
-    // v = voteView(...) ili null; canVote = racunar ima svog junaka
-    update(v, canVote) {
+    // v = voteView(...) ili null; canVote = racunar ima svog junaka; nameOf(pid) = ko je glasao
+    update(v, canVote, nameOf = who) {
+      who = nameOf;
       if (!v || !view || key(v) !== key(view)) ((mark = null), dbl.reset());
       view = v;
       can = canVote;

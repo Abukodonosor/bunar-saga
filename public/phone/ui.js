@@ -18,6 +18,8 @@ import { HUD_ICONS } from './hud-icons.js';
 import { h, press } from './dom.js';
 import { abilityArc, stickAnchors, inventoryGrid } from './layout.js';
 import { createTalents } from './talents.js';
+import { createNameTags } from '../engine/ui/name-tags.js';
+import { createDesktop, bindDesktop, CAST_LABELS, ITEM_LABELS } from '../engine/input/desktop.js';
 import { createDouble } from '../engine/ui/double.js';
 import {
   loadStickPrefs,
@@ -39,6 +41,8 @@ const SCREENS = ['join', 'wait', 'pick', 'play', 'end'];
 
 export function createPhoneUI(root, opts = {}) {
   const send = opts.send ?? (() => {});
+  // racunar u tudjoj igri: isti ekran kao prikaz B, a umesto palica tastatura i mis (ista mapa kao domacin)
+  const desk = opts.desk === true;
   const buzz = p => {
     try {
       navigator.vibrate?.(p);
@@ -58,7 +62,7 @@ export function createPhoneUI(root, opts = {}) {
     ext = parseViewExt(null), // dopune v2 (prodavnice-kule, brzi napici, povratak, izbor, kapije, kule)
     shopSel = null, // id kule cija je prodavnica otvorena
     choiceSent = null, // izbor poslat za ovaj nivo (popup se skriva dok domacin ne javi novi)
-    viewMode = opts.viewMode ?? loadView(), // 'A' | 'B'
+    viewMode = desk ? 'B' : (opts.viewMode ?? loadView()), // 'A' | 'B'
     stickPrefs = loadStickPrefs(),
     gfxLevel = loadGfx(),
     g3d = null, // prikaz B (ucitava se tek kad zatreba)
@@ -72,6 +76,7 @@ export function createPhoneUI(root, opts = {}) {
   const langBtn = () => press(h('button', { class: 'lang small', text: tr('lang') }), () => toggleLang());
   const toast = h('div', { class: 'toast', hidden: '' });
   root.classList.add('phone');
+  root.classList.toggle('desk', desk);
   root.append(...Object.values(scr), toast);
 
   // ulaz
@@ -291,6 +296,7 @@ export function createPhoneUI(root, opts = {}) {
       b.classList.add('flash');
       setTimeout(() => b.classList.remove('flash'), 150);
     });
+    if (desk) b.append(h('kbd', { text: CAST_LABELS[i] }));
     return { b, name, cd, lvl, star };
   });
   const abil = h('div', { class: 'abils' }, ...abilBtns.map(a => a.b));
@@ -348,6 +354,7 @@ export function createPhoneUI(root, opts = {}) {
           it ? icon(it.id, 32) : null,
           it && (it.use || it.n > 1) ? h('em', { class: 'nb', text: String(it.n) }) : null,
           cd ? h('span', { class: 'bag-cd', text: cd }) : null,
+          desk ? h('kbd', { text: ITEM_LABELS[i] }) : null,
         ].filter(Boolean),
       );
     });
@@ -490,7 +497,72 @@ export function createPhoneUI(root, opts = {}) {
     size: STICK_SIZES[stickPrefs.size],
     anchors: anchorsFor,
   });
+  // ---------------- tastatura i mis (samo racunar)
+  const keyboard = desk
+    ? createDesktop({
+        send,
+        active: () => screen === 'play',
+        heroScreen: () => g3d?.heroScreen() ?? null,
+        pick: (x, y) => (tapWorld(x, y), null), // metu salje tapWorld (neprijatelj ili najblizi tacki)
+        canUse: i => !!view.inv[i]?.use,
+        onPanel: deskPanel,
+      })
+    : null;
+  if (keyboard) {
+    bindDesktop(layer, keyboard);
+    addEventListener('keydown', e => {
+      if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName ?? '')) return;
+      if (screen === 'pick' ? pickScr.key(e.code) : screen === 'play' && deskKey(e.code)) e.preventDefault();
+    });
+  }
+  function deskPanel(name) {
+    if (name === 'shop') {
+      const near = shopInReach(ext, shopSel);
+      if (ext.shops.length && !near) return showToast(tr('shop.towerFar'));
+      if (near) shopSel = near.id;
+      return openPanel('shop');
+    }
+    if (name === 'inv') {
+      const i = view.inv.findIndex(Boolean);
+      if (i < 0) return showToast(tr('inv.empty'));
+      const open = panel !== 'inv';
+      openPanel('inv');
+      if (open) ((invSel = i), render());
+      return;
+    }
+    const p = { talents: 'tal', build: 'acts' }[name];
+    if (p) return openPanel(p);
+    if (panel) openPanel(null); // Esc
+  }
+  // 7 8 9 i Enter: zelja, pa prva magija, pa poboljsanje nivoa (isti red kao na racunaru domacina); F2 Auto
+  function deskKey(code) {
+    if (code === 'F2') {
+      send({ k: 'auto', v: !view.auto });
+      return true;
+    }
+    const enter = code === 'Enter' || code === 'NumpadEnter',
+      i = ['Digit7', 'Digit8', 'Digit9'].indexOf(code);
+    if (!enter && i < 0) return false;
+    if (view.vote && (view.vote.mine ?? myVote) === null) {
+      if (enter) confirmVote();
+      else if (view.vote.opts[i]) markVote(i);
+      return true;
+    }
+    if (talents.picking) {
+      if (enter) talents.confirmFirst();
+      else talents.markFirst(i);
+      return true;
+    }
+    if (i >= 0 && !choiceOv.hidden && ext.choice?.options[i]) {
+      pickChoice(ext.choice.options[i].id);
+      return true;
+    }
+    return false;
+  }
+
   const ensureSticks = () => {
+    if (desk) return;
     if (!sticksApi && !scr.play.hidden)
       sticksApi = bindSticks(layer, {
         ...stickOpts(),
@@ -514,7 +586,8 @@ export function createPhoneUI(root, opts = {}) {
   // kratak dodir u B (palica se nije pomerila): izbor mete u 3D svetu
   const taps = new Map();
   layer.addEventListener('pointerdown', e => {
-    if (viewMode === 'B' && e.target === layer) taps.set(e.pointerId, { x: e.clientX, y: e.clientY, t: e.timeStamp });
+    if (!desk && viewMode === 'B' && e.target === layer)
+      taps.set(e.pointerId, { x: e.clientX, y: e.clientY, t: e.timeStamp });
   });
   layer.addEventListener('pointerup', e => {
     const t0 = taps.get(e.pointerId);
@@ -534,10 +607,12 @@ export function createPhoneUI(root, opts = {}) {
 
   // ---------------- prikaz A/B
   function setMode(m, { tell = true } = {}) {
+    if (desk) m = 'B'; // racunar nema kontroler bez slike
     viewMode = m === 'B' ? 'B' : 'A';
-    saveView(viewMode);
+    if (!desk) saveView(viewMode);
     if (tell) send({ k: 'mode', v: viewMode });
-    if (viewMode === 'B') {
+    if (viewMode === 'B' && desk) ensure3d();
+    else if (viewMode === 'B') {
       // ceo ekran i polozeno gde browser dozvoljava (Android Chrome); iOS Safari dobija samo natpis "Okreni telefon"
       document.documentElement
         .requestFullscreen?.()
@@ -564,6 +639,20 @@ export function createPhoneUI(root, opts = {}) {
             if (now - lastGapAsk > 1000) ((lastGapAsk = now), send({ k: 'mode', v: 'B' }));
           },
         });
+        const box = h('div', { class: 'ntags' });
+        g3d.canvas.after(box);
+        const tags = createNameTags(box, {
+          text: { level: n => tr('lvl.up', { n }), pick: n => `★ ${n > 1 ? `${n} · ` : ''}${tr('lvl.pick')}` },
+        });
+        g3d.onFrame = (ents, toScreen) => {
+          const at = new Map(ents.filter(e => e.type === 'hero').map(e => [e.id, e]));
+          tags.update(
+            view.team.map(m => {
+              const e = at.get(m.id);
+              return { ...m, pos: e && !(e.flags & 1) ? toScreen(e.x, e.z, 2.7) : null };
+            }),
+          );
+        };
         if (viewMode === 'B' && screen === 'play') g3d.start();
         // snimci koji su stigli dok se 3D ucitavao su propusteni (i tabela niski): zatrazi celu tabelu ponovo
         if (viewMode === 'B') send({ k: 'mode', v: 'B' });
@@ -757,6 +846,14 @@ export function createPhoneUI(root, opts = {}) {
     acts.replaceChildren(...btns);
   }
 
+  function pickChoice(id) {
+    const c = ext.choice;
+    if (!c) return;
+    send({ k: 'choose', option: id });
+    choiceSent = `${c.level}:${c.options.map(o => o.id).join(',')}`;
+    buzz([20, 20, 20]);
+    renderChoice();
+  }
   // izbor poboljsanja: popup dok domacin nudi izbor; posle dodira ceka sledeci nivo
   function renderChoice() {
     const c = ext.choice;
@@ -768,12 +865,9 @@ export function createPhoneUI(root, opts = {}) {
     choiceTitle.textContent = tr('choice.title', { n: c.level });
     choiceOpts.replaceChildren(
       ...c.options.map(o =>
-        press(h('button', { class: 'choice-opt' }, h('b', { text: o.name }), h('span', { text: o.desc })), () => {
-          send({ k: 'choose', option: o.id });
-          choiceSent = key;
-          buzz([20, 20, 20]);
-          renderChoice();
-        }),
+        press(h('button', { class: 'choice-opt' }, h('b', { text: o.name }), h('span', { text: o.desc })), () =>
+          pickChoice(o.id),
+        ),
       ),
     );
   }
@@ -1001,7 +1095,7 @@ export function createPhoneUI(root, opts = {}) {
     voteOpts.hidden = voteHint.hidden = done;
     [...voteOpts.children].forEach((b, i) => {
       b.classList.toggle('mine', voteMark === i);
-      b.lastChild.textContent = '●'.repeat(v.counts[i]);
+      b.lastChild.textContent = v.by[i].length ? v.by[i].join(', ') : '●'.repeat(v.counts[i]);
     });
   }
   function markVote(i) {
@@ -1153,6 +1247,16 @@ export function createPhoneUI(root, opts = {}) {
       g.stroke();
       shape(x, y, u * 2.6, view.color, circle);
     }
+    // zlatna zvezdica iznad junaka sa nepotrosenim poenom
+    g.textAlign = 'center';
+    g.font = `900 ${Math.round(u * 4)}px sans-serif`;
+    each(m.mk, (x, y) => {
+      g.lineWidth = 3;
+      g.strokeStyle = INK;
+      g.strokeText('★', x, y - u * 1.6);
+      g.fillStyle = '#ffd23f';
+      g.fillText('★', x, y - u * 1.6);
+    });
     const ring = (qx, qz, color) => {
       const [x, y] = qToPx(qx, qz, r);
       g.strokeStyle = '#0b0e1c';
@@ -1262,7 +1366,7 @@ export function createPhoneUI(root, opts = {}) {
     openPanel: p => ((panel = null), openPanel(p)),
     selectTalent: i => (talents.select(i), render()),
     selectItem: i => ((invSel = i), render()),
-    resendInput: () => input.resend(),
+    resendInput: () => (keyboard ? keyboard.resend(performance.now()) : input.resend()),
     // posle (ponovnog) ulaska: domacin mora znati prikaz (B = salje snimke, celu tabelu niski iznova)
     resendMode: () => send({ k: 'mode', v: viewMode }),
     // posle (ponovnog) ulaska: zapamceni junak (domacin ga prihvata samo na ekranu izbora)

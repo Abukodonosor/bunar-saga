@@ -1,6 +1,8 @@
 // Dodatni tekstovi telefona (prikaz B, podesavanja palica, prodavnice-kule, povratak, izbor, kapije i kule zamka).
 // Odvojeno od engine/input/lang-*.js da se oba recnika menjaju bez sukoba; i18n.js ih spaja. Isti kljucevi sr/en.
 export const extraSr = {
+  'lvl.up': 'LEVEL {n}!',
+  'lvl.pick': 'Izaberi magiju',
   'tal.title': 'Talenti',
   'tal.points': 'poena: {n}',
   'tal.first': 'Izaberi prvu magiju',
@@ -95,6 +97,8 @@ export const extraSr = {
 };
 
 export const extraEn = {
+  'lvl.up': 'LEVEL {n}!',
+  'lvl.pick': 'Pick a talent',
   'tal.title': 'Talents',
   'tal.points': 'points: {n}',
   'tal.first': 'Pick your first ability',

@@ -46,6 +46,12 @@ export function createTalents({ send, buzz, close }) {
   };
   const icon = (n, size) => (n.icon ? glyphEl(abilityGlyph(n.icon, n.el), size) : null);
 
+  function pickFirst(i) {
+    mark = i;
+    buzz(10);
+    if (taps.tap(`f${i}`)) takeFirst();
+    else renderFirst(false);
+  }
   function takeFirst() {
     if (mark === null) return;
     take(mark);
@@ -65,12 +71,7 @@ export function createTalents({ send, buzz, close }) {
               h('b', { text: n.name }),
               h('span', { text: n.desc }),
             ),
-            () => {
-              mark = i;
-              buzz(10);
-              if (taps.tap(`f${i}`)) takeFirst();
-              else renderFirst(false);
-            },
+            () => pickFirst(i),
           ),
         ),
       );
@@ -151,6 +152,12 @@ export function createTalents({ send, buzz, close }) {
     get picking() {
       return !first.hidden;
     },
+    // tastatura: i-ta od tri ponudjene magije, pa potvrda
+    markFirst(i) {
+      const b = firstOpts.children[i];
+      if (b) pickFirst(+b.dataset.i);
+    },
+    confirmFirst: takeFirst,
     glyph: slot => {
       const n = tree?.find(x => x.type === 'unlock' && x.slot === slot);
       return n?.icon ? abilityGlyph(n.icon, n.el) : null;

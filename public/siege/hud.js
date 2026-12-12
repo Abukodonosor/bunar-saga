@@ -325,7 +325,7 @@ export function createHud({ content, hostId, map = null, send = null, onLobby = 
       setStyle(c.xpFill, 'width', `${need > 0 ? pct(h.xp, need) : 100}%`);
       setText(c.gold, compact(h.gold));
       const tp = h.tal && !o.auto?.has(p.id) ? h.tal.points : 0;
-      setText(c.tal, tp ? `+${tp}` : '');
+      setText(c.tal, tp ? `★ ${tp}${p.id === hostId ? ' · T' : ''}` : '');
       setHidden(c.tal, !tp);
       setText(c.dead, h.dead ? `✝ ${tx('respawn', { s: Math.ceil(realSec(Math.max(0, h.respawnT))) })}` : '');
       h.def.abilities.slice(0, 4).forEach((ab, i) => {
@@ -678,7 +678,8 @@ export function createHud({ content, hostId, map = null, send = null, onLobby = 
       }
       // paneli racunara kao igraca: pogled 10x u sekundi (isti kao telefonu)
       const me = s.players[hostId] && players.has(hostId) && o.hostActive !== false;
-      votePanel.update(s.over ? null : voteView(s, me ? hostId : null), !!me);
+      const who = pid => players.get(pid)?.name || s.players[pid]?.name || '';
+      votePanel.update(s.over ? null : voteView(s, me ? hostId : null), !!me, who);
       if (!me) (host.update(null), talentPanel.update(null, null));
       else if (ms - hostViewAt > 100) {
         hostViewAt = ms;

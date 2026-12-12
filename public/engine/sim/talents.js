@@ -126,6 +126,14 @@ export function talentsView(h) {
   };
 }
 
+// Oznaka iznad junaka: koliko poena moze sada da potrosi (0 = nema oznake). Junaka koga vodi bot (ili Auto) ne
+// oznacavamo, jer bot trosi sam.
+export function levelMark(h, { auto = false } = {}) {
+  const T = h.tal;
+  if (!T || auto || T.points < 1) return 0;
+  return T.tree.nodes.some(n => !whyNot(h, n)) ? T.points : 0;
+}
+
 // Tekst stabla za ekran (ide jednom): samo ono sto se crta.
 export const treeView = h =>
   h.tal

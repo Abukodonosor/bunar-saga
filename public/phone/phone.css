@@ -2425,3 +2425,80 @@ button.sell {
     grid-column: 1 / -1;
   }
 }
+
+/* ---------- posle glasa: mala traka u uglu, pored mini-mape */
+.scr-play .ov.vote.done {
+  left: 100px;
+  transform: none;
+  width: 190px;
+  padding: 3px 6px;
+  border-width: 2px;
+  opacity: 0.9;
+  pointer-events: none;
+}
+.ov.vote.done .vh h2 {
+  font-size: 12px;
+}
+.ov.vote.done .vote-left {
+  min-width: 30px;
+  font-size: 14px;
+  border-width: 2px;
+}
+.ov.vote.done .vote-count {
+  font-size: 10px;
+}
+.swap .ov.vote.done {
+  left: auto;
+  right: 100px;
+}
+@media (orientation: portrait) {
+  .scr-play .ov.vote.done {
+    left: 132px;
+    top: 106px;
+    width: calc(100% - 140px);
+  }
+  .scr-play.swap .ov.vote.done {
+    left: 8px;
+    right: auto;
+  }
+}
+
+/* ---------- racunar u tudjoj igri (tastatura i mis): isti prikaz B, sa oznakama tastera */
+.desk .abil kbd,
+.desk .bag-slot kbd {
+  position: absolute;
+  left: 50%;
+  bottom: 3px;
+  transform: translateX(-50%);
+  padding: 0 4px;
+  font: inherit;
+  font-size: 12px;
+  line-height: 1.2;
+  color: var(--ink);
+  background: var(--gold);
+  border-radius: 4px;
+  pointer-events: none;
+}
+.desk .bag-slot kbd {
+  left: 2px;
+  bottom: auto;
+  top: 2px;
+  transform: none;
+  font-size: 10px;
+}
+.desk .abil .badge.lvl {
+  display: none;
+}
+.desk .mode-btn,
+.desk .ov.rotate {
+  display: none !important;
+}
+.desk button {
+  cursor: pointer;
+}
+/* na racunaru palice ne postoje, pa izbor stoji dole i ne pokriva junaka i njegov natpis */
+.desk .scr-play .ov.choice,
+.desk .scr-play .ov.vote:not(.done) {
+  top: auto;
+  bottom: 10px;
+}

@@ -341,6 +341,15 @@ export function createPickScreen(sec, deps) {
   }
 
   return {
+    // tastatura (racunar): strelice ili A/D menjaju junaka, Enter ga izabere, pa sledeci Enter = spreman
+    key(code) {
+      const d = { ArrowLeft: -1, KeyA: -1, ArrowRight: 1, KeyD: 1 }[code];
+      if (d) return (go(cur + d, d), true);
+      if (code !== 'Enter' && code !== 'NumpadEnter') return false;
+      if (view?.pick !== list[cur]?.id) choose();
+      else send({ k: 'ready', v: !view.ready });
+      return true;
+    },
     // novi pogled sa domacina (10x/s): spisak i tekstovi; DOM se menja samo gde treba
     render(v) {
       view = v;

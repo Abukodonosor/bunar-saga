@@ -1564,6 +1564,25 @@ kbd {
   width: 34rem;
   border-color: var(--gilt-lo);
 }
+/* posle glasa: traka u uglu, ispod trake partije */
+.hp-vote.done {
+  left: auto;
+  right: 0.8rem;
+  top: 8.6rem;
+  transform: none;
+  width: 13rem;
+}
+.hp-vote.done .choices,
+.hp-vote.done .vt-foot {
+  display: none;
+}
+.hp-vote.done .vt-time {
+  font-size: 1.1rem;
+  min-width: 1.6rem;
+}
+.hp-vote.done .ph {
+  margin-bottom: 0.2rem;
+}
 .hp-vote .vt-count {
   margin-left: auto;
   font-size: 0.8rem;
@@ -1711,8 +1730,10 @@ kbd {
   font-weight: 900;
   color: var(--ink);
   text-shadow: none;
-  background: #8fe07a;
+  background: linear-gradient(180deg, #ffe9a6, #e0a93a);
   border-radius: 0.12rem;
+  box-shadow: 0 0 0.5rem #ffd46a;
+  white-space: nowrap;
 }
 .ab.locked {
   filter: grayscale(1);
@@ -2109,4 +2130,51 @@ kbd {
   border-radius: 0.15rem;
   pointer-events: none;
   white-space: pre;
+}
+
+/* ---------------- domacin na telefonu: njegov ekran igraca preko igre, i lobi u jednoj koloni */
+.pad-frame {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: #0d0b10;
+}
+.pad-menu {
+  position: fixed;
+  left: 50%;
+  bottom: 4px;
+  transform: translateX(-50%);
+  z-index: 51;
+  opacity: 0.75;
+}
+#end-again {
+  margin-top: 0.6rem;
+  pointer-events: auto;
+}
+@media (max-width: 760px) {
+  .lobby {
+    overflow-y: auto;
+    padding-bottom: 60px;
+    pointer-events: auto;
+    background: #101016cc;
+  }
+  .lobby .card,
+  .card.play,
+  .card.side,
+  .card.roombar {
+    position: relative;
+    inset: auto;
+    transform: none;
+    width: auto;
+    max-height: none;
+    margin: 8px;
+    white-space: normal;
+    flex-wrap: wrap;
+  }
+  #lobby-tags {
+    display: none;
+  }
 }

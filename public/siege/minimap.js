@@ -209,6 +209,15 @@ function drawLaneOwners(g, map, X, Z, u) {
 // Tacke iz podatka koji moze biti {x, z} ili [x, z].
 const pt = p => (Array.isArray(p) ? { x: p[0], z: p[1] } : p);
 
+// petokraka oko (x, y); r = poluprecnik
+function star(g, x, y, r) {
+  for (let i = 0; i < 10; i++) {
+    const a = (i * Math.PI) / 5 - Math.PI / 2,
+      k = i % 2 ? r * 0.45 : r;
+    g[i ? 'lineTo' : 'moveTo'](x + Math.cos(a) * k, y + Math.sin(a) * k);
+  }
+}
+
 export function createMinimap({ map, content = null, parent = document.body } = {}) {
   void content; // za kasnije (ikone po vrsti prodavnice); potpis je dogovoren sa main.js
   const cv = document.createElement('canvas');
@@ -422,6 +431,8 @@ export function createMinimap({ map, content = null, parent = document.body } = 
       g.strokeStyle = '#ffffff';
       g.lineWidth = 1.5;
       g.stroke();
+      // zlatna zvezdica: junak ima nepotrosen poen
+      if (h.mark) path(h.x, h.z, '#ffd23f', (x, y) => star(g, x, y - u * 2.6, u * 1.5), 1.5);
     }
     // ---- sta kamera vidi
     const poly = viewPolygon(cam);

@@ -8,8 +8,21 @@ import { loadNick } from '../net/nick.js';
 
 blockZoom();
 
+// racunar (mis kao glavni pokazivac) igra tastaturom i misem; ?desk=1 / ?desk=0 rucno bira
+const forced = new URLSearchParams(location.search).get('desk');
+const desk = forced ? forced === '1' : matchMedia('(hover: hover) and (pointer: fine)').matches;
+// domacin na telefonu otvara ovaj ekran u svom prozoru (siege/main.js): njegov PIN se ne pita
+const ownPin = () => {
+  try {
+    return window.parent !== window ? (window.parent.__siege?.roomPin ?? null) : null;
+  } catch {
+    return null; // tudja stranica oko nas: PIN se pita kao i inace
+  }
+};
+
 let conn = null;
 const ui = createPhoneUI(document.getElementById('app'), {
+  desk,
   send: m => conn?.send(m),
   onJoin: room => connect(room),
   onPin: pin => (conn?.pin(pin), ui.showWait('wait.connecting')),
@@ -32,7 +45,12 @@ function connect(room) {
     onResync: hello,
     // snimak sveta (prikaz B) ide u 3D; sve ostalo je pogled
     onData: d => (d?.k === 'snap' ? ui.setSnap(d, JSON.stringify(d).length) : ui.setView(d)),
-    onPin: wrong => (ui.setCode(room), ui.showPin(wrong)),
+    onPin: wrong => {
+      const own = ownPin();
+      if (own && !wrong) return conn.pin(own);
+      ui.setCode(room);
+      ui.showPin(wrong);
+    },
     onWait: () => ui.showWait('wait.reconnecting'),
     onLost: () => ui.showWait('wait.lost'),
     onError: reason => {
@@ -49,6 +67,7 @@ window.__ui = ui; // za proveru (tools/phone-b-check.cjs)
 addEventListener(
   'pointerdown',
   () =>
+    !desk &&
     document.documentElement
       .requestFullscreen?.()
       .then(() => screen.orientation?.lock?.('landscape'))
