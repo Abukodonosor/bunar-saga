@@ -12,7 +12,7 @@ npm start            # ili: PORT=5577 npm start (podrazumevani port je 8080)
 - **Veliki ekran** (domaćin): `http://<adresa>:<port>/siege/`. `/` i `/host/` vode na istu stranicu.
 - **Telefoni**: skeniraju QR kod iz lobija, što otvara `/phone/?room=KOD`. Kod sobe može da se ukuca i ručno.
 - **Bez telefona**:
-  - u lobiju izaberi „Igram sa računara“ (WASD + miš, magije Z X C V) ili „Samo gledam“;
+  - u lobiju izaberi „Igram sa računara“ (WASD + miš, magije 1-4, predmeti Z X C V B N) ili „Samo gledam“;
   - **Auto play** (taster B u lobiju) pušta botove da odigraju celu partiju dok ti gledaš.
 - **Režim** se bira u lobiju (dugme „Režim“, taster Y): **Opsada bunara** (mapa `dolina-osam`) ili **Odbrana kulama**
   (TD, mapa `td-hodnici`). Izbor se pamti.
@@ -73,8 +73,8 @@ partije, kao i pre). Najviše živih čudovišta: 504 (8 igrača, težina 10), p
 - Nivo daje poen. Na početku igrač bira jednu od tri magije, ostale se otključavaju redom (nivoi 2 i 4), ultimate od 6.
   Rangovi magija, pasiva, dva svoja čvora i preobražaj (od 10) su čvorovi. Svih 20 junaka, ista šema, u
   `content/talents/`.
-- Telefon: zvezda gore zasvetli kad ima poen; ekran sa 5 grana, dodir pa „Uzmi“ ili dupli dodir. Računar: taster **U**
-  (T je zauzet), prva magija 7 / 8 / 9. Igra teče sve vreme. Botovi i Auto sami troše poene.
+- Telefon: zvezda gore zasvetli kad ima poen; ekran sa 5 grana, dodir pa „Uzmi“ ili dupli dodir. Računar: taster **T**,
+  prva magija 7 / 8 / 9. Igra teče sve vreme. Botovi i Auto sami troše poene.
 - Da partija ostane 20-30 min: kasarna 30000 (bilo 22000), ledena kula 27000 (23000), bosovi rastu 0,8 (0,5), pauza
   pred arenu 15 s (12). Zato težina 1 više nije broj po broj isto što i staro „normalno“.
 - Slike: `docs/img/phone-*-talenti-*.png`, `siege-talenti.png`, `siege-prva-magija.png`.
@@ -100,7 +100,7 @@ partije, kao i pre). Najviše živih čudovišta: 504 (8 igrača, težina 10), p
 - **Gledalac (spektator)**:
   - slobodna kamera, praćenje junaka (Tab, 1-8), automatska kamera (razmak);
   - brzina 1x/2x/4x, samo dok u partiji nema telefona;
-  - „Igram“ / „Samo gledam“ se menja i usred partije (T).
+  - „Igram“ / „Samo gledam“ se menja i usred partije (O).
 - **Auto**: botovi u lobiju (broj botova, „Popuni botovima“, Auto play). Svaki igrač ima i lični Auto:
   - na računaru F2, na telefonu dugme AUTO;
   - bot vodi junaka, a svaki pokret palicom ili taster vraća kontrolu igraču.

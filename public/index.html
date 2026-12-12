@@ -2,13 +2,15 @@
 <html lang="sr">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#101016" />
     <title>Junaci Bunara</title>
     <link rel="icon" href="data:," />
-    <!-- Na grani hero-siege pocetna vodi pravo na novu igru (stari tower defense ostaje na grani main). -->
-    <meta http-equiv="refresh" content="0; url=/siege/" />
+    <link rel="stylesheet" href="/lobby/lobby.css" />
   </head>
   <body>
-    <a href="/siege/">Junaci Bunara</a>
+    <main id="app"></main>
+    <noscript><a href="/siege/">Junaci Bunara</a></noscript>
+    <script type="module" src="/lobby/lobby.js"></script>
   </body>
 </html>

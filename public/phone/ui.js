@@ -7,6 +7,8 @@ import { parseView, QMAX } from '../engine/net/protocol.js';
 import { bindSticks } from '../engine/input/sticks.js';
 import { timedSender } from '../engine/input/sender.js';
 import { parseRoomCode } from '../logic/net.js';
+import { NAME_MAX } from '../logic/names.js';
+import { loadNick, saveNick } from '../net/nick.js';
 import { tr, toggleLang, onLang, getLang, setLang, LANGS } from './i18n.js';
 import { statLines, shopBlock, cdFrac, fmtSec, mapRect, qToPx, tapToWorld, nearestIndex } from './logic.js';
 import { parseViewExt, shopInReach, contextActions, itemMeta, recipeParts } from './view-ext.js';
@@ -82,20 +84,36 @@ export function createPhoneUI(root, opts = {}) {
     inputmode: 'text',
   });
   const joinErr = h('p', { class: 'err' });
+  const nickIn = h('input', {
+    class: 'nick',
+    maxlength: String(NAME_MAX),
+    autocomplete: 'nickname',
+    spellcheck: 'false',
+  });
+  nickIn.value = loadNick();
+  const pinIn = h('input', { class: 'code pin', maxlength: '8', inputmode: 'numeric', autocomplete: 'off' });
+  const pinRow = h('div', { class: 'pin-row', hidden: '' }, h('label', { 'data-t': 'join.pin' }), pinIn);
+  pinIn.addEventListener('input', () => (pinIn.value = pinIn.value.replace(/\D/g, '')));
   const doJoin = () => {
     const room = parseRoomCode(codeIn.value);
     if (!room) return (joinErr.textContent = tr('join.bad'));
+    if (!saveNick(nickIn.value)) return (joinErr.textContent = tr('join.nickBad'));
     joinErr.textContent = '';
-    opts.onJoin?.(room);
+    if (pinRow.hidden) return opts.onJoin?.(room);
+    if (!/^\d{4,8}$/.test(pinIn.value)) return (joinErr.textContent = tr('join.pinBad'));
+    opts.onPin?.(pinIn.value);
   };
-  codeIn.addEventListener('keydown', e => e.key === 'Enter' && doJoin());
+  for (const e of [codeIn, nickIn, pinIn]) e.addEventListener('keydown', ev => ev.key === 'Enter' && doJoin());
   scr.join.append(
     h(
       'div',
       { class: 'card join' },
       h('h1', { class: 'logo', 'data-t': 'join.title' }),
+      h('label', { 'data-t': 'join.nick' }),
+      nickIn,
       h('label', { 'data-t': 'join.code' }),
       codeIn,
+      pinRow,
       h('button', { class: 'big go', 'data-t': 'join.btn', onclick: doJoin }),
       joinErr,
       langBtn(),
@@ -1221,7 +1239,16 @@ export function createPhoneUI(root, opts = {}) {
 
   return {
     setView,
+    // soba trazi PIN (wrong = prethodni je bio pogresan)
+    showPin(wrong = false) {
+      pinRow.hidden = false;
+      pinIn.value = '';
+      joinErr.textContent = wrong ? tr('join.pinWrong') : '';
+      show('join');
+      pinIn.focus();
+    },
     showJoin(err = '') {
+      pinRow.hidden = true;
       joinErr.textContent = err;
       show('join');
     },

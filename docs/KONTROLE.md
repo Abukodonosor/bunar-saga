@@ -1,6 +1,6 @@
 # Kontrole i inventar (hero siege)
 
-Status: v3 (2026-12-11): tastatura Z X C V / B N M, gledalac, Auto i botovi (odeljak 2); v2: prikazi A/B,
+Status: v3 (2026-12-11): tastatura 1-4 / Z X C V B N, gledalac, Auto i botovi (odeljak 2); v2: prikazi A/B,
 podešavanja palica, snimci (odeljci 7-8). Dopuna za [ENGINE.md](ENGINE.md), odeljak 6, i [PLAN-HERO-SIEGE.md](PLAN-HERO-SIEGE.md),
 odeljak 11. Kod: `public/engine/input/`, `public/engine/net/protocol.js`, `public/phone/`, `public/dev/pad.html`.
 
@@ -47,9 +47,9 @@ Telefon kratko vibrira na magiju, kupovinu, zaključavanje, glas, smrt i novi ni
 
 U lobiju računar bira **„Igram sa računara (WASD + miš)"** ili **„Samo gledam"** (dugmad levo dole, pamti se u
 `localStorage 'tda.hostPlays'`; spisak igrača pokazuje „računar · igra" ili „Računar · samo gleda"). Izbor se menja
-i usred partije (taster **T** ili dugme u traci partije desno gore). Isti fizički taster znači jedno u jednom
-kontekstu: kad računar igra, WASD hoda junakom; kad gleda, WASD pomera kameru. Tasteri partije (P, zarez/tačka, T,
-O) važe u oba konteksta i ne preklapaju se ni sa jednim od njih (test: `test/input-keymap.test.js`).
+i usred partije (taster **O** ili dugme u traci partije desno gore). Isti fizički taster znači jedno u jednom
+kontekstu: kad računar igra, WASD hoda junakom; kad gleda, WASD pomera kameru. Tasteri partije (P, zarez/tačka, O,
+M) važe u oba konteksta i ne preklapaju se ni sa jednim od njih (test: `test/input-keymap.test.js`).
 
 ### 2.1 Igrač (računar igra)
 
@@ -58,18 +58,20 @@ O) važe u oba konteksta i ne preklapaju se ni sa jednim od njih (test: `test/in
 | W A S D / strelice          | hodanje (dijagonala iste brzine kao prava linija)                        |
 | desni taster miša (držanje) | nišan ka mišu; pušten = automatski napad (`aimMode: 'always'`: miš uvek) |
 | levi klik na neprijatelja   | zaključava metu (klik na kulu prodavnice otvara baš nju)                 |
-| **Z X C V**                 | magije 1-4 (**V = ultimate**), uvek u smeru miša                         |
-| Q E R F                     | zamena za Z X C V (ista radnja)                                          |
-| **B** / **N**               | brzo mesto 1 / 2 u torbi (napici; oznaka B/N je na mestu u torbi)        |
-| **M**                       | povratak do bunara (kanalisanje)                                         |
-| Tab                         | radnja (prodavnica)                                                      |
-| I                           | torba                                                                    |
-| U                           | talenti (prva magija: 7 8 9, pa Enter)                                   |
-| **H**                       | TD: panel gradnje (vrste kula, kula u blizini: unapredi / prodaj)        |
+| **1 2 3 4**                 | magije (**4 = ultimate**), uvek u smeru miša                             |
+| **Z X C V B N**             | upotrebi predmet sa mesta 1-6 u torbi (slovo piše na mestu)              |
+| **R**                       | povratak do bunara (kanalisanje)                                         |
+| **E** (ili Tab)             | prodavnica                                                               |
+| **F** (ili I)               | torba sa prodajom                                                        |
+| **T**                       | talenti (prva magija: 7 8 9, pa Enter)                                   |
+| **G** (ili H)               | TD: panel gradnje (vrste kula, kula u blizini: unapredi / prodaj)        |
 | klik na tlo (panel gradnje) | TD: gradi izabranu kulu na tom mestu (2x2, do 3,5 polja od junaka)       |
 | 7 / 8 / 9                   | izbor poboljšanja na nivou                                               |
 | F2                          | **Auto**: bot vodi mog junaka dok ne pritisnem bilo koji taster igre     |
 | Esc                         | otključaj metu i zatvori panel                                           |
+
+Ista mapa važi i za računar koji je ušao u tuđu igru (`/phone/` sa tastaturom, odeljak 12). Kad računar samo gleda,
+brojevi 1-8 i dalje prate junake.
 
 ### 2.2 Gledalac (računar samo gleda)
 
@@ -92,8 +94,8 @@ Natpis u traci partije (desno gore) uvek kaže ko je računar („GLEDALAC" / �
 | ------------ | ------------------------------------------------------------------------------------------ |
 | P            | pauza / dalje                                                                              |
 | , / .        | brzina sporije / brže: 1x → 2x → 4x (i dugmad 1x 2x 4x) — samo kad u partiji nema telefona |
-| T            | igram ↔ samo gledam                                                                        |
-| O            | zvuk uključi / isključi                                                                    |
+| O            | igram ↔ samo gledam                                                                        |
+| M            | zvuk uključi / isključi (J samo muzika, K samo efekti)                                     |
 | Enter (kraj) | nazad u lobi                                                                               |
 
 ### 2.4 Lobi
@@ -104,11 +106,11 @@ Natpis u traci partije (desno gore) uvek kaže ko je računar („GLEDALAC" / �
 | B         | **Auto play**: botovi sami biraju junake (svih 20, različiti) i igraju; računar gleda |
 | [ / ]     | broj botova 1-8 (i dugmad − / +)                                                      |
 | U         | „Popuni botovima" da / ne                                                             |
-| T         | igram ↔ samo gledam                                                                   |
+| O         | igram ↔ samo gledam                                                                   |
 | WASD      | duh računara (kad igra) bira junaka stajanjem pored njega                             |
 | L / G / F | jezik / težina / efekti                                                               |
 | Y         | mod igre: „Opsada bunara" ↔ „Odbrana kulama" (TD, mapa `td-hodnici`); pamti se        |
-| O         | zvuk                                                                                  |
+| M         | zvuk                                                                                  |
 
 ### 2.5 Botovi, Auto i ulazak usred partije
 

@@ -27,6 +27,9 @@ import { createTerrain } from '../engine/render/terrain.js';
 import { pickGround } from '../engine/render/camera.js';
 import { hostRoom } from '../net/rooms.js';
 import { fetchJoinUrl } from '../net/qrlink.js';
+import { takeRoomSetup, cleanRoom, keepRoom } from '../net/room-setup.js';
+import { loadNick, saveNick } from '../net/nick.js';
+import { cleanNick, freeNick } from '../logic/names.js';
 import { createAudio } from '../audio/audio.js';
 import { combatIntensity, musicThemeFor } from '../audio/intensity.js';
 import { mountAudioSliders } from '../audio/ui.js';
@@ -69,6 +72,17 @@ const HOST = 'host';
 // prikaz B na telefonu: domacin salje sazete snimke okoline junaka (vidi docs/KONTROLE.md, odeljak 8)
 const snaps = createSnapshotter({ content });
 const phoneMode = new Map();
+// „Napravi igru" sa pocetne strane: mod, tezina i podesavanja sobe (i posle osvezavanja stranice)
+const setup = takeRoomSetup();
+let roomCfg = setup.room;
+if (setup.create)
+  try {
+    localStorage.setItem('tda.mode', setup.create.mode);
+    localStorage.setItem('tda.level', String(setup.create.level));
+    localStorage.setItem('tda.hostPlays', setup.pad ? '0' : '1');
+  } catch {
+    // bez pamcenja: mod i tezina se biraju u lobiju
+  }
 const hud = createHud({
   content,
   hostId: HOST,
@@ -189,12 +203,13 @@ const slotOf = color => {
   const i = PLAYER_COLORS.indexOf(color);
   return i < 0 ? undefined : i;
 };
+const namesOf = except => [...players.values()].filter(p => p.id !== except).map(p => p.name);
 function addPlayer(id, pid) {
   if (!players.has(id))
     players.set(id, {
       id,
       pid,
-      name: '',
+      name: id === HOST ? freeNick(loadNick(), namesOf(id)) : '',
       hero: HEROES[players.size % HEROES.length].id,
       ready: false,
       color: colorFor(),
@@ -206,6 +221,7 @@ const net = hostRoom({
   onRoom: async code => {
     roomCode = code;
     hud.room(code);
+    setRoom({});
     hud.joinUrl(await fetchJoinUrl({ room: code, path: '/phone/' }));
   },
   onJoin: pid => {
@@ -253,7 +269,8 @@ function onMessage(id, raw) {
     const l = rt.lobby;
     if (l.k === 'pick' && mode === 'lobby' && HEROES.some(h => h.id === l.hero)) ((p.hero = l.hero), (p.ready = false));
     if (l.k === 'ready' && mode === 'lobby') p.ready = l.v;
-    if (l.k === 'hello' && l.name) p.name = l.name;
+    // dva ista nadimka u sobi: drugi dobija broj (Ana 2); ponovni ulazak zadrzava svoj
+    if (l.k === 'hello' && cleanNick(l.name)) p.name = freeNick(cleanNick(l.name), namesOf(id));
     if (l.k === 'hello') (lastSeq.delete(id), (p.pickInfo = false), (p.treeOf = null));
     lobbyChanged();
     return sendView(id, true);
@@ -335,6 +352,15 @@ function sendViews(ms) {
   for (const id of players.keys()) sendView(id);
   dirty.clear();
 }
+
+// Podesavanja sobe (ime, javna/privatna, PIN, zakljucana, najvise igraca) i podaci za listu otvorenih igara.
+function setRoom(patch) {
+  roomCfg = cleanRoom({ ...roomCfg, ...patch });
+  keepRoom(roomCfg, setup.pad);
+  net.meta({ ...roomCfg, mode: hud.gameMode, level: hud.difficulty, seat: hostPlays });
+  hud.roomInfo(roomCfg);
+}
+const remotes = () => [...players.values()].filter(p => p.pid !== null && p.pid !== undefined);
 
 // ---------------- lobby
 const humans = () => [...players.values()].filter(p => !p.bot);
@@ -434,6 +460,7 @@ function backToLobby() {
 // Prelaz na "gledam": junaka racunara preuzima bot (ne stoji AFK). Prelaz na "igram": vraca se svom junaku, ili
 // ulazi kao nov junak kod bunara sa prosecnim nivoom i zlatom tima (joinMidMatch).
 function setHostPlays(v) {
+  if (v && !hostPlays && remotes().length >= roomCfg.max) return; // soba je puna: domacin gleda
   hostPlays = !!v;
   keep('tda.hostPlays', hostPlays ? 1 : 0);
   if (mode === 'game' && s && !s.over) {
@@ -447,6 +474,7 @@ function setHostPlays(v) {
     } else if (s.players[HOST]) auto.add(HOST);
     resetBots();
   }
+  setRoom({});
   lobbyChanged();
 }
 const hostActive = () => (mode === 'lobby' ? hostPlays : hostPlays && !!s?.players[HOST]);
@@ -464,6 +492,16 @@ function lobbyAction(a) {
   if (a.k === 'autoplay') return startGame({ autoPlay: true });
   // izabran mod: svet njegove mape se pravi odmah (u lobiju), da start partije ne zastane
   if (a.k === 'mode') setTimeout(() => worldFor(mapOfMode(a.v)), 0);
+  if (a.k === 'mode' || a.k === 'level') setRoom({}); // lista otvorenih igara pokazuje izabrano
+  if (a.k === 'room') setRoom(a.v);
+  if (a.k === 'kick') {
+    const p = players.get(a.id);
+    if (p && p.pid !== null) net.kick(p.pid);
+  }
+  if (a.k === 'nick' && saveNick(a.v)) {
+    const p = players.get(HOST);
+    if (p) p.name = freeNick(loadNick(), namesOf(HOST));
+  }
   if (a.k === 'start') return startGame();
   lobbyChanged();
 }
@@ -486,7 +524,7 @@ function watchAction(a) {
 const desktop = createDesktop({
   send: m => onMessage(HOST, m),
   active: hostActive,
-  quickSlot: i => hud.quickSlot(i),
+  canUse: i => hud.canUse(i),
   onPanel: p => hud.panel(p),
   heroScreen: () => {
     const h = s?.players[HOST];

@@ -80,9 +80,10 @@ export function createFx({ audio, content = null } = {}) {
     feel.low = low;
   };
   applyQuality();
-  // taster F: pun / smanjen prikaz (pamti se)
+  // taster F u lobiju: pun / smanjen prikaz (pamti se); u partiji je F torba
   globalThis.addEventListener?.('keydown', e => {
     if (e.code !== 'KeyF' || e.repeat || e.target?.tagName === 'INPUT') return;
+    if (globalThis.document?.getElementById('lobby')?.hidden) return;
     quality = quality === 'low' ? 'high' : 'low';
     try {
       globalThis.localStorage?.setItem(FX_KEY, quality);

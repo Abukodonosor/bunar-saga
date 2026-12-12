@@ -1,4 +1,4 @@
-// Talenti na racunaru (taster U): isto stablo kao na telefonu, klik pokaze opis, „Uzmi" ili drugi klik uzme. Dok
+// Talenti na racunaru (taster T): isto stablo kao na telefonu, klik pokaze opis, „Uzmi" ili drugi klik uzme. Dok
 // nema prve magije, otvoren je mali izbor od tri (7 8 9, pa Enter ili isti taster). Igra za to vreme tece.
 import { tx } from './lang.js';
 import { el, esc, setHtml, setHidden } from './ui-dom.js';

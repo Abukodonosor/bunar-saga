@@ -84,7 +84,7 @@ export const cleanName = v =>
   typeof v === 'string'
     ? v
         .replace(/[^\p{L}\p{N} -]/gu, '')
-        .slice(0, 12)
+        .slice(0, 16)
         .trim()
     : '';
 

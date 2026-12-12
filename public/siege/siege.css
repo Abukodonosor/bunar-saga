@@ -165,8 +165,8 @@ kbd {
   font-size: 0.75rem;
 }
 #qr {
-  width: 9.5rem;
-  height: 9.5rem;
+  width: 7rem;
+  height: 7rem;
   background: #fff;
   border: var(--ol) solid var(--ink);
   outline: 0.12rem solid var(--gilt-lo);
@@ -176,7 +176,66 @@ kbd {
   margin: 0.4rem auto;
   image-rendering: pixelated;
 }
+.card.join {
+  pointer-events: auto;
+}
+.room-name {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--gold);
+  font-weight: 800;
+}
+.room-name:empty {
+  display: none;
+}
+.card.roombar {
+  top: auto;
+  bottom: 0.8rem;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.45rem 0.8rem;
+  font-size: 0.72rem;
+  white-space: nowrap;
+  pointer-events: auto;
+}
+.roombar input {
+  width: 4.6rem;
+}
+.roombar .room-name {
+  max-width: 12rem;
+}
+.card input {
+  font: inherit;
+  font-size: 0.75rem;
+  padding: 0.2rem 0.35rem;
+  color: var(--cream);
+  background: #0d0c12;
+  border: 0.1rem solid var(--iron);
+  border-radius: 0.15rem;
+}
+#host-nick {
+  width: 100%;
+  box-sizing: border-box;
+  margin-bottom: 0.3rem;
+}
+.kick {
+  flex: none;
+  padding: 0.05rem 0.3rem;
+  font: inherit;
+  font-size: 0.65rem;
+  color: #f08a7c;
+  background: none;
+  border: 0.08rem solid #8a2a26;
+  border-radius: 0.12rem;
+  cursor: pointer;
+  pointer-events: auto;
+}
 .url {
+  user-select: all;
   font-size: 0.55rem !important;
   word-break: break-all;
   opacity: 0.8;
@@ -1560,7 +1619,7 @@ kbd {
   font-size: 0.65rem;
 }
 
-/* ---------------- talenti (U): stablo od 5 grana i izbor prve magije */
+/* ---------------- talenti (T): stablo od 5 grana i izbor prve magije */
 .hp-first,
 .hp-tal {
   z-index: 2;

@@ -13,7 +13,6 @@ import {
   abilityMark,
   abilityTone,
   shopsOf,
-  quickSlots,
   cycle,
 } from '../public/siege/ui-format.js';
 import { heroRing, createLobbyPick } from '../public/siege/lobby-pick.js';
@@ -88,8 +87,6 @@ test('prodavnice iz pogleda (stari i novi oblik), brza mesta, kruzni izbor', () 
   assert.equal(v2[0].id, 's1');
   assert.equal(v2[0].near, true);
   assert.equal(v2[0].items[0].book, true);
-  assert.deepEqual(quickSlots({ quick: [3, 1, 2] }), [3, 1]);
-  assert.deepEqual(quickSlots({ inventory: [null, { usable: true }, { usable: false }, { usable: true }] }), [1, 3]);
   const list = ['a', 'b', 'c'];
   assert.equal(cycle(list, 'c'), 'a');
   assert.equal(cycle(list, 'a', -1), 'c');

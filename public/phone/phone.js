@@ -4,6 +4,7 @@ import { joinRoom } from '../net/rooms.js';
 import { parseRoomCode } from '../logic/net.js';
 import { createPhoneUI } from './ui.js';
 import { blockZoom } from './no-zoom.js';
+import { loadNick } from '../net/nick.js';
 
 blockZoom();
 
@@ -11,11 +12,12 @@ let conn = null;
 const ui = createPhoneUI(document.getElementById('app'), {
   send: m => conn?.send(m),
   onJoin: room => connect(room),
+  onPin: pin => (conn?.pin(pin), ui.showWait('wait.connecting')),
 });
 
 // posle (ponovnog) ulaska: javi se, posalji prikaz (A/B) i trenutno stanje palica, domacin odgovara view-om
 const hello = () => {
-  conn?.send({ k: 'hello' });
+  conn?.send({ k: 'hello', name: loadNick() });
   ui.resendMode();
   ui.resendPick();
   ui.resendInput();
@@ -30,6 +32,7 @@ function connect(room) {
     onResync: hello,
     // snimak sveta (prikaz B) ide u 3D; sve ostalo je pogled
     onData: d => (d?.k === 'snap' ? ui.setSnap(d, JSON.stringify(d).length) : ui.setView(d)),
+    onPin: wrong => (ui.setCode(room), ui.showPin(wrong)),
     onWait: () => ui.showWait('wait.reconnecting'),
     onLost: () => ui.showWait('wait.lost'),
     onError: reason => {
@@ -54,5 +57,6 @@ addEventListener(
 );
 
 const fromUrl = parseRoomCode(location.href);
-if (fromUrl) connect(fromUrl);
-else ui.showJoin();
+// link ili QR kod bez nadimka: prvo se pita za nadimak, kod je vec upisan
+if (fromUrl && loadNick()) connect(fromUrl);
+else (ui.setCode(fromUrl), ui.showJoin());

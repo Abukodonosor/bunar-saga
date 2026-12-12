@@ -1,4 +1,4 @@
-// Provera talenata na racunaru (/siege/) u headless Chrome-u, bez servera: izbor prve magije tasterom, panel (U),
+// Provera talenata na racunaru (/siege/) u headless Chrome-u, bez servera: izbor prve magije tasterom, panel (T),
 // uzimanje cvora duplim klikom, zakljucane magije na kartici. Upotreba: node tools/talent-check.cjs [--out=dir]
 const path = require('path');
 const { launch, sleep } = require('./cdp.cjs');
@@ -30,7 +30,7 @@ const OUT = process.argv.find(a => a.startsWith('--out='))?.split('=')[1] ?? pat
     await t.until(`document.querySelector('.hp-first').hidden`, 20000);
     // nivo 7: ima poena za trosenje
     await t.ev(`(()=>{const h=window.__siege.state.players.host;h.level=7;${tal}.points+=6;return 1})()`);
-    await key('KeyU');
+    await key('KeyT');
     await t.until(
       `!document.querySelector('.hp-tal').hidden && document.querySelectorAll('.hp-tal .tal-n.can').length > 2`,
       20000,

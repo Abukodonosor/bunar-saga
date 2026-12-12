@@ -1,6 +1,7 @@
-// Racunar: WASD/strelice hodanje, mis nisani (u odnosu na junaka na ekranu), levi klik zakljucava metu, Z X C V
-// magije (V = ultimate; Q E R F zamena), B N brza mesta (napici), M povratak, Tab prodavnica, I torba, H gradnja
-// (TD rezim: panel kula, klik na tlo gradi izabranu), Esc otkljucava metu. Pravi ISTE poruke kao telefon. Gledalac (racunar ne igra) ima svoju mapu: createWatch.
+// Racunar: WASD/strelice hodanje, mis nisani (u odnosu na junaka na ekranu), levi klik zakljucava metu, 1 2 3 4 magije
+// (4 = ultimate), Z X C V B N predmeti iz torbe (mesta 1-6), R povratak, E ili Tab prodavnica, F ili I torba,
+// T talenti, G ili H gradnja (TD: klik na tlo gradi izabranu), Esc otkljucava metu. Pravi ISTE poruke kao telefon, pa
+// istu mapu koristi i racunar koji je domacin i racunar koji je usao u tudju igru. Gledalac ima svoju: createWatch.
 // createDesktop i createWatch su CISTA jezgra (vreme i koordinate spolja); bindDesktop je tanka DOM veza.
 // Tabela svih tastera: docs/KONTROLE.md, odeljak 2.
 import { createInputSender, MIN_INTERVAL } from './sender.js';
@@ -16,23 +17,22 @@ const MOVE = {
   KeyD: 'right',
   ArrowRight: 'right',
 };
-// donji red: Z X C V (V = ultimate); Q E R F ostaju kao zamena (isti prst, gornji red)
-const CAST = { KeyZ: 0, KeyX: 1, KeyC: 2, KeyV: 3, KeyQ: 0, KeyE: 1, KeyR: 2, KeyF: 3 };
-const QUICK = { KeyB: 0, KeyN: 1 }; // brza mesta torbe (napici), redom kao u pogledu (quick)
-const PANEL = { Tab: 'shop', KeyI: 'inv', KeyH: 'build', KeyU: 'talents' };
-export const KEYS = Object.freeze({ MOVE, CAST, QUICK, PANEL, RECALL: 'KeyM', UNLOCK: 'Escape' });
-// Oznake za HUD (magija i brzo mesto -> slovo na tasteru)
-export const CAST_LABELS = Object.freeze(['Z', 'X', 'C', 'V']);
-export const QUICK_LABELS = Object.freeze(['B', 'N']);
+const CAST = { Digit1: 0, Digit2: 1, Digit3: 2, Digit4: 3 };
+const ITEM = { KeyZ: 0, KeyX: 1, KeyC: 2, KeyV: 3, KeyB: 4, KeyN: 5 }; // donji red: mesta torbe redom
+const PANEL = { KeyE: 'shop', Tab: 'shop', KeyF: 'inv', KeyI: 'inv', KeyG: 'build', KeyH: 'build', KeyT: 'talents' };
+export const KEYS = Object.freeze({ MOVE, CAST, ITEM, PANEL, RECALL: 'KeyR', UNLOCK: 'Escape' });
+// Oznake za HUD (magija i mesto u torbi -> sta pise na tasteru)
+export const CAST_LABELS = Object.freeze(['1', '2', '3', '4']);
+export const ITEM_LABELS = Object.freeze(['Z', 'X', 'C', 'V', 'B', 'N']);
 
 // Tasteri partije koji vaze i za igraca i za gledaoca (ne preklapaju se ni sa jednom mapom iznad ni sa WATCH):
-// P pauza, zarez/tacka brzina, T igram/gledam, O zvuk.
+// P pauza, zarez/tacka brzina, O igram/gledam, M zvuk.
 export const GAME_KEYS = Object.freeze({
   KeyP: 'pause',
   Comma: 'slower',
   Period: 'faster',
-  KeyT: 'toggleHost',
-  KeyO: 'mute',
+  KeyO: 'toggleHost',
+  KeyM: 'mute',
 });
 // Gledalac: WASD/strelice slobodna kamera, +/- zum, Tab (Shift+Tab) sledeci junak, 1-8 junak po mestu, Space auto.
 const ZOOM = { Equal: -1, NumpadAdd: -1, Minus: 1, NumpadSubtract: 1 };
@@ -48,14 +48,14 @@ export const WATCH = Object.freeze({ MOVE, ZOOM, SLOT, NEXT: 'Tab', AUTO: 'Space
 //  send(msg)            - poruka ka domacinu (isti oblici kao telefon)
 //  heroScreen()         - { x, y } junaka na ekranu (px), ili null
 //  pick(x, y)           - id neprijatelja pod misem ili null (kamera/render)
-//  quickSlot(i)         - mesto i-tog brzog predmeta u torbi ili null (iz view-a; B = 0, N = 1)
+//  canUse(i)            - da li predmet na mestu i moze da se upotrebi (iz view-a); inace se nista ne salje
 //  active()             - false = racunar sada ne igra (gledalac): tasteri i mis se ne obradjuju
 //  onPanel(name)        - 'inv' | 'shop' | 'build' | null (Esc): otvori/zatvori panel
 //  aimMode              - 'hold' (desni taster drzi nisan; inace auto napad) | 'always' (mis uvek nisani)
 //  aimDead              - px oko junaka gde mis ne nisani
 export function createDesktop(opts) {
   const { send, heroScreen = () => null, pick = () => null, onPanel = () => {} } = opts;
-  const quickSlot = opts.quickSlot ?? (() => null);
+  const canUse = opts.canUse ?? (() => true);
   const active = opts.active ?? (() => true);
   const aimMode = opts.aimMode ?? 'hold';
   const aimDead = opts.aimDead ?? 16;
@@ -101,7 +101,7 @@ export function createDesktop(opts) {
       const repeat = held.has(code);
       held.add(code);
       if (MOVE[code]) return { handled: true, due: push(now) };
-      if (repeat) return { handled: code in CAST || code in PANEL || code in QUICK || code === KEYS.RECALL, due: null };
+      if (repeat) return { handled: code in CAST || code in PANEL || code in ITEM || code === KEYS.RECALL, due: null };
       if (code in CAST) {
         const msg = { k: 'cast', slot: CAST[code] };
         const aim = mouseAim(); // magija ide ka misu i kad se ne drzi nisan
@@ -113,9 +113,9 @@ export function createDesktop(opts) {
         onPanel(PANEL[code]);
         return { handled: true, due: null };
       }
-      if (code in QUICK) {
-        const slot = quickSlot(QUICK[code]);
-        if (Number.isInteger(slot)) send({ k: 'item', slot, act: 'use' });
+      if (code in ITEM) {
+        const slot = ITEM[code];
+        if (canUse(slot)) send({ k: 'item', slot, act: 'use' });
         return { handled: true, due: null };
       }
       if (code === KEYS.RECALL) {

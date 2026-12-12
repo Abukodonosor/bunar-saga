@@ -181,7 +181,7 @@ export function createLobbyScene({ r, vox, content, nav, map, hostId = 'host' })
         const g = ghostTag(id);
         if (g) {
           const isHost = id === hostId,
-            n = displayNames(isHost ? '' : p.name, isHost ? tx('keyboard') : tx('playerN', { n: seat }));
+            n = displayNames(p.name, isHost ? tx('keyboard') : tx('playerN', { n: seat }));
           setHtml(
             g.e,
             `<b style="--pc:${esc(p.color)}">${esc(n.main || '?')}</b>${k > 0 ? `<i class="prog" style="--p:${k.toFixed(2)}"></i>` : ''}`,

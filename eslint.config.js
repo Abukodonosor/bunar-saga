@@ -9,6 +9,7 @@ export default [
     files: ['test/**/*.js', 'tools/**/*.mjs', 'eslint.config.js'],
     languageOptions: { sourceType: 'module', globals: globals.node },
   },
+  { files: ['tools/fake-relay.js'], languageOptions: { sourceType: 'script', globals: globals.browser } },
   { files: ['**/*.cjs'], languageOptions: { sourceType: 'commonjs', globals: globals.node } },
   {
     rules: {

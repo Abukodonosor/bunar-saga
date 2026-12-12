@@ -90,15 +90,5 @@ export function shopsOf(view) {
   return [];
 }
 
-// Mesta u torbi za brza dugmad: `quick` iz pogleda (7.2), inace sva upotrebljiva mesta.
-export function quickSlots(view) {
-  if (!view) return [];
-  if (Array.isArray(view.quick)) return view.quick.slice(0, 2);
-  return (view.inventory ?? [])
-    .map((it, i) => (it?.usable ? i : -1))
-    .filter(i => i >= 0)
-    .slice(0, 2);
-}
-
 // Sledeci element liste (kruzno), npr. tezina na pritisak tastera.
 export const cycle = (list, v, dir = 1) => list[(list.indexOf(v) + dir + list.length) % list.length];

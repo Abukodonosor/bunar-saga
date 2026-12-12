@@ -106,7 +106,10 @@ async function launch() {
   }
   const problems = [];
   // files: folder iz kog se citaju svi zahtevi (http://tda.local/...), bez ijednog servera i porta
-  async function tab(url, { width = 1280, height = 720, mobile = false, label = 'tab', files = null, dpr = 1 } = {}) {
+  async function tab(
+    url,
+    { width = 1280, height = 720, mobile = false, label = 'tab', files = null, dpr = 1, init = '' } = {},
+  ) {
     const t = await (await fetch(`http://127.0.0.1:${port}/json/new?about:blank`, { method: 'PUT' })).json();
     const ws = new WebSocket(t.webSocketDebuggerUrl);
     await new Promise(r => ws.on('open', r));
@@ -135,6 +138,7 @@ async function launch() {
     await send('Page.enable');
     await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: dpr, mobile });
     if (files) await send('Fetch.enable', { patterns: [{ urlPattern: 'http://tda.local/*' }] });
+    if (init) await send('Page.addScriptToEvaluateOnNewDocument', { source: init }); // pre skripti stranice
     const go = async u => {
       await send('Page.navigate', { url: u });
     };

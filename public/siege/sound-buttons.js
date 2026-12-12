@@ -1,5 +1,5 @@
 // Vidljiva dugmad za zvuk na velikom ekranu (lobi i partija): muzika i efekti posebno. Izbor pamti audio (localStorage).
-// Tasteri: J = muzika, K = efekti (ne sudaraju se sa igrom: Z X C V, B N M, WASD, T, P, O).
+// Tasteri: J = muzika, K = efekti ; M gasi sve (desktop.js GAME_KEYS).
 export const SOUND_KEYS = { music: 'KeyJ', sfx: 'KeyK' };
 
 const ICON = { music: '♫', sfx: '🔊' };

@@ -151,7 +151,7 @@ function desk(over = {}) {
     send: c.send,
     heroScreen: () => ({ x: 400, y: 300 }),
     pick: (x, y) => (x > 600 && y < 100 ? 77 : null),
-    quickSlot: i => [2, 4][i] ?? null,
+    canUse: i => i === 4 || i === 5,
     onPanel: p => panels.push(p),
     ...over,
   });
@@ -193,41 +193,38 @@ test('racunar: nisan misem drzanjem desnog tastera (hold) ili stalno (always)', 
 test('racunar: magije, meta klikom, napitak, paneli, Esc', () => {
   const { d, out, panels } = desk();
   d.mouseMove(400, 500, 0);
-  d.keyDown('KeyZ', 10);
+  d.keyDown('Digit1', 10);
   assert.deepEqual(out.at(-1), { k: 'cast', slot: 0, ax: 0, ay: 1 }, 'magija ide ka misu');
-  d.keyDown('KeyZ', 20); // drzanje (autorepeat) ne baca ponovo
+  d.keyDown('Digit1', 20); // drzanje (autorepeat) ne baca ponovo
   assert.equal(out.filter(m => m.k === 'cast').length, 1);
-  d.keyUp('KeyZ', 30);
-  d.keyDown('KeyV', 40);
-  assert.equal(out.at(-1).slot, 3, 'V = ultimate');
-  d.keyDown('KeyE', 41);
-  assert.equal(out.at(-1).slot, 1, 'Q E R F ostaju kao zamena');
+  d.keyUp('Digit1', 30);
+  d.keyDown('Digit4', 40);
+  assert.equal(out.at(-1).slot, 3, '4 = ultimate');
   d.mouseDown(0, 700, 50, 50);
   assert.deepEqual(out.at(-1), { k: 'target', id: 77 });
   const n = out.length;
   d.mouseDown(0, 10, 10, 60); // prazno: nista
   assert.equal(out.length, n);
   d.keyDown('KeyB', 70);
-  assert.deepEqual(out.at(-1), { k: 'item', slot: 2, act: 'use' }, 'B = prvo brzo mesto');
+  assert.deepEqual(out.at(-1), { k: 'item', slot: 4, act: 'use' }, 'B = peto mesto torbe');
   d.keyDown('KeyN', 71);
-  assert.deepEqual(out.at(-1), { k: 'item', slot: 4, act: 'use' }, 'N = drugo brzo mesto');
-  d.keyDown('KeyM', 72);
-  assert.deepEqual(out.at(-1), { k: 'recall' }, 'M = povratak');
+  assert.deepEqual(out.at(-1), { k: 'item', slot: 5, act: 'use' }, 'N = sesto mesto torbe');
+  d.keyDown('KeyR', 72);
+  assert.deepEqual(out.at(-1), { k: 'recall' }, 'R = povratak');
   assert.equal(d.keyDown('Tab', 80).handled, true);
   d.keyDown('KeyI', 90);
   d.keyDown('Escape', 100);
   assert.deepEqual(out.at(-1), { k: 'target', id: null });
   assert.deepEqual(panels, ['shop', 'inv', null]);
   assert.equal(d.keyDown('Space', 110).handled, false, 'Space igrac ne koristi');
-  assert.equal(d.keyDown('Digit1', 111).handled, false, 'brojevi vise nisu magije');
   assert.ok(
     out.every(m => parsePhoneMsg(m, { bounds: { w: 96, h: 96 } }) !== null),
     'sve kao telefon',
   );
 });
 
-test('racunar: bez napitka B ne salje nista', () => {
-  const { d, out } = desk({ quickSlot: () => null });
+test('racunar: mesto bez upotrebljivog predmeta ne salje nista', () => {
+  const { d, out } = desk({ canUse: () => false });
   d.keyDown('KeyB', 0);
   assert.equal(out.length, 0);
 });

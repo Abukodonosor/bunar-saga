@@ -24,9 +24,19 @@
         <p id="join-url" class="url"></p>
         <p class="code"><span data-t="code"></span> <b id="room-code">····</b></p>
       </div>
+      <div class="card roombar">
+        <b id="room-name" class="room-name"></b>
+        <button id="room-public" class="btn" data-room="public"></button>
+        <label id="room-pin-row"
+          >PIN <input id="room-pin" maxlength="8" inputmode="numeric" autocomplete="off"
+        /></label>
+        <button id="room-lock" class="btn" data-room="lock"></button>
+        <button id="room-copy" class="btn" data-room="copy"></button>
+      </div>
       <div class="card play">
         <div class="host-mode">
           <h3 data-t="computer"></h3>
+          <input id="host-nick" maxlength="16" autocomplete="nickname" spellcheck="false" data-ph="nickPh" />
           <div class="seg">
             <button id="host-play" class="btn big" data-lobby="host" data-v="1">
               <span data-t="hostPlayBtn"></span><small data-t="hostPlayKeys"></small>

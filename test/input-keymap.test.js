@@ -1,5 +1,5 @@
-// Mapa tastera racunara (cist deo desktop.js): igrac (WASD, Z X C V, B N M, Tab, I), gledalac (WASD kamera,
-// Tab/1-8 pracenje, Space auto, +/- zum) i tasteri partije (P, zarez/tacka, T, O) se ne preklapaju unutar
+// Mapa tastera racunara (cist deo desktop.js): igrac (WASD, 1-4, Z X C V B N, E F T R G), gledalac (WASD kamera,
+// Tab/1-8 pracenje, Space auto, +/- zum) i tasteri partije (P, zarez/tacka, O, M) se ne preklapaju unutar
 // istog konteksta; gledalac ne salje nista simulaciji.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -8,7 +8,7 @@ import {
   WATCH,
   GAME_KEYS,
   CAST_LABELS,
-  QUICK_LABELS,
+  ITEM_LABELS,
   createDesktop,
   createWatch,
   cycleFollow,
@@ -21,7 +21,7 @@ import {
 const playerCodes = () => [
   ...Object.keys(KEYS.MOVE),
   ...Object.keys(KEYS.CAST),
-  ...Object.keys(KEYS.QUICK),
+  ...Object.keys(KEYS.ITEM),
   ...Object.keys(KEYS.PANEL),
   KEYS.RECALL,
   KEYS.UNLOCK,
@@ -38,17 +38,43 @@ const watchCodes = () => [
   WATCH.AUTO,
 ];
 
-test('mapa igraca: Z X C V magije (V ultimate), B N brza mesta, M povratak, Tab radnja, I torba, H gradnja, U talenti', () => {
-  assert.deepEqual(
-    ['KeyZ', 'KeyX', 'KeyC', 'KeyV'].map(c => KEYS.CAST[c]),
-    [0, 1, 2, 3],
-  );
-  assert.deepEqual(CAST_LABELS, ['Z', 'X', 'C', 'V']);
-  assert.deepEqual(QUICK_LABELS, ['B', 'N']);
-  assert.deepEqual(KEYS.QUICK, { KeyB: 0, KeyN: 1 });
-  assert.equal(KEYS.RECALL, 'KeyM');
-  assert.deepEqual(KEYS.PANEL, { Tab: 'shop', KeyI: 'inv', KeyH: 'build', KeyU: 'talents' });
-  for (const c of ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Space']) assert.ok(!playerCodes().includes(c), c);
+test('mapa igraca: 1-4 magije (4 ultimate), Z X C V B N mesta torbe 1-6, ostalo na E F T R G', () => {
+  assert.deepEqual(KEYS.CAST, { Digit1: 0, Digit2: 1, Digit3: 2, Digit4: 3 }, 'magije su SAMO na brojevima');
+  assert.deepEqual(KEYS.ITEM, { KeyZ: 0, KeyX: 1, KeyC: 2, KeyV: 3, KeyB: 4, KeyN: 5 });
+  assert.deepEqual(CAST_LABELS, ['1', '2', '3', '4']);
+  assert.deepEqual(ITEM_LABELS, ['Z', 'X', 'C', 'V', 'B', 'N']);
+  assert.equal(KEYS.RECALL, 'KeyR');
+  assert.equal(KEYS.PANEL.KeyE, 'shop');
+  assert.equal(KEYS.PANEL.KeyF, 'inv');
+  assert.equal(KEYS.PANEL.KeyT, 'talents');
+  assert.equal(KEYS.PANEL.KeyG, 'build');
+  const taken = [...Object.keys(KEYS.CAST), ...Object.keys(KEYS.ITEM), ...Object.keys(KEYS.MOVE)];
+  for (const c of [...Object.keys(KEYS.PANEL), KEYS.RECALL, ...Object.keys(GAME_KEYS)])
+    assert.ok(!taken.includes(c), c);
+});
+
+test('tasteri salju iste poruke kao telefon: magija sa smerom misa, predmet samo kad moze da se upotrebi', () => {
+  const out = [];
+  const panels = [];
+  const d = createDesktop({
+    send: m => out.push(m),
+    heroScreen: () => ({ x: 100, y: 100 }),
+    canUse: i => i === 0 || i === 5,
+    onPanel: p => panels.push(p),
+  });
+  d.mouseMove(200, 100, 0);
+  out.length = 0;
+  for (const c of ['Digit1', 'Digit4', 'KeyZ', 'KeyX', 'KeyN', 'KeyR']) d.keyDown(c, 1);
+  assert.deepEqual(out, [
+    { k: 'cast', slot: 0, ax: 1, ay: 0 },
+    { k: 'cast', slot: 3, ax: 1, ay: 0 },
+    { k: 'item', slot: 0, act: 'use' },
+    { k: 'item', slot: 5, act: 'use' },
+    { k: 'recall' },
+  ]);
+  for (const c of ['KeyE', 'KeyF', 'KeyT', 'KeyG']) d.keyDown(c, 2);
+  assert.deepEqual(panels, ['shop', 'inv', 'talents', 'build']);
+  for (const c of ['KeyQ', 'Digit5']) assert.equal(d.keyDown(c, 3).handled, false, c);
 });
 
 test('bez preklapanja: igrac + partija, gledalac + partija', () => {
@@ -57,8 +83,7 @@ test('bez preklapanja: igrac + partija, gledalac + partija', () => {
     ['igrac', playerCodes()],
     ['gledalac', watchCodes()],
   ]) {
-    const all = [...codes.filter(c => !(c in KEYS.CAST && c.startsWith('Key') && 'QERF'.includes(c[3]))), ...game];
-    // Q E R F su zamena za Z X C V (ista radnja), ostalo mora biti jedinstveno
+    const all = [...codes, ...game];
     const seen = new Set();
     for (const c of all) {
       assert.ok(!seen.has(c), `${name}: ${c} dvaput`);
@@ -67,9 +92,9 @@ test('bez preklapanja: igrac + partija, gledalac + partija', () => {
     for (const c of game) assert.ok(!codes.includes(c), `${name}: ${c} je i taster partije`);
   }
   assert.equal(gameKey('KeyP'), 'pause');
-  assert.equal(gameKey('KeyT'), 'toggleHost');
-  assert.equal(gameKey('KeyO'), 'mute');
-  assert.equal(gameKey('KeyM'), null, 'zvuk vise nije na M');
+  assert.equal(gameKey('KeyO'), 'toggleHost');
+  assert.equal(gameKey('KeyM'), 'mute');
+  assert.equal(gameKey('KeyT'), null, 'T su talenti');
 });
 
 test('desktop koji ne igra (gledalac): tasteri i mis se ne obradjuju i nista se ne salje', () => {
@@ -77,7 +102,7 @@ test('desktop koji ne igra (gledalac): tasteri i mis se ne obradjuju i nista se 
   let on = false;
   const d = createDesktop({ send: m => out.push(m), active: () => on, heroScreen: () => ({ x: 0, y: 0 }) });
   assert.deepEqual(d.keyDown('KeyW', 0), { handled: false, due: null });
-  assert.equal(d.keyDown('KeyZ', 1).handled, false);
+  assert.equal(d.keyDown('Digit1', 1).handled, false);
   assert.equal(d.mouseDown(0, 5, 5, 2), null);
   assert.equal(d.keyUp('KeyW', 3), null);
   assert.equal(out.length, 0);

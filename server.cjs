@@ -90,7 +90,7 @@ function start(port = PORT, opts = {}) {
     // otvorene igre (Svet lobi): samo javne sobe sa slobodnim mestom, bez adresa i PIN-a
     if (url.pathname === '/rooms') {
       res.setHeader('Content-Type', 'application/json');
-      if (!limit(listLimits, clientIp(req), { rate: 2, burst: 20 })) {
+      if (!limit(listLimits, clientIp(req), { rate: 5, burst: 30 })) {
         res.statusCode = 429;
         return res.end('{"rooms":[]}');
       }

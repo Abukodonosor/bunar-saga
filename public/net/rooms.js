@@ -83,12 +83,14 @@ export function hostRoom({ onRoom, onJoin, onLeave, onAway, onMessage, onReconne
   };
 }
 
-export function joinRoom(room, { onHello, onData, onWait, onError, onLost, onResync }) {
+// onPin(wrong): soba trazi PIN; odgovor ide preko pin(v) vracenog objekta. PIN se pamti samo dok je stranica otvorena.
+export function joinRoom(room, { onHello, onData, onWait, onError, onLost, onResync, onPin }) {
   const key = `tda.tok.${room}`;
   let ws,
     done = false,
     tries = 0,
-    timer = null;
+    timer = null,
+    lastPin = null;
   const send = o => {
     if (ws?.readyState === 1) ws.send(JSON.stringify(o));
   };
@@ -105,6 +107,10 @@ export function joinRoom(room, { onHello, onData, onWait, onError, onLost, onRes
         tries = 0;
         store.set(key, m.token);
         onHello?.(m);
+      } else if (m.t === 'pin') {
+        // posle prekida pre ulaska: isti PIN se posalje sam, jednom
+        if (lastPin !== null && !m.wrong) send({ t: 'pin', pin: lastPin });
+        else ((lastPin = null), onPin?.(!!m.wrong));
       } else if (m.t === 'data') onData?.(m.data);
       else if (m.t === 'wait') onWait?.(m.reason);
       else if (m.t === 'resync') onResync?.();
@@ -128,6 +134,10 @@ export function joinRoom(room, { onHello, onData, onWait, onError, onLost, onRes
   connect();
   return {
     send,
+    pin(v) {
+      lastPin = String(v ?? '');
+      send({ t: 'pin', pin: lastPin });
+    },
     leave() {
       done = true;
       send({ t: 'leave' });

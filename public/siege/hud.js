@@ -22,6 +22,7 @@ import { createTalentPanel } from './talent-panel.js';
 import { treeView, isOpen } from '../engine/sim/talents.js';
 import { minimapLayout } from './minimap.js';
 import { createProgress } from './progress.js';
+import { loadNick } from '../net/nick.js';
 import { xpToNext } from '../engine/sim/heroes.js';
 import { phaseOf } from '../engine/sim/director.js';
 import { viewFor, voteView } from '../engine/sim/view.js';
@@ -55,6 +56,8 @@ export function createHud({ content, hostId, map = null, send = null, onLobby = 
     bannerText = '',
     stage = '',
     roomCode = '',
+    room = null, // podesavanja sobe za prikaz
+    link = '',
     mode = 'lobby',
     lastList = [],
     cardsKey = '',
@@ -87,6 +90,7 @@ export function createHud({ content, hostId, map = null, send = null, onLobby = 
   function relabel() {
     document.documentElement.lang = getLang();
     for (const e of document.querySelectorAll('[data-t]')) setText(e, tx(e.dataset.t));
+    for (const e of document.querySelectorAll('[data-ph]')) e.placeholder = tx(e.dataset.ph);
     setText($('set-lang-v'), tx('lang.name'));
     setText($('set-fx-v'), fx === 'low' ? tx('fxLow') : tx('fxHigh'));
     setText($('set-mode-v'), tx(`mode.${gameMode}`));
@@ -97,6 +101,8 @@ export function createHud({ content, hostId, map = null, send = null, onLobby = 
     endShown = false;
     host.relabel();
     if (roomCode) api.room(roomCode);
+    if (room) api.roomInfo(room);
+    setText($('room-copy'), tx('copy'));
   }
   function drawLevels() {
     const L = content.level(level);
@@ -135,6 +141,7 @@ export function createHud({ content, hostId, map = null, send = null, onLobby = 
     level = n;
     save('tda.level', n);
     relabel();
+    onLobby({ k: 'level', v: n });
   };
   const cycleMode = () => {
     gameMode = cycle(
@@ -167,6 +174,12 @@ export function createHud({ content, hostId, map = null, send = null, onLobby = 
   });
   // dugmad lobija (igram / gledam, botovi) i trake partije: data-lobby / data-watch (+ data-v)
   $('lobby').addEventListener('click', e => {
+    const kick = e.target.closest('[data-kick]');
+    if (kick) return onLobby({ k: 'kick', id: kick.dataset.kick });
+    const set = e.target.closest('[data-room]')?.dataset.room;
+    if (set === 'public') onLobby({ k: 'room', v: { public: !room.public } });
+    if (set === 'lock') onLobby({ k: 'room', v: { locked: !room.locked } });
+    if (set === 'copy') copyLink();
     const b = e.target.closest('[data-lobby]');
     if (!b) return;
     const k = b.dataset.lobby;
@@ -174,6 +187,25 @@ export function createHud({ content, hostId, map = null, send = null, onLobby = 
     else if (k === 'bots') onLobby({ k, d: +b.dataset.v });
     else onLobby({ k });
   });
+  // PIN i nadimak domacina se upisuju u polja; vazi ono sto prodje proveru (4-8 cifara, 2-16 znakova)
+  $('room-pin').addEventListener('change', e => onLobby({ k: 'room', v: { pin: e.target.value.trim() || null } }));
+  $('host-nick').value = loadNick();
+  $('host-nick').addEventListener('change', e => {
+    onLobby({ k: 'nick', v: e.target.value });
+    e.target.value = loadNick();
+  });
+  async function copyLink() {
+    const b = $('room-copy');
+    try {
+      await navigator.clipboard.writeText(link);
+      setText(b, tx('copied'));
+    } catch {
+      // bez dozvole (http na LAN-u): oznaci adresu da moze rucno da se kopira
+      getSelection()?.selectAllChildren($('join-url'));
+      setText(b, tx('copyManual'));
+    }
+    setTimeout(() => setText(b, tx('copy')), 2000);
+  }
   $('watchbar').addEventListener('click', e => {
     const b = e.target.closest('[data-watch]');
     if (!b) return;
@@ -187,6 +219,7 @@ export function createHud({ content, hostId, map = null, send = null, onLobby = 
   });
   addEventListener('keydown', e => {
     if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+    if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName ?? '')) return; // nadimak i PIN se kucaju
     if (mode === 'lobby') {
       if (e.code === 'KeyL') nextLang();
       if (e.code === 'KeyG')
@@ -218,7 +251,7 @@ export function createHud({ content, hostId, map = null, send = null, onLobby = 
     for (const p of list) {
       const h = s.players[p.id],
         isHost = p.id === hostId,
-        names = displayNames(isHost ? '' : p.name, h.name);
+        names = displayNames(p.name, h.name);
       const lvl = el('span', 'lvl'),
         main = el('b', 'main', names.main),
         sub = el('small', 'sub', names.sub),
@@ -375,7 +408,7 @@ export function createHud({ content, hostId, map = null, send = null, onLobby = 
     const head = ['', tx('statLevel'), tx('statKills'), tx('statDamage'), tx('statGold')];
     const rows = list.map(p => {
       const h = s.players[p.id],
-        n = displayNames(p.id === hostId ? '' : p.name, h.name);
+        n = displayNames(p.name, h.name);
       return (
         `<tr style="--pc:${esc(p.color)}"><td class="who"><b>${esc(n.main)}</b>${n.sub ? `<small>${esc(n.sub)}</small>` : ''}</td>` +
         `<td>${h.level}</td><td>${compact(h.kills)}</td><td>${compact(h.dmgDone)}</td><td>${compact(h.gold)}</td></tr>`
@@ -451,7 +484,19 @@ export function createHud({ content, hostId, map = null, send = null, onLobby = 
       setText($('room-code'), code);
       setText($('h-room'), `${tx('code')}: ${code}`);
     },
+    // { name, public, pin, locked, max }
+    roomInfo(cfg) {
+      room = cfg;
+      setText($('room-name'), cfg.name);
+      setText($('room-public'), cfg.public ? tx('roomPublic') : `🔒 ${tx('roomPrivate')}`);
+      setClass($('room-public'), 'on', cfg.public);
+      setText($('room-lock'), cfg.locked ? tx('roomLocked') : tx('roomOpen'));
+      setClass($('room-lock'), 'on', cfg.locked);
+      $('room-pin-row').hidden = cfg.public;
+      if (document.activeElement !== $('room-pin')) $('room-pin').value = cfg.pin ?? '';
+    },
     joinUrl(url) {
+      link = url;
       $('qr').src = `/qr?u=${encodeURIComponent(url)}`;
       setText($('join-url'), url);
     },
@@ -494,7 +539,7 @@ export function createHud({ content, hostId, map = null, send = null, onLobby = 
         .map(p => {
           const def = content.hero(p.hero),
             isHost = p.id === hostId,
-            n = displayNames(isHost ? '' : p.name, def?.name ?? p.hero),
+            n = displayNames(p.name, def?.name ?? p.hero),
             ok = isHost || p.ready,
             cls = heroClass(def);
           return (
@@ -503,7 +548,11 @@ export function createHud({ content, hostId, map = null, send = null, onLobby = 
             (badgeOf(p) ? `<i class="rank" title="${esc(tx('rankTitle'))}">T${badgeOf(p)}</i>` : '') +
             (p.auto ? `<span class="auto-tag in">${esc(tx('autoBadge'))}</span>` : '') +
             `<span class="cls ${cls}">${esc(tx(`class.${cls}`))}</span>` +
-            `<span class="st ${ok ? 'ok' : ''}">${esc(ok ? tx('ready') : tx('picking'))}</span></div>`
+            `<span class="st ${ok ? 'ok' : ''}">${esc(ok ? tx('ready') : tx('picking'))}</span>` +
+            (isHost || p.bot
+              ? ''
+              : `<button class="kick" data-kick="${esc(p.id)}" title="${esc(tx('kick'))}">✕</button>`) +
+            `</div>`
           );
         })
         .join('');
@@ -650,8 +699,8 @@ export function createHud({ content, hostId, map = null, send = null, onLobby = 
     },
     // klik na tlo { x, z } (posle pickGround): true = otvorena prodavnica, klik ne zakljucava metu
     groundClick: p => mode === 'game' && !!hostView && host.groundClick(p),
-    // desktop.quickSlot(i): mesto i-tog brzog predmeta (B, N)
-    quickSlot: i => host.quickSlot(i),
+    // da li se predmet na mestu i moze upotrebiti (Z X C V B N)
+    canUse: i => !!hostView?.inventory?.[i]?.usable,
   };
   onLang(relabel);
   relabel();

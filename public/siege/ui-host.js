@@ -2,16 +2,16 @@
 // na nivou. Crtaju se samo kad racunar igra; podaci dolaze iz viewFor(s, 'host'), a akcije idu istim porukama kao
 // sa telefona (send -> parsePhoneMsg -> simulacija), pa domacin ostaje jedini autoritet.
 // Ime, opis, retkost, ikonica i recept predmeta dolaze iz sadrzaja (pogled salje samo id, cenu i stanje).
-// TD rezim: panel gradnje (H) sa vrstama kula; izabrana kula se gradi klikom na tlo ili ispred junaka, a kula u
+// TD rezim: panel gradnje (G) sa vrstama kula; izabrana kula se gradi klikom na tlo ili ispred junaka, a kula u
 // blizini se unapredjuje i prodaje (poruke build / upgrade / sell, iste kao sa telefona).
 import { tx } from './lang.js';
 import { el, esc, setHtml, setHidden, setClass } from './ui-dom.js';
-import { shopsOf, quickSlots, compact } from './ui-format.js';
+import { shopsOf, compact } from './ui-format.js';
 import { iconHtml } from '../engine/ui/icons.js';
 import { itemCard, recipeTree, ownedCounts, usedIn } from '../engine/ui/items.js';
-import { QUICK_LABELS } from '../engine/input/desktop.js';
+import { ITEM_LABELS } from '../engine/input/desktop.js';
 
-// brza mesta (B/N) obradjuje desktop.js; ovde samo izbor poboljsanja
+// predmete (Z X C V B N) obradjuje desktop.js; ovde samo izbor poboljsanja
 const CHOICE_KEYS = ['Digit7', 'Digit8', 'Digit9'];
 
 // Stablo recepta kao ugnjezdena lista: deo koji junak ima je oznacen i ne siri se dalje.
@@ -180,13 +180,11 @@ export function createHostPanels({ root, map = null, content = null, send = () =
 
   function drawInv() {
     setHidden(invEl, false);
-    const quick = quickSlots(view);
     const slots = (view.inventory ?? []).slice(0, 6);
     while (slots.length < 6) slots.push(null);
     const cells = slots
       .map((it, i) => {
-        const q = quick.indexOf(i),
-          key = q >= 0 && QUICK_LABELS[q] ? `<kbd>${QUICK_LABELS[q]}</kbd>` : '';
+        const key = `<kbd>${ITEM_LABELS[i]}</kbd>`;
         if (!it) return `<div class="slot empty">${key}</div>`;
         const c = { ...(itemCard(content, it.id) ?? {}), ...it };
         const cd = it.cd > 0 ? `<i class="slot-cd">${Math.ceil(it.cd)}</i>` : '';
@@ -313,8 +311,6 @@ export function createHostPanels({ root, map = null, content = null, send = () =
       if (view) api.update(view);
       return true;
     },
-    // mesto i-tog brzog predmeta (desktop.quickSlot: B = 0, N = 1)
-    quickSlot: i => quickSlots(view)[i] ?? null,
     // tasteri koje desktop ne koristi: 7/8/9 izbor poboljsanja; vraca true ako je obradjen
     key(code) {
       if (!view) return false;

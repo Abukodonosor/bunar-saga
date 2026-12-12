@@ -56,7 +56,7 @@ Komanda `{ kind: 'talent', node }`, događaj `{ e: 'talent', id, node, type, slo
 - Telefon → domaćin: `{ k: 'talent', node }`.
 - Telefon: dugme sa brojem poena zasvetli; ekran sa 5 grana, dodir na čvor pokaže opis, „Uzmi“ ili dupli dodir potvrdi.
   Dok nema prve magije, iznad palica stoji mali izbor od tri magije. Igra teče sve vreme.
-- Računar: taster **U** (T menja igranje i gledanje), klik i „Uzmi“ ili dupli klik; prva magija 7 / 8 / 9.
+- Računar: taster **T**, klik i „Uzmi“ ili dupli klik; prva magija 7 / 8 / 9.
 - Zaključana magija je siva sa katancem i nivoom od kog može.
 
 ## Balans

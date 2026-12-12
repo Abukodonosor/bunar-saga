@@ -135,6 +135,24 @@ h3 {
 .card .logo {
   font-size: 24px;
 }
+input.nick {
+  width: 100%;
+  min-height: 46px;
+  padding: 4px 10px;
+  font: inherit;
+  font-size: 20px;
+  text-align: center;
+  color: var(--text);
+  background: #0d0b10;
+  border: 3px solid var(--ink);
+  border-radius: 10px;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.pin-row {
+  width: 100%;
+  text-align: center;
+}
 .code {
   font: inherit;
   font-size: 30px;
@@ -2368,5 +2386,42 @@ button.sell {
     min-height: 48px;
     flex-direction: column;
     gap: 1px;
+  }
+}
+
+/* ulaz (nadimak, kod, PIN) na polozenom telefonu: nize, u dve kolone */
+.scr-join {
+  overflow-y: auto;
+  touch-action: pan-y;
+  overscroll-behavior: contain;
+}
+@media (max-height: 460px) {
+  .card.join {
+    width: min(100%, 560px);
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4px 12px;
+    padding: 8px 14px;
+  }
+  .card.join .logo,
+  .card.join .err {
+    grid-column: 1 / -1;
+    margin: 0;
+    text-align: center;
+  }
+  .card.join input.nick {
+    grid-area: 3 / 1;
+  }
+  .card.join > label:nth-of-type(1) {
+    grid-area: 2 / 1;
+  }
+  .card.join > label:nth-of-type(2) {
+    grid-area: 2 / 2;
+  }
+  .card.join > input.code {
+    grid-area: 3 / 2;
+  }
+  .card.join .pin-row {
+    grid-column: 1 / -1;
   }
 }
