@@ -1,0 +1,22 @@
+# U sliku ide samo: package*.json, server.cjs, rooms.cjs, public/ (bez razvojnih stranica i korisnikove muzike)
+node_modules
+.git
+.claude
+test
+tools
+docs
+deploy
+public/dev
+public/music/*
+public/content/maps/gen
+**/*.md
+.env
+.env.*
+*.log
+Makefile
+Containerfile
+.containerignore
+.editorconfig
+.gitignore
+.prettier*
+eslint.config.js

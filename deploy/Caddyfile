@@ -1,0 +1,47 @@
+# Caddy za Bunar Saga: sam uzima i obnavlja HTTPS sertifikat, prosledjuje WebSocket i postavlja X-Forwarded-*.
+# Zameni __DEPLOY_PORT__ (isti broj kao DEPLOY_PORT u deploy/.env), dodaj blok u Caddyfile na serveru, pa:
+#   sudo caddy validate --config /etc/caddy/Caddyfile && sudo systemctl reload caddy
+# X-Forwarded-For: Caddy ga PREPISUJE pravom adresom klijenta (ono sto klijent posalje se odbacuje), a server sa
+# TRUST_PROXY=1 uzima poslednju adresu, pa ogranicenja brzine ne mogu da se prevare.
+
+bunar-saga.game.energma.co {
+	# ~350 malih JS modula: kompresija ubrzava prvo ucitavanje (server sam ne kompresuje)
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		Referrer-Policy same-origin
+		# SAMEORIGIN, ne DENY: domacin na telefonu svoj ekran igraca otvara u okviru iste stranice
+		X-Frame-Options SAMEORIGIN
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+		# sve sa ovog domena; blob: za radnika koji drzi igru u pozadini, data: za male ukrase u CSS-u
+		Content-Security-Policy "default-src 'self'; script-src 'self'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' wss://bunar-saga.game.energma.co; frame-ancestors 'self'; base-uri 'self'; form-action 'self'"
+		-Server
+	}
+
+	# igra u toku: veza traje koliko i partija; promena Caddyfile-a ne prekida igrace odmah
+	handle /ws {
+		reverse_proxy 127.0.0.1:__DEPLOY_PORT__ {
+			stream_close_delay 10m
+		}
+	}
+
+	handle {
+		reverse_proxy 127.0.0.1:__DEPLOY_PORT__ {
+			health_uri /health
+			health_interval 30s
+		}
+	}
+
+	# u dnevniku nema parametara adrese: tu su kod sobe i token igraca
+	log {
+		output stdout
+		format filter {
+			request>uri query {
+				replace token REDACTED
+				replace room REDACTED
+			}
+		}
+	}
+}

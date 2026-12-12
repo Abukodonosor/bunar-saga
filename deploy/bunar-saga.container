@@ -1,0 +1,39 @@
+# Quadlet: systemd vodi kontejner igre (rootless podman). make deploy ga postavlja sam i upisuje port umesto
+# __DEPLOY_PORT__. Rucno:
+#   mkdir -p ~/.config/containers/systemd ~/.config/bunar-saga
+#   cp deploy/bunar-saga.env.example ~/.config/bunar-saga/env
+#   sed 's/__DEPLOY_PORT__/TVOJ_PORT/' deploy/bunar-saga.container > ~/.config/containers/systemd/bunar-saga.container
+#   systemctl --user daemon-reload && systemctl --user start bunar-saga
+#   loginctl enable-linger "$USER"      # radi i posle odjave i restarta masine
+
+[Unit]
+Description=Bunar Saga (game server)
+Wants=network-online.target
+After=network-online.target
+
+[Container]
+# :current = verzija koja radi, :previous = za rollback (oznake menja deploy.sh)
+Image=localhost/bunar-saga:current
+ContainerName=bunar-saga
+# samo localhost: spolja se ulazi kroz Caddy (443)
+PublishPort=127.0.0.1:__DEPLOY_PORT__:8080
+EnvironmentFile=%h/.config/bunar-saga/env
+HealthCmd=wget -qO /dev/null http://127.0.0.1:8080/health
+HealthInterval=30s
+HealthTimeout=3s
+HealthRetries=3
+HealthStartPeriod=5s
+# server nista ne pise na disk; sobe su u memoriji
+ReadOnly=true
+DropCapability=ALL
+NoNewPrivileges=true
+PodmanArgs=--memory=256m --pids-limit=100
+
+[Service]
+Restart=always
+RestartSec=3
+# SIGTERM: server javi sobama da se restartuje, zatvori veze i izadje (obicno ispod 5 s)
+TimeoutStopSec=20
+
+[Install]
+WantedBy=default.target
