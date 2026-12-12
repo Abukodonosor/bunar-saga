@@ -1,6 +1,6 @@
 // Srpski (latinica): izvorni tekst.
 export default {
-  title: 'Tower Defense Alliance',
+  title: 'Bunar Saga',
   'char.jez': 'Ježa',
   'char.roda': 'Roda',
   'char.lija': 'Lija',

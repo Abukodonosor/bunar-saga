@@ -109,7 +109,7 @@ Natpis u traci partije (desno gore) uvek kaže ko je računar („GLEDALAC" / �
 | O         | igram ↔ samo gledam                                                                   |
 | WASD      | duh računara (kad igra) bira junaka stajanjem pored njega                             |
 | L / G / F | jezik / težina / efekti                                                               |
-| Y         | mod igre: „Opsada bunara" ↔ „Odbrana kulama" (TD, mapa `td-hodnici`); pamti se        |
+| Y         | mod igre: „Hero Siege" ↔ „Odbrana kulama" (TD, mapa `td-hodnici`); pamti se           |
 | M         | zvuk                                                                                  |
 
 ### 2.5 Botovi, Auto i ulazak usred partije

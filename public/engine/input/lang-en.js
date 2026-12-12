@@ -1,6 +1,6 @@
 // English: phone texts for hero siege. Same keys as lang-sr.js (checked by a test).
 export default {
-  'join.title': 'Well of Good Wishes',
+  'join.title': 'Bunar Saga',
   'join.code': 'Room code from the big screen',
   'join.btn': 'Join',
   'join.nick': 'Your nickname',
@@ -51,7 +51,7 @@ export default {
   'shop.poor': 'Not enough gold',
   'vote.title': 'The well offers a wish!',
   'vote.left': '{s}',
-  'vote.mine': 'Your vote: {name}',
+  'vote.mine': '✓ {name}',
   'vote.count': 'voted {n}/{of}',
   'vote.hint': 'Tap a wish, then OK (or double tap)',
   'wish.done': 'Wish "{name}" lasts until the end',

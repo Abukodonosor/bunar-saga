@@ -1,4 +1,4 @@
-# Status: Junaci Bunara (grana `hero-siege`)
+# Status: Bunar Saga (grana `hero-siege`)
 
 Stanje na dan 2026-12-11. Sve je lokalno: nema push-a ni deploy-a. Stara 2D TD igra je i dalje netaknuta na grani `main`.
 
@@ -6,30 +6,48 @@ Stanje na dan 2026-12-11. Sve je lokalno: nema push-a ni deploy-a. Stara 2D TD i
 
 ```sh
 npm ci
-npm start            # ili: PORT=5577 npm start (podrazumevani port je 8080)
+make dev             # server na portu 5577, adrese i QR; `make` ispisuje sve komande
 ```
 
-- **Veliki ekran** (domaćin): `http://<adresa>:<port>/siege/`. `/` i `/host/` vode na istu stranicu.
-- **Telefoni**: skeniraju QR kod iz lobija, što otvara `/phone/?room=KOD`. Kod sobe može da se ukuca i ručno.
-- **Bez telefona**:
-  - u lobiju izaberi „Igram sa računara“ (WASD + miš, magije 1-4, predmeti Z X C V B N) ili „Samo gledam“;
-  - **Auto play** (taster B u lobiju) pušta botove da odigraju celu partiju dok ti gledaš.
-- **Režim** se bira u lobiju (dugme „Režim“, taster Y): **Opsada bunara** (mapa `dolina-osam`) ili **Odbrana kulama**
-  (TD, mapa `td-hodnici`). Izbor se pamti.
-- **Kad server mora ponovo da se pokrene**: posle izmene `server.cjs` ili `rooms.cjs`. Ostali fajlovi su statični i vide se
-  posle osvežavanja stranice. Browser ih sada proverava preko ETag-a, pa izmena odmah stiže.
-- **Provera**: `npm run check` (lint, prettier, preko 600 testova i 9 serijskih perf testova; prolazi).
-  - Alati sa browserom (`npm run smoke`, `tools/*.cjs`) pokreću headless Chrome sa `--mute-audio` i gase ga i kad test padne.
-  - Pokreći ih jedan po jedan, i ne dok neko igra na istoj mašini.
+- **Početna strana** (`/`): nadimak, „Svet lobi“ (javne igre ovog servera), „Napravi igru“ (javna ili privatna), „Uđi
+  kodom“ i „Veliki ekran“ (`/siege/`).
+- **Sa drugog računara** ili telefona: ista adresa, pa „Uđi“. Računar igra tastaturom i mišem, telefon dodirom.
+- **Bez drugih igrača**: na `/siege/` izaberi „Igram sa računara“ ili **Auto play** (taster B u lobiju).
+- **Posle izmene `server.cjs` ili `rooms.cjs`** server mora ponovo da se pokrene (`make stop`, `make start`). Ostalo se vidi
+  posle osvežavanja stranice.
+- **Provera**: `make check`. Alati sa browserom rade jedan po jedan, sa `--mute-audio`, i ne dok neko igra.
 
 ## Šta radi (provereno testovima)
+
+**Svet lobi i igranje sa više uređaja**
+
+- Lista javnih igara sa slobodnim mestom (`/rooms`): ime, mod, težina, igrači, da li je u toku. Vide je samo oni koji
+  dođu na isti server. Privatna igra se ne vidi; ulazi se kodom ili linkom, uz PIN ako ga domaćin postavi.
+- Domaćin menja javno/privatno, PIN, zaključava sobu, izbacuje igrače, kopira link. Nadimak je 2-16 znakova, čist, a
+  zauzet dobija broj; vidi se u sobi, iznad junaka, u glasanju i na rezultatima.
+- Računar u tuđoj igri ima prikaz B i iste tastere kao domaćin. Može da se uđe i **usred partije**; junaka igrača koji je
+  otišao vodi bot dok ga neko ne preuzme. Igra ne staje kad je domaćinov tab u pozadini.
+- Domaćin može da bude i telefon (njegov ekran igrača stoji preko igre, dugme „Soba“ vodi u lobi).
+- Testovi: `test/rooms.test.js`, `test/server.test.js`, `test/names.test.js`. U browseru, bez servera (lažni relej):
+  `tools/world-check.cjs`, `tools/pc-check.cjs`, `tools/pad-check.cjs`.
+
+**Tasteri**: magije 1-4, torba Z X C V B N, E prodavnica, F torba, T talenti, R povratak, G gradnja, M zvuk, O
+igram/gledam (`docs/KONTROLE.md`, test `test/input-keymap.test.js`).
+
+**Novi nivo**: „LEVEL N!“ iznad junaka sa zvukom, pa zlatna oznaka „★ N · Izaberi magiju“ dok poeni ne budu potrošeni,
+na svim ekranima, mini-mapama i kartici junaka (`test/name-tags.test.js`).
+
+**Postavljanje (pripremljeno, NIJE izvršeno)**: slika, Quadlet, Caddyfile za `bunar-saga.game.energma.co`, `make deploy` i
+`make rollback`, uputstvo u `deploy/README.md`. Slika je probana na ovom računaru (176 MB, oko 18 MB memorije u
+mirovanju), Caddyfile je prošao `caddy validate`, a skripta je probana sa lažnim `ssh` i `podman`. Pre prvog puta treba
+upisati `DEPLOY_HOST` i `DEPLOY_PORT` u `deploy/.env` i podesiti DNS.
 
 **Tempo**: cela igra (oba moda) ide **1,25x** brže. Jedna konstanta: `TEMPO` u `public/engine/sim/tempo.js`. Brojke u
 sadržaju i opisima magija ostaju u „sekundama igre“; odbrojavanja, hlađenja i sat partije na ekranima su prave sekunde.
 
 **Igra i mapa**
 
-- **Opsada bunara** na mapi `dolina-osam` (232×370):
+- **Hero Siege** na mapi `dolina-osam` (232×370):
   - zamak sa 8 kapija koje se ruše i popravljaju, 16 odbrambenih kula i kule-prodavnice;
   - 16 soba sa događajima, farme, arena bosova;
   - faze: staze → ledene kule → finalni talas → bosovi;
@@ -156,8 +174,10 @@ mini-mapa, kamera koja drži sve junake u kadru.
 
 ## Šta NIJE provereno
 
+- **Kašnjenje preko interneta**: prikaz B dobija snimke 12 puta u sekundi od domaćina; kako se oseća na sporijoj vezi nije
+  probano. Računar u tuđoj igri za sada nema zvuk.
 - **Novi ekrani sa pravim telefonom**: glasanje, torba, mini-mapa i talenti su provereni u headless Chrome-u (dodiri preko
-  CDP-a), a spoj telefon - server - domaćin samo node testovima poruka, jer se drugi server nije pokretao.
+  CDP-a), a spoj telefon - server - domaćin samo node testovima poruka. To važi i za Svet lobi i igru sa drugog računara.
 - **Težine 5-10 sa ljudima**: podešene su botovima, koji se ne ponašaju kao ljudi.
 
 - **Pravi telefoni** (Android, iOS Safari) i prava mreža: sve je probano samo u headless Chrome-u i dev stranici

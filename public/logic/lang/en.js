@@ -1,6 +1,6 @@
 // English.
 export default {
-  title: 'Tower Defense Alliance',
+  title: 'Bunar Saga',
   'char.jez': 'Hedgy',
   'char.roda': 'Stork',
   'char.lija': 'Foxy',

@@ -1,7 +1,7 @@
 // Server: servira public/ (bez kesa) + WebSocket sobe za telefone kao kontrolere + QR kod.
 // Preuzeto iz Adventure Pack-a (server.cjs). Lista otvorenih igara je na /rooms.
 // Lista pokazuje samo sobe OVOG servera: vide je oni koji dodju na istu adresu (LAN ili gde je postavljen). Server samo prosledjuje poruke;
-// pravila igre su u browseru domacina. Pokretanje: npm start -> http://localhost:8080/host/ (telefon: /pad/)
+// pravila igre su u browseru domacina. Pokretanje: make start (ili npm start) -> http://localhost:PORT/
 const http = require('http'),
   fs = require('fs'),
   path = require('path'),
@@ -387,7 +387,9 @@ function start(port = PORT, opts = {}) {
 module.exports = { start, clientIp };
 if (require.main === module)
   start().then(({ port, stop }) => {
-    console.log(`Veliki ekran: http://localhost:${port}/host/\nTelefon:      http://${lanIp()}:${port}/pad/`);
+    console.log(
+      `Bunar Saga radi.\nNa ovom racunaru:  http://localhost:${port}/\nOstali na mrezi:   http://${lanIp()}:${port}/`,
+    );
     let stopping = false;
     for (const sig of ['SIGTERM', 'SIGINT'])
       process.on(sig, () => {

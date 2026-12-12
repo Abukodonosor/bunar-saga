@@ -1,6 +1,6 @@
 // Srpski (latinica): tekstovi telefona za hero siege. Isti kljucevi kao lang-en.js (proverava test).
 export default {
-  'join.title': 'Bunar dobrih želja',
+  'join.title': 'Bunar Saga',
   'join.code': 'Kod sobe sa velikog ekrana',
   'join.btn': 'Uđi',
   'join.nick': 'Tvoj nadimak',
@@ -51,7 +51,7 @@ export default {
   'shop.poor': 'Nema dovoljno zlata',
   'vote.title': 'Bunar nudi želju!',
   'vote.left': '{s}',
-  'vote.mine': 'Tvoj glas: {name}',
+  'vote.mine': '✓ {name}',
   'vote.count': 'glasalo {n}/{of}',
   'vote.hint': 'Dodirni želju, pa OK (ili dupli dodir)',
   'wish.done': 'Želja „{name}“ važi do kraja partije',

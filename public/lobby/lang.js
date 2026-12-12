@@ -3,7 +3,7 @@ import { getLang } from '../logic/i18n.js';
 
 export const TEXT = {
   sr: {
-    title: 'Junaci Bunara',
+    title: 'Bunar Saga',
     sub: 'Branite Bunar dobrih želja, svako sa svog ekrana',
     nick: 'Tvoj nadimak',
     nickHint: '2-16 znakova: slova, brojevi, razmak i crtica',
@@ -25,7 +25,7 @@ export const TEXT = {
     playing: 'u toku',
     level: 'težina {n}',
     players: '{n}/{max}',
-    'mode.opsada': 'Opsada bunara',
+    'mode.opsada': 'Hero Siege',
     'mode.td': 'Odbrana kulama',
     name: 'Ime igre',
     namePh: 'npr. Subota uveče',
@@ -47,7 +47,7 @@ export const TEXT = {
     hostNote: 'Igra radi na uređaju domaćina: dok je otvorena, ne zatvaraj taj tab i ne gasi ekran.',
   },
   en: {
-    title: 'Heroes of the Well',
+    title: 'Bunar Saga',
     sub: 'Defend the Well of good wishes, each on your own screen',
     nick: 'Your nickname',
     nickHint: '2-16 characters: letters, numbers, space and dash',
@@ -69,8 +69,8 @@ export const TEXT = {
     playing: 'in progress',
     level: 'difficulty {n}',
     players: '{n}/{max}',
-    'mode.opsada': 'Siege of the Well',
-    'mode.td': 'Tower defense',
+    'mode.opsada': 'Hero Siege',
+    'mode.td': 'Odbrana kulama',
     name: 'Game name',
     namePh: 'e.g. Saturday night',
     mode: 'Mode',

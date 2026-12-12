@@ -1,4 +1,4 @@
-# Tower Defense Alliance — plan
+# Bunar Saga — plan
 
 Status: nacrt v1 (2026-12-10). Ovaj dokument je izvor istine za dizajn i arhitekturu; tiketi su u
 [TICKETS.md](TICKETS.md).

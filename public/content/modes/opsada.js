@@ -1,10 +1,10 @@
-// Opsada bunara: glavni mod. Staze -> ledene kule -> finalni talas -> arene bosova (Bas Celik na kraju).
+// Hero Siege: glavni mod. Staze -> ledene kule -> finalni talas -> arene bosova (Bas Celik na kraju).
 // Sve brojke koje odredjuju trajanje partije (20-30 pravih min na tezini 1) su ovde; bot test (test/sim-bot*.test.js) ih proverava.
 import { statuses, combos } from './rules.js';
 
 export default {
   id: 'opsada',
-  name: 'Opsada bunara',
+  name: 'Hero Siege',
   objective: 'obj.siege',
   desc: 'Branite Bunar dobrih želja, srušite kasarne i ledene kule, pa pobedite bosove u arenama.',
   statuses,
