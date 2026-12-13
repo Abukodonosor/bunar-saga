@@ -8,7 +8,21 @@ import { initTalents, autoTalents } from './talents.js';
 import { shopsInReach } from './shop.js';
 import { createHero, giveXp, xpToNext } from './heroes.js';
 import { rebuild } from './units.js';
-import { tdJoin, tdCandidates, tdBotLane, tdTypes } from './td.js';
+import {
+  tdJoin,
+  tdCandidates,
+  tdBotLane,
+  tdTypes,
+  isShared,
+  sharedCandidates,
+  costFor,
+  canPlaceType,
+  needsBranch,
+  maxLevel,
+  upCost,
+  repairCost,
+  towerCap,
+} from './td.js';
 
 // Koliko cesto bot misli: svakih 6 koraka simulacije (5x u sekundi na 30 koraka/s).
 export const THINK_EVERY = 6;
@@ -153,12 +167,127 @@ function pathDir(s, h, goal, ctx) {
 const TD_ORDER = [0, 1, 0, 2, 3, 4];
 const TD_MAX = 30;
 function tdBuilding(s, h) {
+  if (isShared(s)) return s.td.towers.some(t => t.level < maxLevel(t.def)) || s.td.towers.length < towerCap(s);
   if (!tdBotLane(s, h)) return false;
   const mine = s.td.towers.filter(t => t.owner === h);
   return mine.length < TD_MAX || mine.some(t => t.level < t.def.levels.length);
 }
 
+// Zajednicka mapa: bot je prvo junak (bori se gde su cudovista, najopasnija su ona najbliza Bunaru), a zlato trosi
+// izmedju borbi: popravi sruseno, sagradi sto timu fali, pa unapredjuje. Vrste bira po tome sta kula radi (TD_WEIGHT:
+// koliko takvih treba u odnosu na obicnu), omiljene vrste svog junaka radije. Bez id-jeva sadrzaja.
+const TD_WEIGHT = { aura: 0.4, heal: 0.4, summon: 0.5, income: 0.35, trap: 0.6 };
+function tdWant(s, h) {
+  const fav = s.mode.td.favorites?.[h.heroId] || [];
+  let best = null,
+    bs = Infinity;
+  for (const d of tdTypes(s)) {
+    if (!canPlaceType(s, h, d)) continue;
+    const w = (TD_WEIGHT[d.effect.type] ?? 1) * (fav.includes(d.id) ? 1.6 : 1),
+      have = s.td.towers.reduce((n, t) => n + (t.def === d ? 1 : 0), 0),
+      score = d.heroLevel ? -1 : (have + 0.5) / w + costFor(s, h, d) / 400;
+    if (score < bs) ((bs = score), (best = d));
+  }
+  return best;
+}
+
+// Daleki cilj se zameni najblizim cvorom puta (racvanje, spajanje, ulaz): cudoviste se stalno pomera, a svako novo
+// polje cilja trazi novo flow field (~10 ms). Cvorova je ~30, pa se polja racunaju jednom po partiji.
+function tdVia(s, h, g) {
+  const d = Math.hypot(g.goal.x - h.x, g.goal.z - h.z);
+  if (g.direct || d < 9) return { ...g, direct: true };
+  const N = (s.td.nodes ||= [
+    ...new Map((s.map.paths || []).flatMap(p => [p.points[0], p.points.at(-1)]).map(q => [String(q), q])).values(),
+  ]);
+  let best = null,
+    bd = Infinity;
+  for (const [x, z] of N) {
+    const q = (x - g.goal.x) ** 2 + (z - g.goal.z) ** 2;
+    if (q < bd) ((bd = q), (best = { x, z }));
+  }
+  // vec je kod tog cvora: dalje pravo
+  return Math.hypot(best.x - h.x, best.z - h.z) < 5 ? { ...g, direct: true } : { ...g, goal: best };
+}
+
+const TD_HOLD = 24; // polja od Bunara: tu bot ceka talas
+function tdSharedGoal(s, b, h, near) {
+  const T = s.td,
+    n = s.heroes.length,
+    R = (s.mode.td.build?.reach ?? 5) - 1;
+  const dist = o => Math.hypot(o.x - h.x, o.z - h.z);
+  const mine = T.towers.filter(t => t.owner === h);
+  b.tdBad ||= new Set();
+  // 1) popravka: srusena ili jako ostecena kula u blizini
+  let fix = null;
+  for (const t of T.towers)
+    if (t.hp < t.maxHp * 0.5 && h.gold >= (repairCost(s, t) ?? 1e9) && dist(t) < 30 && (!fix || dist(t) < dist(fix)))
+      fix = t;
+  if (fix && dist(fix) <= R) siegeCommand(s, b.pid, { kind: 'repair', tower: fix.id });
+  // 2) nova kula: prvih nekoliko odmah, kasnije sve redje (unapredjenja vrede vise)
+  const share = Math.ceil(towerCap(s) / n),
+    plan = Math.min(share, 3 + Math.floor(T.wave * 0.9));
+  let spot = null;
+  const def = mine.length < plan ? tdWant(s, h) : null;
+  if (def && h.gold >= costFor(s, h, def)) {
+    let bs = -Infinity,
+      seen = 0;
+    for (const c of sharedCandidates(s, !!def.trap)) {
+      const i = c.cz * T.grid.w + c.cx;
+      if (T.cell.has(i) || T.cell.has(i + 1) || T.cell.has(i + T.grid.w) || T.cell.has(i + T.grid.w + 1)) continue;
+      if (b.tdBad.has(c.cz * 4096 + c.cx)) continue;
+      const v = c.score - dist(c) * 0.12;
+      if (v > bs) ((bs = v), (spot = c));
+      if (++seen > 80) break;
+    }
+    if (spot && dist(spot) <= R) {
+      const r = siegeCommand(s, b.pid, { kind: 'build', type: def.id, cx: spot.cx, cz: spot.cz });
+      if (!r.ok && r.reason !== 'noGold' && r.reason !== 'mob') b.tdBad.add(spot.cz * 4096 + spot.cx);
+      spot = null;
+    }
+  }
+  // 3) unapredjenje: najnizi nivo prvo, pa najblize
+  let up = null;
+  if (!spot && !(def && h.gold < costFor(s, h, def) && mine.length < 3))
+    for (const t of T.towers) {
+      if (t.broken || t.level >= maxLevel(t.def)) continue;
+      const branch = needsBranch(t) ? t.uid % 2 : t.branch,
+        c = upCost(s, h, t, branch),
+        v = t.level * 40 + dist(t) * 0.6 + (t.owner === h ? 0 : 15);
+      if (c <= h.gold && (!up || v < up.v)) up = { t, v, branch };
+    }
+  if (up && dist(up.t) <= R) siegeCommand(s, b.pid, { kind: 'upgrade', tower: up.t.id, branch: up.branch });
+  // 4) kretanje: opasnost kod Bunara, pa borba u blizini, pa posao, pa sledece cudoviste
+  const threat = nearestOf(alive(s), s.well.x, s.well.z);
+  if (threat && threat.d < 16 && b.i % 2 === 0) return { goal: threat.e, direct: threat.d < 14 && dist(threat.e) < 14 };
+  const work = fix || spot || up?.t;
+  if (near && near.d < 9 && !(work && T.state === 'build')) return { goal: near.e, direct: true };
+  if (work && (T.state === 'build' || !threat || dist(work) < 14 || threat.d > 45)) {
+    const key = work.cz * 4096 + work.cx;
+    if (b.tdTry?.key !== key) b.tdTry = { key, n: 0 };
+    if (++b.tdTry.n > 60) (b.tdBad.add(key), (b.tdTry.n = 0));
+    return { goal: work, direct: dist(work) < 4, rush: T.state === 'build' };
+  }
+  if (threat) {
+    // svako drugo cudoviste po redu: botovi se dele po stazama umesto da svi jure isto
+    const foes = alive(s)
+      .filter(e => e.td)
+      .sort(
+        (x, y) =>
+          Math.hypot(x.x - s.well.x, x.z - s.well.z) - Math.hypot(y.x - s.well.x, y.z - s.well.z) || x.id - y.id,
+      );
+    const lanes = [...new Set(foes.map(e => e.td.lane))],
+      lane = lanes[b.i % Math.max(1, lanes.length)];
+    const e = foes.find(x => x.td.lane === lane) || threat.e;
+    return { goal: e, direct: dist(e) < 6 };
+  }
+  // mir: ceka na putu jedne od otvorenih staza, kod svojih kula
+  const L = T.lanes[b.i % T.lanes.length].lane.spawn,
+    l = Math.hypot(L.x - s.well.x, L.z - s.well.z) || 1;
+  return { goal: { x: s.well.x + ((L.x - s.well.x) / l) * TD_HOLD, z: s.well.z + ((L.z - s.well.z) / l) * TD_HOLD } };
+}
+
 function tdGoal(s, b, h, near) {
+  if (isShared(s)) return tdVia(s, h, tdSharedGoal(s, b, h, near));
   const L = tdBotLane(s, h),
     types = tdTypes(s),
     T = s.td,
@@ -247,7 +376,9 @@ export function botsThink(s, bots, { fieldBudget = Infinity } = {}) {
     // tamo ide tek sa puno zlata, inace bi se vrteo izmedju kapije i prodavnice i nikad ne bi stigao do kasarne.
     // TD: zlato prvo ide na kule (prodavnica tek kad su sve sagradjene i na najvisem nivou)
     const farOut = Math.hypot(h.x - s.well.x, h.z - s.well.z) > FAR_SHOP;
-    const floor = s.td ? (tdBuilding(s, h) ? Infinity : 1500) : 700;
+    // TD na zajednickoj mapi: junak je glavno oruzje, pa posle svakog drugog talasa zlato ide na predmete i knjige
+    const heroTurn = s.td && isShared(s) && s.td.wave % 2 === 1 && s.td.state === 'build' ? 500 : Infinity;
+    const floor = s.td ? (tdBuilding(s, h) ? heroTurn : 1500) : 700;
     const rich = h.gold > (farOut && !s.td ? FAR_SHOP_GOLD : Math.max(floor, cheapest * 2));
     const rested = s.t - (b.shopT ?? -Infinity) > SHOP_REST;
     if (s.area === 'main' && ((rich && rested) || h.hp < h.maxHp * 0.25)) b.mode = 'shop';

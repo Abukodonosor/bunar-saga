@@ -1,4 +1,4 @@
-// TD (mod 'Odbrana kulama', mapa td-hodnici): cela partija sa botovima se dobija (svih 20 talasa, ~12-20 min),
+// TD (mod 'Odbrana kulama', mapa td-centar): cela partija sa botovima se dobija (svih 20 talasa, 18-30 min),
 // a junaci koji ne grade i ne bore se izgube (cudovista procure do bunara). Botovi su isti kao Auto play.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -9,7 +9,7 @@ import { createSiege, takeEvents } from '../public/engine/sim/siege.js';
 import { playMatch } from '../public/engine/sim/bot.js';
 
 const content = createRegistry(index);
-const map = content.map('td-hodnici');
+const map = content.map('td-centar');
 const HEROES = ['marko', 'perun', 'vesna', 'tesla'];
 
 function tdMatch(n, { idle = false, seed = 3 } = {}) {
@@ -31,12 +31,12 @@ function tdMatch(n, { idle = false, seed = 3 } = {}) {
 }
 
 for (const n of [1, 4])
-  test(`TD ${n} igrac(a): botovi grade kule i pobede posle svih talasa za 12-20 min`, () => {
+  test(`TD ${n} igrac(a): botovi grade kule i pobede posle svih talasa za 18-30 min`, () => {
     const r = tdMatch(n);
     assert.equal(r.over, 'won');
     assert.equal(r.s.td.wave, r.s.mode.td.waves.count);
-    assert.ok(r.min >= 12 && r.min <= 20, `${r.min.toFixed(1)} min`);
-    assert.ok(r.s.td.towers.length >= 10 * n, `kula: ${r.s.td.towers.length}`);
+    assert.ok(r.min >= 18 && r.min <= 30, `${r.min.toFixed(1)} min`);
+    assert.ok(r.s.td.towers.length >= 8 * n, `kula: ${r.s.td.towers.length}`);
   });
 
 test('TD: junaci bez akcije izgube (bunar padne pre poslednjeg talasa)', () => {
