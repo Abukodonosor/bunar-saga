@@ -2057,62 +2057,6 @@ kbd {
   }
 }
 
-/* ---------------- TD: panel gradnje racunara (H) */
-.hp-build {
-  z-index: 2;
-  right: calc(var(--mm-w, 25vw) + 0.5rem);
-  bottom: 9rem;
-  width: 22rem;
-}
-.td-types {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 0.25rem;
-}
-.td-type {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  padding: 0.2rem 0.35rem;
-  border: 0.1rem solid var(--gilt-lo);
-  border-radius: 0.15rem;
-  background: #0b0e1ccc;
-}
-.td-type.on {
-  border-color: var(--gold);
-  box-shadow: 0 0 0 0.1rem var(--gold);
-}
-.td-type.no {
-  opacity: 0.55;
-}
-.td-type small {
-  color: var(--gold);
-}
-.td-row,
-.td-here {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.35rem;
-  margin-top: 0.35rem;
-}
-.td-here span {
-  flex: 1 1 100%;
-  font-size: 0.8rem;
-}
-.td-row button,
-.td-here button {
-  padding: 0.15rem 0.45rem;
-  border: 0.1rem solid var(--gilt-lo);
-  border-radius: 0.15rem;
-  background: #1c2338;
-}
-.td-row button:disabled,
-.td-here button:disabled {
-  opacity: 0.5;
-  cursor: default;
-}
-
 /* ---------------- F3: merenje (fps, vreme frejma, nivo grafike) */
 .perf {
   position: fixed;

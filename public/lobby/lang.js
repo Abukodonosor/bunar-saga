@@ -10,7 +10,7 @@ export const TEXT = {
     heroes: '20 junaka iz predanja, istorije i mašte',
     modes: 'Dva načina igre',
     'about.opsada': 'Rušite kasarne i ledene kule, branite zamak i Bunar, pa izađite na bosove u areni.',
-    'about.td': 'Gradite lavirint od kula i zadržite 20 talasa čudovišta pre nego što stignu do Bunara.',
+    'about.td': 'Borite se junacima, a kulama pokrijte puteve: 20 talasa dolazi sa svih strana do Bunara.',
     musicOn: 'Uključi muziku',
     musicOff: 'Isključi muziku',
     nickBad: 'Upiši nadimak (2-16 slova ili brojeva, bez ružnih reči).',
@@ -61,7 +61,7 @@ export const TEXT = {
     modes: 'Two ways to play',
     'about.opsada':
       'Break the barracks and ice towers, guard the castle and the Well, then face the bosses in the arena.',
-    'about.td': 'Build a maze of towers and hold off 20 waves of monsters before they reach the Well.',
+    'about.td': 'Fight with your hero and cover the roads with towers: 20 waves close in on the Well from all sides.',
     musicOn: 'Turn music on',
     musicOff: 'Turn music off',
     nickBad: 'Enter a nickname (2-16 letters or numbers, no rude words).',

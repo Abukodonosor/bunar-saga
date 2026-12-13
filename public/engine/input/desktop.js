@@ -51,6 +51,7 @@ export const WATCH = Object.freeze({ MOVE, ZOOM, SLOT, NEXT: 'Tab', AUTO: 'Space
 //  canUse(i)            - da li predmet na mestu i moze da se upotrebi (iz view-a); inace se nista ne salje
 //  active()             - false = racunar sada ne igra (gledalac): tasteri i mis se ne obradjuju
 //  onPanel(name)        - 'inv' | 'shop' | 'build' | null (Esc): otvori/zatvori panel
+//  onKey(code)          - prvi vidi taster (otvorena traka kula: brojevi biraju kulu); true = potrosen
 //  aimMode              - 'hold' (desni taster drzi nisan; inace auto napad) | 'always' (mis uvek nisani)
 //  aimDead              - px oko junaka gde mis ne nisani
 export function createDesktop(opts) {
@@ -101,6 +102,7 @@ export function createDesktop(opts) {
       const repeat = held.has(code);
       held.add(code);
       if (MOVE[code]) return { handled: true, due: push(now) };
+      if (!repeat && opts.onKey?.(code)) return { handled: true, due: null };
       if (repeat) return { handled: code in CAST || code in PANEL || code in ITEM || code === KEYS.RECALL, due: null };
       if (code in CAST) {
         const msg = { k: 'cast', slot: CAST[code] };

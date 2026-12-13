@@ -204,7 +204,15 @@ export function parsePhoneMsg(d, opts = {}) {
     case 'upgrade': {
       // kula zamka ili kula igraca (TD: id 'td-N')
       const tower = safeId(d.tower);
-      return tower ? { k: 'upgrade', tower } : null;
+      if (!tower) return null;
+      // TD: na nivou 3 se bira jedna od dve grane
+      return d.branch === 0 || d.branch === 1 ? { k: 'upgrade', tower, branch: d.branch } : { k: 'upgrade', tower };
+    }
+    case 'tdPick': {
+      // TD: vrsta koju igrac drzi u ruci (krug dometa); null = nijedna
+      if (d.type === null) return { k: 'tdPick', type: null };
+      const type = safeId(d.type);
+      return type ? { k: 'tdPick', type } : null;
     }
     case 'build': {
       // TD: vrsta kule; polje (gornji levi ugao) samo uz granice mape, bez njega domacin gradi ispred junaka

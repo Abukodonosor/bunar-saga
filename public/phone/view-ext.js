@@ -19,7 +19,7 @@ const hpOf = o => {
 
 const TD_STATES = ['build', 'wave', 'done'];
 const level = v => Math.round(num(v, 1, 9, 1));
-// TD rezim (docs/KONTROLE.md 5): talas, mesto ispred junaka, vrste kula (najvise 8), kula u blizini
+// TD rezim (docs/KONTROLE.md 5): talas, mesto ispred junaka, vrste kula, kula u blizini
 function parseTd(t) {
   if (!isObj(t)) return null;
   const sp = isObj(t.spot) ? t.spot : null,
@@ -30,11 +30,30 @@ function parseTd(t) {
     wave: Math.round(num(t.wave, 0, 999, 0)),
     of: Math.round(num(t.of, 1, 999, 1)),
     boss: t.boss === true,
-    spot: sp ? { ok: sp.ok === true, reason: safeId(sp.reason) } : null,
-    types: list(t.types, 8, x => {
+    size: Math.round(num(t.size, 1, 4, 2)),
+    towers: Math.round(num(t.towers, 0, 999, 0)),
+    cap: isNum(t.cap) ? Math.round(num(t.cap, 1, 999, 1)) : null,
+    // cx, cz, range: gde prikaz B crta mesto i krug dometa
+    spot: sp
+      ? {
+          ok: sp.ok === true,
+          reason: safeId(sp.reason),
+          cx: Math.round(num(sp.cx, 0, 9999, 0)),
+          cz: Math.round(num(sp.cz, 0, 9999, 0)),
+          range: num(sp.range, 0, 30, 0),
+        }
+      : null,
+    types: list(t.types, 16, x => {
       const id = isObj(x) ? safeId(x.id) : null;
       return id
-        ? { id, name: safeText(x.name, LIMITS.name) || id, cost: cost(x.cost) ?? 0, can: x.can === true }
+        ? {
+            id,
+            name: safeText(x.name, LIMITS.name) || id,
+            cat: safeId(x.cat) ?? 'napad',
+            cost: cost(x.cost) ?? 0,
+            can: x.can === true,
+            why: safeId(x.why),
+          }
         : null;
     }),
     here:
@@ -46,6 +65,16 @@ function parseTd(t) {
             max: level(hr.max),
             up: cost(hr.up),
             sell: cost(hr.sell),
+            repair: cost(hr.repair),
+            broken: hr.broken === true,
+            power: Math.round(num(hr.power, 0, 999, 100)),
+            branches: Array.isArray(hr.branches)
+              ? list(hr.branches, 2, b =>
+                  isObj(b)
+                    ? { name: safeText(b.name, LIMITS.name), desc: safeText(b.desc), cost: cost(b.cost) ?? 0 }
+                    : null,
+                )
+              : null,
           }
         : null,
   };
@@ -157,36 +186,10 @@ export function shopInReach(ext, selId = null) {
   return near.find(s => s.id === selId) ?? near[0] ?? null;
 }
 
-// Razlozi zbog kojih se ispred junaka ne gradi, a vredi ih reci (van zone i daleko: alat se samo ne prikazuje).
-const TD_WHY = ['occupied', 'owner', 'blocks', 'mob'];
-
-// Dugmad za ono sto je blizu junaka (kapija, kula zamka; TD: gradnja, unapredjenje i prodaja kule):
-// [{ key, params, msg, off? }] (msg null = samo obavestenje). gold = zlato junaka.
+// Dugmad za ono sto je blizu junaka (kapija, kula zamka): [{ key, params, msg, off? }]. gold = zlato junaka.
+// TD ima svoju traku (engine/ui/td-panel.js).
 export function contextActions(ext, gold = Infinity) {
   const out = [];
-  const td = ext.td;
-  if (td) {
-    const t = td.here;
-    if (t && t.up !== null)
-      out.push({
-        key: 'act.tdUp',
-        params: { name: t.name, lvl: t.level + 1, cost: t.up },
-        msg: { k: 'upgrade', tower: t.id },
-        off: gold < t.up,
-      });
-    if (t && t.sell !== null)
-      out.push({ key: 'act.tdSell', params: { name: t.name, gold: t.sell }, msg: { k: 'sell', tower: t.id } });
-    if (td.spot?.ok)
-      for (const ty of td.types)
-        out.push({
-          key: 'act.tdBuild',
-          params: { name: ty.name, cost: ty.cost },
-          msg: { k: 'build', type: ty.id },
-          off: gold < ty.cost,
-        });
-    else if (td.spot && TD_WHY.includes(td.spot.reason))
-      out.push({ key: `td.why.${td.spot.reason}`, params: {}, msg: null, off: true });
-  }
   for (const g of ext.gates)
     if (g.near && g.hp < g.maxHp)
       out.push({
@@ -212,5 +215,5 @@ export function contextActions(ext, gold = Infinity) {
         off: gold < t.upgradeCost,
       });
   }
-  return out.slice(0, td ? 10 : 4);
+  return out.slice(0, 4);
 }

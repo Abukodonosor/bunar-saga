@@ -130,10 +130,20 @@ export function createSnapDraw(r, vox, content, sprite) {
     }
   }
 
-  return {
+  const api = {
     missing,
+    build: null, // TD: mesto za kulu (game3d.setBuild)
     // frame = interp.sample(...); meId = moj junak; color = moja boja
     draw(frame, heightAt, gfx, t) {
+      if (api.build) {
+        const b = api.build,
+          x = b.cx + b.size / 2,
+          z = b.cz + b.size / 2,
+          y = heightAt(x, z),
+          c = colorOf(b.ok ? '#7be07b' : '#e2453c');
+        r.decal(x, y + 0.08, z, b.size / 2, b.size / 2, 0, 2, 0.35, c, 0.7, true);
+        if (b.range) r.decal(x, y + 0.1, z, b.range, b.range, 0, 1, 0.03, c, 0.7, true);
+      }
       for (const z of frame.ents) {
         if (z.type !== 'zone') continue;
         if (z.model.startsWith('tg-')) {
@@ -182,4 +192,5 @@ export function createSnapDraw(r, vox, content, sprite) {
       }
     },
   };
+  return api;
 }

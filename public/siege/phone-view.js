@@ -175,7 +175,10 @@ export function toPhoneView(v, ctx) {
           wave: v.td.wave,
           of: v.td.of,
           boss: v.td.boss,
-          spot: v.td.spot ? { ok: v.td.spot.ok, reason: v.td.spot.reason } : null,
+          size: v.td.size,
+          towers: v.td.towers,
+          cap: v.td.cap,
+          spot: v.td.spot,
           types: v.td.types,
           here: v.td.here
             ? {
@@ -185,6 +188,10 @@ export function toPhoneView(v, ctx) {
                 max: v.td.here.max,
                 up: v.td.here.up,
                 sell: v.td.here.sell,
+                repair: v.td.here.repair,
+                broken: v.td.here.broken,
+                power: v.td.here.power,
+                branches: v.td.here.branches,
               }
             : null,
         }
