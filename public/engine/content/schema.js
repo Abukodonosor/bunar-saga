@@ -97,27 +97,54 @@ export function validate(input) {
     num(w, 'td.build.size', B.size ?? 2, 1, 4);
     num(w, 'td.build.reach', B.reach ?? 3.5, 1, 10);
     num(w, 'td.build.refund', B.refund ?? 0.7, 0, 1);
-    num(w, 'td.lanes.min', T.lanes?.min ?? 2, 1, 8);
+    if (T.lanes?.open) {
+      for (const [i, r] of T.lanes.open.entries())
+        if (!isNum(r.wave) || !Array.isArray(r.n) || r.n.length !== 8 || !r.n.every(v => v >= 1 && v <= 8))
+          err(w, `td.lanes.open[${i}]: { wave, n: [8 brojeva 1-8] }`);
+    } else num(w, 'td.lanes.min', T.lanes?.min ?? 2, 1, 8);
     num(w, 'td.leak.dmg', T.leak?.dmg ?? 60, 0, 1e6);
     const ids = new Set();
     if (!Array.isArray(T.towers) || !T.towers.length) err(w, 'td.towers je neprazan niz');
-    else if (T.towers.length > 8) err(w, 'td.towers: najvise 8 vrsta (telefon)');
+    else if (T.towers.length > 16) err(w, 'td.towers: najvise 16 vrsta (telefon)');
+    // red tabele: zajednicke brojke i ono sto njegov efekat trazi
+    const row = (rw, L, eff) => {
+      num(rw, 'cost', L.cost, 0, 1e5);
+      num(rw, 'dmg', L.dmg, 0, 1e5);
+      num(rw, 'range', L.range, 1, 20);
+      num(rw, 'atkCd', L.atkCd, 0.1, 20);
+      if (eff?.type === 'chain') num(rw, 'jumps', L.jumps, 1, 12);
+      if (eff?.type === 'splash') num(rw, 'radius', L.radius, 0.5, 6);
+      if (eff?.type === 'multi') num(rw, 'targets', L.targets, 2, 10);
+      if (eff?.type === 'heal') num(rw, 'heal', L.heal, 0, 1e4);
+      if (eff?.type === 'income') num(rw, 'gold', L.gold, 0, 1e4);
+      if (eff?.type === 'summon') (num(rw, 'hp', L.hp, 1, 1e6), num(rw, 'max', L.max, 1, 8));
+      if (eff?.type === 'aura' && !(L.aura > 0 || L.speed > 0)) err(rw, 'aura treba aura ili speed');
+    };
+    const effect = (ew, e) => {
+      if (!TD_EFFECTS.includes(e?.type)) err(ew, `effect.type mora biti ${TD_EFFECTS.join('|')}`);
+      for (const k of ['status', 'also']) if (e?.[k] && !statusIds.has(e[k])) err(ew, `nepoznat status ${e[k]}`);
+      if (e?.target && !['strong', 'fresh'].includes(e.target)) err(ew, `nepoznat target ${e.target}`);
+    };
     for (const t of T.towers || []) {
       const tw = `${w} kula ${t.id}`;
       if (!isStr(t.id) || !ID_RE.test(t.id) || ids.has(t.id)) err(tw, 'los ili ponovljen id');
       ids.add(t.id);
-      if (!isStr(t.name) || !isStr(t.model)) err(tw, 'treba name i model');
-      if (!TD_EFFECTS.includes(t.effect?.type)) err(tw, `effect.type mora biti ${TD_EFFECTS.join('|')}`);
-      if (t.effect?.status && !statusIds.has(t.effect.status)) err(tw, `nepoznat status ${t.effect.status}`);
+      if (!isStr(t.name) || !isStr(t.model) || !isStr(t.desc)) err(tw, 'treba name, desc i model');
+      if (!['napad', 'magija', 'podrska', 'posebno'].includes(t.cat)) err(tw, `nepoznata kategorija ${t.cat}`);
+      effect(tw, t.effect);
       if (!Array.isArray(t.levels) || !t.levels.length || t.levels.length > 5) err(tw, 'levels: 1-5 nivoa');
-      for (const [i, L] of (t.levels || []).entries()) {
-        num(tw, `nivo ${i + 1} cost`, L.cost, 0, 1e5);
-        num(tw, `nivo ${i + 1} dmg`, L.dmg, 0, 1e5);
-        num(tw, `nivo ${i + 1} range`, L.range, 1, 20);
-        num(tw, `nivo ${i + 1} atkCd`, L.atkCd, 0.1, 10);
-        if (t.effect?.type === 'chain') num(tw, `nivo ${i + 1} jumps`, L.jumps, 1, 12);
-        if (t.effect?.type === 'splash') num(tw, `nivo ${i + 1} radius`, L.radius, 0.5, 6);
+      for (const [i, L] of (t.levels || []).entries()) row(`${tw} nivo ${i + 1}`, L, t.roles ? null : t.effect);
+      for (const [r, v] of Object.entries(t.roles || {})) effect(`${tw} klasa ${r}`, v.effect);
+      if (t.branches && t.branches.length !== 2) err(tw, 'branches: tacno dve grane');
+      for (const b of t.branches || []) {
+        if (!ID_RE.test(b.id ?? '') || !isStr(b.name) || !isStr(b.desc)) err(tw, 'grana treba id, name i desc');
+        effect(`${tw}/${b.id}`, b.effect);
+        for (const [i, L] of (b.levels || []).entries()) row(`${tw}/${b.id} nivo ${i + 3}`, L, b.effect);
       }
+    }
+    for (const [h, list] of Object.entries(T.favorites || {})) {
+      if (!reg.hero(h)) err(w, `favorites: nepoznat junak ${h}`);
+      for (const id of list) if (!ids.has(id)) err(w, `favorites ${h}: nepoznata kula ${id}`);
     }
     const W = T.waves;
     if (!isObj(W) || !Array.isArray(W.tiers) || !W.tiers.length) return err(w, 'td.waves.tiers');

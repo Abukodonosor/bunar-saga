@@ -1,16 +1,17 @@
-// Odbrana kulama: TD rezim na mapi td-hodnici (docs/ENGINE.md, odeljak 8). Junaci trce po mapi, bore se, zaradjuju
-// zlato i u zoni svoje staze grade kule od kojih prave lavirint; cudovista idu svojim rutama (racvanje po indeksu,
-// sledeca grana kad je put zatvoren) do bunara. Pobeda posle poslednjeg talasa, poraz kad bunar padne.
-// Sve brojke koje odredjuju trajanje partije (12-20 min sa tempom 1,25x) su ovde; test/td-mode.test.js ih proverava.
+// Odbrana kulama (docs/TD-REDIZAJN.md): junaci se bore kao u Hero Siege-u, a kule su dodatno oruzje tima. Svi igraju na
+// istoj mapi, Bunar je u sredini, cudovista dolaze spolja rutama koje se racvaju i spajaju. Pobeda posle poslednjeg
+// talasa, poraz kad bunar padne. Sve brojke trajanja i ekonomije su ovde, kule i veze sa junacima u content/td/.
 import { statuses, combos } from './rules.js';
-import towers from './td-kule.js';
+import opsada from './opsada.js';
+import towers from '../td/kule.js';
+import { favorites, kip } from '../td/sinergije.js';
 
 export default {
   id: 'td',
   name: 'Odbrana kulama',
-  map: 'td-hodnici',
+  map: 'td-centar',
   objective: 'obj.td',
-  desc: 'Gradite kule u svojoj sobi, napravite lavirint i ne pustite čudovišta do bunara.',
+  desc: 'Borite se junacima, a kulama pokrijte puteve: 20 talasa dolazi sa svih strana do Bunara.',
   statuses,
   combos,
   // bunar se brani malo; cudoviste koje stigne do njega ga udari jednom (`td.leak`) i nestaje
@@ -18,7 +19,7 @@ export default {
   lanes: { min: 2, max: 8 },
   economy: {
     startGold: 400,
-    goldShare: 0.25,
+    goldShare: 0.35, // ubistvo placa ceo tim: ko leci ili drzi bosa ne zaostaje
     xpShare: 0.7,
     xpRadius: 10,
     maxLevel: 30,
@@ -50,83 +51,114 @@ export default {
   // talent stablo (docs/TALENTI.md): nivo daje poen; bez izbora se prva magija otkljuca sama posle `first` s
   talents: { first: 20 },
   upgrades: { levels: [2, 4, 6, 8, 11, 14, 17, 20, 24, 28], offer: 3, auto: 20 },
+  // iste zelje i glasanje kao u opsadi
+  wishes: { ...opsada.wishes, first: 200, every: 240 },
   // kapije i kule zamka ne postoje u ovom rezimu (odbrana su kule igraca)
   castle: { gates: false, towers: false },
   playerScale: { bossHp: 0.3 },
   bossGrowth: 0.5,
   phases: [{ id: 'kule', kind: 'maze', text: 'phase.td', objective: 'obj.td' }],
   td: {
-    // gradnja: kula je `size` x `size` polja, junak gradi do `reach` polja od sebe; prodaja vraca `refund` ulozenog
-    build: { size: 2, reach: 3.5, refund: 0.7 },
-    // staze: aktivne su staze slotova igraca; dok ih ima manje od `min`, dodaju se staze po `order` (zajednicke).
-    // min 1: sam igrac ima jednu stazu (sa dve je bot gubio oko 10. talasa: dva lavirinta za jedno zlato)
-    lanes: { min: 1, max: 8 },
+    // gradnja: kula je `size` x `size` polja, junak gradi do `reach` polja od sebe; prodaja vraca `refund` ulozenog,
+    // potpuna popravka kosta `repair` ulozenog; zivot raste po `hp`; `smash` = koliko jako bosovi ruse kule
+    build: {
+      size: 2,
+      reach: 5,
+      refund: 0.7,
+      repair: 0.35,
+      calm: 2,
+      smash: 1,
+      hp: [1, 1.5, 2.3, 3.4, 5],
+      max: { base: 10, perPlayer: 6 }, // zajednicko ogranicenje tima
+    },
+    // veze junaka i kula: snaga kule je 1 + zbir (td-towers.js)
+    bonds: {
+      near: { r: 8, power: 0.25 },
+      fav: { power: 0.15, cost: 0.1 },
+      charge: { r: 12, t: 6, power: 0.4 },
+    },
+    favorites,
+    // dvostruki stit bosa i super-cudovista: koliko stete prima od jednih kad drugi nisu udarili u poslednjih `t` s
+    guard: { t: 4, tower: 0.4, hero: 0.6 },
+    // otvorene staze od talasa `wave`, za 1..8 igraca
+    lanes: {
+      open: [
+        { wave: 1, n: [1, 2, 2, 3, 4, 4, 5, 5] },
+        { wave: 7, n: [1, 2, 3, 4, 5, 5, 6, 7] },
+        { wave: 13, n: [2, 3, 4, 5, 6, 7, 8, 8] },
+      ],
+    },
     // cudoviste koje stigne do bunara: steta bunaru (puta `boss` / `elite`) i nestaje bez zlata
-    leak: { dmg: 50, elite: 3, boss: 10 },
+    leak: { dmg: 50, elite: 3, super: 8, boss: 16 },
     waves: {
       count: 20,
-      first: 40, // s gradnje pre prvog talasa
-      pause: 8, // s gradnje kad je talas ociscen
-      gap: 35, // najduze s od kraja izlaska talasa do sledeceg (i kad stari nije ociscen)
-      every: 0.8, // s izmedju dva cudovista na istoj stazi
-      growth: { hp: 0.09, dmg: 0.05, count: 0.03, gold: 0.05, xp: 0.05 },
-      gold: 1.5, // zlato od cudovista u ovom rezimu (kule traze vise zlata nego knjige)
-      bonus: { gold: 50, perWave: 8 }, // zlato svakom junaku kad je talas ociscen
+      first: 45, // s gradnje pre prvog talasa
+      pause: 18, // s gradnje kad je talas ociscen
+      gap: 60, // najduze s od kraja izlaska talasa do sledeceg (i kad stari nije ociscen)
+      every: 1.1, // s izmedju dva cudovista na istoj stazi
+      solo: 1.45, // sam igrac: vise zlata od cudovista, jer mu niko ne deli zaradu ni kule
+      // zivot cudovista po igracu preko prvog, na 10. talasu (raste od nule): tim vredi vise od zbira igraca, ali tek
+      // kad ojaca, pa pocetak partije nije tezi
+      team: 0.14,
+      growth: { hp: 0.14, dmg: 0.06, count: 0.04, gold: 0.05, xp: 0.05 },
+      gold: 1.2, // zlato od cudovista u ovom rezimu (kule traze vise zlata nego knjige)
+      bonus: { gold: 60, perWave: 10 }, // zlato svakom junaku kad je talas ociscen
       tiers: [
-        { from: 0, units: [['drekavac', 8]] },
+        { from: 0, units: [['drekavac', 16]] },
         {
           from: 2,
           units: [
-            ['drekavac', 6],
-            ['vukodlak', 3],
+            ['drekavac', 12],
+            ['vukodlak', 6],
           ],
         },
         {
           from: 4,
           units: [
-            ['vukodlak', 4],
-            ['psoglav', 3],
-            ['drekavac', 4],
+            ['vukodlak', 8],
+            ['psoglav', 6],
+            ['drekavac', 8],
           ],
         },
         {
           from: 6,
           units: [
-            ['bauk', 3],
-            ['vukodlak', 4],
-            ['rusalka', 2],
+            ['bauk', 6],
+            ['vukodlak', 8],
+            ['rusalka', 4],
           ],
         },
         {
           from: 8,
           units: [
-            ['ala', 5],
-            ['vukodlak', 4],
+            ['ala', 9],
+            ['vukodlak', 8],
+            ['psoglav', 4],
           ],
         },
         {
           from: 10,
           units: [
-            ['vampir', 4],
-            ['bauk', 3],
-            ['psoglav', 3],
+            ['vampir', 8],
+            ['bauk', 6],
+            ['psoglav', 6],
           ],
         },
         {
           from: 13,
           units: [
-            ['todorac', 5],
-            ['vampir', 4],
-            ['ala', 3],
+            ['todorac', 9],
+            ['vampir', 8],
+            ['ala', 6],
           ],
         },
         {
           from: 16,
           units: [
-            ['oklopni-div', 2],
-            ['todorac', 5],
-            ['bauk', 4],
-            ['ala', 3],
+            ['oklopni-div', 4],
+            ['todorac', 9],
+            ['bauk', 7],
+            ['ala', 6],
           ],
         },
       ],
@@ -139,7 +171,7 @@ export default {
         { unit: 'zmaj', hp: 0.1 },
       ],
     },
-    towers,
+    towers: [...towers, kip],
   },
   // pojacani talasi za tezine od 2 navise (sim/surge.js): na svaku granu staze ide druga ceta
   surge: {

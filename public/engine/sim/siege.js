@@ -17,7 +17,17 @@ import { initUpgrades, tickUpgrades, choose } from './upgrades.js';
 import { initCamps, tickCamps, afterCampMove } from './camps.js';
 import { tickPerch } from './perch.js';
 import { initCastle, tickCastle, afterEnemyMove, tickJob, repair, upgradeTower } from './castle.js';
-import { buildTower, sellTower, upgradeTd, isTdTower, tickTdTowers, tdLeak } from './td.js';
+import {
+  buildTower,
+  sellTower,
+  upgradeTd,
+  repairTd,
+  pickTower,
+  isTdTower,
+  tickTdTowers,
+  chargeTowers,
+  tdLeak,
+} from './td.js';
 
 export const DT = 1 / 30; // korak u sekundama igre
 export const STEP = DT / TEMPO; // koliko pravog vremena traje jedan korak (siegeTick(s, STEP) = tacno jedan korak)
@@ -224,6 +234,7 @@ export function siegeCommand(s, pid, cmd) {
       if (!r.ok) return r;
       h.cds[slot] = abilityCd(h, ab) * up.cd;
       cancelRecall(s, h);
+      if (s.td) chargeTowers(s, h, ab); // TD: magija puni kule iste prirode
       return { ok: true };
     }
     case 'target': {
@@ -252,12 +263,14 @@ export function siegeCommand(s, pid, cmd) {
     case 'talent':
       return take(s, h, cmd.node);
     case 'repair':
-      return repair(s, h, cmd);
+      return isTdTower(s, cmd.tower) ? repairTd(s, h, cmd.tower) : repair(s, h, cmd);
     case 'upgrade':
       // kula igraca (TD) ili kula zamka
-      return isTdTower(s, cmd.tower) ? upgradeTd(s, h, cmd.tower) : upgradeTower(s, h, cmd);
+      return isTdTower(s, cmd.tower) ? upgradeTd(s, h, cmd.tower, cmd.branch) : upgradeTower(s, h, cmd);
     case 'build':
       return buildTower(s, h, cmd);
+    case 'pick':
+      return pickTower(s, h, cmd.type);
     case 'sell':
       return sellTower(s, h, cmd.tower);
     case 'item':

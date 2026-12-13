@@ -144,6 +144,7 @@ export function damage(s, src, u, amount, opts = {}) {
     return 0;
   }
   let amt = amount * (1 + (u.vuln || 0)) * armorMult((u.armor || 0) + (u.armorMod || 0));
+  if (u.guard && s.hooks.guard) amt *= s.hooks.guard(s, src, u); // dvostruki stit TD bosova (td-towers.js)
   if (u.side === 0) amt *= s.mods.dmgTaken || 1;
   if (u.shield > 0) {
     const a = Math.min(u.shield, amt);

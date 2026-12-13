@@ -225,8 +225,10 @@ export function tickSummon(s, m, dt) {
       if (inReach(m, t, m.range)) {
         if (m.atkT <= 0) hitTarget(s, m, t);
       } else moved = step(s, m, t.x - m.x, t.z - m.z, dt);
-    } else if (m.owner && !m.owner.dead && m.speed > 0 && dist2(m, m.owner) > 9)
-      moved = step(s, m, m.owner.x - m.x, m.owner.z - m.z, dt);
+    } else {
+      const lead = m.home || m.owner; // prizvani TD kule cuvaju kulu, ostali prate junaka
+      if (lead && !lead.dead && m.speed > 0 && dist2(m, lead) > 9) moved = step(s, m, lead.x - m.x, lead.z - m.z, dt);
+    }
   }
   if (m.animLock <= 0) setAnim(m, moved ? 'walk' : 'idle');
 }
