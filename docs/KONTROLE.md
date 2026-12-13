@@ -109,7 +109,7 @@ Natpis u traci partije (desno gore) uvek kaže ko je računar („GLEDALAC" / �
 | O         | igram ↔ samo gledam                                                                   |
 | WASD      | duh računara (kad igra) bira junaka stajanjem pored njega                             |
 | L / G / F | jezik / težina / efekti                                                               |
-| Y         | mod igre: „Hero Siege" ↔ „Odbrana kulama" (TD, mapa `td-hodnici`); pamti se           |
+| Y         | mod igre: „Hero Siege" ↔ „Odbrana kulama" (TD, mapa `td-centar`); pamti se            |
 | M         | zvuk                                                                                  |
 
 ### 2.5 Botovi, Auto i ulazak usred partije
@@ -129,17 +129,18 @@ Natpis u traci partije (desno gore) uvek kaže ko je računar („GLEDALAC" / �
 
 ### 2.6 TD rezim („Odbrana kulama")
 
-- **Računar:** **H** otvara panel gradnje. Vrste kula su pločice (zlatna = izabrana, siva = nema zlata); dugme
-  „Gradi ispred" gradi izabranu kulu na mestu ispred junaka (ili piše zašto ne može: van sobe, predaleko, tuđa soba,
-  zauzeto, zatvorilo bi put, čudovište na mestu, nema zlata). Dok je panel otvoren, **levi klik na tlo** gradi
-  izabranu kulu na tom mestu (kula je 2x2, sredina pod mišem). Kula u dometu: „Unapredi" i „Prodaj" (samo svoju).
-  Esc ili H zatvara panel. Na tlu ispred svakog junaka je kvadrat: zelen = može, crven = ne može.
-- **Telefon (oba prikaza):** čekić (alat) se pojavi kad je junak u svojoj sobi. Nudi **„Gradi: ime ● cena"** za
-  svaku vrstu (mesto ispred junaka; junak se okrene palicom), **„Unapredi ime (nivo) ● cena"** i **„Prodaj ime
-  +zlato"** za kulu u blizini, ili sivo obaveštenje zašto se ovde ne gradi. Talas i odbrojavanje gradnje su u
-  natpisu faze (`stage`).
+Traka za gradnju je ista na oba uređaja (`engine/ui/td-panel.js`): kategorije (Napad, Magija, Podrška, Posebno), kule
+sa cenom, opis i domet izabrane, pa kula u blizini (popravi, unapredi ili izaberi granu, prodaj). Krug na tlu pokazuje
+domet: zelen = može, crven = ne može, a na dugmetu piše zašto.
+
+- **Računar:** **H** ili **G** otvara traku. Dok je otvorena, **1-9, 0, -, =** i **K** (kip) biraju vrstu umesto magija,
+  a **levi klik na tlo** gradi pod mišem. Dok traje talas, traka se zatvori čim sagradiš, da 1-4 opet budu magije. Esc ili
+  H zatvara. Ako je otvoren izbor želje, prve magije ili poboljšanja, 7 8 9 pripadaju njemu.
+- **Telefon (oba prikaza):** čekić otvara traku gore; palice i magije ostaju slobodne. „Gradi“ gradi ispred junaka (okrene
+  se palicom). Na položenom telefonu se vrste sklone dok biraš granu.
 - Poruke: `{ k: 'build', type, cx?, cz? }` (polje samo uz granice mape; bez njega ispred junaka),
-  `{ k: 'upgrade', tower: 'td-N' }`, `{ k: 'sell', tower: 'td-N' }`. Botovi (Auto) grade i unapređuju sami.
+  `{ k: 'upgrade', tower: 'td-N', branch?: 0|1 }` (grana obavezno na prelazu na nivo 3), `{ k: 'repair', tower }`,
+  `{ k: 'sell', tower }`, `{ k: 'tdPick', type | null }` (vrsta u ruci, ne gasi Auto).
 
 ## 3. Samo telefon (plan, za integratora)
 

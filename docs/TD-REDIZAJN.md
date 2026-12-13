@@ -23,8 +23,10 @@ iskustvo, nivoe, talente i predmete. Kule su **dodatno oružje** koje tim gradi 
 - Testovi: `test/td-mode.test.js`, `test/td-towers.test.js`, `test/map-td-centar.test.js`, `test/td-phone.test.js`,
   `test/sim-td-bot.test.js`; sve zajedno `make check`.
 - Balans botovima: `node tools/bot-balance.mjs --mode=td --levels=1,5,10 --players=1,4,8` (rezultati su na dnu).
+- U browseru, bez servera: `node tools/td-check.cjs` i `node tools/phone-shots.cjs --only=phone-td` (slike u `docs/img/`).
 - Rukom: `make dev`, na `/siege/` izaberi „Odbrana kulama“. Pogled na mapu: `/dev/map-editor.html?map=td-centar`.
-- Hero Siege i deploy fajlovi nisu menjani.
+- Hero Siege: sadržaj i pravila nisu menjani. Zajednički engine ima male dodatke koji rade samo u TD modu (odeljak 8.2 u
+  `ENGINE.md`); njegovi testovi balansa prolaze bez izmene. Deploy fajlovi nisu menjani.
 
 ---
 
@@ -76,7 +78,7 @@ daleko, čarobnjak baca munju, lukavac truje, podrška leči. Nema 20 posebnih k
 
 ## 3. Unapređenje, popravka, prodaja
 
-- 5 nivoa; cena raste približno 1 → 1,3 → 2,4 → 4 → 6 puta osnovne. Na nivou 3 igrač bira granu i izbor je trajan.
+- 5 nivoa; cena raste približno 1 → 1,4 → 2,6 → 4,4 → 7 puta osnovne. Na nivou 3 igrač bira granu i izbor je trajan.
 - Prodaja vraća 70% uloženog. Prodaje graditelj; kulu igrača koji je otišao može svako.
 - Svako sme da **unapredi i popravi bilo čiju** kulu.
 - Kule imaju život. Ruše ih samo **bosovi, super-čudovišta i elitna čudovišta**, i to samo kad ih ne drži junak.
@@ -105,14 +107,17 @@ Ko se bori i junakom i kulama, nanosi punu štetu. Bos bez junaka na sebi usput 
 ## 6. Ekonomija i talasi
 
 **Predlog: lično zlato, zajednička zarada.** Svaki igrač ima svoj novčanik (kao u Hero Siege-u, zbog predmeta), ali
-ubistvo plaća ceo tim: ko ubije dobija 100%, ostali 60%. Ko leči ili drži bosa ne zaostaje. Kule se ne dele na moje i
+ubistvo plaća ceo tim: ko ubije dobija 100%, ostali po 35%. Ko leči ili drži bosa ne zaostaje. Kule se ne dele na moje i
 tvoje kod unapređenja i popravke.
 
 | Igrača | Kula najviše | Ulaza od talasa 1 | od talasa 7 | od talasa 13 |
 | ------ | ------------ | ----------------- | ----------- | ------------ |
-| 1      | 16           | 1                 | 2           | 2            |
+| 1      | 16           | 1                 | 1           | 2            |
 | 4      | 34           | 3                 | 4           | 5            |
-| 8      | 58           | 5                 | 6           | 8            |
+| 8      | 58           | 5                 | 7           | 8            |
+
+Sam igrač dobija 45% više zlata, jer mu niko ne deli zaradu. Većem timu čudovišta postaju žilavija, ali tek kasnije u
+partiji, da početak ne bude teži.
 
 20 talasa, cilj 20-30 minuta, težine 1-10 kao u Hero Siege-u. Želje se glasaju kao i tamo.
 
@@ -138,4 +143,21 @@ Ovo su izbori koji bi možda bili bolji, ali menjaju zahtev. Traže odluku koris
 
 ## 9. Balans (mereno botovima)
 
-Popunjava se u fazi balansa.
+Po tri cele partije (seme 3, 7, 11) za svako polje: broj pobeda i trajanje pobede, ili talas na kom je tim pao.
+
+| Težina | 1 igrač                  | 4 igrača                | 8 igrača                 |
+| ------ | ------------------------ | ----------------------- | ------------------------ |
+| 1      | 3/3, 22 min              | 3/3, 22-23 min          | 3/3, 21-22 min           |
+| 3      | 1/3, 23 min; talas 13-19 | 3/3, 23-24 min          | 3/3, 23 min              |
+| 5      | 0/3; talas 13-17         | 3/3, 24-25 min          | 3/3, 24-25 min           |
+| 7      | 0/3; talas 13            | 2/3, 25 min; talas 18   | 3/3, 25-26 min           |
+| 8      | 0/3; talas 9-13          | 2/3, 26 min; talas 17   | 2/3, 25-26 min; talas 11 |
+| 9      | 0/3; talas 9-11          | 1/3, 25 min; talas 8-17 | 0/3; talas 6             |
+| 10     | 0/3; talas 6-10          | 0/3; talas 5-7          | 0/3; talas 5-6           |
+
+- **Udeo štete junaka:** 35-61% sam, 42-70% u četvoro, 40-77% u osmoro; ostatak su kule.
+- **Brzina:** najviše 386 čudovišta odjednom, korak simulacije u proseku ispod 0,3 ms.
+- **Pre redizajna:** jedna partija botova po polju, težina 1 oko 14 minuta, težina 10 izgubljena na talasu 5-10.
+
+**Šta brojke ne govore:** botovi grade i popravljaju brže od ljudi, ali se ne dogovaraju. Prava težina za ljude se mora
+proveriti igranjem, naročito sam igrač od težine 3 i početak težina 9 i 10.

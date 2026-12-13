@@ -4,7 +4,7 @@ Kooperativna igra za 1-8 igrača u browseru, bez instalacije i naloga. Junaci iz
 čudovišta. Svako može da igra sa svog uređaja: računar (tastatura i miš), telefon (dodir), ili svi gledaju jedan veliki
 ekran, a telefoni su kontroleri.
 
-Dva moda: **Hero Siege** (zamak, staze, bosovi) i **Odbrana kulama** (lavirint od kula, 20 talasa). 20 junaka, težine
+Dva moda: **Hero Siege** (zamak, staze, bosovi) i **Odbrana kulama** (junaci i 13 vrsta kula, 20 talasa). 20 junaka, težine
 1-10, talent stabla, botovi.
 
 ## Pokretanje
