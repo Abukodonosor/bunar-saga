@@ -49,10 +49,42 @@
   gap: 4px;
   min-width: 0;
 }
-.tdp-cats b {
-  flex: none;
-  margin-right: auto;
+.tdp-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.tdp-top b {
   color: #d9a441;
+}
+.tdp-top button {
+  margin-left: auto;
+  min-height: 30px;
+}
+.tdp-top button.on {
+  color: #14111a;
+  background: #8fe0ff;
+}
+.tdp-top button.shut {
+  color: #fff;
+  background: #a8402f;
+}
+.tdp-top button.shut small {
+  color: #ffd9d0;
+}
+.tdp-cats button {
+  flex: 1;
+}
+.tdp-cats button.x {
+  flex: none;
+}
+.tdp small.warn {
+  white-space: normal;
+  color: #ff9a8a;
+}
+.tdp-cur i {
+  color: #8fe0ff;
+  font-style: normal;
 }
 .tdp-cats button.on,
 .tdp-list button.on {
@@ -145,9 +177,6 @@
   .phone .tdp-cats button {
     padding: 3px 5px;
     font-size: 12px;
-  }
-  .phone .tdp-cats b span {
-    display: none;
   }
   .phone .tdp-here > span {
     flex-basis: 100%;

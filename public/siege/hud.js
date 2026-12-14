@@ -587,8 +587,11 @@ export function createHud({ content, hostId, map = null, send = null, onLobby = 
         banner(tx('td.cleared', { n: ev.n, gold: ev.gold }), ms, 2.5, 'good');
       if (ev.e === 'maze' && ev.kind === 'leak' && ms > bannerUntil) banner(tx('td.leak'), ms, 1.5, 'danger');
       if (ev.e === 'maze' && ev.kind === 'open' && ev.n > 1) banner(tx('td.open'), ms, 4, 'danger');
-      if (ev.e === 'maze' && ev.kind === 'broken')
-        banner(tx('td.broken', { name: s.td?.byId.get(ev.id)?.def.name ?? '' }), ms, 2, 'danger');
+      const towerName = s.td?.byId.get(ev.id)?.def.name ?? '';
+      if (ev.e === 'maze' && ev.kind === 'broken' && ms > bannerUntil)
+        banner(tx('td.broken', { name: towerName }), ms, 1.5, 'danger');
+      if (ev.e === 'maze' && ev.kind === 'closed') banner(tx('td.closed', { name: towerName }), ms, 3.5, 'danger');
+      if (ev.e === 'maze' && ev.kind === 'opened' && ms > bannerUntil) banner(tx('td.opened'), ms, 1.5, 'good');
       if (ev.e === 'teleport') banner(ev.to === 'main' ? tx('back') : tx('teleport'), ms, 2.5, 'phase');
       // bosovi: najava, faza, oklop (ptica), pad sa nagradom
       if (ev.e === 'boss') {

@@ -72,6 +72,8 @@ test('parsePhoneMsg: build (vrsta, polje u granicama mape), sell, upgrade kule i
   assert.deepEqual(parsePhoneMsg({ k: 'tdPick', type: 'barjak', x: 1 }), { k: 'tdPick', type: 'barjak' });
   assert.deepEqual(parsePhoneMsg({ k: 'tdPick', type: null }), { k: 'tdPick', type: null });
   assert.equal(parsePhoneMsg({ k: 'tdPick', type: '__proto__' }), null);
+  assert.deepEqual(parsePhoneMsg({ k: 'tdPath', v: true, x: 1 }), { k: 'tdPath', v: true });
+  assert.equal(parsePhoneMsg({ k: 'tdPath' }), null);
 });
 
 test('route: build/sell/upgrade postaju komande simulacije i gase Auto (upravljanje junakom)', () => {
@@ -109,7 +111,9 @@ test('traka kula: od pogleda telefona do sagradjene kule, grane i popravke', () 
     m.cats.map(c => c.id),
     TD_CATS,
   );
-  assert.deepEqual([m.cats[0].on, m.list.every(t => t.cat === 'napad'), m.count], [true, true, '0/16']);
+  assert.deepEqual([m.cats[1].on, m.list.every(t => t.cat === 'napad'), m.count], [true, true, '0/16']);
+  assert.deepEqual([m.list[0].key, m.cats[0].key], ['1', '7']);
+  assert.ok(m.path.len > 80 && m.path.grow === 0 && m.cur.cover > 0);
   assert.deepEqual([m.cur.why, m.cur.range], [null, 7]);
   assert.ok(m.cur.desc.length > 10);
   const r = send({ k: 'build', type: 'strelara' });
@@ -136,21 +140,10 @@ test('traka kula: od pogleda telefona do sagradjene kule, grane i popravke', () 
   assert.equal(model({ cat: null, pick: 'junakov-kip' }).cur.why, 'heroLevel');
   // tekstovi u oba jezika i taster za svaku vrstu
   assert.deepEqual(Object.keys(TD_TEXT.sr), Object.keys(TD_TEXT.en));
-  for (const why of [
-    'far',
-    'zone',
-    'path',
-    'offPath',
-    'owner',
-    'occupied',
-    'blocks',
-    'mob',
-    'bounds',
-    'limit',
-    'limitType',
-  ])
+  for (const why of ['far', 'zone', 'occupied', 'limitWall', 'mob', 'bounds', 'limit', 'limitType'])
     assert.ok(TD_TEXT.sr[`why.${why}`], why);
-  assert.equal(new Set(TD_KEYS).size, all.size);
+  for (const c of m.cats)
+    assert.ok(model({ cat: c.id, pick: null }).list.length <= TD_KEYS.length, `${c.id}: taster za svaku`);
 });
 
 test('pogled: los td iz domacina ne rusi telefon; opsada nema td', () => {

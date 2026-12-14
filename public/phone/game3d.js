@@ -205,6 +205,9 @@ export function createGame3D(parent, opts = {}) {
     setBuild(spot, size = 2) {
       sdraw.build = spot ? { ...spot, size } : null;
     },
+    setPath(lanes) {
+      sdraw.path = lanes;
+    },
     // tacka tla ispod piksela (klik misem)
     ground(px, py) {
       if (!cam.inv) return null;

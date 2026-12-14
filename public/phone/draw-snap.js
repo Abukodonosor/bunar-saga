@@ -1,5 +1,6 @@
 // Crtanje snimka (prikaz B) na telefonu: isti modeli iz registra sadrzaja i ista pravila kao siege/draw.js, ali
 // iz interpoliranih entiteta snimka (engine/net/snapshot.js), sa podesavanjima za slabije telefone (gfx).
+import { drawPaths } from '../engine/render/td-lines.js';
 import { hex } from '../render/gl.js';
 import { FLAG } from '../engine/net/snapshot.js';
 
@@ -133,8 +134,10 @@ export function createSnapDraw(r, vox, content, sprite) {
   const api = {
     missing,
     build: null, // TD: mesto za kulu (game3d.setBuild)
+    path: [], // TD: put cudovista kroz lavirint (game3d.setPath)
     // frame = interp.sample(...); meId = moj junak; color = moja boja
     draw(frame, heightAt, gfx, t) {
+      drawPaths(r, api.path, heightAt, t);
       if (api.build) {
         const b = api.build,
           x = b.cx + b.size / 2,

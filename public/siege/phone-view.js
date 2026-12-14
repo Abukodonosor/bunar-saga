@@ -178,6 +178,9 @@ export function toPhoneView(v, ctx) {
           size: v.td.size,
           towers: v.td.towers,
           cap: v.td.cap,
+          walls: v.td.walls,
+          wallCap: v.td.wallCap,
+          path: v.td.path,
           spot: v.td.spot,
           types: v.td.types,
           here: v.td.here

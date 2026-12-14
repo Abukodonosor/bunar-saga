@@ -64,6 +64,7 @@ export function createPhoneUI(root, opts = {}) {
     wasDead = false,
     toastTimer = null,
     ext = parseViewExt(null), // dopune v2 (prodavnice-kule, brzi napici, povratak, izbor, kapije, kule)
+    lastShut = null, // kula koju cudovista ruse (poruka samo kad se promeni)
     shopSel = null, // id kule cija je prodavnica otvorena
     choiceSent = null, // izbor poslat za ovaj nivo (popup se skriva dok domacin ne javi novi)
     viewMode = desk ? 'B' : (opts.viewMode ?? loadView()), // 'A' | 'B'
@@ -854,6 +855,11 @@ export function createPhoneUI(root, opts = {}) {
     const list = contextActions(ext, view.hero.gold);
     tdp.update(ext.td, view.hero.gold);
     g3d?.setBuild?.(tdp.open ? ext.td?.spot : null, ext.td?.size);
+    // linije puta kroz lavirint: na zahtev, a zatvorena staza uvek
+    g3d?.setPath?.(ext.td?.path?.lanes.filter(l => ext.td.path.on || !l.open) ?? []);
+    const shut = ext.td?.path?.lanes.find(l => !l.open)?.target?.name ?? null;
+    if (shut && shut !== lastShut) showToast(tr('td.shut', { name: shut }), 3500);
+    lastShut = shut;
     toolsBtn.hidden = !list.length && !ext.td;
     badge(toolsBtn, list.length > 1 ? String(list.length) : '');
     if (!list.length && panel === 'acts') panel = null;

@@ -316,7 +316,28 @@ export function mockView(state = 'play') {
           size: 2,
           towers: 9,
           cap: 34,
-          spot: { cx: 20, cz: 20, ok: true, reason: null, range: 7 },
+          walls: 41,
+          wallCap: 88,
+          path:
+            state === 'td'
+              ? { on: true, len: 133, grow: 44, closed: 0, lanes: [{ open: true, line: [20, 10, 20, 30] }] }
+              : {
+                  on: false,
+                  len: 0,
+                  grow: 0,
+                  closed: 1,
+                  lanes: [{ open: false, target: { name: 'Zid', x: 20, z: 20 }, line: [] }],
+                },
+          spot: {
+            cx: 20,
+            cz: 20,
+            ok: true,
+            reason: null,
+            range: 7,
+            cover: 14,
+            grow: state === 'td' ? 6 : 0,
+            closes: state !== 'td',
+          },
           types: defs.map(d => ({
             id: d.id,
             name: d.name,

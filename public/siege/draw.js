@@ -6,7 +6,8 @@
 import { hex } from '../render/gl.js';
 import { feel, abilityGeom } from './fx.js';
 import { HERO_VFX } from '../content/vfx/index.js';
-import { buildPreview } from '../engine/sim/td.js';
+import { buildPreview, pathView } from '../engine/sim/td.js';
+import { drawPaths } from '../engine/render/td-lines.js';
 
 const HORDE_LOD = 'horde';
 const FLY = 1.3; // visina letaca iznad tla
@@ -25,6 +26,8 @@ const RED = hex('#e2453c'),
   ENEMY_RING = hex('#c0302a'),
   BUILD_OK = hex('#7be07b'),
   BUILD_NO = hex('#e2453c'),
+  BUILD_WARN = hex('#ffc23a'),
+  RUBBLE = hex('#4a4640'),
   CHARGE = hex('#8fe0ff'),
   LEVEL = hex('#ffd34e'),
   HP = hex('#6fd06a');
@@ -383,13 +386,39 @@ export function createSiegeDraw(r, vox, content, sprite) {
           charged = tw.chargeT > 0;
         tint[0] = tint[1] = tint[2] = tw.broken ? 0.32 : charged ? 1.25 : 1;
         tint[3] = 0;
-        if (md) vox.add(md, tw.x, y - (tw.broken ? 0.35 : 0), tw.z, 0, tw.anim ?? 'idle', tw.animT ?? t, { tint });
-        else r.shape('box', tw.x, y, tw.z, 1.6, 2, 1.6, 0, hex('#5a4a3a'));
+        // rusevina: potonula, tamna, sa razbacanim kamenjem; vidi se da tu moze da se obnovi
+        if (md)
+          vox.add(md, tw.x, y - (tw.broken ? 0.75 : 0), tw.z, tw.broken ? 0.12 : 0, tw.anim ?? 'idle', tw.animT ?? t, {
+            tint,
+          });
+        if (tw.broken)
+          for (let k = 0; k < 6; k++)
+            r.shape(
+              'box',
+              tw.x + Math.sin(k * 2.1 + tw.x) * 0.95,
+              y,
+              tw.z + Math.cos(k * 1.7 + tw.z) * 0.95,
+              0.34,
+              0.22 + (k % 3) * 0.08,
+              0.3,
+              k,
+              RUBBLE,
+            );
         r.decal(tw.x, y + 0.05, tw.z, 1.05, 1.05, 0, 1, 0.12, colorCached(tw.owner?.color), 0.55, true);
         if (charged) r.ring(tw.x, tw.z, 1.3 + 0.1 * Math.sin(t * 9), CHARGE, 0.8, y + 0.08);
         for (let k = 0; k < tw.level; k++)
           r.glow('oct', tw.x + (k - (tw.level - 1) / 2) * 0.34, y + 0.35, tw.z + 1.12, 0.2, 0.2, 0.2, 0, LEVEL, 0.85);
         if (tw.hp < tw.maxHp) bar(tw.x, y + 3.1, tw.z, Math.max(0, tw.hp / tw.maxHp), 1.8, tw.broken ? RED : HP, 0.14);
+      }
+      // TD: put cudovista na zahtev bilo kog igraca (h.tdPath), a zatvorena staza uvek crveno
+      if (s.td && !s.over) {
+        const all = (s.heroes ?? []).some(h => h.tdPath);
+        drawPaths(
+          r,
+          pathView(s).lanes.filter(l => all || !l.open),
+          (x, z) => nav.height(x, z),
+          t,
+        );
       }
       // TD: mesto i domet kule koju igrac drzi u ruci (h.tdPick): ispred junaka, a za racunar ispod misa (`cursor`)
       if (s.td && !s.over)
@@ -402,7 +431,7 @@ export function createSiegeDraw(r, vox, content, sprite) {
           if (!p) continue;
           const cx = p.cx + n / 2,
             cz = p.cz + n / 2,
-            c = p.ok ? BUILD_OK : BUILD_NO,
+            c = !p.ok ? BUILD_NO : p.closes ? BUILD_WARN : BUILD_OK, // zuto: zatvara put, kula postaje meta
             y = nav.height(cx, cz);
           r.decal(cx, y + 0.08, cz, n / 2, n / 2, 0, 2, 0.35, c, 0.7, true);
           if (p.range) r.decal(cx, y + 0.1, cz, p.range, p.range, 0, 1, 0.03, c, 0.7, true);

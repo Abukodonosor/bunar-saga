@@ -19,6 +19,27 @@ const hpOf = o => {
 
 const TD_STATES = ['build', 'wave', 'done'];
 const level = v => Math.round(num(v, 1, 9, 1));
+// Put cudovista kroz lavirint: duzina, produzenje, zatvorene staze sa metom i linije [x, z, x, z, ...] za crtanje
+function parsePath(p) {
+  if (!isObj(p)) return null;
+  const n = v => Math.round(num(v, 0, 9999, 0));
+  return {
+    on: p.on === true,
+    len: n(p.len),
+    grow: n(p.grow),
+    closed: n(p.closed),
+    lanes: list(p.lanes, 8, L => {
+      if (!isObj(L)) return null;
+      const t = isObj(L.target) ? L.target : null;
+      return {
+        open: L.open === true,
+        target: t ? { name: safeText(t.name, LIMITS.name), x: num(t.x, 0, 999, 0), z: num(t.z, 0, 999, 0) } : null,
+        line: Array.isArray(L.line) ? L.line.slice(0, 400).map(v => num(v, 0, 999, 0)) : [],
+      };
+    }),
+  };
+}
+
 // TD rezim (docs/KONTROLE.md 5): talas, mesto ispred junaka, vrste kula, kula u blizini
 function parseTd(t) {
   if (!isObj(t)) return null;
@@ -33,6 +54,9 @@ function parseTd(t) {
     size: Math.round(num(t.size, 1, 4, 2)),
     towers: Math.round(num(t.towers, 0, 999, 0)),
     cap: isNum(t.cap) ? Math.round(num(t.cap, 1, 999, 1)) : null,
+    walls: Math.round(num(t.walls, 0, 999, 0)),
+    wallCap: isNum(t.wallCap) ? Math.round(num(t.wallCap, 1, 999, 1)) : null,
+    path: parsePath(t.path),
     // cx, cz, range: gde prikaz B crta mesto i krug dometa
     spot: sp
       ? {
@@ -41,6 +65,9 @@ function parseTd(t) {
           cx: Math.round(num(sp.cx, 0, 9999, 0)),
           cz: Math.round(num(sp.cz, 0, 9999, 0)),
           range: num(sp.range, 0, 30, 0),
+          cover: Math.round(num(sp.cover, 0, 999, 0)),
+          grow: Math.round(num(sp.grow, 0, 999, 0)),
+          closes: sp.closes === true,
         }
       : null,
     types: list(t.types, 16, x => {

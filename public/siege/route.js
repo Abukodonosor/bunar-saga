@@ -28,6 +28,8 @@ export function route(m) {
       return {
         cmd: { kind: 'upgrade', tower: m.tower, ...(m.branch === undefined ? {} : { branch: m.branch }) },
       };
+    case 'tdPath':
+      return { cmd: { kind: 'path', on: m.v } };
     case 'tdPick':
       return { cmd: { kind: 'pick', type: m.type } };
     case 'build':
@@ -61,6 +63,6 @@ export function takesControl(rt) {
     const i = rt.input;
     return !!(i.mx || i.my || Number.isFinite(i.ax) || Number.isFinite(i.ay));
   }
-  if (rt.cmd) return !['vote', 'choose', 'talent', 'pick'].includes(rt.cmd.kind);
+  if (rt.cmd) return !['vote', 'choose', 'talent', 'pick', 'path'].includes(rt.cmd.kind);
   return false;
 }

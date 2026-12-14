@@ -2,11 +2,11 @@
 // izabrane kategorije, opis sa dometom i dugme, pa kula u blizini (unapredi ili izaberi granu, popravi, prodaj).
 // Uska je i stoji gore, da palice i magije ostanu slobodne. Podaci: view.td (tdView) + `info(id)` = kula iz sadrzaja.
 // tdModel je CIST (testira se u node-u); createTdPanel ga samo crta i salje poruke { k: 'build' | 'upgrade' | ... }.
-export const TD_CATS = ['napad', 'magija', 'podrska', 'posebno'];
-// taster za i-tu vrstu redom iz sadrzaja; kip (poslednji) ima svoj
-export const TD_KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '-', '=', 'K'];
-const CODES = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7', 'Digit8', 'Digit9', 'Digit0'];
-const TD_CODES = [...CODES, 'Minus', 'Equal', 'KeyK'];
+export const TD_CATS = ['lavirint', 'napad', 'magija', 'podrska'];
+// tasteri: 1-6 kula u otvorenoj kategoriji, 7 8 9 0 kategorija, Q put cudovista
+export const TD_KEYS = ['1', '2', '3', '4', '5', '6'];
+export const TD_CAT_KEYS = ['7', '8', '9', '0'];
+export const PATH_KEY = 'KeyQ';
 
 const TEXT = {
   sr: {
@@ -14,7 +14,14 @@ const TEXT = {
     'cat.napad': 'Napad',
     'cat.magija': 'Magija',
     'cat.podrska': 'Podrška',
-    'cat.posebno': 'Posebno',
+    'cat.lavirint': 'Lavirint',
+    walls: 'zidova',
+    path: 'Put',
+    shut: 'PUT ZATVOREN',
+    target: 'napadaju: {name}',
+    covers: 'pokriva {n} polja puta',
+    grows: 'put +{n}',
+    closes: 'Zatvara put! Čudovišta će rušiti ovu kulu.',
     build: 'Gradi',
     range: 'domet',
     up: 'Unapredi',
@@ -25,16 +32,13 @@ const TEXT = {
     broken: 'SRUŠENA',
     power: 'snaga',
     'why.far': 'Priđi bliže',
-    'why.zone': 'Gradi uz put',
-    'why.path': 'Na putu samo šiljci',
-    'why.offPath': 'Šiljci idu na sam put',
-    'why.owner': 'Tuđa soba',
+    'why.zone': 'Ovde se ne gradi',
     'why.occupied': 'Mesto je zauzeto',
-    'why.blocks': 'Zatvorilo bi put do Bunara',
     'why.mob': 'Čudovište je na mestu',
     'why.bounds': 'Van mape',
     'why.noGold': 'Nema dovoljno zlata',
     'why.limit': 'Tim ima najviše kula',
+    'why.limitWall': 'Tim ima najviše zidova',
     'why.limitType': 'Imaš najviše ovih kula',
     'why.heroLevel': 'Junak mora biti nivo {n}',
     'why.unsafe': 'Sačekaj: kulu upravo ruše',
@@ -44,7 +48,14 @@ const TEXT = {
     'cat.napad': 'Attack',
     'cat.magija': 'Magic',
     'cat.podrska': 'Support',
-    'cat.posebno': 'Special',
+    'cat.lavirint': 'Maze',
+    walls: 'walls',
+    path: 'Path',
+    shut: 'PATH CLOSED',
+    target: 'they attack: {name}',
+    covers: 'covers {n} path tiles',
+    grows: 'path +{n}',
+    closes: 'Closes the path! Monsters will break this tower.',
     build: 'Build',
     range: 'range',
     up: 'Upgrade',
@@ -55,16 +66,13 @@ const TEXT = {
     broken: 'BROKEN',
     power: 'power',
     'why.far': 'Come closer',
-    'why.zone': 'Build next to a road',
-    'why.path': 'Only spikes go on the road',
-    'why.offPath': 'Spikes go on the road itself',
-    'why.owner': "Another player's room",
+    'why.zone': 'No building here',
     'why.occupied': 'The spot is taken',
-    'why.blocks': 'Would close the path to the Well',
     'why.mob': 'A monster is standing there',
     'why.bounds': 'Outside the map',
     'why.noGold': 'Not enough gold',
     'why.limit': 'The team has the most towers',
+    'why.limitWall': 'The team has the most walls',
     'why.limitType': 'You have the most of these',
     'why.heroLevel': 'Your hero must be level {n}',
     'why.unsafe': 'Wait: the tower is under attack',
@@ -76,7 +84,7 @@ export const tdText = (lang, k, p = {}) =>
 
 // Sta se prikazuje: { head, cats, list, cur, here }. ui: { cat, pick }.
 export function tdModel(td, gold, ui, info = () => null) {
-  const all = td.types.map((t, i) => ({ ...t, key: TD_KEYS[i] ?? '', def: info(t.id) }));
+  const all = td.types.map(t => ({ ...t, def: info(t.id) }));
   const cats = TD_CATS.filter(c => all.some(t => t.cat === c));
   const cur = all.find(t => t.id === ui.pick) ?? null;
   const cat = cats.includes(ui.cat) ? ui.cat : (cur?.cat ?? cats[0]);
@@ -84,14 +92,20 @@ export function tdModel(td, gold, ui, info = () => null) {
   const why = cur && (cur.why ?? (gold < cur.cost ? 'noGold' : !td.spot ? 'far' : td.spot.ok ? null : td.spot.reason));
   return {
     count: td.cap ? `${td.towers}/${td.cap}` : String(td.towers ?? ''),
-    cats: cats.map(c => ({ id: c, on: c === cat })),
-    list: all.filter(t => t.cat === cat).map(t => ({ ...t, on: t.id === cur?.id })),
+    walls: td.wallCap ? `${td.walls}/${td.wallCap}` : '',
+    // duzina najkraceg puta i koliko je lavirint produzio; zatvoren put ima prednost
+    path: td.path && { ...td.path, target: td.path.lanes?.find(l => !l.open)?.target?.name ?? null },
+    cats: cats.map((c, i) => ({ id: c, on: c === cat, key: TD_CAT_KEYS[i] })),
+    list: all.filter(t => t.cat === cat).map((t, i) => ({ ...t, key: TD_KEYS[i] ?? '', on: t.id === cur?.id })),
     cur: cur && {
       id: cur.id,
       name: cur.name,
       cost: cur.cost,
       desc: cur.def?.desc ?? '',
-      range: cur.def?.levels?.[0]?.range ?? null,
+      range: cur.def?.wall ? null : (cur.def?.levels?.[0]?.range ?? null),
+      cover: td.spot?.ok ? td.spot.cover : 0,
+      grow: td.spot?.ok ? td.spot.grow : 0,
+      closes: !!td.spot?.ok && !cur.def?.trap && !!td.spot.closes,
       need: cur.def?.heroLevel ?? null,
       why,
     },
@@ -126,9 +140,26 @@ export function createTdPanel({ send, info, lang = () => 'sr', keys = false, onC
     const btn = (act, label, { off = false, cls = '', data = '' } = {}) =>
       `<button type="button" class="${cls}" data-td="${act}" ${data}${off ? ' disabled' : ''}>${label}</button>`;
     const next =
-      `<div class="tdp-cats"><b><span>${esc(t('title'))} </span>${esc(m.count)}</b>` +
+      `<div class="tdp-top"><b>${esc(t('title'))} ${esc(m.count)}</b><small>${esc(t('walls'))} ${esc(m.walls)}</small>` +
+      (m.path
+        ? btn(
+            'path',
+            `${keys ? '<kbd>Q</kbd>' : ''}${
+              m.path.closed
+                ? `${esc(t('shut'))}${m.path.target ? `<small>${esc(t('target', { name: m.path.target }))}</small>` : ''}`
+                : `${esc(t('path'))} ${m.path.len} (+${m.path.grow})`
+            }`,
+            { cls: `path ${m.path.on ? 'on' : ''} ${m.path.closed ? 'shut' : ''}` },
+          )
+        : '') +
+      `</div><div class="tdp-cats">` +
       m.cats
-        .map(x => btn('cat', esc(t(`cat.${x.id}`)), { cls: x.on ? 'on' : '', data: `data-id="${x.id}"` }))
+        .map(x =>
+          btn('cat', `${keys ? `<kbd>${x.key}</kbd>` : ''}${esc(t(`cat.${x.id}`))}`, {
+            cls: x.on ? 'on' : '',
+            data: `data-id="${x.id}"`,
+          }),
+        )
         .join('') +
       btn('close', '✕', { cls: 'x' }) +
       `</div><div class="tdp-list">` +
@@ -142,7 +173,9 @@ export function createTdPanel({ send, info, lang = () => 'sr', keys = false, onC
         .join('') +
       `</div>` +
       (c
-        ? `<div class="tdp-cur"><span><b>${esc(c.name)}</b>${c.range ? ` · ${esc(t('range'))} ${c.range}` : ''}<small>${esc(c.desc)}</small></span>` +
+        ? `<div class="tdp-cur"><span><b>${esc(c.name)}</b>${c.range ? ` · ${esc(t('range'))} ${c.range}` : ''}${c.cover ? ` · ${esc(t('covers', { n: c.cover }))}` : ''}${c.grow > 0 ? ` · <i>${esc(t('grows', { n: c.grow }))}</i>` : ''}${
+            c.closes ? `<small class="warn">${esc(t('closes'))}</small>` : `<small>${esc(c.desc)}</small>`
+          }</span>` +
           btn('build', c.why ? esc(t(`why.${c.why}`, { n: c.need })) : `${esc(t('build'))} ● ${c.cost}`, {
             off: !!c.why,
             cls: 'go',
@@ -214,12 +247,25 @@ export function createTdPanel({ send, info, lang = () => 'sr', keys = false, onC
       html = '';
       draw();
     },
-    // taster dok je traka otvorena: izbor vrste; true = potrosen (magije tada cekaju)
+    // Q radi uvek (put cudovista); dok je traka otvorena brojevi biraju kulu i kategoriju (magije tada cekaju).
+    // true = taster je potrosen
     key(code) {
-      if (!open || !td) return false;
-      const i = TD_CODES.indexOf(code);
-      if (i < 0 || !td.types[i]) return false;
-      pick(td.types[i].id);
+      if (!td) return false;
+      if (code === PATH_KEY) {
+        send({ k: 'tdPath', v: !td.path?.on });
+        return true;
+      }
+      if (!open || !/^Digit\d$/.test(code)) return false;
+      const m = tdModel(td, gold, ui, info),
+        d = code.slice(5),
+        cat = TD_CAT_KEYS.indexOf(d);
+      if (cat >= 0 && m.cats[cat]) {
+        ui.cat = m.cats[cat].id;
+        draw();
+        return true;
+      }
+      const x = m.list[TD_KEYS.indexOf(d)];
+      if (x) pick(x.id);
       return true;
     },
     // racunar: klik na tlo gradi izabranu vrstu tacno tu; dok traje talas traka se zatvara, da 1-4 opet budu magije
@@ -227,7 +273,7 @@ export function createTdPanel({ send, info, lang = () => 'sr', keys = false, onC
       if (!open || !td || !ui.pick) return false;
       const n = td.size ?? 2;
       send({ k: 'build', type: ui.pick, cx: Math.round(p.x - n / 2), cz: Math.round(p.z - n / 2) });
-      if (td.state === 'wave') api.toggle(false);
+      if (td.state === 'wave' && !info(ui.pick)?.wall) api.toggle(false); // zidovi se redjaju vise odjednom
       return true;
     },
     reset() {
@@ -257,6 +303,8 @@ export function createTdPanel({ send, info, lang = () => 'sr', keys = false, onC
         return draw();
       case 'pick':
         return pick(id);
+      case 'path':
+        return send({ k: 'tdPath', v: !td.path?.on });
       case 'close':
         return api.toggle(false);
       case 'build':
