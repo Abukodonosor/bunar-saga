@@ -4,23 +4,23 @@ Grana `exp/td-heroj-i-kule`. Ovaj prvi deo je napisan tako da može da se prenes
 
 ## Cilj
 
-U modu „Odbrana kulama“ igrač **igra kao heroj**, isto kao u Hero Siege-u: kreće se, napada, baca 4 magije, skuplja
-iskustvo, nivoe, talente i predmete. Kule su **dodatno oružje** koje tim gradi i unapređuje. Lavirint više nije poenta.
+„Odbrana kulama“ je klasičan lavirint preko cele mape, ali igrač u njemu **igra kao heroj**, isto kao u Hero Siege-u:
+kreće se, napada, baca 4 magije, skuplja iskustvo, talente i predmete. Tim od zidova i kula pravi lavirint koji
+čudovišta što duže zadržava, a junaci i kule ih u njemu ubijaju.
 
 ## Šta je novo
 
-- **Jedna zajednička mapa, `td-centar`.** Bunar i početak svih junaka su u sredini. Čudovišta dolaze spolja sa najviše 8
-  ulaza, rutama koje se dvaput račvaju i spajaju i sve vode ka centru. Nema zona ni boja po igraču.
-- **13 vrsta kula**: 12 zajedničkih i jedan „Junakov kip“. Svaka ima 5 nivoa, a na 3. nivou bira se jedna od dve grane.
-- **Junak i kule rade zajedno**: kula blizu junaka je jača, svaki junak ima dve omiljene vrste, a njegove magije
-  pune kule iste prirode (Perunova munja puni Perunov hrast).
-- **Bos i super-čudovište imaju štit** koji slabi samo kad ih udaraju **i** junak **i** kula. Oni i ruše kule.
-- **Popravka, unapređenje i zajedničko ograničenje** broja kula. Lično zlato, ali svako ubistvo plaća ceo tim.
-- **Brza gradnja**: na telefonu traka sa kategorijama, na računaru H i brojevi, sa vidljivim dometom i cenom.
+- **Jedna zajednička mapa, `td-centar`.** Bunar i svi junaci su u sredini, čudovišta dolaze sa najviše 8 ulaza. Nema zona.
+- **Slobodna gradnja svuda.** Čudovišta idu najkraćim putem. Put sme i **potpuno da se zatvori**: tada idu na najslabiju i
+  najbližu prepreku, ruše je i prolaze kroz ruševinu.
+- **Junak prolazi kroz kule** i može da stoji na njima; čudovišta ga i tada napadaju.
+- **15 vrsta kula i Junakov kip.** Jeftin **zid** (15 zlata) se broji posebno. Pet načina usporavanja se nadovezuje.
+- **Prikaz puta** (taster Q, dugme na telefonu): linija kroz lavirint, dužina u poljima i koliko je produžen.
+- **Junak i kule rade zajedno**: blizina, omiljene vrste, punjenje magijom, i štit bosa koji traži oboje.
 
 ## Kako se proverava
 
-- Testovi: `test/td-mode.test.js`, `test/td-towers.test.js`, `test/map-td-centar.test.js`, `test/td-phone.test.js`,
+- Testovi: `test/td-maze.test.js` (lavirint), `test/td-flow.test.js` (put), `test/td-mode.test.js`, `test/td-towers.test.js`, `test/map-td-centar.test.js`, `test/td-phone.test.js`,
   `test/sim-td-bot.test.js`; sve zajedno `make check`.
 - Balans botovima: `node tools/bot-balance.mjs --mode=td --levels=1,5,10 --players=1,4,8` (rezultati su na dnu).
 - U browseru, bez servera: `node tools/td-check.cjs` i `node tools/phone-shots.cjs --only=phone-td` (slike u `docs/img/`).
@@ -32,57 +32,66 @@ iskustvo, nivoe, talente i predmete. Kule su **dodatno oružje** koje tim gradi 
 
 ## 1. Mapa `td-centar`
 
-```
-            ulaz 1                     8 ulaza na rubu (portali)
-              │
-   ┌───●──────┴──────●───┐            spoljni prsten: račvanje levo/desno
-   │   │             │   │            8 prolaza ka unutra, deli ih po dva susedna ulaza
-   │   └──●───┬───●──┘   │            unutrašnji prsten: drugo račvanje i spajanje
-   │      │ KAMENI │     │
- ──●──────●  KRUG  ●─────●── ulaz 3   kameni krug (r 15): Bunar, junaci, prodavnice; tu se ne gradi
-   │      │ BUNAR  │     │
-```
+176×176 polja. Sa 8 ulaza na rubu vode prilazi široki 12 polja, pa dva prstena sa račvanjima i 8 zraka do kamenog kruga sa
+Bunarom. Najkraći put je oko 90 polja. Gradi se na svakom prohodnom polju osim 7 polja oko Bunara i 3 oko ulaza.
 
-- 176×176 polja, ruta je oko 120 polja. Sa svakog ulaza ima 4 putanje; čudovišta se dele ravnomerno.
-- **Gradnja:** bilo gde do 6 polja od puta, osim na samom putu (2 polja od sredine) i u kamenom krugu. Pošto je put
-  zabranjen, kula ga ne može zatvoriti; stara provera „put do Bunara ostaje otvoren“ ostaje kao osigurač.
-- **Ulazi se otvaraju postepeno:** broj zavisi od igrača i talasa (tabela u odeljku 6). Novi ulaz se najavi pre talasa.
-- **Stara mapa `td-hodnici`** sa zonama po igraču ostaje u repou i radi ako je mod izabere (`map: 'td-hodnici'`), ali je
-  isključena.
+- **Ulazi se otvaraju postepeno** (odeljak 6), a novi se najavi pre talasa.
+- **Prilaz ulaza** (34 polja) je najbolje mesto za cik-cak, jer tu nema drugog puta. Ceo prilaz produži put za oko 45 polja.
+- Stara mapa `td-hodnici` je samo u editoru. Mod više nema zone po igraču.
 
-## 2. Kule
+## 2. Lavirint
 
-Brojke su nivo 1 → nivo 5. „Šteta“ je po udaru. Tačne vrednosti su podaci u `public/content/td/kule.js`.
+| Pravilo              | Kako radi                                                                                                  |
+| -------------------- | ---------------------------------------------------------------------------------------------------------- |
+| **najkraći put**     | jedno polje puta za celu mapu; kosi korak ne seče ćošak kule, pa dve kule koje se dodiruju uglom zatvaraju |
+| **zatvoren put**     | polje sa kulom ima ogromnu cenu koja raste sa životom: prvo najmanje kula, pa najslabija, pa najbliža      |
+| **rušenje**          | čudovište stane i udara tu kulu (strelci izdaleka); bos udara jače i zahvata susedne kule                  |
+| **ruševina**         | vidi se, ne radi i prolazi se; obnavlja se za do 35% uloženog, ali ne dok neko stoji na njoj               |
+| **otvoren lavirint** | obična čudovišta ne diraju kule; bos i super usput udaraju kulu pored koje prolaze, osim dok ih drži junak |
+| **junak iza zida**   | ko ne može do junaka, ne stoji zauvek: posle pola sekunde ruši zid ispred sebe                             |
+| **leteći**           | ne vide ni zidove ni kule                                                                                  |
+| **usporenja**        | led, blato, težina i smola se množe, najviše do 75% (bos do 45%); u Hero Siege-u i dalje važi najjače      |
 
-| Kula                | Uloga                        | Cena | Domet | Grana A (od nivoa 3)                                                  | Grana B (od nivoa 3)                          |
-| ------------------- | ---------------------------- | ---- | ----- | --------------------------------------------------------------------- | --------------------------------------------- |
-| **Strelara**        | brza, jedna meta, i leteće   | 50   | 7     | **Sokolovo oko**: snajper, domet do 14                                | **Krilolom**: tri mete, duplo protiv letećih  |
-| **Kamenomet**       | zona, samo zemlja            | 120  | 8     | **Stenolom**: veći krug i omama                                       | **Užarena stena**: zapali pogođene            |
-| **Moranin kamen**   | led, usporava                | 70   | 6     | **Mećava**: usporava sve oko mete                                     | **Ledeni zatvor**: kratko zaledi metu         |
-| **Perunov hrast**   | lančana munja                | 110  | 6,5   | **Oluja**: mnogo skokova                                              | **Gromovnik**: jedan jak grom, omama          |
-| **Zmijsko gnezdo**  | otrov tokom vremena          | 80   | 6     | **Guja**: jak otrov, meta prima više štete                            | **Otrovna magla**: truje sve oko mete         |
-| **Svarogova vatra** | plamen u malom krugu         | 90   | 6     | **Plameni krug**: veći krug i gorenje                                 | **Kovačnica**: slabija, ali jača susedne kule |
-| **Lubarda**         | top: spor i jak, probija bos | 150  | 8     | **Probojac**: duplo protiv bosova                                     | **Kartača**: rasprskavanje                    |
-| **Barjak**          | aura: susedne kule jače      | 100  | 6     | **Ratni barjak**: i junaci udaraju jače                               | **Dobošar**: kule i junaci brže napadaju      |
-| **Vidarica**        | leči junake i Bunar          | 90   | 7     | **Živa voda**: jače leči Bunar                                        | **Vilinski štit**: štiti junake               |
-| **Vilinsko kolo**   | prizivač saveznika           | 130  | 7     | **Vučji čopor**: više brzih vukova                                    | **Kameni stražar**: jedan tvrd, privlači udar |
-| **Šiljci**          | zamka, jedina **na putu**    | 60   | 1,6   | **Krvavo trnje**: i otrov                                             | **Smola**: jako usporava                      |
-| **Rudnik želja**    | ekonomija, zlato timu        | 140  | –     | **Zlatna žila**: više zlata                                           | **Izvor želja**: iskustvo junacima            |
-| **Junakov kip**     | bonus, 1 po igraču, nivo 6+  | 250  | 7     | bez grana; udar zavisi od **klase** junaka i raste sa njegovom štetom |                                               |
+**Šta igrač vidi:** plava linija je put, sa crticama koje putuju u smeru kretanja. Kad je zatvoren, linija je crvena i bez
+pritiska na dugme, kula koja je meta je obeležena, a piše „Put zatvoren: napadaju ovu kulu“. Pri gradnji žuti okvir i
+tekst upozoravaju da bi kula zatvorila put. Za svaku kulu piše koliko polja puta pokriva (na zavojima više) i koliko
+produžava put.
 
-Snajper i protivvazdušna kula iz predloga nisu posebne vrste nego **grane Strelare**. Tako je spisak ostao na 12, a
-nijedna uloga iz predloga nije izgubljena.
+**Brzina:** posle gradnje se ponovo računaju samo polja čiji je put išao preko izmenjenih. Jedna kula košta oko 0,3 ms, a
+rezultat je isti kao računanje iz početka (test sa 300 nasumičnih izmena).
 
-**Junakov kip** je jedan tip sa šest ponašanja, po klasi: tenk omamljuje u krugu, borac udara u krugu, strelac gađa
-daleko, čarobnjak baca munju, lukavac truje, podrška leči. Nema 20 posebnih kula.
+## 3. Kule
 
-## 3. Unapređenje, popravka, prodaja
+Cena i domet su za nivo 1. Tačne vrednosti su podaci u `public/content/td/kule.js`. Sve imaju 5 nivoa i granu od nivoa 3.
 
-- 5 nivoa; cena raste približno 1 → 1,4 → 2,6 → 4,4 → 7 puta osnovne. Na nivou 3 igrač bira granu i izbor je trajan.
-- Prodaja vraća 70% uloženog. Prodaje graditelj; kulu igrača koji je otišao može svako.
+| Kula                 | Uloga                          | Cena | Domet | Grana A                                    | Grana B                                      |
+| -------------------- | ------------------------------ | ---- | ----- | ------------------------------------------ | -------------------------------------------- |
+| _Lavirint_           |                                |      |       |                                            |                                              |
+| **Zid**              | prepreka, ne napada            | 15   | –     | **Bedem**: mnogo više života               | **Trnov zid**: bode ko prođe uz njega        |
+| **Velesovo blato**   | lepljiv pod, prelazi se        | 60   | 1,9   | **Duboka močvara**: veće i gušće           | **Kipuće blato**: i peče                     |
+| **Moranin kamen**    | led, usporava metu             | 70   | 6     | **Mećava**: sve oko mete                   | **Ledeni zatvor**: kratko zaledi             |
+| **Svetogorov kamen** | težina: usporava ceo krug      | 110  | 4,5   | **Crna jama**: prikuje sve za zemlju       | **Zemljina stega**: i +25% štete na njima    |
+| **Šiljci**           | zamka na podu, prelazi se      | 60   | 1,6   | **Krvavo trnje**: i otrov                  | **Smola**: jako usporava                     |
+| _Napad_              |                                |      |       |                                            |                                              |
+| **Strelara**         | brza, jedna meta, i leteće     | 50   | 7     | **Sokolovo oko**: snajper, domet do 14     | **Krilolom**: tri mete, duplo protiv letećih |
+| **Kamenomet**        | zona, samo zemlja              | 120  | 8     | **Stenolom**: veći krug i omama            | **Užarena stena**: zapali pogođene           |
+| **Lubarda**          | top: spor i jak                | 150  | 8     | **Probojac**: duplo protiv bosova          | **Kartača**: rasprskavanje                   |
+| _Magija_             |                                |      |       |                                            |                                              |
+| **Perunov hrast**    | lančana munja                  | 110  | 6,5   | **Oluja**: mnogo skokova                   | **Gromovnik**: jedan jak grom, omama         |
+| **Zmijsko gnezdo**   | otrov tokom vremena            | 80   | 6     | **Guja**: jak otrov, meta prima više štete | **Otrovna magla**: sve oko mete              |
+| **Svarogova vatra**  | plamen u krugu                 | 90   | 6     | **Plameni krug**: veći krug i gorenje      | **Kovačnica**: jača susedne kule             |
+| _Podrška_            |                                |      |       |                                            |                                              |
+| **Barjak**           | aura: susedne kule jače        | 100  | 6     | **Ratni barjak**: i junaci udaraju jače    | **Dobošar**: kule i junaci brže napadaju     |
+| **Vidarica**         | leči junake i Bunar            | 90   | 7     | **Živa voda**: jače leči Bunar             | **Vilinski štit**: štiti junake              |
+| **Vilinsko kolo**    | prizivač saveznika             | 130  | 7     | **Vučji čopor**: više brzih vukova         | **Kameni stražar**: tvrd, privlači udarce    |
+| **Rudnik želja**     | zlato timu, 2 po igraču        | 140  | –     | **Zlatna žila**: više zlata                | **Izvor želja**: iskustvo junacima           |
+| **Junakov kip**      | bonus, 1 po igraču, od nivoa 6 | 250  | 7     | bez grana: bori se po **klasi** junaka     | raste sa štetom junaka                       |
+
+Zid je jeftin da lavirint ne bi koštao punu kulu po polju. Kule za ubijanje vrede najviše na zavojima, jer im je tu u
+dometu više puta nego pored pravog hodnika.
+
+- Cena raste približno 1 → 1,4 → 2,6 → 4,4 → 7 puta osnovne. Prodaja vraća 70%, a prodaje samo graditelj.
 - Svako sme da **unapredi i popravi bilo čiju** kulu.
-- Kule imaju život. Ruše ih samo **bosovi, super-čudovišta i elitna čudovišta**, i to samo kad ih ne drži junak.
-  Srušena kula ne radi dok se ne popravi. Popravka košta do 35% uloženog, srazmerno šteti.
 
 ## 4. Sinergija junaka i kula
 
@@ -102,7 +111,7 @@ Na svakom 5. talasu dolazi bos, od težine 2 i super-čudovište. Imaju **dvostr
 - kule im nanose samo 40% štete ako ih nijedan junak nije udario u poslednje 4 s;
 - junaci im nanose samo 60% štete ako ih nijedna kula nije udarila u poslednje 4 s.
 
-Ko se bori i junakom i kulama, nanosi punu štetu. Bos bez junaka na sebi usput ruši kule.
+Ko se bori i junakom i kulama, nanosi punu štetu. Bos bez junaka na sebi usput ruši kule, pa posle bosa sledi popravka.
 
 ## 6. Ekonomija i talasi
 
@@ -110,28 +119,27 @@ Ko se bori i junakom i kulama, nanosi punu štetu. Bos bez junaka na sebi usput 
 ubistvo plaća ceo tim: ko ubije dobija 100%, ostali po 35%. Ko leči ili drži bosa ne zaostaje. Kule se ne dele na moje i
 tvoje kod unapređenja i popravke.
 
-| Igrača | Kula najviše | Ulaza od talasa 1 | od talasa 7 | od talasa 13 |
-| ------ | ------------ | ----------------- | ----------- | ------------ |
-| 1      | 16           | 1                 | 1           | 2            |
-| 4      | 34           | 3                 | 4           | 5            |
-| 8      | 58           | 5                 | 7           | 8            |
+| Igrača | Kula najviše | Zidova najviše | Ulaza od talasa 1 | od talasa 7 | od talasa 13 |
+| ------ | ------------ | -------------- | ----------------- | ----------- | ------------ |
+| 1      | 16           | 40             | 1                 | 1           | 2            |
+| 4      | 34           | 88             | 3                 | 4           | 5            |
+| 8      | 58           | 152            | 4                 | 6           | 8            |
 
-Sam igrač dobija 45% više zlata, jer mu niko ne deli zaradu. Većem timu čudovišta postaju žilavija, ali tek kasnije u
-partiji, da početak ne bude teži.
+Sam igrač dobija 60% više zlata, jer mu niko ne deli zaradu. Većem timu čudovišta postaju žilavija, ali tek kasnije.
 
 20 talasa, cilj 20-30 minuta, težine 1-10 kao u Hero Siege-u. Želje se glasaju kao i tamo.
 
 ## 7. Komande
 
-| Radnja         | Telefon                                               | Računar                                                     |
-| -------------- | ----------------------------------------------------- | ----------------------------------------------------------- |
-| otvori         | čekić: uska traka **gore**, palice ostaju slobodne    | `H` (ili `G`)                                               |
-| izaberi vrstu  | kategorija (Napad, Magija, Podrška, Posebno), pa kula | `1`-`9`, `0`, `-`, `=`, za kip `K`; dok je gradnja otvorena |
-| sagradi        | „Gradi“: ispred junaka                                | klik: na mestu kursora                                      |
-| kula u blizini | unapredi (ili dve grane), popravi, prodaj             | isto, u panelu                                              |
+| Radnja         | Telefon                                                | Računar                                        |
+| -------------- | ------------------------------------------------------ | ---------------------------------------------- |
+| otvori         | čekić: uska traka **gore**, palice ostaju slobodne     | `H` ili `G`                                    |
+| izaberi vrstu  | kategorija (Lavirint, Napad, Magija, Podrška), pa kula | `7` `8` `9` `0` kategorija, `1`-`6` kula       |
+| sagradi        | „Gradi“: ispred junaka                                 | klik: na mestu kursora; zidovi se ređaju redom |
+| prikaži put    | dugme „Put“ u traci                                    | `Q`, i kad je traka zatvorena                  |
+| kula u blizini | popravi, unapredi ili izaberi granu, prodaj            | isto, u traci                                  |
 
-Krug na tlu pokazuje domet; zeleno znači da može, crveno da ne može i zašto. Dok je gradnja zatvorena, `1`-`4` su
-magije kao i uvek.
+Krug na tlu je domet: zeleno može, žuto zatvara put, crveno ne može. Dok je traka zatvorena, `1`-`4` su magije.
 
 ## 8. Razmotreno, a nije urađeno
 
@@ -139,25 +147,26 @@ Ovo su izbori koji bi možda bili bolji, ali menjaju zahtev. Traže odluku koris
 
 1. **Fiksna postolja umesto slobodne mreže.** Lakša za telefon i za balans, ali manje slobode. Ostala je slobodna mreža.
 2. **Zajednička kasa.** Jednostavnija za dogovor, ali jedan igrač može da potroši sve. Ostalo je lično zlato.
-3. **Jedna kula po ulozi i duplo manje vrsta.** Brži izbor na telefonu. Ostalo je 12, kako je traženo.
+3. **Manje vrsta.** Brži izbor na telefonu. Sada ih je 15 i kip, jer su dodati zid, blato i Svetogorov kamen.
+4. **Povlačenje zida u liniji** (prst ili miš povuče ceo red). Lavirint bi se gradio mnogo brže nego polje po polje.
 
 ## 9. Balans (mereno botovima)
 
 Po tri cele partije (seme 3, 7, 11) za svako polje: broj pobeda i trajanje pobede, ili talas na kom je tim pao.
 
-| Težina | 1 igrač                  | 4 igrača                | 8 igrača                 |
-| ------ | ------------------------ | ----------------------- | ------------------------ |
-| 1      | 3/3, 22 min              | 3/3, 22-23 min          | 3/3, 21-22 min           |
-| 3      | 1/3, 23 min; talas 13-19 | 3/3, 23-24 min          | 3/3, 23 min              |
-| 5      | 0/3; talas 13-17         | 3/3, 24-25 min          | 3/3, 24-25 min           |
-| 7      | 0/3; talas 13            | 2/3, 25 min; talas 18   | 3/3, 25-26 min           |
-| 8      | 0/3; talas 9-13          | 2/3, 26 min; talas 17   | 2/3, 25-26 min; talas 11 |
-| 9      | 0/3; talas 9-11          | 1/3, 25 min; talas 8-17 | 0/3; talas 6             |
-| 10     | 0/3; talas 6-10          | 0/3; talas 5-7          | 0/3; talas 5-6           |
+| Težina | 1 igrač                  | 4 igrača               | 8 igrača       |
+| ------ | ------------------------ | ---------------------- | -------------- |
+| 1      | 3/3, 20-21 min           | 3/3, 22-23 min         | 3/3, 24-26 min |
+| 3      | 3/3, 22-24 min           | 3/3, 25-28 min         | 3/3, 27-28 min |
+| 5      | 2/3, 24-25 min; talas 19 | 3/3, 26-28 min         | 3/3, 29-30 min |
+| 7      | 0/3; talas 11-16         | 1/3, 28 min; talas 7-9 | 0/3; talas 7   |
+| 8      | 0/3; talas 11-13         | 0/3; talas 8-9         | 0/3; talas 6-7 |
+| 9      | 0/3; talas 11-13         | 0/3; talas 7           | 0/3; talas 7   |
+| 10     | 0/3; talas 8-9           | 0/3; talas 6-7         | 0/3; talas 5-7 |
 
-- **Udeo štete junaka:** 35-61% sam, 42-70% u četvoro, 40-77% u osmoro; ostatak su kule.
-- **Brzina:** najviše 386 čudovišta odjednom, korak simulacije u proseku ispod 0,3 ms.
-- **Pre redizajna:** jedna partija botova po polju, težina 1 oko 14 minuta, težina 10 izgubljena na talasu 5-10.
+- **Lavirint botova:** put na prilazima produže sa oko 90 na 115-136 polja. Grade i obnavljaju zidove sami.
+- **Udeo štete junaka:** 28-64% sam, 27-92% u četvoro, 39-74% u osmoro; ostatak su kule.
+- **Brzina:** najviše 330 čudovišta odjednom, korak simulacije u proseku oko 0,3 ms.
 
-**Šta brojke ne govore:** botovi grade i popravljaju brže od ljudi, ali se ne dogovaraju. Prava težina za ljude se mora
-proveriti igranjem, naročito sam igrač od težine 3 i početak težina 9 i 10.
+**Šta brojke ne govore:** botovi koriste samo prilaze ulaza, a ne i prstene, i ne dogovaraju se. Dobar ljudski lavirint
+može da bude mnogo duži, pa su težine 7-10 ostavljene teške. To treba proveriti igranjem.

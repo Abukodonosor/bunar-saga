@@ -286,7 +286,7 @@ ne stigne tekstura po materijalu.
 ## 10. TD mapa „Hodnici osam zastava“ (`td-hodnici`, raspored `td-v1`)
 
 **Isključena opcija** od redizajna (odeljak 11): TD mod sada igra na `td-centar`. Ova mapa sa zonama po igraču ostaje u
-repou i radi kad mod izabere `map: 'td-hodnici'` (`test/td-mode.test.js`, poslednji test).
+repou samo za editor i testove mape; mod više ne podržava zone.
 
 Ranije: mod „Odbrana kulama" (`content/modes/td.js`, `map: 'td-hodnici'`) se bira u lobiju (dugme Mod,
 taster Y) i `siege/main.js` tada pravi svet ove mape (teren bez kapija zamka, nav, kamera, mini-mapa). Pravila
@@ -428,18 +428,16 @@ prostoru; nema `owner`, `starts` ni boja po igraču. Generator: `gen/td-centar.g
 (`node public/content/maps/gen/build.mjs td-centar && npx prettier --write public/content/maps/td-centar.js`), test:
 `test/map-td-centar.test.js`.
 
-| Deo               | Poluprečnik | Šta je                                                       |
-| ----------------- | ----------- | ------------------------------------------------------------ |
-| ulazi (8 portala) | 80          | na svakih 45°, redom otvaranja `order`: suprotne strane prvo |
-| spoljni prsten    | 58          | prvo račvanje: levo ili desno do prolaza na 22,5°            |
-| unutrašnji prsten | 38          | drugo račvanje; rute se spajaju, susedni ulazi dele prolaze  |
-| kameni krug       | 15          | Bunar, junaci, 4 prodavnice; ovde se ne gradi                |
+| Deo               | Poluprečnik | Šta je                                                          |
+| ----------------- | ----------- | --------------------------------------------------------------- |
+| ulazi (8 portala) | 82          | na svakih 45°, redom otvaranja `order`: suprotne strane prvo    |
+| prilaz            | 82 do 48    | 34 polja, jedini put od ulaza: ovde se najviše isplati lavirint |
+| spoljni prsten    | 48          | račvanje levo ili desno do prolaza na 22,5°                     |
+| unutrašnji prsten | 31          | drugo račvanje; susedni ulazi dele prolaze                      |
+| kameni krug       | 15          | Bunar, junaci, 4 prodavnice                                     |
 
-- Svaka staza ima 4 rute od oko 120 polja i 3 moguća završetka.
-- **Gradnja bez zona:** `build: { near: 6, clear: 2, keep: 16 }`. Dozvoljeno je od `clear` do `near` polja od bilo kog puta
-  i dalje od `keep` polja od Bunara. Maska puta (`createTdGrid(map).path`) prima samo zamke.
-- **Rute** (`laneCorridors`): čudovište sme samo polja uz svoj put. Kule tamo ne mogu da stoje, pa se polja puta računaju
-  jednom na početku i gradnja ih ne menja.
-- Validator: `build` mora da ostavi bar 2 polja mesta, i ne sme zajedno sa `owner` ili `starts`.
+- Pod je širok 12 polja. `build: { keep: 7, spawn: 3 }`: gradi se na svakom prohodnom polju osim toliko oko Bunara i ulaza.
+- Put čudovišta ne zavisi od nacrtanih puteva: računa ga `engine/world/td-flow.js` (najkraći kroz lavirint). Nacrtane rute
+  (`paths`) prate samo letači.
 
 ![TD mapa „Bunar u sredini“: borba](img/td-borba.png)

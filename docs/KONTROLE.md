@@ -129,18 +129,19 @@ Natpis u traci partije (desno gore) uvek kaže ko je računar („GLEDALAC" / �
 
 ### 2.6 TD rezim („Odbrana kulama")
 
-Traka za gradnju je ista na oba uređaja (`engine/ui/td-panel.js`): kategorije (Napad, Magija, Podrška, Posebno), kule
-sa cenom, opis i domet izabrane, pa kula u blizini (popravi, unapredi ili izaberi granu, prodaj). Krug na tlu pokazuje
-domet: zelen = može, crven = ne može, a na dugmetu piše zašto.
+Traka za gradnju je ista na oba uređaja (`engine/ui/td-panel.js`): broj kula i zidova, dugme za put, kategorije (Lavirint,
+Napad, Magija, Podrška), kule sa cenom, opis izabrane (domet, koliko polja puta pokriva, koliko ga produžava), pa kula u
+blizini. Krug na tlu: zelen = može, žut = zatvorio bi put, crven = ne može (na dugmetu piše zašto).
 
-- **Računar:** **H** ili **G** otvara traku. Dok je otvorena, **1-9, 0, -, =** i **K** (kip) biraju vrstu umesto magija,
-  a **levi klik na tlo** gradi pod mišem. Dok traje talas, traka se zatvori čim sagradiš, da 1-4 opet budu magije. Esc ili
-  H zatvara. Ako je otvoren izbor želje, prve magije ili poboljšanja, 7 8 9 pripadaju njemu.
-- **Telefon (oba prikaza):** čekić otvara traku gore; palice i magije ostaju slobodne. „Gradi“ gradi ispred junaka (okrene
-  se palicom). Na položenom telefonu se vrste sklone dok biraš granu.
+- **Računar:** **H** ili **G** otvara traku. Dok je otvorena, **7 8 9 0** biraju kategoriju, a **1-6** kulu umesto magija;
+  **levi klik na tlo** gradi pod mišem. Dok traje talas, traka se zatvori čim sagradiš kulu (ne i zid), da 1-4 opet budu
+  magije. **Q** uvek uključuje i isključuje prikaz puta. Esc ili H zatvara. Ako je otvoren izbor želje, prve magije ili
+  poboljšanja, 7 8 9 pripadaju njemu.
+- **Telefon (oba prikaza):** čekić otvara traku gore; palice i magije ostaju slobodne. „Gradi“ gradi ispred junaka, „Put“
+  crta put u prikazu B. Na položenom telefonu se vrste sklone dok biraš granu.
 - Poruke: `{ k: 'build', type, cx?, cz? }` (polje samo uz granice mape; bez njega ispred junaka),
   `{ k: 'upgrade', tower: 'td-N', branch?: 0|1 }` (grana obavezno na prelazu na nivo 3), `{ k: 'repair', tower }`,
-  `{ k: 'sell', tower }`, `{ k: 'tdPick', type | null }` (vrsta u ruci, ne gasi Auto).
+  `{ k: 'sell', tower }`, `{ k: 'tdPick', type | null }` (vrsta u ruci) i `{ k: 'tdPath', v }` (prikaz puta) ne gase Auto.
 
 ## 3. Samo telefon (plan, za integratora)
 
