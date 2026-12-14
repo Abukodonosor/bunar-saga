@@ -96,6 +96,9 @@ export function validate(input) {
     const B = T.build || {};
     num(w, 'td.build.size', B.size ?? 2, 1, 4);
     num(w, 'td.build.reach', B.reach ?? 3.5, 1, 10);
+    for (const k of ['max', 'walls'])
+      if (B[k])
+        (num(w, `td.build.${k}.base`, B[k].base, 0, 500), num(w, `td.build.${k}.perPlayer`, B[k].perPlayer, 0, 100));
     num(w, 'td.build.refund', B.refund ?? 0.7, 0, 1);
     if (T.lanes?.open) {
       for (const [i, r] of T.lanes.open.entries())
@@ -105,7 +108,7 @@ export function validate(input) {
     num(w, 'td.leak.dmg', T.leak?.dmg ?? 60, 0, 1e6);
     const ids = new Set();
     if (!Array.isArray(T.towers) || !T.towers.length) err(w, 'td.towers je neprazan niz');
-    else if (T.towers.length > 16) err(w, 'td.towers: najvise 16 vrsta (telefon)');
+    else if (T.towers.length > 20) err(w, 'td.towers: najvise 20 vrsta (telefon)');
     // red tabele: zajednicke brojke i ono sto njegov efekat trazi
     const row = (rw, L, eff) => {
       num(rw, 'cost', L.cost, 0, 1e5);
@@ -130,12 +133,13 @@ export function validate(input) {
       if (!isStr(t.id) || !ID_RE.test(t.id) || ids.has(t.id)) err(tw, 'los ili ponovljen id');
       ids.add(t.id);
       if (!isStr(t.name) || !isStr(t.model) || !isStr(t.desc)) err(tw, 'treba name, desc i model');
-      if (!['napad', 'magija', 'podrska', 'posebno'].includes(t.cat)) err(tw, `nepoznata kategorija ${t.cat}`);
+      if (!['lavirint', 'napad', 'magija', 'podrska'].includes(t.cat)) err(tw, `nepoznata kategorija ${t.cat}`);
       effect(tw, t.effect);
       if (!Array.isArray(t.levels) || !t.levels.length || t.levels.length > 5) err(tw, 'levels: 1-5 nivoa');
       for (const [i, L] of (t.levels || []).entries()) row(`${tw} nivo ${i + 1}`, L, t.roles ? null : t.effect);
       for (const [r, v] of Object.entries(t.roles || {})) effect(`${tw} klasa ${r}`, v.effect);
       if (t.branches && t.branches.length !== 2) err(tw, 'branches: tacno dve grane');
+      if (t.wall && t.levels?.[0]?.cost > 30) err(tw, 'zid mora biti jeftin (do 30)');
       for (const b of t.branches || []) {
         if (!ID_RE.test(b.id ?? '') || !isStr(b.name) || !isStr(b.desc)) err(tw, 'grana treba id, name i desc');
         effect(`${tw}/${b.id}`, b.effect);

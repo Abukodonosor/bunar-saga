@@ -231,4 +231,67 @@ const kip = L =>
     ]);
   });
 
-export const tdKule2 = [gnezdo, lubarda, barjak, vidarica, kolo, siljci, rudnik, kip].flatMap(f => [1, 2, 3].map(f));
+// ---- Zid: klada i kamen; jaci nivoi su visi i okovani
+const zid = L =>
+  make('zid', 'Zid', L, [], m => {
+    const H = [0, 8, 10, 13][L],
+      b = base(m, H, 4);
+    stoneBox(b, 0, 0, 0, 23, 3, 23, 'stone', 4, 2);
+    stoneBox(b, 1, 4, 1, 22, H - 1, 22, L >= 2 ? 'stone' : 'wood', 5, 3);
+    const t = m.part('top', { parent: 'base', size: [24, 5, 24], pivot: [12, 0, 12], at: [12, H, 12] });
+    for (let i = 0; i < 24; i += 6)
+      t.box(i, 0, 0, i + 2, 2, 2, 'stoneL')
+        .box(i + 3, 0, 21, i + 5, 2, 23, 'stoneL')
+        .box(0, 0, i, 2, 2, i + 2, 'stoneL');
+    t.box(2, 0, 2, 21, 0, 21, L === 3 ? 'iron' : 'woodD');
+    if (L === 3) for (let i = 2; i < 23; i += 5) t.box(i, 1, 23, i, 3, 23, 'ironL').box(23, 1, i, 23, 3, i, 'ironL');
+    anims(m, { top: cyc({ sy: 1 }, { sy: 1 }) }, RECOIL);
+  });
+
+// ---- Velesovo blato: niska lokva sa mehurima (prelazi se preko nje)
+const blato = L =>
+  make('velesovo-blato', 'Velesovo blato', L, [], m => {
+    const H = [0, 3, 4, 6][L],
+      b = m.part('base', { size: [24, 3, 24], pivot: [12, 0, 12], at: [0, 0, 0] });
+    for (let z = 0; z < 24; z++)
+      for (let x = 0; x < 24; x++) {
+        const d = Math.hypot(x - 11.5, z - 11.5) + noise(x, 0, z) * 3;
+        if (d < 12.5) b.set(x, 0, z, d < 9 ? 'woodD' : 'moss');
+        if (d < 8 && noise(x, 3, z) < 0.2) b.set(x, 1, z, 'wood');
+      }
+    const t = m.part('top', { parent: 'base', size: [20, H + 1, 20], pivot: [10, 0, 10], at: [12, 1, 12] });
+    for (let i = 0; i < 4 + L * 2; i++) {
+      const a = i * 2.4,
+        r = 2 + (i % 4) * 2;
+      t.ellipsoid(10 + Math.cos(a) * r, 0.6, 10 + Math.sin(a) * r, 1.4, 1 + (i % 2), 1.4, i % 3 ? 'wood' : 'snakeD');
+    }
+    for (let i = 0; i < L; i++) t.box(4 + i * 5, 0, 3 + i * 4, 4 + i * 5, H, 3 + i * 4, 'snake');
+    anims(m, { top: cyc({ sy: 0.8 }, { sy: 1.1 }) }, RECOIL);
+  });
+
+// ---- Svetogorov kamen: ogromna stena lebdi nad napuklom zemljom
+const svetogor = L =>
+  make('svetogorov-kamen', 'Svetogorov kamen', L, ['glowFairy'], m => {
+    const H = [0, 6, 8, 10][L],
+      b = base(m, H);
+    plinth(b, L);
+    b.cylinder('y', 12, 12, 8, 2, 2, 'glowFairy').cylinder('y', 12, 12, 6.5, 2, 2, 'stoneD');
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2;
+      const x = Math.round(12 + Math.cos(a) * 9),
+        z = Math.round(12 + Math.sin(a) * 9);
+      b.box(x, 2, z, x + (i % 2), 3 + L + (i % 3), z + 1, 'stoneD');
+    }
+    const t = m.part('top', { parent: 'base', size: [18, 14, 18], pivot: [9, 0, 9], at: [12, H, 12] });
+    t.ellipsoid(9, 7, 9, 5 + L * 0.8, 4 + L * 0.7, 5 + L * 0.8, 'stone').ellipsoid(9, 9, 9, 4, 3, 4, 'stoneL');
+    t.box(8, 6, 13 + L, 9, 8, 14 + L, 'glowFairy').box(3, 6, 8, 4, 7, 9, 'glowFairy');
+    anims(m, { top: cyc({ y: 1, ry: 0 }, { y: 2.5, ry: 20 }, { y: 1, ry: 40 }) }, [
+      [0, { y: 1 }],
+      [0.25, { y: -3 }],
+      [1, { y: 1 }],
+    ]);
+  });
+
+export const tdKule2 = [zid, blato, svetogor, gnezdo, lubarda, barjak, vidarica, kolo, siljci, rudnik, kip].flatMap(f =>
+  [1, 2, 3].map(f),
+);

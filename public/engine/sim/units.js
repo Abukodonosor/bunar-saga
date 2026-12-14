@@ -73,6 +73,7 @@ export function refreshFlags(s, u) {
     root = false,
     silence = false,
     slow = 0,
+    free = 1, // TD: koliko brzine ostaje kad se razlicita usporenja nadovezuju
     miss = 0,
     vuln = 0,
     armor = 0;
@@ -81,7 +82,7 @@ export function refreshFlags(s, u) {
     if (d.stun) stun = true;
     if (d.root) root = true;
     if (d.silence) silence = true;
-    if (d.slow) slow = Math.max(slow, st.v || d.slow);
+    if (d.slow) ((slow = Math.max(slow, st.v || d.slow)), (free *= 1 - (st.v || d.slow)));
     if (d.miss) miss = Math.max(miss, d.miss);
     if (d.vuln) vuln += d.vuln;
     if (d.armor) armor += d.armor;
@@ -89,7 +90,9 @@ export function refreshFlags(s, u) {
   u.stun = stun;
   u.root = root;
   u.silence = silence;
-  u.slow = Math.min(0.9, slow);
+  const cap = u.side === 1 ? s.rules.slowCap : null;
+  // bos se usporava do nesto vise od pola granice, da ostane opasan
+  u.slow = cap ? Math.min(u.boss ? cap * 0.6 : cap, 1 - free) : Math.min(0.9, slow);
   u.miss = miss;
   u.vuln = vuln;
   u.armorMod = armor;

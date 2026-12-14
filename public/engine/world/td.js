@@ -7,8 +7,8 @@
 //     - prvi deo staze pocinje kod spawn-a; deo bez `next` (ili prazan niz) zavrsava kod bunara
 //     - `next` sa vise id-eva je racvanje; grane se kasnije spajaju tako sto vise delova ima isti `next`
 //   starts[]: { slot, x, z } pocetna tacka igraca, u zoni njegove staze
-//   build: { near, clear, keep } ZAJEDNICKA gradnja, bez zona: svako gradi od `clear` do `near` polja od bilo kog puta i
-//     dalje od `keep` polja od bunara; sam put (`clear`) se nikad ne zazidjuje. Mapa sa `build` nema owner/starts.
+//   build: { keep, spawn } ZAJEDNICKA gradnja na celoj mapi, bez zona: svako polje osim kruga `keep` oko bunara i
+//     `spawn` polja oko ulaza. Mapa sa `build` nema owner/starts.
 import { decodeTerrain, WALK, MAX_STEP } from './format.js';
 
 const isNum = v => typeof v === 'number' && Number.isFinite(v);
@@ -164,9 +164,9 @@ export function tdErrors(map, walkAt, where = `mapa '${map.id}'`) {
     if (map.mode === 'td' && routes.length < 2) err.push(`${where}: staza '${l.id}' nema racvanje (TD staza se grana)`);
   }
   if (map.build) {
-    const { near, clear, keep = 0 } = map.build;
-    if (!(isNum(near) && isNum(clear) && isNum(keep) && clear > 0 && near >= clear + 2 && keep >= 0))
-      err.push(`${where}: build mora biti { near, clear, keep } sa near >= clear + 2`);
+    const { keep, spawn } = map.build;
+    if (!(isNum(keep) && isNum(spawn) && keep >= 3 && spawn >= 0))
+      err.push(`${where}: build mora biti { keep, spawn }`);
     if (lanes.some(l => l.owner !== undefined) || list(map.starts).length)
       err.push(`${where}: zajednicka mapa (build) nema owner ni starts`);
   }
@@ -236,59 +236,23 @@ export function createTdGrid(map) {
         for (let z = Math.max(0, r[1]); z < Math.min(h, r[1] + r[3]); z++)
           for (let x = Math.max(0, r[0]); x < Math.min(w, r[0] + r[2]); x++)
             if (walk[z * w + x]) zone[z * w + x] = (Number.isInteger(l.owner) ? l.owner : 7) + 1;
-  const path = map.build ? sharedZone(map, { w, h, walk, zone }) : null;
+  if (map.build) sharedZone(map, { w, h, walk, zone });
   const cellOf = p => Math.floor(p.z) * w + Math.floor(p.x);
   const spawns = list(map.lanes)
     .filter(l => l.spawn)
     .map(l => cellOf(l.spawn));
-  return { w, h, walk, level, zone, path, blocked, well: map.well, spawns };
+  return { w, h, walk, level, zone, blocked, well: map.well, spawns };
 }
 
-// Oznaci polja (sredina) na najvise r od izlomljene linije: fn(indeks, kvadrat udaljenosti).
-function nearPath(g, points, r, fn) {
-  for (let k = 0; k + 1 < points.length; k++) {
-    const a = points[k],
-      b = points[k + 1];
-    for (let z = Math.max(0, Math.floor(Math.min(a[1], b[1]) - r)); z < Math.min(g.h, Math.max(a[1], b[1]) + r); z++)
-      for (
-        let x = Math.max(0, Math.floor(Math.min(a[0], b[0]) - r));
-        x < Math.min(g.w, Math.max(a[0], b[0]) + r);
-        x++
-      ) {
-        const d = segD2(x + 0.5, z + 0.5, a, b);
-        if (d <= r * r) fn(z * g.w + x, d);
-      }
-  }
-}
-
-// Zajednicka gradnja (map.build): zona 1 = dozvoljeno polje. Vraca masku puta (tu idu samo zamke).
+// Zajednicka gradnja (map.build): zona 1 = svako prohodno polje osim kruga oko bunara i samih ulaza.
 function sharedZone(map, g) {
-  const { near = 6, clear = 2, keep = 0 } = map.build;
-  const path = new Uint8Array(g.w * g.h);
-  for (const p of list(map.paths))
-    nearPath(g, list(p.points), near, (i, d) => {
-      if (!g.walk[i]) return;
-      const x = (i % g.w) + 0.5 - map.well.x,
-        z = Math.floor(i / g.w) + 0.5 - map.well.z;
-      if (x * x + z * z < keep * keep) return;
-      g.zone[i] = 1;
-      if (d < clear * clear) path[i] = 1;
-    });
-  return path;
-}
-
-// Rute staze na zajednickoj mapi: svaka ruta sme samo polja uz svoj put (i krug oko bunara). Kule tamo ne mogu da
-// stoje, pa se polje rute racuna jednom i gradnja ga ne menja. Isti oblik kao laneDeny.
-export function laneCorridors(map, g, laneId) {
-  const byId = new Map(list(map.paths).map(p => [p.id, p]));
-  const routes = allRoutes(map, laneId),
-    r = map.build?.clear ?? 2;
-  const deny = routes.map(ids => {
-    const a = new Uint8Array(g.w * g.h).fill(1);
-    for (const id of ids) nearPath(g, list(byId.get(id)?.points), r, i => (a[i] = 0));
-    return a;
-  });
-  return { routes, deny };
+  const { keep = 0, spawn = 0 } = map.build;
+  const free = [{ ...map.well, r: keep }, ...list(map.lanes).map(l => ({ ...l.spawn, r: spawn }))];
+  for (let i = 0; i < g.walk.length; i++) {
+    const x = (i % g.w) + 0.5,
+      z = Math.floor(i / g.w) + 0.5;
+    if (g.walk[i] && free.every(p => (x - p.x) ** 2 + (z - p.z) ** 2 >= p.r * p.r)) g.zone[i] = 1;
+  }
 }
 
 // BFS od bunara (4 pravca, stepenik <= 1) preko prohodnih, nezauzetih polja; `extra` = polje (ili niz polja) koje

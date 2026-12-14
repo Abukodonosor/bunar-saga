@@ -161,7 +161,8 @@ export function tickEnemy(s, e, dt) {
         const v = (e.td && s.hooks.steer?.(s, e)) || s.nav.dirToWell(s.field, e.x, e.z);
         dx = v.x;
         dz = v.z;
-        if (dx === 0 && dz === 0) {
+        // stop: stoji i rusi kulu koja zatvara put (td-path.js)
+        if (!v.stop && dx === 0 && dz === 0) {
           dx = w.x - e.x;
           dz = w.z - e.z;
         }

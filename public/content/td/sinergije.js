@@ -4,9 +4,9 @@
 // Junak kog ovde nema igra bez omiljenih vrsta.
 export const favorites = {
   marko: ['lubarda', 'barjak'],
-  gilgames: ['kamenomet', 'barjak'],
+  gilgames: ['zid', 'barjak'],
   herkul: ['kamenomet', 'lubarda'],
-  kamenko: ['kamenomet', 'siljci'],
+  kamenko: ['kamenomet', 'svetogorov-kamen'],
   kiklop: ['kamenomet', 'strelara'],
   patuljak: ['lubarda', 'rudnik-zelja'],
   biberce: ['zmijsko-gnezdo', 'siljci'],
@@ -14,15 +14,15 @@ export const favorites = {
   dazbog: ['svarogova-vatra', 'vidarica'],
   vesna: ['vidarica', 'vilinsko-kolo'],
   ravijojla: ['vilinsko-kolo', 'strelara'],
-  veles: ['zmijsko-gnezdo', 'rudnik-zelja'],
+  veles: ['zmijsko-gnezdo', 'velesovo-blato'],
   svetovid: ['barjak', 'strelara'],
-  stribog: ['moranin-kamen', 'strelara'],
+  stribog: ['moranin-kamen', 'svetogorov-kamen'],
   mokos: ['vidarica', 'moranin-kamen'],
   jarilo: ['svarogova-vatra', 'siljci'],
   tesla: ['perunov-hrast', 'rudnik-zelja'],
   russell: ['barjak', 'perunov-hrast'],
   azazel: ['zmijsko-gnezdo', 'svarogova-vatra'],
-  mravojed: ['siljci', 'vilinsko-kolo'],
+  mravojed: ['siljci', 'velesovo-blato'],
 };
 
 // Junakov kip: jedan po igracu, otvara se na nivou junaka `heroLevel`. Ponasanje bira KLASA junaka (`roles`), a uz
@@ -30,7 +30,7 @@ export const favorites = {
 export const kip = {
   id: 'junakov-kip',
   name: 'Junakov kip',
-  cat: 'posebno',
+  cat: 'podrska',
   desc: 'Samo jedan po igraču. Bori se kao tvoj junak i jača sa njim.',
   model: 'td-junakov-kip',
   projectile: 'kugla',

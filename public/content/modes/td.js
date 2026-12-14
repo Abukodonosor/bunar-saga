@@ -1,5 +1,5 @@
-// Odbrana kulama (docs/TD-REDIZAJN.md): junaci se bore kao u Hero Siege-u, a kule su dodatno oruzje tima. Svi igraju na
-// istoj mapi, Bunar je u sredini, cudovista dolaze spolja rutama koje se racvaju i spajaju. Pobeda posle poslednjeg
+// Odbrana kulama (docs/TD-REDIZAJN.md): junaci se bore kao u Hero Siege-u, a od kula i zidova tim pravi lavirint. Svi igraju na
+// istoj mapi, Bunar je u sredini, a cudovista sa svih strana idu najkracim putem; zatvoren put probijaju kroz kule. Pobeda posle poslednjeg
 // talasa, poraz kad bunar padne. Sve brojke trajanja i ekonomije su ovde, kule i veze sa junacima u content/td/.
 import { statuses, combos } from './rules.js';
 import opsada from './opsada.js';
@@ -11,8 +11,10 @@ export default {
   name: 'Odbrana kulama',
   map: 'td-centar',
   objective: 'obj.td',
-  desc: 'Borite se junacima, a kulama pokrijte puteve: 20 talasa dolazi sa svih strana do Bunara.',
-  statuses,
+  desc: 'Napravite lavirint od zidova i kula, i borite se junacima dok 20 talasa traži put do Bunara.',
+  // usporenja raznih kula se nadovezuju (led, blato, tezina, smola), najvise do `slowCap`
+  statuses: [...statuses, { id: 'lepak', name: 'U blatu', slow: 0.3 }, { id: 'tezina', name: 'Otežan', slow: 0.2 }],
+  slowCap: 0.75,
   combos,
   // bunar se brani malo; cudoviste koje stigne do njega ga udari jednom (`td.leak`) i nestaje
   well: { hp: 4000, armor: 0, r: 1.6, regen: 2, dmg: 40, range: 6, atkCd: 0.6, bossMult: 1 },
@@ -60,16 +62,19 @@ export default {
   phases: [{ id: 'kule', kind: 'maze', text: 'phase.td', objective: 'obj.td' }],
   td: {
     // gradnja: kula je `size` x `size` polja, junak gradi do `reach` polja od sebe; prodaja vraca `refund` ulozenog,
-    // potpuna popravka kosta `repair` ulozenog; zivot raste po `hp`; `smash` = koliko jako bosovi ruse kule
+    // potpuna popravka (i obnova rusevine) kosta `repair` ulozenog; zivot raste po `hp`; cudovista udaraju kule `siege`
+    // puta svoje stete, a bosovi jos `smash` puta jace i sa zahvatom
     build: {
       size: 2,
       reach: 5,
       refund: 0.7,
       repair: 0.35,
       calm: 2,
-      smash: 1,
+      siege: 0.6,
+      smash: 1.3,
       hp: [1, 1.5, 2.3, 3.4, 5],
       max: { base: 10, perPlayer: 6 }, // zajednicko ogranicenje tima
+      walls: { base: 24, perPlayer: 16 }, // zidovi se broje posebno
     },
     // veze junaka i kula: snaga kule je 1 + zbir (td-towers.js)
     bonds: {
@@ -83,24 +88,25 @@ export default {
     // otvorene staze od talasa `wave`, za 1..8 igraca
     lanes: {
       open: [
-        { wave: 1, n: [1, 2, 2, 3, 4, 4, 5, 5] },
-        { wave: 7, n: [1, 2, 3, 4, 5, 5, 6, 7] },
-        { wave: 13, n: [2, 3, 4, 5, 6, 7, 8, 8] },
+        { wave: 1, n: [1, 2, 2, 3, 3, 3, 4, 4] },
+        { wave: 7, n: [1, 2, 3, 4, 4, 5, 5, 6] },
+        { wave: 13, n: [2, 3, 4, 5, 6, 6, 7, 8] },
       ],
     },
     // cudoviste koje stigne do bunara: steta bunaru (puta `boss` / `elite`) i nestaje bez zlata
     leak: { dmg: 50, elite: 3, super: 8, boss: 16 },
     waves: {
       count: 20,
-      first: 45, // s gradnje pre prvog talasa
-      pause: 18, // s gradnje kad je talas ociscen
+      first: 55, // s gradnje pre prvog talasa
+      pause: 30, // s gradnje kad je talas ociscen
       gap: 60, // najduze s od kraja izlaska talasa do sledeceg (i kad stari nije ociscen)
-      every: 1.1, // s izmedju dva cudovista na istoj stazi
-      solo: 1.45, // sam igrac: vise zlata od cudovista, jer mu niko ne deli zaradu ni kule
+      every: 1.2, // s izmedju dva cudovista na istoj stazi
+      solo: 1.6, // sam igrac: vise zlata od cudovista, jer mu niko ne deli zaradu ni kule
       // zivot cudovista po igracu preko prvog, na 10. talasu (raste od nule): tim vredi vise od zbira igraca, ali tek
       // kad ojaca, pa pocetak partije nije tezi
       team: 0.14,
-      growth: { hp: 0.14, dmg: 0.06, count: 0.04, gold: 0.05, xp: 0.05 },
+      // hp: 1 + hp*w + hp2*w^2: pocetak blag, kraj jak
+      growth: { hp: 0.1, hp2: 0.0085, dmg: 0.07, count: 0.06, gold: 0.02, xp: 0.04 },
       gold: 1.2, // zlato od cudovista u ovom rezimu (kule traze vise zlata nego knjige)
       bonus: { gold: 60, perWave: 10 }, // zlato svakom junaku kad je talas ociscen
       tiers: [
@@ -176,10 +182,11 @@ export default {
   // pojacani talasi za tezine od 2 navise (sim/surge.js): na svaku granu staze ide druga ceta
   surge: {
     size: 2, // ceta se deli na grane staze
-    ramp: 14, // prvih talasa cete su manje (jos nema kula)
+    ramp: 26, // prvih talasa cete su manje (jos nema kula)
     late: 0.1, // kasni talasi su zilaviji: kule inace rastu brze od njih
     cap: 350,
     super: 'oklopni-div',
+    superHp: 0.5, // uz dvostruki stit: upola manje zivota nego u opsadi
     champion: { hp: 2.2, dmg: 1.4, gold: 2.2, xp: 2.2 },
     squads: [
       { id: 'brzi', units: [['drekavac', 4]] },

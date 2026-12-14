@@ -1,7 +1,7 @@
 // Generator TD mape "Bunar u sredini" (raspored td-v2, docs/MAPA.md odeljak 11, docs/TD-REDIZAJN.md). Jedna zajednicka
 // mapa bez zona po igracu: Bunar i svi junaci su u sredini kamenog kruga, a cudovista dolaze sa 8 ulaza na rubu. Svaka
 // staza se racva na spoljnom prstenu (levo/desno), jos jednom na unutrasnjem, i zrakama ulazi u krug. Susedne staze
-// dele prolaze, pa se rute raznih ulaza spajaju. Gde se gradi kaze `build` (udaljenost od puta), ne pravougaonici.
+// dele prolaze, pa se rute raznih ulaza spajaju. Lavirint se gradi na celom podu (`build`).
 // Deterministicki; ponovo se pravi sa:
 //   node public/content/maps/gen/build.mjs td-centar && npx prettier --write public/content/maps/td-centar.js
 import { encodeTerrain, CODE } from '../../../engine/world/format.js';
@@ -9,9 +9,9 @@ import { encodeTerrain, CODE } from '../../../engine/world/format.js';
 export const W = 176,
   H = 176;
 const C = 88; // sredina: Bunar
-const R = { portal: 80, outer: 58, inner: 38, circle: 15, well: 5 };
+const R = { portal: 82, outer: 48, inner: 31, circle: 15, well: 5 };
 const FLOOR = 6; // pod je do ovoliko polja od sredine puta
-const BUILD = { near: 6, clear: 2, keep: 16 }; // gradi se od `clear` do `near` polja od puta, van kruga `keep`
+const BUILD = { keep: 7, spawn: 3 }; // gradi se svuda osim `keep` polja oko Bunara i `spawn` polja oko ulaza
 const NAMES = ['sever', 'severoistok', 'istok', 'jugoistok', 'jug', 'jugozapad', 'zapad', 'severozapad'];
 // redosled otvaranja: suprotne strane, pa izmedju njih (svaki pocetni niz je ravnomerno rasporedjen)
 const ORDER = [1, 5, 3, 7, 2, 6, 4, 8];

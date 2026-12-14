@@ -8,8 +8,8 @@ import { spawnSummon } from './spawn.js';
 import { giveGold, giveXp } from './heroes.js';
 
 // udarci pa podrska; validator (content/schema.js) ne pusta druge
-export const TD_EFFECTS = ['single', 'multi', 'chain', 'splash', 'trap', 'aura', 'heal', 'summon', 'income'];
-const SUPPORT = new Set(['aura', 'heal', 'summon', 'income']);
+export const TD_EFFECTS = ['single', 'multi', 'chain', 'splash', 'trap', 'wall', 'aura', 'heal', 'summon', 'income'];
+const SUPPORT = new Set(['wall', 'aura', 'heal', 'summon', 'income']);
 const r1 = v => Math.round(v * 10) / 10;
 const cfg = s => s.mode.td || {};
 const bonds = s => cfg(s).bonds || {};
@@ -49,7 +49,7 @@ export function setLevel(s, t, L) {
   t.dmg = st.dmg;
   t.model = `${def.model}-${Math.min(3, L)}`;
   const grown = cfg(s).build?.hp ?? [1],
-    max = (def.hp ?? 400) * grown[Math.min(grown.length, L) - 1];
+    max = (def.hp ?? 400) * grown[Math.min(grown.length, L) - 1] * (st.life ?? 1);
   t.hp = t.broken ? 0 : Math.min(max, (t.hp ?? 0) + max - (t.maxHp ?? 0));
   t.maxHp = max;
 }
@@ -301,12 +301,12 @@ export const dropPets = t => {
 };
 
 // ---------------------------------------------------------------------------------------------------------------
-// rusenje: bos, super i elitno cudoviste udaraju kulu pored koje prolaze, osim dok se bore sa junakom
+// rusenje: obicna cudovista ruse samo kulu koja im zatvara put (td-path.js); bos i super usput udaraju i kulu pored koje
+// prolaze, osim dok se bore sa junakom, a svaki njihov udarac zahvati i susedne kule
 
 function smash(s, dt) {
-  const k = cfg(s).build?.smash ?? 1;
   for (const e of s.enemies) {
-    if (!e.td || e.dead || e.stun || !(e.boss || e.guard || e.champion)) continue;
+    if (!e.td || e.dead || e.stun || !(e.boss || e.guard)) continue;
     if ((e.smashT = (e.smashT ?? 0) - dt) > 0) continue;
     if (e.aggro && s.byId.get(e.aggro)?.type === 'hero') continue;
     const reach = (e.r || 0.5) + Math.min(e.range, 2) + 1;
@@ -325,20 +325,30 @@ function smash(s, dt) {
     }
     e.smashT = e.atkCd / (1 + buffSum(e, 'atkSpeed'));
     setAnim(e, 'attack', 0.4);
-    hurtTower(s, best, e.dmg * k, e);
+    hurtTower(s, best, e.dmg, e);
   }
 }
 
+// Udarac cudovista u kulu: `build.siege` je koliko ukupno slabije udaraju kule nego junake, `smash` koliko jace bosovi.
 export function hurtTower(s, t, amount, src = null) {
-  if (t.broken) return;
-  t.hp -= amount;
-  t.hurtT = s.t;
-  emit(s, { e: 'hit', id: t.id, x: t.x, z: t.z, n: Math.round(amount), src: src?.id ?? 0, tower: true });
-  if (t.hp > 0) return;
-  t.hp = 0;
-  t.broken = true;
-  dropPets(t);
-  emit(s, { e: 'maze', kind: 'broken', id: t.id, tower: t.kind, x: t.x, z: t.z });
+  const B = cfg(s).build || {},
+    big = !!(src?.boss || src?.guard);
+  const hit = (q, n) => {
+    if (q.broken) return;
+    q.hp -= n;
+    q.hurtT = s.t;
+    emit(s, { e: 'hit', id: q.id, x: q.x, z: q.z, n: Math.round(n), src: src?.id ?? 0, tower: true });
+    if (q.hp <= 0) {
+      q.hp = 0;
+      q.broken = true; // rusevina: ne radi i ne zatvara put dok se ne obnovi
+      dropPets(q);
+      emit(s, { e: 'maze', kind: 'broken', id: q.id, tower: q.kind, x: q.x, z: q.z });
+    }
+    s.hooks.tower?.(s, q);
+  };
+  const n = src ? amount * (B.siege ?? 1) * (big ? (B.smash ?? 1) : 1) : amount;
+  hit(t, n);
+  if (big) for (const q of s.td.towers) if (q !== t && !q.def.trap && d2(q, t) <= 9) hit(q, n * 0.5);
 }
 
 // ---------------------------------------------------------------------------------------------------------------

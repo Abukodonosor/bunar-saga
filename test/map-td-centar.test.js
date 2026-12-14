@@ -1,18 +1,12 @@
 // Zajednicka TD mapa "Bunar u sredini" (docs/MAPA.md, odeljak 11): Bunar i junaci u centru, 8 ulaza na rubu, rute koje
-// se dvaput racvaju i spajaju, gradnja uz sve puteve bez zona, put koji kula ne moze da zatvori.
+// se dvaput racvaju i spajaju, gradnja na celom podu, bez zona.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import map from '../public/content/maps/td-centar.js';
 import generate from '../public/content/maps/gen/td-centar.gen.js';
 import { createNav, validateMap } from '../public/engine/world/nav.js';
-import {
-  routeFor,
-  allRoutes,
-  createTdGrid,
-  canBuildCells,
-  laneCorridors,
-  routeField,
-} from '../public/engine/world/td.js';
+import { routeFor, allRoutes, createTdGrid } from '../public/engine/world/td.js';
+import { createFlow, tracePath } from '../public/engine/world/td-flow.js';
 
 const clone = o => JSON.parse(JSON.stringify(o));
 const [W, H] = map.size;
@@ -46,7 +40,7 @@ test('svaki ulaz ima 4 rute slicne duzine koje se racvaju, spajaju i zavrsavaju 
       let len = 0;
       for (let i = 1; i < points.length; i++)
         len += Math.hypot(points[i][0] - points[i - 1][0], points[i][1] - points[i - 1][1]);
-      assert.ok(len > 100 && len < 135, `${l.id}: ${len.toFixed(0)}`);
+      assert.ok(len > 90 && len < 130, `${l.id}: ${len.toFixed(0)}`);
       for (const [x, z] of points.slice(0, -1)) assert.ok(nav.walkable(x, z), `${l.id} (${x}, ${z})`);
     }
   }
@@ -56,28 +50,20 @@ test('svaki ulaz ima 4 rute slicne duzine koje se racvaju, spajaju i zavrsavaju 
   assert.equal(new Set(ends).size, 8, '24 zavrsna dela idu kroz 8 istih prolaza');
 });
 
-test('gradnja: uz put sme, na putu i u kamenom krugu ne; ni sa svim poljima zauzetim put se ne zatvara', () => {
+test('gradi se na celom podu osim oko Bunara i na samim ulazima; sa svakog ulaza se stize', () => {
   const g = createTdGrid(map),
-    at = (x, z) => z * W + x;
-  const cx = W / 2;
-  assert.equal(g.path[at(cx, 62)], 1, 'sredina severnog puta');
-  assert.equal(g.zone[at(cx + 3, 60)], 1, 'pored puta se gradi');
-  assert.equal(g.zone[at(cx + 8, cx)], 0, 'kameni krug je slobodan');
-  let n = 0;
-  for (let i = 0; i < g.zone.length; i++) if (g.zone[i] && !g.path[i]) ((g.blocked[i] = 1), n++);
-  assert.ok(n > 5000, `${n} polja za gradnju`);
-  for (const l of map.lanes) {
-    const { deny } = laneCorridors(map, g, l.id),
-      i = at(Math.floor(l.spawn.x), Math.floor(l.spawn.z));
-    for (const d of deny) assert.ok(Number.isFinite(routeField(g, d).dist[i]), l.id);
-  }
-  assert.equal(
-    canBuildCells(createTdGrid(map), [
-      [cx + 3, 60],
-      [cx + 4, 60],
-    ]).ok,
-    true,
-  );
+    at = (x, z) => z * W + x,
+    c = W / 2;
+  let walk = 0,
+    zone = 0;
+  for (let i = 0; i < g.walk.length; i++) ((walk += g.walk[i]), (zone += g.zone[i]));
+  assert.ok(zone > walk * 0.95, `${zone} od ${walk} prohodnih polja`);
+  assert.equal(g.zone[at(c, 62)], 1, 'i na samom putu');
+  assert.equal(g.zone[at(c + 4, c)], 0, 'uz Bunar ne');
+  const spawn = map.lanes[0].spawn;
+  assert.equal(g.zone[at(Math.floor(spawn.x), Math.floor(spawn.z))], 0, 'na ulazu ne');
+  const f = createFlow(g);
+  for (const l of map.lanes) assert.ok(tracePath(f, at(Math.floor(l.spawn.x), Math.floor(l.spawn.z))).open, l.id);
 });
 
 test('validator: zajednicka mapa ne sme da ima vlasnike, a build mora da ostavi mesta', () => {
@@ -90,5 +76,5 @@ test('validator: zajednicka mapa ne sme da ima vlasnike, a build mora da ostavi 
     );
   };
   bad(m => (m.lanes[0].owner = 0), /nema owner/);
-  bad(m => (m.build = { near: 3, clear: 2, keep: 0 }), /near >= clear/);
+  bad(m => (m.build = { keep: 0, spawn: 2 }), /keep, spawn/);
 });

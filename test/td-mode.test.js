@@ -1,6 +1,6 @@
 // TD mod na zajednickoj mapi (docs/TD-REDIZAJN.md; docs/ENGINE.md odeljak 8): junaci u centru, ulazi koji se otvaraju,
-// talasi po rutama, gradnja sa razlozima odbijanja i zajednickim ogranicenjem, prodaja, curenje, poraz i pobeda. Stara
-// mapa sa zonama po igracu je iskljucena opcija i proverava se na kraju. Kule u borbi su u test/td-towers.test.js.
+// talasi, gradnja sa razlozima odbijanja i zajednickim ogranicenjem, prodaja, curenje, poraz i pobeda. Lavirint je u
+// test/td-maze.test.js, a kule u borbi u test/td-towers.test.js.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { content, index, makeTd, run, buildAt, spots, tower } from './helpers/td.js';
@@ -8,7 +8,7 @@ import { createRegistry } from '../public/engine/content/registry.js';
 import { siegeCommand, takeEvents, viewFor, step } from '../public/engine/sim/siege.js';
 import { spawnEnemy } from '../public/engine/sim/spawn.js';
 import { kill } from '../public/engine/sim/units.js';
-import { waveUnits, towerCap } from '../public/engine/sim/td.js';
+import { waveUnits, towerCap, wallCap } from '../public/engine/sim/td.js';
 import { playMatch, joinMidMatch } from '../public/engine/sim/bot.js';
 
 const mode = content.mode('td');
@@ -17,14 +17,11 @@ test('pocetak: svi junaci su kod Bunara u sredini, nema dodeljenih staza', () =>
   const s = makeTd({ n: 8 });
   for (const h of s.heroes) {
     assert.ok(Math.hypot(h.x - s.well.x, h.z - s.well.z) < 4, h.heroId);
-    assert.equal(h.tdLane, undefined);
   }
-  assert.ok(s.td.lanes.every(L => L.owner === null));
   const v = viewFor(s, 'p1').td;
   assert.equal(v.state, 'build');
-  assert.equal(v.lane, null);
   assert.deepEqual([v.towers, v.cap], [0, towerCap(s)]);
-  assert.equal(v.types.length, 13);
+  assert.equal(v.types.length, 16);
 });
 
 test('ulazi: broj zavisi od igraca i talasa, novi se najavi pre svog talasa', () => {
@@ -66,10 +63,10 @@ test('talasi: sastav po tieru i rastu, boss svaki 5. talas, ista seme = isti tok
   assert.ok(a.enemies.length > 0);
   assert.deepEqual(pos(a), pos(b));
   assert.equal(evA.length, evB.length);
-  assert.equal(new Set(a.enemies.map(e => e.td.route)).size, 4);
+  assert.equal(new Set(a.enemies.map(e => e.td.route)).size, 4, 'letaci dobijaju sve cetiri rute mape');
 });
 
-test('gradnja: svako svuda uz put; razlozi odbijanja i zajednicko ogranicenje tima', () => {
+test('gradnja: svako svuda; razlozi odbijanja i zajednicko ogranicenje tima', () => {
   const s = makeTd({ n: 2, gold: 1e6 });
   const list = spots(s, { gap: 3 });
   assert.ok(buildAt(s, 'p1', 'strelara', list[0]).ok);
@@ -77,8 +74,8 @@ test('gradnja: svako svuda uz put; razlozi odbijanja i zajednicko ogranicenje ti
   assert.ok(buildAt(s, 'p2', 'strelara', list[1]).ok, 'drugi igrac gradi pored prvog');
   assert.equal(buildAt(s, 'p1', 'nema-te-kule', list[2]).reason, 'unknownTower');
   const c = s.w / 2;
-  assert.equal(buildAt(s, 'p1', 'strelara', { cx: c + 6, cz: c }).reason, 'zone', 'kameni krug');
-  assert.equal(buildAt(s, 'p1', 'strelara', { cx: c - 1, cz: 62 }).reason, 'path', 'na putu');
+  assert.equal(buildAt(s, 'p1', 'strelara', { cx: c + 3, cz: c }).reason, 'zone', 'uz Bunar');
+  assert.ok(buildAt(s, 'p1', 'strelara', { cx: c - 1, cz: 64 }).ok, 'i na samom putu');
   const h = s.players.p1;
   h.x = h.z = c;
   assert.equal(
@@ -92,11 +89,14 @@ test('gradnja: svako svuda uz put; razlozi odbijanja i zajednicko ogranicenje ti
   h.gold = 10;
   assert.equal(buildAt(s, 'p1', 'strelara', list[3]).reason, 'noGold');
   h.gold = 1e6;
-  let k = 2;
+  let k = 3;
   for (const spot of list.slice(3)) if (k < towerCap(s) && buildAt(s, k % 2 ? 'p1' : 'p2', 'strelara', spot).ok) k++;
   assert.equal(s.td.towers.length, towerCap(s));
   assert.equal(buildAt(s, 'p2', 'strelara', spots(s)[0]).reason, 'limit');
-  assert.equal(viewFor(s, 'p1').td.types[0].why, 'limit');
+  const why = id => viewFor(s, 'p1').td.types.find(t => t.id === id).why;
+  assert.deepEqual([why('strelara'), why('zid')], ['limit', null], 'zidovi se broje posebno');
+  for (const spot of spots(s)) buildAt(s, 'p1', 'zid', spot);
+  assert.ok(s.td.towers.filter(t => t.def.wall).length <= wallCap(s));
 });
 
 test('unapredjenje tudje kule sme, prodaja ne (osim kad graditelja vise nema); povrat 70%', () => {
@@ -116,32 +116,10 @@ test('unapredjenje tudje kule sme, prodaja ne (osim kad graditelja vise nema); p
   assert.ok(siegeCommand(s, 'p1', { kind: 'sell', tower: t.id }).ok);
   assert.equal(h.gold, gold + Math.floor(spent * 0.7));
   assert.equal(s.td.towers.length, 0);
-  assert.equal(s.td.grid.blocked[t.cells[0]], 0, 'polje je slobodno posle prodaje');
+  assert.equal(s.td.flow.toll[t.cells[0]], 0, 'polje je slobodno posle prodaje');
   const t2 = tower(s, buildAt(s, 'p1', 'kamenomet', spots(s)[0]));
   s.heroes.splice(0, 1);
   assert.ok(siegeCommand(s, 'p2', { kind: 'sell', tower: t2.id }).ok, 'graditelj je otisao');
-});
-
-test('kule ne skrecu cudovista: sa punim obodom puta talas ipak stize do Bunara i curi', () => {
-  const s = makeTd({ gold: 1e6 });
-  s.td.t = 1e9;
-  s.well.dmg = 0;
-  for (const spot of spots(s, { gap: 2 }))
-    if (s.td.towers.length < towerCap(s)) buildAt(s, 'p1', 'moranin-kamen', spot);
-  for (const t of s.td.towers) t.atkT = 1e9;
-  s.heroes[0].x = s.heroes[0].z = 4;
-  const L = s.td.lanes[0].lane.spawn,
-    e = spawnEnemy(s, 'drekavac', L.x, L.z);
-  e.td = { lane: 0, route: 1, wave: 0, k: 1 };
-  s.well.regen = 0;
-  const hp0 = s.well.hp;
-  const ev = run(s, 60);
-  assert.ok(
-    ev.some(x => x.kind === 'leak' && x.id === e.id),
-    'stiglo do Bunara',
-  );
-  assert.equal(e.td.route, 1, 'ostalo na svojoj ruti');
-  assert.ok(s.well.hp < hp0 && e.dead && e.leaked);
 });
 
 test('poraz: curenje obara bunar; pobeda: poslednji talas ociscen (kratka partija)', () => {
@@ -186,16 +164,4 @@ test('botovi: 2 bota za 4 minuta grade i bore se junacima', () => {
   assert.ok(s.td.towers.length >= 4, `kula: ${s.td.towers.length}`);
   assert.ok(new Set(s.td.towers.map(t => t.kind)).size >= 3, 'razne vrste');
   assert.ok(s.heroes.every(h => h.dmgDone > 0 && h.level > 1));
-});
-
-test('iskljucena opcija: mapa sa zonama po igracu i dalje radi (svoja staza, tudja soba, put ostaje otvoren)', () => {
-  const old = { ...mode, map: 'td-hodnici', td: { ...mode.td, lanes: { min: 1, max: 8 } } };
-  const s = makeTd({ n: 2, gold: 1e6, registry: createRegistry({ ...index, modes: [content.mode('opsada'), old] }) });
-  assert.equal(s.td.lanes[0].owner, s.players.p1);
-  assert.equal(s.players.p1.tdLane, 0);
-  const at = (cx, cz) => buildAt(s, 'p1', 'strelara', { cx, cz });
-  assert.equal(at(84, 120).reason, 'owner');
-  for (const cx of [136, 138, 140, 142, 144]) assert.equal(at(cx, 212).ok, true, `${cx}`);
-  for (const cx of [156, 158, 160, 162]) assert.equal(at(cx, 212).ok, true, `${cx}`);
-  assert.equal(at(164, 212).reason, 'blocks');
 });

@@ -1,10 +1,10 @@
-// TD rezim (docs/TD-REDIZAJN.md i docs/ENGINE.md, odeljak 8): faza `maze` moda, podaci u `mode.td`. Staze i njihovo
-// otvaranje, talasi po rutama (racvanje po indeksu cudovista), gradnja, unapredjenje, popravka i prodaja kula, curenje
-// do bunara. Kule u borbi su u td-towers.js. Dogadjaji su { e: 'maze', kind: 'build' | 'sell' | 'upgrade' | 'repair' |
-// 'broken' | 'charge' | 'income' | 'leak' | 'cleared' | 'open' | 'reroute', ... }.
-// Dve vrste mapa: zajednicka (map.build: svako gradi uz sve puteve, put je slobodan) i stara sa zonama po igracu.
+// TD mod (docs/TD-REDIZAJN.md i docs/ENGINE.md, odeljak 8): faza `maze` moda, podaci u `mode.td`. Staze i njihovo
+// otvaranje, talasi, gradnja lavirinta na celoj mapi, unapredjenje, popravka i prodaja, curenje do bunara. Put kroz
+// lavirint je u td-path.js, kule u borbi u td-towers.js. Dogadjaji su { e: 'maze', kind: 'build' | 'sell' | 'upgrade' |
+// 'repair' | 'broken' | 'closed' | 'opened' | 'charge' | 'income' | 'leak' | 'cleared' | 'open', ... }.
 // Sve je deterministicko (redosled, s.rng), kao i ostatak simulacije.
-import { createTdGrid, canBuildCells, routeField, laneDeny, laneCorridors, routeFor } from '../world/td.js';
+import { createTdGrid, allRoutes, routeFor } from '../world/td.js';
+import { MASK_ENEMY } from '../world/nav.js';
 import { emit } from './units.js';
 import { spawnEnemy } from './spawn.js';
 import { giveGold } from './heroes.js';
@@ -21,11 +21,24 @@ import {
   dropPets,
   guardHook,
   guardOpen,
+  hurtTower,
 } from './td-towers.js';
+import {
+  initPath,
+  syncTower,
+  lanePath,
+  laneLine,
+  openLanes,
+  pathCells,
+  coverAt,
+  tryCells,
+  steer,
+  tdSiege,
+  watchPaths,
+} from './td-path.js';
 
 export { tickTdTowers, chargeTowers, TD_EFFECTS } from './td-towers.js';
-// maska dinamicke prepreke (nav.setBlock): kula zaustavlja neprijatelje, junaci prolaze (nikad nisu zarobljeni)
-const MASK_ENEMY = 1;
+export { steer };
 const OK = { ok: true };
 const r1 = v => Math.round(v * 10) / 10;
 
@@ -33,66 +46,30 @@ const cfg = s => s.mode.td || {};
 const buildCfg = s => cfg(s).build || {};
 const size = s => buildCfg(s).size ?? 2;
 const reach = s => buildCfg(s).reach ?? 3.5;
-const shared = s => !!s.map.build;
-const heroLane = (s, h) => (Number.isInteger(h.tdLane) ? s.td.lanes[h.tdLane] : null);
 const typeOf = (s, id) => (cfg(s).towers || []).find(t => t.id === id) || null;
 
 // ---------------------------------------------------------------------------------------------------------------
-// pocetak: staze, mreza gradnje, polja puteva
+// pocetak: staze i mreza
 
-// Aktivne staze: staza ciji je `owner` slot junaka pripada tom junaku; junak bez svoje staze dobija sledecu slobodnu
-// po `order`; dok je staza manje od `lanes.min`, dodaju se staze bez vlasnika (zajednicke: svako sme da gradi).
+// Staze nemaju vlasnika; `lanes.open` = [{ wave, n: [broj staza za 1..8 igraca] }], redom po `order`. `from` je talas u
+// kom staza prvi put salje cudovista.
 function pickLanes(s) {
-  if (shared(s)) return sharedLanes(s);
-  const L = cfg(s).lanes || {},
-    max = Math.min(L.max ?? 8, 8),
-    min = Math.min(L.min ?? 2, max);
-  const all = (s.map.lanes || []).filter(l => l.spawn && l.path);
-  const byOrder = [...all].sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
-  const out = [],
-    used = new Set();
-  const take = (lane, owner) => {
-    used.add(lane);
-    out.push({ lane, owner });
-  };
-  for (const h of s.heroes) {
-    if (out.length >= max) break;
-    const lane = all.find(l => l.owner === h.slot && !used.has(l));
-    if (lane) take(lane, h);
-  }
-  for (const h of s.heroes) {
-    if (out.length >= max || out.some(o => o.owner === h)) continue;
-    const lane = byOrder.find(l => !used.has(l));
-    if (lane) take(lane, h);
-  }
-  while (out.length < min) {
-    const lane = byOrder.find(l => !used.has(l));
-    if (!lane) break;
-    take(lane, null);
-  }
-  return out;
-}
-
-// Zajednicka mapa: staze nemaju vlasnika; `lanes.open` = [{ wave, n: [broj staza za 1..8 igraca] }], redom po `order`.
-// `from` je talas u kom staza prvi put salje cudovista.
-function sharedLanes(s) {
   const rows = cfg(s).lanes?.open || [{ wave: 1, n: [1, 2, 3, 4, 5, 6, 7, 8] }],
     k = Math.min(8, Math.max(1, s.heroes.length)) - 1;
   const byOrder = [...(s.map.lanes || [])].filter(l => l.spawn && l.path).sort((a, b) => a.order - b.order);
   const out = [];
   for (const row of rows)
-    while (out.length < Math.min(row.n[k], byOrder.length))
-      out.push({ lane: byOrder[out.length], owner: null, from: row.wave });
+    while (out.length < Math.min(row.n[k], byOrder.length)) out.push({ lane: byOrder[out.length], from: row.wave });
   return out;
 }
 // staze koje salju cudovista u talasu n
 const lanesAt = (s, n) => s.td.lanes.filter(L => L.from <= n);
 
-// najvise kula celog tima (stara mapa: bez granice)
-export const towerCap = s => {
-  const M = buildCfg(s).max;
-  return M ? M.base + M.perPlayer * Math.max(1, s.heroes.length) : Infinity;
-};
+// najvise kula celog tima; zidovi se broje posebno, da lavirint ne trosi mesta za prave kule
+const capOf = (s, M) => (M ? M.base + M.perPlayer * Math.max(1, s.heroes.length) : Infinity);
+export const towerCap = s => capOf(s, buildCfg(s).max);
+export const wallCap = s => capOf(s, buildCfg(s).walls);
+const count = (s, wall) => s.td.towers.reduce((n, t) => n + (!!t.def.wall === wall ? 1 : 0), 0);
 
 export function initTdPhase(s) {
   const W = cfg(s).waves || {};
@@ -110,47 +87,27 @@ export function initTdPhase(s) {
     gapT: 0,
     spawnT: 0,
     nextId: 1,
-    ver: 0, // menja se sa svakom gradnjom/prodajom (kes provere gradnje)
-    global: null,
     preview: new Map(),
-    can: new Map(), // kes provere puta po polju (pregled), vazi za verziju `canVer`
-    canVer: -1,
   };
   s.td = T;
   s.enemyMask = MASK_ENEMY;
   s.hooks.steer = steer;
+  s.hooks.tower = syncTower; // kula promenila zivot ili stanje (td-towers.js): polje puta
   s.hooks.guard = guardHook;
   s.hooks.guardOpen = guardOpen;
-  for (const [idx, { lane, owner, from = 1 }] of pickLanes(s).entries()) {
-    const { routes, deny } = (shared(s) ? laneCorridors : laneDeny)(s.map, grid, lane.id);
+  for (const [idx, { lane, from }] of pickLanes(s).entries())
     T.lanes.push({
       idx,
       lane,
-      owner,
       from,
-      routes,
-      deny,
-      fields: routes.map(() => null),
-      ver: 0,
+      routes: allRoutes(s.map, lane.id), // putevi mape: prate ih letaci
       k: 0,
       queue: [],
       spawn: Math.floor(lane.spawn.z) * grid.w + Math.floor(lane.spawn.x),
     });
-    if (owner) owner.tdLane = idx;
-  }
-  // zona polja (slot vlasnika + 1) -> aktivna staza; zajednicka mapa ima jednu zonu bez vlasnika
-  if (shared(s)) T.zoneLane = new Map([[1, { idx: -1, owner: null }]]);
-  else T.zoneLane = new Map(T.lanes.map(L => [(Number.isInteger(L.lane.owner) ? L.lane.owner : 7) + 1, L]));
-  // junak krece iz svoje sobe (pocetna tacka slota staze)
-  for (const L of T.lanes) {
-    const h = L.owner,
-      st = (s.map.starts || []).find(p => p.slot === L.lane.owner);
-    if (h && st) ((h.x = st.x), (h.z = st.z));
-  }
   // direktor (bot, mini-mapa) vidi aktivne staze kao i u opsadi
   if (s.dir) s.dir.lanes = T.lanes.map(L => ({ lane: L.lane, barracks: null, tower: null }));
-  for (const L of T.lanes) for (let r = 0; r < L.routes.length; r++) fieldOf(s, L, r);
-  globalField(s);
+  initPath(s);
   announceOpen(s, 1);
 }
 
@@ -161,74 +118,6 @@ function announceOpen(s, n) {
       emit(s, { e: 'maze', kind: 'open', lane: L.lane.id, n, px: r1(L.lane.spawn.x), pz: r1(L.lane.spawn.z) });
 }
 
-// Junak koji udje usred partije: dobija svoju stazu ako je zona njegovog slota jos slobodna (talasi od sledeceg),
-// inace pomaze (gradi samo na zajednickim stazama).
-export function tdJoin(s, h) {
-  const T = s.td;
-  if (!T || shared(s) || T.lanes.some(L => L.owner === h)) return;
-  const free = T.lanes.find(L => !L.owner && L.lane.owner === h.slot);
-  if (free) ((free.owner = h), (h.tdLane = free.idx));
-}
-
-// Polje rute r staze L (kes po verziji staze); open = sa spawn-a se stize do bunara ovom granom.
-function fieldOf(s, L, r) {
-  let F = L.fields[r];
-  if (!F || F.ver !== L.ver) {
-    const f = routeField(s.td.grid, L.deny[r]);
-    F = L.fields[r] = { f, ver: L.ver, open: Number.isFinite(f.dist[L.spawn]) };
-  }
-  return F;
-}
-
-function globalField(s) {
-  const T = s.td;
-  if (!T.global || T.global.ver !== T.ver) T.global = { f: routeField(T.grid, null), ver: T.ver };
-  return T.global.f;
-}
-
-// Smer cudovista TD talasa (s.hooks.steer, zove ga ai.js umesto flow field-a bunara): polje njegove rute; kad je
-// ruta zatvorena, prelazi na sledecu otvorenu granu iste staze; kad je cudoviste van svoje rute (gurnuto, skok) ili
-// su sve rute zatvorene, ide najkracim putem do bunara (pravilo gradnje garantuje da on postoji).
-const dirOut = { x: 0, z: 0 };
-export function steer(s, e) {
-  const st = e.td,
-    T = s.td;
-  if (!st || !T) return null;
-  const L = T.lanes[st.lane];
-  // letac prati tacke svoje rute (preko kula i zidova), da prodje kroz sobu igraca kao i ostali
-  if (e.fly) {
-    st.pts ||= routeFor(s.map, L?.lane.id, st.k ?? 0).points;
-    st.wp ??= 0;
-    let p = st.pts[st.wp];
-    while (p && st.wp < st.pts.length - 1 && (p[0] - e.x) ** 2 + (p[1] - e.z) ** 2 < 2.25) p = st.pts[++st.wp];
-    const tx = p ? p[0] : s.well.x,
-      tz = p ? p[1] : s.well.z,
-      l = Math.hypot(tx - e.x, tz - e.z) || 1;
-    dirOut.x = (tx - e.x) / l;
-    dirOut.z = (tz - e.z) / l;
-    return dirOut;
-  }
-  let f = null;
-  if (L) {
-    let F = fieldOf(s, L, st.route);
-    if (!F.open)
-      for (let k = 1; k < L.routes.length; k++) {
-        const r = (st.route + k) % L.routes.length,
-          G = fieldOf(s, L, r);
-        if (G.open) {
-          emit(s, { e: 'maze', kind: 'reroute', id: e.id, lane: L.lane.id, from: st.route, to: r });
-          st.route = r;
-          F = G;
-          break;
-        }
-      }
-    if (F.open) f = F.f;
-  }
-  const i = Math.floor(e.z) * T.grid.w + Math.floor(e.x);
-  if (!f || !Number.isFinite(f.dist[i])) f = globalField(s);
-  return s.nav.dirToWell(f, e.x, e.z, dirOut);
-}
-
 // ---------------------------------------------------------------------------------------------------------------
 // talasi
 
@@ -236,7 +125,10 @@ function waveScale(s, w) {
   const W = cfg(s).waves || {},
     g = W.growth || {};
   return {
-    hp: (1 + (g.hp || 0) * w) * lateHp(s, w) * (1 + ((W.team || 0) * (s.heroes.length - 1) * w) / 10),
+    hp:
+      (1 + (g.hp || 0) * w + (g.hp2 || 0) * w * w) *
+      lateHp(s, w) *
+      (1 + ((W.team || 0) * (s.heroes.length - 1) * w) / 10),
     dmg: 1 + (g.dmg || 0) * w,
     gold: (W.gold ?? 1) * (s.heroes.length < 2 ? (W.solo ?? 1) : 1) * (1 + (g.gold || 0) * w),
     xp: 1 + (g.xp || 0) * w,
@@ -282,7 +174,13 @@ export function surgeUnits(s, L, n) {
   const sup = s.mode.surge?.super;
   const boss = W.bossEvery && n % W.bossEvery === 0;
   if (sup && !boss && n > 4 && n % superEvery(s, 4) === 0)
-    out.push({ kind: sup, boss: false, super: true, hp: S.superHp, route: n % L.routes.length });
+    out.push({
+      kind: sup,
+      boss: false,
+      super: true,
+      hp: S.superHp * (s.mode.surge.superHp ?? 1),
+      route: n % L.routes.length,
+    });
   return out;
 }
 
@@ -382,6 +280,7 @@ export function tickTdPhase(s, ph, dt) {
     W = cfg(s).waves || {},
     count = W.count ?? 1;
   if (!T || T.state === 'done') return false;
+  if (s.tick % 15 === 0) watchPaths(s);
   if (T.state === 'build') {
     if ((T.t -= dt) <= 0) startWave(s);
     return false;
@@ -443,59 +342,30 @@ const footprint = (s, cx, cz) => {
 };
 const centerOf = (s, cx, cz) => ({ x: cx + size(s) / 2, z: cz + size(s) / 2 });
 
-// Pravila koja ne zavise od cudovista: domet, zona, put, vlasnik, slobodno, ne zatvara sve puteve. Zamka (def.trap) ide
-// samo NA put i nije prepreka; ostale kule samo PORED puta (zajednicka mapa).
-// Vraca { ok } ili { ok: false, reason: 'far' | 'bounds' | 'zone' | 'path' | 'offPath' | 'owner' | 'occupied' | 'blocks' }.
-function spotRules(s, h, cx, cz, def = null, occupied = []) {
+// Pravila mesta: domet junaka, pod, slobodno. Put sme da se zatvori (cudovista tada ruse kule).
+// Vraca { ok } ili { ok: false, reason: 'far' | 'bounds' | 'zone' | 'occupied' }.
+function spotRules(s, h, cx, cz) {
   const T = s.td,
     g = T.grid,
-    c = centerOf(s, cx, cz),
-    trap = !!def?.trap;
+    c = centerOf(s, cx, cz);
   if ((c.x - h.x) ** 2 + (c.z - h.z) ** 2 > reach(s) ** 2) return fail('far');
   const cells = footprint(s, cx, cz);
-  let L = null,
-    onPath = 0;
   for (const [x, z] of cells) {
     if (x < 0 || z < 0 || x >= g.w || z >= g.h) return fail('bounds');
-    const i = z * g.w + x,
-      zl = T.zoneLane.get(g.zone[i]);
-    if (!zl || (L && zl !== L)) return fail('zone');
-    L = zl;
-    if (g.path?.[i]) onPath++;
+    if (!g.zone[z * g.w + x]) return fail('zone');
   }
-  if (L.owner && L.owner !== h) return fail('owner');
   for (const [x, z] of cells) if (T.cell.has(z * g.w + x)) return fail('occupied');
-  if (trap) return g.path && onPath < cells.length ? fail('offPath') : OK;
-  if (onPath) return fail('path');
-  if (occupied.length) return canBuildCells(g, cells, { occupied });
-  // bez cudovista (pregled): BFS se kesira po polju dok se mreza ne promeni (vise junaka, 60 frejmova u sekundi)
-  if (T.canVer !== T.ver) ((T.canVer = T.ver), T.can.clear());
-  const key = cz * g.w + cx;
-  let r = T.can.get(key);
-  if (!r) T.can.set(key, (r = canBuildCells(g, cells)));
-  return r;
+  return OK;
 }
 
 // Ogranicenja koja ne zavise od mesta: broj kula tima, broj te vrste po igracu, nivo junaka.
 function typeRules(s, h, def) {
-  if (s.td.towers.length >= towerCap(s)) return fail('limit');
+  if (def.wall) return count(s, true) >= wallCap(s) ? fail('limitWall') : OK;
+  if (count(s, false) >= towerCap(s)) return fail('limit');
   if (def.heroLevel && h.level < def.heroLevel) return fail('heroLevel');
   if (def.limit && s.td.towers.filter(t => t.def === def && t.owner === h).length >= def.limit)
     return fail('limitType');
   return OK;
-}
-
-// Polja ispod zivih cudovista na zemlji (gradnja ne sme da zazida cudoviste).
-function mobCells(s) {
-  const g = s.td.grid,
-    out = [];
-  for (const e of s.enemies)
-    if (!e.dead && !e.fly && e.area === 'main') {
-      const cx = Math.floor(e.x),
-        cz = Math.floor(e.z);
-      if (cx >= 0 && cz >= 0 && cx < g.w && cz < g.h) out.push(cz * g.w + cx);
-    }
-  return out;
 }
 
 function mobOnSpot(s, cx, cz) {
@@ -512,22 +382,40 @@ function mobOnSpot(s, cx, cz) {
   );
 }
 
-// Pregled za telefon i ekran (bez cudovista; kes po polju i verziji mreze, pa ~10 pogleda u sekundi ne trosi BFS).
-// Vrsta je ona koju je junak izabrao (h.tdPick, komanda `pick`), pa pregled zna domet i da li je to zamka.
+// Pregled za telefon i ekran (kes po polju i verziji puta). Vrsta je ona koju je junak izabrao (h.tdPick, komanda
+// `pick`). cover = koliko polja puta je u dometu (na zavojima vise), grow = koliko bi se put produzio, closes = put bi
+// ostao zatvoren, pa bi ova kula postala meta.
 export function buildPreview(s, h, spot = frontSpot(s, h)) {
   const T = s.td;
   if (!T) return null;
   const def = typeOf(s, h.tdPick);
-  const key = `${spot.cx},${spot.cz},${T.ver},${h.tdPick ?? ''}`;
+  const key = `${spot.cx},${spot.cz},${T.ver},${h.tdPick ?? ''},${openLanes(s).length}`;
   let c = T.preview.get(h.id);
   if (!c || c.key !== key || c.hx !== Math.round(h.x * 2) || c.hz !== Math.round(h.z * 2)) {
-    const r = spotRules(s, h, spot.cx, spot.cz, def);
-    const range = def ? def.levels[0].range : 0;
+    const r = spotRules(s, h, spot.cx, spot.cz),
+      range = def && !def.wall ? def.levels[0].range : 0,
+      mid = centerOf(s, spot.cx, spot.cz);
+    const w = T.grid.w,
+      way =
+        r.ok && def && !def.trap
+          ? tryCells(
+              s,
+              footprint(s, spot.cx, spot.cz).map(([x, z]) => z * w + x),
+            )
+          : null;
     c = {
       key,
       hx: Math.round(h.x * 2),
       hz: Math.round(h.z * 2),
-      res: { ...spot, ok: r.ok, reason: r.reason ?? null, range },
+      res: {
+        ...spot,
+        ok: r.ok,
+        reason: r.reason ?? null,
+        range,
+        cover: range ? coverAt(s, mid.x, mid.z, range) : 0,
+        grow: Math.round(way?.grow ?? 0),
+        closes: way?.closes ?? false,
+      },
     };
     T.preview.set(h.id, c);
   }
@@ -537,6 +425,11 @@ export function buildPreview(s, h, spot = frontSpot(s, h)) {
 // pick { type | null }: vrsta koju igrac drzi u ruci (krug dometa i pregled mesta)
 export function pickTower(s, h, type) {
   h.tdPick = typeOf(s, type)?.id ?? null;
+  return OK;
+}
+// path { on }: igrac gleda put cudovista kroz lavirint (linija i duzina)
+export function showPath(s, h, on) {
+  h.tdPath = !!on;
   return OK;
 }
 
@@ -553,16 +446,14 @@ export function buildTower(s, h, cmd) {
   const lim = typeRules(s, h, def);
   if (!lim.ok) return lim;
   if (!def.trap && mobOnSpot(s, cx, cz)) return fail('mob');
-  const r = spotRules(s, h, cx, cz, def, def.trap ? [] : mobCells(s));
+  const r = spotRules(s, h, cx, cz);
   if (!r.ok) return r;
   const cost = priceFor(s, h, def, def.levels[0].cost);
   if (h.gold < cost) return fail('noGold');
   h.gold -= cost;
   const g = T.grid,
     cells = footprint(s, cx, cz).map(([x, z]) => z * g.w + x),
-    c = centerOf(s, cx, cz),
-    L = T.zoneLane.get(g.zone[cells[0]]);
-  if (!def.trap) for (const i of cells) g.blocked[i] = 1;
+    c = centerOf(s, cx, cz);
   const t = {
     id: `td-${T.nextId++}`,
     uid: s.nextId++, // broj za snimke telefona (id je niska zbog komandi)
@@ -572,7 +463,6 @@ export function buildTower(s, h, cmd) {
     side: 0,
     area: 'main',
     owner: h,
-    lane: L.idx,
     branch: null,
     broken: false,
     chargeT: 0,
@@ -594,15 +484,9 @@ export function buildTower(s, h, cmd) {
   T.towers.push(t);
   T.byId.set(t.id, t);
   for (const i of cells) T.cell.set(i, t);
-  if (!def.trap) s.nav.setBlock?.(t.id, cells, MASK_ENEMY);
-  changed(s, L);
+  syncTower(s, t);
   emit(s, { e: 'maze', kind: 'build', id: t.id, tower: def.id, level: 1, hero: h.id, x: t.x, z: t.z, cost });
   return { ok: true, id: t.id };
-}
-
-function changed(s, L) {
-  s.td.ver++;
-  if (L && L.idx >= 0) L.ver++; // zajednicka mapa: kule ne stoje na putu, pa rute ostaju iste
 }
 
 // Kula koju junak "drzi" (najbliza u dometu gradnje): za prodaju i unapredjenje sa telefona.
@@ -625,8 +509,8 @@ const upCost = (s, h, t, branch = t.branch) => {
   return row ? priceFor(s, h, t.def, row.cost) : null;
 };
 const refundOf = (s, t) => Math.floor(t.spent * (buildCfg(s).refund ?? 0.7));
-// prodaje graditelj; svako kad graditelja vise nema ili je staza stare mape zajednicka
-const canSell = (s, h, t) => t.owner === h || !s.heroes.includes(t.owner) || (!shared(s) && !s.td.lanes[t.lane]?.owner);
+// prodaje graditelj, a kulu igraca koji je otisao svako
+const canSell = (s, h, t) => t.owner === h || !s.heroes.includes(t.owner);
 const repairCost = (s, t) =>
   t.hp >= t.maxHp ? null : Math.max(5, Math.ceil(t.spent * (buildCfg(s).repair ?? 0.35) * (1 - t.hp / t.maxHp)));
 
@@ -648,6 +532,7 @@ export function upgradeTd(s, h, id, branch) {
   t.spent += c;
   if (choose) t.branch = branch;
   setLevel(s, t, t.level + 1);
+  syncTower(s, t);
   emit(s, {
     e: 'maze',
     kind: 'upgrade',
@@ -672,10 +557,13 @@ export function repairTd(s, h, id) {
   const c = repairCost(s, t);
   if (c === null) return fail('full');
   if (s.t - (t.hurtT ?? -1e9) < (buildCfg(s).calm ?? 2)) return fail('unsafe');
+  // rusevina se prolazi: ne podize se dok cudoviste stoji na njoj
+  if (t.broken && !t.def.trap && mobOnSpot(s, t.cx, t.cz)) return fail('mob');
   if (h.gold < c) return fail('noGold');
   h.gold -= c;
   t.hp = t.maxHp;
   t.broken = false;
+  syncTower(s, t);
   emit(s, { e: 'maze', kind: 'repair', id: t.id, tower: t.kind, hero: h.id, x: t.x, z: t.z, cost: c });
   return OK;
 }
@@ -690,16 +578,12 @@ export function sellTower(s, h, id) {
   if (!canSell(s, h, t)) return fail('owner');
   const gold = refundOf(s, t);
   h.gold += gold;
-  for (const i of t.cells) {
-    if (!t.def.trap) T.grid.blocked[i] = 0;
-    T.cell.delete(i);
-  }
-  if (!t.def.trap) s.nav.clearBlock?.(t.id);
+  syncTower(s, t, true);
+  for (const i of t.cells) T.cell.delete(i);
   dropPets(t);
   t.dead = true;
   T.towers.splice(T.towers.indexOf(t), 1);
   T.byId.delete(t.id);
-  changed(s, T.zoneLane.get(T.grid.zone[t.cells[0]]));
   emit(s, { e: 'maze', kind: 'sell', id: t.id, tower: t.kind, hero: h.id, x: t.x, z: t.z, gold });
   return OK;
 }
@@ -713,7 +597,6 @@ export function tdView(s, h) {
   const T = s.td;
   if (!T) return null;
   const W = cfg(s).waves || {};
-  const L = heroLane(s, h);
   const spot = !h.dead && s.area === 'main' ? buildPreview(s, h) : null;
   const t = towerNear(s, h);
   const next = T.state === 'build' ? T.wave + 1 : T.wave,
@@ -725,9 +608,11 @@ export function tdView(s, h) {
     wave: T.wave,
     of: W.count ?? 1,
     boss: !!(W.bossEvery && next % W.bossEvery === 0),
-    lane: L ? { id: L.lane.id, color: L.lane.color ?? null } : null,
-    towers: T.towers.length,
+    towers: count(s, false),
     cap: Number.isFinite(cap) ? cap : null,
+    walls: count(s, true),
+    wallCap: Number.isFinite(wallCap(s)) ? wallCap(s) : null,
+    path: pathView(s, h),
     mine: T.towers.filter(x => x.owner === h).length,
     pick: h.tdPick ?? null,
     spot: spot ? { ...spot } : null,
@@ -737,6 +622,30 @@ export function tdView(s, h) {
       return { id: d.id, name: d.name, cat: d.cat, cost, can: !why && h.gold >= cost, why };
     }),
     here: t && !h.dead ? towerView(s, h, t) : null,
+  };
+}
+
+// Put otvorenih staza: duzina u poljima i koliko je produzen u odnosu na praznu mapu. Linije se salju samo onome ko ih
+// gleda (h.tdPath), a zatvorena staza uvek, sa kulom koju cudovista ruse.
+export function pathView(s, h = null) {
+  const lanes = openLanes(s).map(L => {
+    const p = lanePath(s, L),
+      t = p.tower;
+    return {
+      len: Math.round(p.len),
+      base: Math.round(L.base),
+      open: p.open,
+      target: t ? { id: t.id, name: t.def.name, x: t.x, z: t.z } : null,
+      line: !p.open || !h || h.tdPath ? laneLine(s, L) : null,
+    };
+  });
+  const free = lanes.filter(L => L.open);
+  return {
+    on: !!h?.tdPath,
+    len: free.length ? Math.min(...free.map(L => L.len)) : 0,
+    grow: free.length ? Math.min(...free.map(L => L.len - L.base)) : 0,
+    closed: lanes.length - free.length,
+    lanes,
   };
 }
 
@@ -760,100 +669,17 @@ function towerView(s, h, t) {
     broken: t.broken,
     power: Math.round(powerOf(s, t) * 100),
     range: t.range,
+    cover: t.def.wall || t.broken ? 0 : coverAt(s, t.x, t.z, t.range),
     mine: t.owner === h,
   };
 }
 
 // ---------------------------------------------------------------------------------------------------------------
-// za botove: mesta za kule duz puteva staze (sa strane puta, u zoni staze), redom od sobe igraca ka izlazu
-
-// Zajednicka mapa: najbolja su mesta odakle kula srednjeg dometa pokriva najvise puteva otvorenih staza (racvanja i
-// spajanja), a blize Bunaru pre daljih (da tim ostane na okupu). `trap` = mesta na putu. Kes do otvaranja sledece staze.
-export function sharedCandidates(s, trap = false) {
-  const T = s.td,
-    g = T.grid,
-    n = size(s),
-    lanes = lanesAt(s, T.wave + 1);
-  const key = `${lanes.length}${trap ? 't' : ''}`;
-  T.cands ||= new Map();
-  if (T.cands.has(key)) return T.cands.get(key);
-  const pts = [];
-  for (const L of lanes)
-    for (let r = 0; r < L.routes.length; r++) {
-      const line = routeFor(s.map, L.lane.id, r).points;
-      for (let k = 0; k + 1 < line.length; k++) {
-        const [a, b] = [line[k], line[k + 1]],
-          len = Math.hypot(b[0] - a[0], b[1] - a[1]);
-        for (let d = 0; d < len; d += 2) pts.push([a[0] + ((b[0] - a[0]) * d) / len, a[1] + ((b[1] - a[1]) * d) / len]);
-      }
-    }
-  const out = [],
-    R = trap ? 1.6 : 6;
-  for (let cz = 0; cz + n <= g.h; cz += n)
-    for (let cx = 0; cx + n <= g.w; cx += n) {
-      const cells = footprint(s, cx, cz).map(([x, z]) => z * g.w + x);
-      if (!cells.every(i => g.zone[i] && !!g.path?.[i] === trap)) continue;
-      const x = cx + n / 2,
-        z = cz + n / 2;
-      let score = 0;
-      for (const [px, pz] of pts) if ((px - x) ** 2 + (pz - z) ** 2 <= R * R) score++;
-      if (score) out.push({ cx, cz, x, z, score: score - Math.hypot(x - s.well.x, z - s.well.z) * (trap ? 0.2 : 0.6) });
-    }
-  out.sort((a, b) => b.score - a.score || a.cz - b.cz || a.cx - b.cx);
-  T.cands.set(key, out);
-  return out;
-}
-
-export function tdCandidates(s, L) {
-  if (L.cands) return L.cands;
-  const T = s.td,
-    g = T.grid,
-    n = size(s),
-    zone = (Number.isInteger(L.lane.owner) ? L.lane.owner : 7) + 1;
-  const seen = new Set(),
-    out = [];
-  const st = (s.map.starts || []).find(p => p.slot === L.lane.owner) || L.lane.spawn;
-  for (const p of (s.map.paths || []).filter(q => q.lane === L.lane.id))
-    for (let k = 0; k + 1 < p.points.length; k++) {
-      const [x0, z0] = p.points[k],
-        [x1, z1] = p.points[k + 1],
-        len = Math.hypot(x1 - x0, z1 - z0);
-      if (len < 1e-6) continue;
-      const nx = -(z1 - z0) / len,
-        nz = (x1 - x0) / len;
-      for (let d = 0; d <= len; d += n + 1)
-        for (const off of [3, -3]) {
-          const cx = Math.round(x0 + ((x1 - x0) * d) / len + nx * off - n / 2),
-            cz = Math.round(z0 + ((z1 - z0) * d) / len + nz * off - n / 2),
-            key = cz * g.w + cx;
-          if (seen.has(key)) continue;
-          seen.add(key);
-          if (
-            footprint(s, cx, cz).every(
-              ([x, z]) => x >= 0 && z >= 0 && x < g.w && z < g.h && g.zone[z * g.w + x] === zone,
-            )
-          )
-            out.push({ cx, cz, x: cx + n / 2, z: cz + n / 2 });
-        }
-    }
-  out.sort((a, b) => Math.hypot(a.x - st.x, a.z - st.z) - Math.hypot(b.x - st.x, b.z - st.z));
-  L.cands = out;
-  return out;
-}
-
-// Staza na kojoj bot gradi: svoja, ili zajednicka sa najmanje kula; null = nema gde.
-export function tdBotLane(s, h) {
-  const T = s.td;
-  if (!T) return null;
-  if (Number.isInteger(h.tdLane)) return T.lanes[h.tdLane];
-  const shared = T.lanes.filter(L => !L.owner);
-  if (!shared.length) return null;
-  const n = L => T.towers.filter(t => t.lane === L.idx).length;
-  return shared.reduce((a, b) => (n(b) < n(a) ? b : a));
-}
+// za botove (bot.js)
 
 export const tdTypes = s => cfg(s).towers || [];
-export const isShared = shared;
 export const costFor = (s, h, def) => priceFor(s, h, def, def.levels[0].cost);
 export const canPlaceType = (s, h, def) => typeRules(s, h, def).ok;
-export { needsBranch, maxLevel, upCost, repairCost };
+export const tdFootprint = footprint;
+export { needsBranch, maxLevel, upCost, repairCost, openLanes, lanePath, pathCells, coverAt, tryCells };
+export const siegeStep = (s, e, px, pz, dt) => tdSiege(s, e, px, pz, dt, hurtTower);

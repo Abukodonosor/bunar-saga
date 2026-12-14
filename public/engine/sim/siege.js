@@ -23,6 +23,8 @@ import {
   upgradeTd,
   repairTd,
   pickTower,
+  showPath,
+  siegeStep,
   isTdTower,
   tickTdTowers,
   chargeTowers,
@@ -124,7 +126,8 @@ export function createSiege({
     lastWish: null, // izabrana zelja, za prikaz posle glasanja
     mods,
     bossScale: 1 + (ps.bossHp || 0) * (n - 1),
-    rules: { statuses: Object.fromEntries((mode.statuses || []).map(x => [x.id, x])) },
+    // slowCap: mod u kom se razlicita usporenja sabiraju, do te granice (TD); bez nje vazi najjace
+    rules: { statuses: Object.fromEntries((mode.statuses || []).map(x => [x.id, x])), slowCap: mode.slowCap ?? null },
     combos: [],
     noRespawn: false,
     talents,
@@ -271,6 +274,8 @@ export function siegeCommand(s, pid, cmd) {
       return buildTower(s, h, cmd);
     case 'pick':
       return pickTower(s, h, cmd.type);
+    case 'path':
+      return showPath(s, h, cmd.on);
     case 'sell':
       return sellTower(s, h, cmd.tower);
     case 'item':
@@ -323,6 +328,7 @@ export function step(s) {
     tickEnemy(s, e, DT);
     if (e.camp) afterCampMove(s, e, px, pz, DT);
     else if (s.area === 'main') afterEnemyMove(s, e, px, pz);
+    if (e.td && s.area === 'main') siegeStep(s, e, px, pz, DT);
   }
   tickCastle(s, DT);
   tickTdTowers(s, DT);

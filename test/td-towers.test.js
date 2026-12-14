@@ -1,4 +1,4 @@
-// Kule TD moda (docs/TD-REDIZAJN.md): podaci, grane, veze sa junacima, dvostruki stit bosa, rusenje i popravka, podrska.
+// Kule TD moda (docs/TD-REDIZAJN.md): podaci, grane, veze sa junacima, dvostruki stit bosa, podrska. Lavirint i rusenje su u test/td-maze.test.js.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { content, index, makeTd, run, buildAt, spots, tower } from './helpers/td.js';
@@ -7,7 +7,7 @@ import { validate } from '../public/engine/content/schema.js';
 import { siegeCommand, takeEvents, viewFor } from '../public/engine/sim/siege.js';
 import { spawnEnemy } from '../public/engine/sim/spawn.js';
 import { damage, rebuild } from '../public/engine/sim/units.js';
-import { maxLevel, levelRow, powerOf, refreshBonds, hurtTower } from '../public/engine/sim/td-towers.js';
+import { maxLevel, levelRow, powerOf, refreshBonds } from '../public/engine/sim/td-towers.js';
 import { modelHeight } from '../public/engine/voxel/builder.js';
 import { meshPart } from '../public/engine/voxel/mesh.js';
 
@@ -37,9 +37,9 @@ function dealt(s, t, sec, kind) {
   return 1e6 - e.hp;
 }
 
-test('podaci: 12 vrsta i kip, po 5 nivoa, dve grane; cena i snaga rastu; pokvaren podatak se vidi', () => {
+test('podaci: 15 vrsta i kip, po 5 nivoa, dve grane; cena i snaga rastu; pokvaren podatak se vidi', () => {
   assert.deepEqual(validate(content), []);
-  assert.equal(T.towers.length, 13);
+  assert.equal(T.towers.length, 16);
   for (const t of T.towers) {
     assert.equal(maxLevel(t), 5, t.id);
     for (const b of t.branches ? [0, 1] : [null])
@@ -101,7 +101,8 @@ test('svaka kula u svakoj grani i na svakom nivou radi svoj posao', () => {
       const name = `${def.id}/${def.branches?.[branch].id ?? ''}`;
       const type = t.ef.type,
         h = s.heroes[0];
-      if (['aura'].includes(type)) {
+      if (type === 'wall') assert.ok(t.maxHp > 2000 && t.toll > 0, name);
+      else if (['aura'].includes(type)) {
         const o = tower(
           s,
           buildAt(
@@ -137,7 +138,7 @@ test('svaka kula u svakoj grani i na svakom nivou radi svoj posao', () => {
         const g = h.gold;
         run(s, 11);
         assert.ok(h.gold > g, name);
-      } else assert.ok(dealt(s, t, 6) > 200, `${name}: steta`);
+      } else assert.ok(dealt(s, t, 6) > (def.cat === 'lavirint' ? 60 : 200), `${name}: steta`);
     }
   }
 });
@@ -233,47 +234,4 @@ test('dvostruki stit: bos prima punu stetu samo kad ga udaraju i junak i kula', 
   assert.equal(hit(t), 1000);
   s.t += T.guard.t + 1;
   assert.equal(hit(h), 1000 * T.guard.hero);
-});
-
-test('rusenje i popravka: bos bez junaka rusi kulu, srusena ne radi, svako je popravlja', () => {
-  const s = calm({ n: 2 });
-  const t = tower(s, buildAt(s, 'p1', 'strelara', spots(s)[0]));
-  s.heroes.forEach(h => ((h.x = s.w / 2), (h.z = s.w / 2)));
-  const e = dummy(s, t.x + 1.8, t.z);
-  Object.assign(e, {
-    dmg: 200,
-    guard: { hero: -1e9, tower: -1e9 },
-    td: { lane: 0, route: 0, wave: 0, k: 0 },
-    root: true,
-  });
-  run(s, 8);
-  assert.ok(t.broken && t.hp === 0, 'srusena');
-  const hp = e.hp;
-  run(s, 3);
-  assert.equal(e.hp, hp, 'srusena ne gadja');
-  assert.equal(cmd(s, 'upgrade', { tower: t.id }).reason, 'far');
-  s.enemies.length = 0;
-  const o = s.players.p2;
-  o.x = t.x + 2;
-  o.z = t.z;
-  assert.equal(cmd(s, 'upgrade', { tower: t.id }, 'p2').reason, 'broken');
-  const gold = o.gold;
-  assert.ok(cmd(s, 'repair', { tower: t.id }, 'p2').ok);
-  assert.ok(!t.broken && t.hp === t.maxHp && o.gold < gold);
-  assert.equal(cmd(s, 'repair', { tower: t.id }, 'p2').reason, 'full');
-  hurtTower(s, t, 10);
-  assert.equal(cmd(s, 'repair', { tower: t.id }, 'p2').reason, 'unsafe', 'ne dok je udaraju');
-});
-
-test('zamka: samo na putu, ne zatvara ga, bode ono sto prelazi', () => {
-  const s = calm();
-  assert.equal(buildAt(s, 'p1', 'siljci', spots(s)[0]).reason, 'offPath');
-  const at = spots(s, { trap: true })[0];
-  assert.equal(buildAt(s, 'p1', 'strelara', at).reason, 'path');
-  const t = tower(s, buildAt(s, 'p1', 'siljci', at));
-  assert.equal(s.td.grid.blocked[at.cz * s.td.grid.w + at.cx], 0);
-  assert.equal(buildAt(s, 'p1', 'siljci', at).reason, 'occupied');
-  const e = dummy(s, t.x, t.z);
-  run(s, 2);
-  assert.ok(e.hp < 1e6);
 });
