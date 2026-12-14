@@ -9,12 +9,7 @@ import { shopsInReach } from './shop.js';
 import { createHero, giveXp, xpToNext } from './heroes.js';
 import { rebuild } from './units.js';
 import {
-  tdJoin,
-  tdCandidates,
-  tdBotLane,
   tdTypes,
-  isShared,
-  sharedCandidates,
   costFor,
   canPlaceType,
   needsBranch,
@@ -22,7 +17,12 @@ import {
   upCost,
   repairCost,
   towerCap,
+  pathCells,
+  coverAt,
+  tryCells,
+  tdFootprint,
 } from './td.js';
+import { mazePlan } from './td-maze.js';
 
 // Koliko cesto bot misli: svakih 6 koraka simulacije (5x u sekundi na 30 koraka/s).
 export const THINK_EVERY = 6;
@@ -161,32 +161,60 @@ function pathDir(s, h, goal, ctx) {
   return d;
 }
 
-// TD (s.td): bot gradi kule duz puteva svoje staze (redom vrste iz TD_ORDER) kad ima zlata, posle najvise
-// TD_MAX kula ih unapredjuje; inace brani svoju sobu (najblize cudoviste), a kad je soba mirna ceka u njoj.
-// Vraca { goal, direct } (direct = pravo ka cilju, bez novog flow field-a) ili null (nema sta, bori se).
-const TD_ORDER = [0, 1, 0, 2, 3, 4];
-const TD_MAX = 30;
-function tdBuilding(s, h) {
-  if (isShared(s)) return s.td.towers.some(t => t.level < maxLevel(t.def)) || s.td.towers.length < towerCap(s);
-  if (!tdBotLane(s, h)) return false;
-  const mine = s.td.towers.filter(t => t.owner === h);
-  return mine.length < TD_MAX || mine.some(t => t.level < t.def.levels.length);
-}
+// TD (s.td): bot je prvo junak (bori se gde je najopasnije), a zlato trosi na lavirint: redovi po planu (td-maze.js),
+// kule koje ubijaju na zavojima, jeftini zidovi izmedju, blato i siljci na samom putu; pa popravke i unapredjenja.
+// Vrste bira po tome sta kula radi (TD_WEIGHT: koliko takvih treba u odnosu na obicnu), bez id-jeva sadrzaja.
+const TD_WEIGHT = { aura: 0.4, heal: 0.4, summon: 0.5, income: 0.35 };
+const tdBuilding = s => s.td.towers.some(t => t.level < maxLevel(t.def)) || s.td.towers.length < towerCap(s);
 
-// Zajednicka mapa: bot je prvo junak (bori se gde su cudovista, najopasnija su ona najbliza Bunaru), a zlato trosi
-// izmedju borbi: popravi sruseno, sagradi sto timu fali, pa unapredjuje. Vrste bira po tome sta kula radi (TD_WEIGHT:
-// koliko takvih treba u odnosu na obicnu), omiljene vrste svog junaka radije. Bez id-jeva sadrzaja.
-const TD_WEIGHT = { aura: 0.4, heal: 0.4, summon: 0.5, income: 0.35, trap: 0.6 };
 function tdWant(s, h) {
   const fav = s.mode.td.favorites?.[h.heroId] || [];
   let best = null,
     bs = Infinity;
   for (const d of tdTypes(s)) {
-    if (!canPlaceType(s, h, d)) continue;
-    const w = (TD_WEIGHT[d.effect.type] ?? 1) * (fav.includes(d.id) ? 1.6 : 1),
+    if (d.wall || !canPlaceType(s, h, d)) continue;
+    const w = (d.trap ? 0.8 : (TD_WEIGHT[d.effect.type] ?? 1)) * (fav.includes(d.id) ? 1.6 : 1),
       have = s.td.towers.reduce((n, t) => n + (t.def === d ? 1 : 0), 0),
       score = d.heroLevel ? -1 : (have + 0.5) / w + costFor(s, h, d) / 400;
     if (score < bs) ((bs = score), (best = d));
+  }
+  return best;
+}
+
+const taken = (s, c) => tdFootprint(s, c.cx, c.cz).some(([x, z]) => s.td.cell.has(z * s.td.grid.w + x));
+// najblize slobodno mesto u prvom nedovrsenom redu plana
+function planSpot(s, b, dist, turn) {
+  const list = mazePlan(s).filter(c => !taken(s, c) && !b.tdBad.has(c.cz * 4096 + c.cx));
+  const row = list.slice(0, 6).filter(c => turn === undefined || c.turn === turn);
+  return row.sort((x, y) => dist(x) - dist(y) || x.cz - y.cz || x.cx - y.cx)[0] ?? null;
+}
+// mesto van plana: zamka na sam put, kula tik uz njega, tamo gde je u dometu najvise puta
+function coverSpot(s, b, dist, def) {
+  const T = s.td,
+    w = T.grid.w,
+    range = def.levels[0].range + (def.trap ? 1 : 0);
+  let best = null,
+    bs = -Infinity,
+    k = 0;
+  for (const i of pathCells(s)) {
+    if (k++ % 3) continue;
+    const x = i % w,
+      z = Math.floor(i / w);
+    for (const [dx, dz] of def.trap
+      ? [[0, 0]]
+      : [
+          [4, -1],
+          [-5, -1],
+          [-1, 4],
+          [-1, -5],
+        ]) {
+      const c = { cx: x + dx, cz: z + dz, x: x + dx + 1, z: z + dz + 1 };
+      if (c.cx < 0 || c.cz < 0 || b.tdBad.has(c.cz * 4096 + c.cx) || taken(s, c)) continue;
+      const cells = tdFootprint(s, c.cx, c.cz).map(([p, q]) => q * w + p);
+      if (!cells.every(q => T.grid.zone[q])) continue;
+      const v = coverAt(s, c.x, c.z, range) - dist(c) * 0.15;
+      if (v > bs && (def.trap || !tryCells(s, cells).closes)) ((bs = v), (best = c));
+    }
   }
   return best;
 }
@@ -210,7 +238,7 @@ function tdVia(s, h, g) {
 }
 
 const TD_HOLD = 24; // polja od Bunara: tu bot ceka talas
-function tdSharedGoal(s, b, h, near) {
+function tdMazeGoal(s, b, h, near) {
   const T = s.td,
     n = s.heroes.length,
     R = (s.mode.td.build?.reach ?? 5) - 1;
@@ -220,37 +248,54 @@ function tdSharedGoal(s, b, h, near) {
   // 1) popravka: srusena ili jako ostecena kula u blizini
   let fix = null;
   for (const t of T.towers)
-    if (t.hp < t.maxHp * 0.5 && h.gold >= (repairCost(s, t) ?? 1e9) && dist(t) < 30 && (!fix || dist(t) < dist(fix)))
+    if (
+      t.hp < t.maxHp * 0.5 &&
+      h.gold >= (repairCost(s, t) ?? 1e9) &&
+      dist(t) < (T.state === 'build' ? 60 : 30) &&
+      (!fix || dist(t) < dist(fix))
+    )
       fix = t;
   if (fix && dist(fix) <= R) siegeCommand(s, b.pid, { kind: 'repair', tower: fix.id });
-  // 2) nova kula: prvih nekoliko odmah, kasnije sve redje (unapredjenja vrede vise)
+  // 2) lavirint: kula koju tim najvise zeli ide na zavoj, a red se odmah dopuni zidovima; mesto se pamti do gradnje
   const share = Math.ceil(towerCap(s) / n),
     plan = Math.min(share, 3 + Math.floor(T.wave * 0.9));
-  let spot = null;
-  const def = mine.length < plan ? tdWant(s, h) : null;
-  if (def && h.gold >= costFor(s, h, def)) {
-    let bs = -Infinity,
-      seen = 0;
-    for (const c of sharedCandidates(s, !!def.trap)) {
-      const i = c.cz * T.grid.w + c.cx;
-      if (T.cell.has(i) || T.cell.has(i + 1) || T.cell.has(i + T.grid.w) || T.cell.has(i + T.grid.w + 1)) continue;
-      if (b.tdBad.has(c.cz * 4096 + c.cx)) continue;
-      const v = c.score - dist(c) * 0.12;
-      if (v > bs) ((bs = v), (spot = c));
-      if (++seen > 80) break;
-    }
-    if (spot && dist(spot) <= R) {
-      const r = siegeCommand(s, b.pid, { kind: 'build', type: def.id, cx: spot.cx, cz: spot.cz });
-      if (!r.ok && r.reason !== 'noGold' && r.reason !== 'mob') b.tdBad.add(spot.cz * 4096 + spot.cx);
-      spot = null;
-    }
+  const wall = tdTypes(s).find(d => d.wall),
+    want = mine.filter(t => !t.def.wall).length < plan ? tdWant(s, h) : null;
+  let spot = null,
+    def = null;
+  const job = b.tdJob;
+  if (
+    job &&
+    job.ver === T.ver &&
+    !taken(s, job.spot) &&
+    canPlaceType(s, h, job.def) &&
+    h.gold >= costFor(s, h, job.def)
+  )
+    ({ spot, def } = job);
+  else {
+    const next = planSpot(s, b, dist);
+    // zapocet red bez kule na zavoju ne koristi nicemu, ali ni kula bez zida: naizmenicno
+    if (next && !next.turn && wall && canPlaceType(s, h, wall) && h.gold >= costFor(s, h, wall))
+      ((spot = next), (def = wall));
+    else if (want && h.gold >= costFor(s, h, want)) {
+      def = want;
+      spot = want.trap ? coverSpot(s, b, dist, want) : (planSpot(s, b, dist, true) ?? coverSpot(s, b, dist, want));
+    } else if (next && !want && wall && canPlaceType(s, h, wall) && h.gold >= costFor(s, h, wall))
+      ((spot = next), (def = wall));
+    b.tdJob = spot ? { spot, def, ver: T.ver } : null;
+  }
+  if (spot && dist(spot) <= R) {
+    const r = siegeCommand(s, b.pid, { kind: 'build', type: def.id, cx: spot.cx, cz: spot.cz });
+    if (!r.ok && r.reason !== 'noGold' && r.reason !== 'mob') b.tdBad.add(spot.cz * 4096 + spot.cx);
+    spot = null;
   }
   // 3) unapredjenje: najnizi nivo prvo, pa najblize
   let up = null;
-  if (!spot && !(def && h.gold < costFor(s, h, def) && mine.length < 3))
+  if (!spot && !(want && h.gold < costFor(s, h, want) && mine.length < 3))
     for (const t of T.towers) {
-      if (t.broken || t.level >= maxLevel(t.def)) continue;
-      const branch = needsBranch(t) ? t.uid % 2 : t.branch,
+      // zidovi se unapredjuju tek kad imaju cime da se plate (bedem na zavojima)
+      if (t.broken || t.level >= maxLevel(t.def) || (t.def.wall && (t.level >= 3 || h.gold < 600))) continue;
+      const branch = needsBranch(t) ? (t.def.wall ? 0 : t.uid % 2) : t.branch,
         c = upCost(s, h, t, branch),
         v = t.level * 40 + dist(t) * 0.6 + (t.owner === h ? 0 : 15);
       if (c <= h.gold && (!up || v < up.v)) up = { t, v, branch };
@@ -280,51 +325,15 @@ function tdSharedGoal(s, b, h, near) {
     const e = foes.find(x => x.td.lane === lane) || threat.e;
     return { goal: e, direct: dist(e) < 6 };
   }
-  // mir: ceka na putu jedne od otvorenih staza, kod svojih kula
+  // mir: ceka kod svojih kula, na najblizem zavoju prema ulazu
+  const own = mine.find(t => !t.def.wall && !t.broken);
+  if (own) return { goal: own };
   const L = T.lanes[b.i % T.lanes.length].lane.spawn,
     l = Math.hypot(L.x - s.well.x, L.z - s.well.z) || 1;
   return { goal: { x: s.well.x + ((L.x - s.well.x) / l) * TD_HOLD, z: s.well.z + ((L.z - s.well.z) / l) * TD_HOLD } };
 }
 
-function tdGoal(s, b, h, near) {
-  if (isShared(s)) return tdVia(s, h, tdSharedGoal(s, b, h, near));
-  const L = tdBotLane(s, h),
-    types = tdTypes(s),
-    T = s.td,
-    R = (s.mode.td?.build?.reach ?? 3.5) - 0.6;
-  if (!L || !types.length) return near ? { goal: near.e, direct: true } : null;
-  const mine = T.towers.filter(t => t.owner === h);
-  const def = types[TD_ORDER[mine.length % TD_ORDER.length] % types.length];
-  b.tdBad ||= new Set();
-  const free = c => !b.tdBad.has(c.cz * 4096 + c.cx) && !T.grid.blocked[c.cz * T.grid.w + c.cx];
-  const dist = o => Math.hypot(o.x - h.x, o.z - h.z);
-  const spot = mine.length < TD_MAX && h.gold >= def.levels[0].cost ? tdCandidates(s, L).find(free) : null;
-  // usput: gradi/unapredjuje sve sto je u dometu (i usred borbe; hodanje do mesta je posebno)
-  if (spot && dist(spot) <= R) {
-    const r = siegeCommand(s, b.pid, { kind: 'build', type: def.id, cx: spot.cx, cz: spot.cz });
-    if (!r.ok && r.reason !== 'noGold' && r.reason !== 'mob') b.tdBad.add(spot.cz * 4096 + spot.cx);
-    return near ? { goal: near.e, direct: true } : null;
-  }
-  let up = null;
-  if (!spot && h.gold > 150)
-    for (const t of mine) {
-      const c = t.def.levels[t.level]?.cost;
-      if (c !== undefined && c <= h.gold && (!up || c < up.c || (c === up.c && dist(t) < dist(up.t)))) up = { t, c };
-    }
-  if (up && dist(up.t) <= R) siegeCommand(s, b.pid, { kind: 'upgrade', tower: up.t.id });
-  // puno zlata: unapredjenje je vaznije od borbe (inace zlato stoji dok horde ne prestanu)
-  if (near && near.d < 10 && (h.gold < 600 || !(spot || up))) return { goal: near.e, direct: true };
-  const to = spot || up?.t;
-  if (to) {
-    // mesto do kog se ne stize (iza ostrva, opkoljeno): posle ~8 s bot odustaje od njega
-    const key = spot ? spot.cz * 4096 + spot.cx : -1;
-    if (b.tdTry?.key !== key) b.tdTry = { key, n: 0 };
-    if (spot && ++b.tdTry.n > 40) b.tdBad.add(key);
-    return { goal: to, direct: dist(to) < 14, rush: h.gold >= 600 };
-  }
-  const st = (s.map.starts || []).find(p => p.slot === L.lane.owner) || L.lane.spawn;
-  return { goal: st, direct: false };
-}
+const tdGoal = (s, b, h, near) => tdVia(s, h, tdMazeGoal(s, b, h, near));
 
 // pids: id-jevi junaka kojima upravljaju botovi. opts.plan: { potion, items: [id], books: [id] } (podrazumevano
 // botPlan(s.content)); opts.recall: daleko od prodavnice a treba mu (malo zivota, puno zlata) = povratak do
@@ -377,8 +386,8 @@ export function botsThink(s, bots, { fieldBudget = Infinity } = {}) {
     // TD: zlato prvo ide na kule (prodavnica tek kad su sve sagradjene i na najvisem nivou)
     const farOut = Math.hypot(h.x - s.well.x, h.z - s.well.z) > FAR_SHOP;
     // TD na zajednickoj mapi: junak je glavno oruzje, pa posle svakog drugog talasa zlato ide na predmete i knjige
-    const heroTurn = s.td && isShared(s) && s.td.wave % 2 === 1 && s.td.state === 'build' ? 500 : Infinity;
-    const floor = s.td ? (tdBuilding(s, h) ? heroTurn : 1500) : 700;
+    const heroTurn = s.td && s.td.wave % 2 === 1 && s.td.state === 'build' ? 500 : Infinity;
+    const floor = s.td ? (tdBuilding(s) ? heroTurn : 1500) : 700;
     const rich = h.gold > (farOut && !s.td ? FAR_SHOP_GOLD : Math.max(floor, cheapest * 2));
     const rested = s.t - (b.shopT ?? -Infinity) > SHOP_REST;
     if (s.area === 'main' && ((rich && rested) || h.hp < h.maxHp * 0.25)) b.mode = 'shop';
@@ -552,7 +561,6 @@ export function joinMidMatch(s, p) {
   h.slot = Number.isInteger(p.slot) ? p.slot : s.heroes.length;
   s.heroes.push(h);
   s.players[p.id] = h;
-  tdJoin(s, h);
   rebuild(s);
   return h;
 }
