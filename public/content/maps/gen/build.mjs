@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { mapToModule } from '../../../engine/world/format.js';
 
 const NOTES = {
-  'dolina-osam': 'Dolina osam staza (raspored siege-v3, docs/MAPA.md).',
+  'dolina-osam': 'Dolina osam staza (raspored siege-v4, docs/MAPA.md).',
   'td-centar': 'Bunar u sredini (zajednicka TD mapa, raspored td-v2, docs/MAPA.md odeljak 11).',
   'td-hodnici': 'Hodnici osam zastava (TD mapa, raspored td-v1, docs/MAPA.md odeljak 10).',
 };
