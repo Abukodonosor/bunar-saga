@@ -289,6 +289,10 @@ export function createHud(opts) {
         hp = el('div', 'bar hp', [hpFill, hpTxt]);
       const xpFill = el('i'),
         xp = el('div', 'bar xp', [xpFill]);
+      // kombo brojac (docs/KOMBO.md): tanka zlatna traka; bljesne na parry, izmicanje i zavrsni udarac
+      const kbFill = el('i'),
+        kb = el('div', 'bar kombo', [kbFill]);
+      kb.hidden = !h.kombo;
       const gold = el('span', 'gold-chip'),
         abils = h.def.abilities.slice(0, 4).map((ab, i) => {
           const mk = el('span', 'mk', abilityMark(ab.name)),
@@ -309,6 +313,7 @@ export function createHud(opts) {
           el('div', 'pc-head', [lvl, el('div', 'names', [main, sub]), tal, tf]),
           hp,
           xp,
+          kb,
           el('div', 'pc-foot', [
             gold,
             el(
@@ -326,7 +331,24 @@ export function createHud(opts) {
       card.dataset.id = p.id;
       setStyle(card, '--pc', p.color);
       root.append(card);
-      cards.set(p.id, { card, lvl, tf, hpFill, hpTxt, xpFill, gold, tal, abils, dead, autoTag, bot: !!p.bot });
+      cards.set(p.id, {
+        card,
+        lvl,
+        tf,
+        hpFill,
+        hpTxt,
+        xpFill,
+        kb,
+        kbFill,
+        kbOk: h.kombo?.ok ?? 0,
+        kbT: 0,
+        gold,
+        tal,
+        abils,
+        dead,
+        autoTag,
+        bot: !!p.bot,
+      });
     }
   }
   function updateCards(list, s, ms, o) {
@@ -349,6 +371,13 @@ export function createHud(opts) {
       setText(c.hpTxt, `${Math.ceil(Math.max(0, h.hp))} / ${Math.ceil(h.maxHp)}`);
       const need = xpToNext(s, h.level);
       setStyle(c.xpFill, 'width', `${need > 0 ? pct(h.xp, need) : 100}%`);
+      const k = h.kombo;
+      if (k) {
+        setStyle(c.kbFill, 'width', `${pct(k.n, s.kombo.max)}%`);
+        setClass(c.kb, 'full', k.n >= s.kombo.max);
+        if (k.ok > c.kbOk) ((c.kbOk = k.ok), (c.kbT = ms + 450));
+        setClass(c.kb, 'hit', c.kbT > ms);
+      }
       setText(c.gold, compact(h.gold));
       const tp = h.tal && !o.auto?.has(p.id) ? h.tal.points : 0;
       // racunar ima talente u koloni akcija (T), pa ih kartica pokazuje samo za druge igrace

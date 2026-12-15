@@ -1911,6 +1911,34 @@ export function createFx({ audio, content = null } = {}) {
           run([{ fx: 'shock', at: 'self', r: ev.r ?? 4, w: 0.2, dur: 0.5 }], ctx);
         }
         return;
+      // kontekstno dugme (docs/KOMBO.md): uspesan parry (zlatne varnice), izmicanje (plavi trag), zavrsni udarac
+      case 'guard':
+      case 'finisher': {
+        if (ev.e === 'guard' && !ev.ok) return;
+        const color =
+          ev.e === 'finisher'
+            ? ({ area: '#ffb03a', chain: '#bfe9ff', aura: '#9dff8a' }[ev.kind] ?? '#ffd34e')
+            : ev.mode === 'parry'
+              ? '#ffd34e'
+              : '#7fd8ff';
+        const ctx = { ...ctxBase, x: ev.x, z: ev.z, tx: ev.x, tz: ev.z, at: 'caster', id: ev.id, color };
+        run(
+          ev.e === 'finisher'
+            ? [
+                { fx: 'shock', at: 'self', r: 3.2, w: 0.35, dur: 0.5, dust: true },
+                { fx: 'burst', n: 14, mesh: 'star', speed: 5, up: 4, size: 0.18, life: 0.6, gravity: 6, add: true },
+                { fx: 'light', i: 3, r: 7, dur: 0.5 },
+                { fx: 'shake', amp: 0.25, dur: 0.25 },
+              ]
+            : [
+                { fx: 'shock', at: 'self', r: 1.6, w: 0.25, dur: 0.3 },
+                { fx: 'burst', n: 10, mesh: 'star', speed: 4, up: 3, size: 0.15, life: 0.45, gravity: 6, add: true },
+              ],
+          ctx,
+        );
+        audioCompat(ev);
+        return;
+      }
       case 'combo': {
         const ctx = {
           ...ctxBase,

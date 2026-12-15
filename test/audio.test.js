@@ -54,6 +54,9 @@ test('efekti: svaki dogadjaj igre ima zvuk, nepoznati se ignorisu', () => {
     { e: 'boss' },
     ...['queen', 'stump', 'eagle'].map(boss => ({ e: 'bossSkill', boss })),
     ...['jez', 'roda', 'lija', 'meda'].map(id => ({ e: 'power', id })),
+    { e: 'guard', ok: true, mode: 'parry' },
+    { e: 'guard', ok: true, mode: 'dodge' },
+    { e: 'finisher', kind: 'area' },
   ];
   for (const ev of events) assert.ok(SFX[sfxForEvent(ev)], JSON.stringify(ev));
   assert.equal(sfxForEvent({ e: 'shot', kind: 'catapult' }), 'catapult');
@@ -65,6 +68,7 @@ test('efekti: svaki dogadjaj igre ima zvuk, nepoznati se ignorisu', () => {
       `nema testa za ${e}`,
     );
   assert.equal(sfxForEvent({ e: 'nesto' }), null);
+  assert.equal(sfxForEvent({ e: 'guard', ok: false, mode: 'parry' }), null, 'promasaj parry-ja je tih');
   assert.equal(sfxForEvent({ e: 'power', id: 'zmaj' }), null);
   assert.equal(sfxForEvent(null), null);
   for (const n of ['step', 'select', 'join', 'countdown', 'power', 'boss', 'won', 'lost']) assert.ok(SFX[n], n);
