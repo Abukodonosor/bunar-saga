@@ -13,6 +13,7 @@
 import { decodeTerrain, WALK, MAX_STEP } from './format.js';
 
 const isNum = v => typeof v === 'number' && Number.isFinite(v);
+const isObj = v => !!v && typeof v === 'object' && !Array.isArray(v);
 const isRect = r => Array.isArray(r) && r.length === 4 && r.every(Number.isInteger) && r[2] > 0 && r[3] > 0;
 const list = v => (Array.isArray(v) ? v : []);
 const PHI = 0.6180339887498949;
@@ -144,7 +145,6 @@ export function tdErrors(map, walkAt, where = `mapa '${map.id}'`) {
     }
   }
   // svaka staza: prvi deo pocinje kod spawn-a, graf bez petlji, svaka ruta stize do bunara
-  const owners = new Set();
   for (const l of lanes) {
     const first = byId.get(l.path);
     if (!first) {
@@ -168,58 +168,21 @@ export function tdErrors(map, walkAt, where = `mapa '${map.id}'`) {
     const { keep, spawn } = map.build;
     if (!(isNum(keep) && isNum(spawn) && keep >= 3 && spawn >= 0))
       err.push(`${where}: build mora biti { keep, spawn }`);
-    if (lanes.some(l => l.owner !== undefined) || list(map.starts).length)
-      err.push(`${where}: zajednicka mapa (build) nema owner ni starts`);
   }
-  // vlasnici i zone gradnje
+  // Nijedna staza ni deo mape ne pripada igracu i nema zona gradnje po stazi: gradi se svuda (createTdGrid).
   for (const l of lanes) {
-    if (l.owner === undefined) continue;
-    if (!Number.isInteger(l.owner) || l.owner < 0 || l.owner > 7)
-      err.push(`${where}: staza '${l.id}': owner mora biti slot 0-7`);
-    else if (owners.has(l.owner)) err.push(`${where}: slot ${l.owner} vec ima stazu`);
-    owners.add(l.owner);
-    if (l.color !== undefined && !/^#[0-9a-f]{6}$/i.test(l.color))
-      err.push(`${where}: staza '${l.id}': color mora biti #rrggbb`);
-    for (const r of list(l.build)) {
-      if (!isRect(r)) {
-        err.push(`${where}: staza '${l.id}': los build ${JSON.stringify(r)}`);
-        continue;
-      }
-      let bad = null;
-      for (let z = r[1]; z < r[1] + r[3] && !bad; z++)
-        for (let x = r[0]; x < r[0] + r[2]; x++) if (!walkAt(x + 0.5, z + 0.5)) ((bad = [x, z]), (x = Infinity));
-      if (bad) err.push(`${where}: staza '${l.id}': polje gradnje (${bad[0]}, ${bad[1]}) nije prohodno`);
-    }
+    if (l.owner !== undefined) err.push(`${where}: staza '${l.id}' nema owner (gradi se svuda, bez vlasnika)`);
+    if (l.build !== undefined) err.push(`${where}: staza '${l.id}' nema build (nema zona gradnje po stazi)`);
   }
-  const rects = lanes.flatMap(l =>
-    list(l.build)
-      .filter(isRect)
-      .map(r => [l, r]),
-  );
-  for (let i = 0; i < rects.length; i++)
-    for (let j = i + 1; j < rects.length; j++) {
-      const [la, a] = rects[i],
-        [lb, b] = rects[j];
-      if (la !== lb && a[0] < b[0] + b[2] && b[0] < a[0] + a[2] && a[1] < b[1] + b[3] && b[1] < a[1] + a[3])
-        err.push(`${where}: zone gradnje staza '${la.id}' i '${lb.id}' se preklapaju`);
-    }
-  const slots = new Set();
-  for (const s of list(map.starts)) {
-    if (!Number.isInteger(s.slot) || !isNum(s.x) || !isNum(s.z)) {
-      err.push(`${where}: losa pocetna tacka ${JSON.stringify(s)}`);
-      continue;
-    }
-    if (slots.has(s.slot)) err.push(`${where}: slot ${s.slot} ima dve pocetne tacke`);
-    slots.add(s.slot);
-    const lane = lanes.find(l => l.owner === s.slot);
-    if (!lane) err.push(`${where}: pocetna tacka slota ${s.slot} nema svoju stazu`);
-    else if (!list(lane.build).some(r => isRect(r) && inRect(r, s.x, s.z)))
-      err.push(`${where}: pocetna tacka slota ${s.slot} nije u zoni staze '${lane.id}'`);
-    else if (!walkAt(s.x, s.z)) err.push(`${where}: pocetna tacka slota ${s.slot} nije na prohodnom polju`);
+  if (map.starts !== undefined) err.push(`${where}: nema starts po slotu; pocetne tacke junaka su heroStarts`);
+  // pocetne tacke junaka (opciono): samo mesta, bez vlasnika; igraci se rasporedjuju po njima redom
+  for (const p of list(map.heroStarts)) {
+    if (!isObj(p) || !isNum(p.x) || !isNum(p.z) || Object.keys(p).some(k => k !== 'x' && k !== 'z'))
+      err.push(`${where}: losa pocetna tacka ${JSON.stringify(p)} (samo { x, z })`);
+    else if (!walkAt(p.x, p.z)) err.push(`${where}: pocetna tacka (${p.x}, ${p.z}) nije na prohodnom polju`);
   }
   return err;
 }
-const inRect = (r, x, z) => x >= r[0] && z >= r[1] && x < r[0] + r[2] && z < r[1] + r[3];
 
 // ---- gradnja: mreza polja (prohodno, sme li se graditi, zauzeto) i provera da put ostaje otvoren
 

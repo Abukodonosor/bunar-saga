@@ -137,8 +137,8 @@ export function validateMap(map) {
     }
   }
 
-  // graf puteva (racvanje/spajanje), vlasnici staza, zone gradnje i pocetne tacke igraca
-  if (td || map.paths || map.starts || lanes.some(l => l.owner !== undefined))
+  // graf puteva (racvanje/spajanje), pocetne tacke junaka; vlasnici staza i zone gradnje se odbijaju
+  if (td || map.paths || map.starts || map.heroStarts || lanes.some(l => l.owner !== undefined || l.build))
     err.push(...tdErrors(map, nav.walkable, where));
 
   // zamak (7.10): kapije su prohodne, svaka staza ima svoju kapiju, put od spawn-a do bunara ide kroz kapiju, a

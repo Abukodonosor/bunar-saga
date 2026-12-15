@@ -20,7 +20,6 @@ import { createVoxelRenderer } from '../engine/voxel/render.js';
 import { gateCells } from '../engine/world/castle.js';
 import { routeFor, allRoutes, createTdGrid, canBuild, KEEP, GATE, CHECKPOINT } from '../engine/world/td.js';
 import { checkpointsOf } from '../siege/minimap.js';
-import { PLAYER_COLORS } from '../logic/chars.js';
 import contentIndex from '../content/index.js';
 import { createRegistry } from '../engine/content/registry.js';
 
@@ -85,13 +84,12 @@ toolButton($('place-tools'), 'arena: entry', { type: 'arena', v: 'entry' });
 toolButton($('place-tools'), 'arena: bossSpawn', { type: 'arena', v: 'bossSpawn' });
 toolButton($('place-tools'), 'props', { type: 'prop' });
 // TD alati (rade nad izabranom stazom i putem)
-toolButton($('td-tools'), 'start igrača', { type: 'td-start' }, '#ffffff');
+toolButton($('td-tools'), 'početak junaka', { type: 'td-start' }, '#ffffff');
 toolButton($('td-tools'), 'tačka (pomeri)', { type: 'td-move' }, '#f2c14e');
 toolButton($('td-tools'), 'tačka +', { type: 'td-add' }, '#f2c14e');
 toolButton($('td-tools'), 'tačka −', { type: 'td-del' }, '#f2c14e');
 toolButton($('td-tools'), 'spawn', { type: 'lane', v: 'spawn' }, '#b07aff');
 toolButton($('td-tools'), 'probna kula', { type: 'td-test' }, '#3a8dff');
-PLAYER_COLORS.forEach((c, k) => $('td-owner').append(new Option(`${k} (${c})`, String(k))));
 document.querySelector('#ground-tools button:nth-child(1)').classList.add('on');
 
 for (const m of maps) $('map-select').append(new Option(`${m.name} (${m.id})`, m.id));
@@ -119,9 +117,7 @@ const lanePaths = () => (map.paths ?? []).filter(p => p.lane === curLane()?.id);
 const curPath = () => lanePaths().find(p => p.id === $('td-path').value) ?? lanePaths()[0];
 function syncTd() {
   if (!isTd()) return;
-  const lane = curLane(),
-    keep = $('td-path').value;
-  $('td-owner').value = String(lane?.owner ?? 0);
+  const keep = $('td-path').value;
   $('td-path').replaceChildren(...lanePaths().map(p => new Option(p.id, p.id)));
   if (lanePaths().some(p => p.id === keep)) $('td-path').value = keep;
   const p = curPath();
@@ -151,18 +147,6 @@ function routeSummary() {
 }
 $('lane-select').onchange = () => (syncTd(), ($('td-routes').textContent = routeSummary()), drawPlan());
 $('td-path').onchange = () => (syncTd(), drawPlan());
-$('td-owner').onchange = () => {
-  // zamena vlasnika: svaki slot ostaje na tacno jednoj stazi, pocetne tacke idu sa slotom
-  const lane = curLane(),
-    slot = Number($('td-owner').value),
-    old = lane.owner;
-  const other = map.lanes.find(l => l !== lane && l.owner === slot);
-  if (other) ((other.owner = old), (other.color = PLAYER_COLORS[old]));
-  for (const s of map.starts ?? []) s.slot = s.slot === old ? slot : s.slot === slot ? old : s.slot;
-  lane.owner = slot;
-  lane.color = PLAYER_COLORS[slot];
-  changed(false);
-};
 $('td-apply').onclick = () => {
   const p = curPath();
   if (!p) return;
@@ -377,11 +361,11 @@ function drawTd(P) {
         pc.fillRect(P(x, z)[0] - 3, P(x, z)[1] - 3, 6, 6);
       }
   }
-  for (const s of map.starts ?? []) {
-    const lane = map.lanes.find(l => l.owner === s.slot),
-      [x, y] = P(s.x, s.z),
+  // pocetne tacke junaka (heroStarts): bele X, bez vlasnika
+  for (const s of map.heroStarts ?? []) {
+    const [x, y] = P(s.x, s.z),
       r = Math.max(4, cell);
-    pc.strokeStyle = lane?.color ?? '#fff';
+    pc.strokeStyle = '#fff';
     pc.lineWidth = 3;
     pc.beginPath();
     pc.moveTo(x - r, y - r);
@@ -406,7 +390,6 @@ function nearestPoint(p) {
 }
 const snap = v => Math.round(v * 2) / 2;
 function applyTd(p, first) {
-  const lane = curLane();
   if (tool.type === 'td-move') {
     if (first) {
       const n = nearestPoint(p);
@@ -425,10 +408,12 @@ function applyTd(p, first) {
   }
   if (!first) return;
   if (tool.type === 'td-start') {
-    map.starts ??= [];
-    const s = map.starts.find(q => q.slot === lane.owner);
-    if (s) ((s.x = snap(p.x)), (s.z = snap(p.z)));
-    else map.starts.push({ slot: lane.owner, x: snap(p.x), z: snap(p.z) });
+    // klik dodaje pocetnu tacku junaka, klik na postojecu je brise (bez vlasnika: igraci se rasporedjuju redom)
+    map.heroStarts ??= [];
+    const k = map.heroStarts.findIndex(q => Math.hypot(q.x - p.x, q.z - p.z) < 1.5);
+    if (k >= 0) map.heroStarts.splice(k, 1);
+    else map.heroStarts.push({ x: snap(p.x), z: snap(p.z) });
+    if (!map.heroStarts.length) delete map.heroStarts;
   } else if (tool.type === 'td-add') {
     const q = curPath();
     if (!q) return;

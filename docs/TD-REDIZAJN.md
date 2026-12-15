@@ -143,6 +143,13 @@ Nema zona, koridora, pojaseva ni mesta po igraču: **svi grade svuda**, a laviri
   polja, pa se on ne može zazidati sasvim uz kamen, a već 3 polja od njegove ivice se gradi. Da li je put zatvoren
   odlučuje lavirint (gore), ne ovaj krug.
 - **Domet gradnje** je 3,5 polja od junaka do sredine kule (`td.build.reach`). Junak šeta svuda, pa gradi gde stigne.
+- **Početak junaka** je nebitan za gradnju. Podrazumevano je krug oko Bunara. Mapa sme da zada `heroStarts`
+  (samo mesta `{ x, z }`, bez vlasnika), pa se igrači raspoređuju po njima redom, a više igrača na istoj tački se
+  malo razmakne.
+  - Nigde ne postoji veza igrač ↔ deo mape: validator odbija `owner` i `build` na stazi i stare `starts` po slotu.
+  - Stara mapa `td-hodnici` ih više nema; njene sobe su samo geometrija (`parts`).
+  - Mini-mapa ne boji ništa bojom igrača, a editor ima alat „početak junaka“ (klik dodaje, klik na tačku briše).
+  - Test: `test/td-starts.test.js` (junaci sa četiri strane grade na istom mestu).
 - Dok je gradnja otvorena, na tlu se vide **plavi krug dometa oko junaka** i **crveni krug zabranjene zone oko Bunara**,
   na velikom ekranu i na telefonu (prikaz B). Razlog piše na dugmetu „Gradi“ u traci.
 - Podaci: `build: { keep: 3.5, spawn: 1 }` u mapi (`engine/world/td.js`, `createTdGrid`, `cellWhy`). Zone po trakama i

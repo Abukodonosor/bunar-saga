@@ -353,13 +353,12 @@ polja (lavirint ima mesta), prolazi (5 polja) i dvorište baze nisu za gradnju.
 ```js
   mode: 'td', // 'siege' (podrazumevano) ili 'td': validator ne trazi iceTower
   lanes: [{ id, order,
-            owner, // slot igraca 0-7 (jedinstven)
-            color, // '#rrggbb' = PLAYER_COLORS[owner]
             spawn, barracks, // barracks = portal (schema sadrzaja ga trazi na svakoj stazi)
             path, // id prvog dela puta
             gate, corridor: [sobaRect],
-            build: [[x, z, w, h], ...] }], // zona gradnje: samo prohodna polja, zone se ne preklapaju
-  starts: [{ slot, x, z }], // pocetna tacka igraca, u zoni njegove staze
+            parts: [[x, z, w, h], ...] }], // delovi sobe: samo geometrija (editor, testovi), NE zona gradnje
+  heroStarts: [{ x, z }], // opciono: pocetne tacke junaka, bez vlasnika (igraci redom); bez njih krug oko Bunara
+  // NEMA owner, build ni starts po slotu: staze i delovi mape ne pripadaju igracu, gradi se svuda (validator odbija)
   paths: [{ id, lane, points: [[x, z], ...],
             next: [id, ...], // prazno = kraj (do 6 polja od bunara); vise id-eva = racvanje
             split: 'even' | 'weights', weights: [...] }], // spajanje = vise delova sa istim next
