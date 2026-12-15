@@ -20,6 +20,8 @@ export function route(m) {
       return { cmd: m.shop ? { kind: 'buy', item: m.item, shop: m.shop } : { kind: 'buy', item: m.item } };
     case 'recall':
       return { cmd: { kind: 'recall' } };
+    case 'guard':
+      return { cmd: { kind: 'guard' } };
     case 'choose':
       return { cmd: { kind: 'choose', option: m.option } };
     case 'repair':

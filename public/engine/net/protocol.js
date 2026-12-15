@@ -191,6 +191,9 @@ export function parsePhoneMsg(d, opts = {}) {
     }
     case 'recall':
       return { k: 'recall' };
+    case 'guard':
+      // kontekstno dugme (parry, izmicanje, zavrsni): bez polja, domacin sam bira sta radi (docs/KOMBO.md)
+      return { k: 'guard' };
     case 'choose': {
       const option = intIn(d.option, 0, LIMITS.opts - 1) ?? safeId(d.option);
       return option === null ? null : { k: 'choose', option };
@@ -406,6 +409,27 @@ function parseRecall(r) {
   };
 }
 
+// Kontekstno dugme (docs/KOMBO.md): sta bi sada uradilo, brojac, hladjenje, pretnja, vrsta zavrsnog i brojac uspeha
+// (telefon vibrira kad `ok` poraste). null = domacin ga nema (stari domacin ili TD), pa dugmeta nema.
+const KOMBO_MODES = ['parry', 'dodge', 'fin'];
+const KOMBO_FIN = ['area', 'chain', 'aura'];
+function parseKombo(k) {
+  if (!isObj(k)) return null;
+  const max = Math.round(numIn(k.max, 1, 50, 10)),
+    cdMax = numIn(k.cdMax, 0, 99, 0);
+  return {
+    mode: KOMBO_MODES.includes(k.mode) ? k.mode : 'dodge',
+    n: Math.round(numIn(k.n, 0, max, 0)),
+    max,
+    cd: numIn(k.cd, 0, cdMax || 99, 0),
+    cdMax,
+    threat: k.threat === true,
+    fin: KOMBO_FIN.includes(k.fin) ? k.fin : 'area',
+    ok: Math.round(numIn(k.ok, 0, 1e9, 0)),
+    last: KOMBO_MODES.includes(k.last) ? k.last : '',
+  };
+}
+
 const TREE_MAX = 60;
 const ints = (a, hi) => (Array.isArray(a) ? a.slice(0, TREE_MAX).map(v => intIn(v, 0, hi) ?? 0) : []);
 function parseTalents(t) {
@@ -581,6 +605,7 @@ export function parseView(d) {
       ? [...new Set(d.quick.slice(0, INV_SLOTS).map(q => intIn(q, 0, INV_SLOTS - 1)))].filter(q => q !== null && inv[q])
       : [],
     recall: parseRecall(d.recall),
+    kombo: parseKombo(d.kombo),
     choice: parseChoice(d.choice),
     tal: parseTalents(d.tal),
     tree: parseTree(d.tree), // tekst stabla, samo u prvoj poruci partije (inace null)

@@ -8,6 +8,9 @@ import { run as runEffect } from '../public/engine/sim/effects.js';
 import { addStatus, hasStatus } from '../public/engine/sim/units.js';
 import { finisherOf, komboPower, threats } from '../public/engine/sim/kombo.js';
 import { realSec } from '../public/engine/sim/tempo.js';
+import { parsePhoneMsg, parseView } from '../public/engine/net/protocol.js';
+import { route, takesControl } from '../public/siege/route.js';
+import { toPhoneView } from '../public/siege/phone-view.js';
 import { makeSiege, run, place, dummy, spawn, content } from './helpers/world.js';
 import { createBots, botsThink } from './helpers/bot.js';
 
@@ -331,6 +334,38 @@ test('determinizam: isti pritisci daju isto stanje', () => {
     return JSON.stringify({ log, h: [h.x, h.z, h.hp, h.kombo], e: [e.x, e.z, e.hp, e.statuses] });
   };
   assert.equal(once(), once());
+});
+
+test('protokol: { k: guard } bez polja, ruta do komande, pogled kroz parseView', () => {
+  assert.deepEqual(parsePhoneMsg({ k: 'guard', evil: 1, x: 5 }), { k: 'guard' });
+  const rt = route(parsePhoneMsg({ k: 'guard' }));
+  assert.deepEqual(rt, { cmd: { kind: 'guard' } });
+  assert.equal(takesControl(rt), true, 'pritisak preuzima junaka od Auto-a');
+  // pogled: domacin -> telefon -> parser
+  const { s, h, e } = setup('marko');
+  strike(s, e, h);
+  h.kombo.n = 4;
+  const raw = toPhoneView(viewFor(s, 'p1'), { content, phase: 'play' });
+  const v = parseView(JSON.parse(JSON.stringify(raw)));
+  assert.equal(v.kombo.mode, 'parry');
+  assert.equal(v.kombo.n, 4);
+  assert.equal(v.kombo.max, K.max);
+  assert.equal(v.kombo.threat, true);
+  assert.equal(v.kombo.fin, 'aura');
+  // los ulaz se steze, nepoznato se odbacuje
+  const bad = parseView({ k: 'view', kombo: { mode: '<b>', n: 99, max: 10, cd: -4, cdMax: 3, threat: 'da', ok: -1 } });
+  assert.deepEqual(bad.kombo, {
+    mode: 'dodge',
+    n: 10,
+    max: 10,
+    cd: 0,
+    cdMax: 3,
+    threat: false,
+    fin: 'area',
+    ok: 0,
+    last: '',
+  });
+  assert.equal(parseView({ k: 'view' }).kombo, null, 'stari domacin: nema dugmeta');
 });
 
 test('botovi: pritisnu na vreme kad najavljen udarac pada na njih, i za zavrsni', () => {
