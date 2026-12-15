@@ -79,6 +79,7 @@ export function createSiege({
   modifiers = [],
   seed = 1,
   talents = true, // false = magije i preobrazaj po nivoima, kao da mod nema stablo (testovi pojedinih magija)
+  kombo = false, // parry, izmicanje i kombo (docs/KOMBO.md): pravilo partije, bira ga domacin u lobiju; podrazumevano ne
 } = {}) {
   if (!content || !nav) throw new Error('createSiege: nedostaje content ili nav');
   if (typeof map === 'string') map = content.map(map);
@@ -134,7 +135,7 @@ export function createSiege({
     noRespawn: false,
     talents,
     hooks: { onKill },
-    kombo: komboCfg(mode), // parry, izmicanje i kombo (kombo.js); null = iskljuceno
+    kombo: komboCfg(mode, kombo === true), // jedino mesto gde se cita prekidac; null = iskljuceno (kombo.js)
     tele: null, // najavljen udarac koji upravo pada (effects.js)
   };
   if (s.kombo) Object.assign(s.hooks, { teleSkip, teleTaken, teleDone });

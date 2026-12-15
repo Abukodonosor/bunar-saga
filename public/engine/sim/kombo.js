@@ -11,10 +11,10 @@ const fail = reason => ({ ok: false, reason });
 const SEE = 1.5; // s igre: najavljen udarac koji pada za ovoliko ili manje pali dugme na telefonu (pretnja)
 const round1 = v => Math.round(v * 10) / 10;
 
-// Podesavanja kombo-a za partiju ili null (mod ga nema, iskljucen je, ili je TD).
-export function komboCfg(mode, td = false) {
-  const k = mode?.kombo;
-  return k && k.on !== false && !td ? k : null;
+// Podesavanja kombo-a za partiju ili null. `on` je JEDINI prekidac (pravilo partije, createSiege({ kombo })); mod
+// bez `kombo` podataka (TD) ga nema ni kad je ukljucen. Iskljuceno = igra je ista kao bez ove mogucnosti.
+export function komboCfg(mode, on = false) {
+  return on && mode?.kombo ? mode.kombo : null;
 }
 
 // Vrsta zavrsnog udarca: polje `kombo` junaka, inace po ulozi iz moda, inace `area`.

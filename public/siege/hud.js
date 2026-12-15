@@ -80,7 +80,9 @@ export function createHud(opts) {
       content.modes.map(m => m.id),
       content.modes[0]?.id ?? 'opsada',
     ),
-    fx = load('tda.fx', ['low', 'high'], 'high');
+    fx = load('tda.fx', ['low', 'high'], 'high'),
+    // parry i kombo (docs/KOMBO.md): pravilo cele partije, bira ga domacin pre pocetka; podrazumevano iskljuceno
+    kombo = load('tda.kombo', ['1', '0'], '0') === '1';
   // tezina 1..10 (content/levels); bira se samo otkljucana, po modu
   const gateArrows = []; // strelice ka ulazima koji se otvaraju sledeci (placeGates)
   const progress = createProgress({ max: content.levels.length, store: store() });
@@ -122,6 +124,8 @@ export function createHud(opts) {
     setText($('set-mode-v'), tx(`mode.${gameMode}`));
     drawLevels();
     setClass($('set-fx'), 'on', fx === 'high');
+    setText($('set-kombo-v'), kombo ? tx('on') : tx('off'));
+    setClass($('set-kombo'), 'on', kombo);
     if (mode === 'lobby') api.lobby(lastList);
     cardsKey = ''; // kartice se prave ponovo sa novim tekstovima
     endShown = false;
@@ -180,6 +184,13 @@ export function createHud(opts) {
     relabel();
     onLobby({ k: 'mode', v: gameMode });
   };
+  // samo u lobiju: partija koja je pocela ostaje sa pravilom sa kojim je pocela
+  const toggleKombo = () => {
+    if (mode !== 'lobby') return;
+    kombo = !kombo;
+    save('tda.kombo', kombo ? '1' : '0');
+    relabel();
+  };
   const toggleFx = () => {
     fx = fx === 'low' ? 'high' : 'low';
     save('tda.fx', fx);
@@ -190,6 +201,7 @@ export function createHud(opts) {
     if (!b) return;
     if (b.id === 'set-lang') nextLang();
     if (b.id === 'set-fx') toggleFx();
+    if (b.id === 'set-kombo') toggleKombo();
     if (b.id === 'set-mode') cycleMode();
     if (b.dataset.level) setLevel(+b.dataset.level);
     if (b.id === 'set-all') {
@@ -520,6 +532,10 @@ export function createHud(opts) {
     // izabrana tezina (1..10) za createSiege
     get difficulty() {
       return level;
+    },
+    // parry i kombo za createSiege({ kombo }) (localStorage 'tda.kombo')
+    get kombo() {
+      return kombo;
     },
     // 'low' | 'high' (isto sto i localStorage 'tda.fx')
     get fx() {

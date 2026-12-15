@@ -131,6 +131,12 @@ function offerView(s, h, id) {
   return o;
 }
 
+// kombo za pogled: vremena u pravim sekundama
+function komboFor(s, h) {
+  const k = komboView(s, h);
+  return k && { ...k, cd: secs(k.cd), cdMax: secs(k.cdMax) };
+}
+
 export function viewFor(s, pid) {
   const h = s?.players?.[pid];
   if (!h) return null;
@@ -202,11 +208,8 @@ export function viewFor(s, pid) {
         ult: slot === 3,
       })),
       statuses: h.statuses.map(st => ({ id: st.id, t: secs(st.t) })),
-      // parry/izmicanje/kombo (kombo.js); null = mod ga nema
-      kombo: (() => {
-        const k = komboView(s, h);
-        return k && { ...k, cd: secs(k.cd), cdMax: secs(k.cdMax) };
-      })(),
+      // parry/izmicanje/kombo (kombo.js); iskljuceno = polja nema, pogled je isti kao bez ove mogucnosti
+      ...(s.kombo ? { kombo: komboFor(s, h) } : {}),
     },
     inventory: h.inv.map((it, slot) => {
       if (!it) return null;

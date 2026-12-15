@@ -49,8 +49,8 @@ export default {
   },
   // parry, izmicanje i kombo (docs/KOMBO.md, engine/sim/kombo.js). Vremena su u sekundama igre (tempo 1,25: 0,45 s
   // igre = 0,36 pravih). Samo najavljeni udarci (delay neprijatelja): bosovi i tezak udarac elitnih (`heavy`).
+  // Brojke vaze samo kad domacin ukljuci „Parry i kombo“ u lobiju (createSiege({ kombo: true })); podrazumevano ne.
   kombo: {
-    on: true,
     window: 0.45, // prozor posle pritiska
     late: 0.15, // tolerancija kasnjenja mreze: pritisak do ovoliko posle udarca vraca stetu
     cd: 3.75, // hladjenje posle promasaja (i zavrsnog)

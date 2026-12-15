@@ -21,7 +21,7 @@ const evs = (list, e) => list.filter(x => x.e === e);
 // Junak na (30, 20) i neprijatelj koji stoji tik uz njega (ne napada sam, da merimo samo najavljen udarac).
 // attack: false = ni junak ne udara (brojac se puni samo od parry-ja i izmicanja).
 function setup(hero = 'marko', { at = 1.4, attack = false } = {}) {
-  const s = makeSiege({ heroes: [hero], quiet: true });
+  const s = makeSiege({ heroes: [hero], quiet: true, kombo: true });
   const h = place(s.players.p1, 30, 20);
   const e = dummy(s, 30 + at, 20);
   h.hp = h.maxHp;
@@ -63,12 +63,11 @@ test('podaci: prozor 0,3-0,4 prave s, tolerancija pokriva ~100 ms kasnjenja mrez
   assert.equal(content.mode('td').kombo, undefined, 'Odbrana kulama nema kombo');
 });
 
-test('mod bez komba: dugme ne postoji, komanda se odbija, pogled je null', () => {
-  const mode = { ...content.mode('opsada'), kombo: { ...K, on: false } };
-  const s = makeSiege({ heroes: ['marko'], quiet: true, mode });
-  assert.equal(s.kombo, null);
-  assert.deepEqual(guard(s), { ok: false, reason: 'off' });
-  assert.equal(viewFor(s, 'p1').hero.kombo, null);
+test('ukljuceno samo kad domacin izabere: mod bez kombo podataka (TD) ga nema ni tada', () => {
+  assert.notEqual(makeSiege({ heroes: ['marko'], quiet: true, kombo: true }).kombo, null);
+  assert.equal(makeSiege({ heroes: ['marko'], quiet: true }).kombo, null, 'podrazumevano iskljuceno');
+  const noData = { ...content.mode('opsada'), kombo: undefined };
+  assert.equal(makeSiege({ heroes: ['marko'], quiet: true, kombo: true, mode: noData }).kombo, null);
 });
 
 test('parry na vreme: udarac blokiran, napadac omamljen, kontra, +3 na brojac, kratko hladjenje', () => {
@@ -276,7 +275,7 @@ test('zavrsni udarac po vrsti junaka: area, chain, aura; brojac se prazni', () =
   }
   // aura (Marko, tenk): saveznik izlecen i jaci
   {
-    const s = makeSiege({ heroes: ['marko', 'perun'], quiet: true });
+    const s = makeSiege({ heroes: ['marko', 'perun'], quiet: true, kombo: true });
     const h = place(s.players.p1, 30, 20),
       ally = place(s.players.p2, 32, 20);
     run(s, 1 / 30);
@@ -293,7 +292,7 @@ test('zavrsni udarac po vrsti junaka: area, chain, aura; brojac se prazni', () =
 
 test('tezak udarac elitnih: svaki N-ti napad je najavljen (zamah, upozorenje), obican neprijatelj nikad', () => {
   for (const elite of [true, false]) {
-    const s = makeSiege({ heroes: ['marko'], quiet: true });
+    const s = makeSiege({ heroes: ['marko'], quiet: true, kombo: true });
     const h = place(s.players.p1, 30, 20);
     h.hp = h.maxHp = 1e6;
     h.dmg = 0;
@@ -305,7 +304,7 @@ test('tezak udarac elitnih: svaki N-ti napad je najavljen (zamah, upozorenje), o
     else assert.equal(tg.length, 0);
   }
   // super-creep stize kao elitni; bos ima svoje najavljene magije, tezak udarac ne
-  const s = makeSiege({ heroes: ['marko'], quiet: true });
+  const s = makeSiege({ heroes: ['marko'], quiet: true, kombo: true });
   const h = place(s.players.p1, 30, 20);
   const e = spawn(s, 'bauk', 31.2, 20, { elite: true });
   e.heavyN = K.heavy.every - 1; // sledeci napad je tezak
