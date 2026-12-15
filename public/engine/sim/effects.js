@@ -17,6 +17,7 @@ import {
 } from './units.js';
 import { spawnSummon, spawnEnemy } from './spawn.js';
 import { wallGeom, blockByWalls } from './walls.js';
+import { MECHS, startMech } from './boss-mech.js';
 
 export const EFFECT_TYPES = [
   'damage',
@@ -40,6 +41,8 @@ export const EFFECT_TYPES = [
   'missile',
   'delay',
   'revive',
+  // biblioteka mehanika bosova (boss-mech.js)
+  ...MECHS,
 ];
 // efekti koji nose svoje pod-efekte (`effects`): validator ih proverava rekurzivno
 export const NESTED = ['zone', 'barrage', 'aura', 'missile', 'delay', 'leap', 'dash', 'wall'];
@@ -130,7 +133,9 @@ function comboFor(s, ctx, t) {
 
 function hit(s, ctx, t, amount) {
   const { mult, rules } = comboFor(s, ctx, t);
-  const dealt = damage(s, ctx.caster, t, amount * mult, { combo: rules ? rules[0].idx + 1 : 0 });
+  // magija bosa: prvi smrtonosni udarac te magije je lekcija (junak ostaje na 1 zivota)
+  const lesson = ctx.caster?.boss && ctx.ability && t.type === 'hero' ? ctx.ability : undefined;
+  const dealt = damage(s, ctx.caster, t, amount * mult, { combo: rules ? rules[0].idx + 1 : 0, lesson });
   if (rules)
     for (const r of rules) {
       emit(s, { e: 'combo', id: t.id, x: t.x, z: t.z, status: r.status, tag: r.tag });
@@ -567,6 +572,8 @@ const RUN = {
       ...tg,
     });
   },
+  // mehanike bosova (alert, spread, stack, orbs, safe): boss-mech.js
+  ...Object.fromEntries(MECHS.map(k => [k, (s, ctx, eff) => startMech(s, ctx, eff)])),
   // vraca pale saveznike (junake) pored bacaca sa `pct` zivota; `radius` = samo oni koji su pali u blizini
   revive(s, ctx, eff) {
     const r = eff.radius === undefined ? Infinity : num(eff.radius, ctx.level) * ctx.rmult,
@@ -639,6 +646,31 @@ function nearestIn(hash, x, z, r, skip) {
     }
   });
   return best;
+}
+
+// Oznaka mehanike bosa (marker na junaku, kugla, siguran krug): zona bez efekata koja se samo crta (i na telefonu).
+// o: { model, r, t, x?, z?, follow? (id junaka koga prati; u zoni je to `stick`, jer `follow` prati bacaca) }
+export function markZone(s, boss, o) {
+  const f = o.follow !== undefined ? s.byId.get(o.follow) : null;
+  const zn = {
+    id: s.nextId++,
+    kind: o.model,
+    side: boss.side,
+    x: f ? f.x : o.x,
+    z: f ? f.z : o.z,
+    r: o.r,
+    t: o.t,
+    dur: o.t,
+    tick: 1e9,
+    tickT: 1e9,
+    effects: [],
+    caster: boss,
+    ctx: null,
+    area: boss.area ?? 'main',
+    stick: o.follow,
+  };
+  s.zones.push(zn);
+  return zn;
 }
 
 function addZone(s, ctx, eff, c, o) {

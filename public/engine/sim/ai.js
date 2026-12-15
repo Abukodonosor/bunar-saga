@@ -102,8 +102,13 @@ export function tickEnemy(s, e, dt) {
   if (e.dead) return;
   if (e.atkT > 0) e.atkT -= dt;
   const d = e.def;
-  if (d.invulnerableWhile) tickBossArmor(s, e);
-  if (e.boss || d.phases) tickBossPhases(s, e, dt, cast); // faze po zivotu ili vremenu (bosovi, retko i druga)
+  if (d.invulnerableWhile || e.immuneKey) tickBossArmor(s, e);
+  if (e.boss || d.phases) tickBossPhases(s, e, dt, cast);
+  // nepokretan pratilac (totem, kotao): ne hoda i ne napada, samo stoji dok ga ne razbiju
+  if (d.behavior === 'still') {
+    if (e.animLock <= 0) setAnim(e, 'idle');
+    return;
+  } // faze po zivotu ili vremenu (bosovi, retko i druga)
   if (e.dead) return;
   if (e.stun) {
     if (e.animLock <= 0) setAnim(e, 'idle');

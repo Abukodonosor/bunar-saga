@@ -1,5 +1,10 @@
-// Baba Roga: boss druge arene, vestica iz Mracne gore. Priziva drekavce i kuva otrov; posle uzjase metlu i
-// skace na junake, a pred kraj baca kotlove otrova. Svaki udarac ima upozorenje na tlu.
+// Baba Roga: boss druge arene, vestica iz Mracne gore. Uzorak taktickog bosa (docs/BOSOVI.md): cetiri faze, i ni
+// jedna se ne dobija stajanjem i udaranjem.
+//   1. Metla: drekavci i kazani; metla doleti na junaka uz „POMERI SE!" (1,5 s).
+//   2. Kotlovi (75%): neranjiva dok kotlovi kuvaju (broj raste sa igracima i tezinom); kletva: raširite se.
+//   3. Plave oci (50%): plave kugle na podu; ko nema kuglu (ili ne stoji uz nekog ko je ima) pada.
+//   4. Gnev (25%): otrov pada tamo gde stojis; kretanje je obavezno.
+// Prvi smrtonosni udarac svake cake junak prezivi sa 1 zivota (lekcija).
 export default {
   id: 'babaroga',
   name: 'Baba Roga',
@@ -18,6 +23,7 @@ export default {
   tags: ['boss'],
   radius: 1.0,
   projectile: 'kletva',
+  hint: 'Baba Roga: beži iz ljubičastih krugova, a kad zamahne metlom, POMERI SE!',
   abilities: [
     {
       id: 'babaroga-deca',
@@ -58,12 +64,12 @@ export default {
       cd: 10,
       target: 'enemy',
       range: 12,
-      from: 1,
       effects: [
+        { type: 'alert', text: 'move', t: 1.5 },
         {
           type: 'delay',
           radius: 3,
-          t: 1.1,
+          t: 1.5,
           hold: true,
           effects: [
             {
@@ -85,7 +91,7 @@ export default {
       cd: 7,
       target: 'point',
       range: 12,
-      from: 2,
+      from: 3,
       effects: [
         {
           type: 'barrage',
@@ -97,7 +103,7 @@ export default {
               type: 'delay',
               shape: 'circle',
               radius: 2,
-              t: 1,
+              t: 1.3,
               effects: [
                 { type: 'damage', atk: 1.1 },
                 { type: 'status', status: 'poison', dur: 3, value: 40 },
@@ -107,10 +113,85 @@ export default {
         },
       ],
     },
+    // kletva (od faze Kotlovi): marker na svakom junaku; zbijeni dele eksplozije
+    {
+      id: 'babaroga-kletva',
+      cd: 16,
+      target: 'self',
+      range: 40,
+      from: 1,
+      effects: [
+        {
+          type: 'spread',
+          radius: 3.5,
+          t: 3,
+          pct: 0.45,
+          hint: 'Kletva: raširite se! Ko stoji uz druge, prima i njihove eksplozije.',
+        },
+      ],
+    },
+    // plave oci (od 50%): kugle na podu; manje kugli nego junaka na vecim tezinama, pa se staje uz drugog
+    {
+      id: 'babaroga-oci',
+      cd: 22,
+      target: 'self',
+      range: 40,
+      from: 2,
+      effects: [
+        {
+          type: 'orbs',
+          color: 'blue',
+          t: 4,
+          count: { perPlayer: 1, hard: [[5, -1]], min: 1 },
+          share: 2.5,
+          pct: 1.2,
+          hint: 'Plave oči: uzmi plavu kuglu sa poda, ili stani uz onog ko je ima!',
+        },
+      ],
+    },
+    // gnev (od 25%): otrov pada pod junaka; ko stoji, pada
+    {
+      id: 'babaroga-trag',
+      cd: 2.6,
+      target: 'enemy',
+      range: 30,
+      from: 3,
+      effects: [
+        {
+          type: 'delay',
+          radius: 2.2,
+          t: 1.4,
+          effects: [
+            { type: 'damage', atk: 1.6 },
+            { type: 'status', status: 'poison', dur: 3, value: 60 },
+          ],
+        },
+      ],
+    },
   ],
   phases: [
-    { below: 0.6, name: 'Metla', title: 'Baba Roga leti na metli', cast: 2 },
-    { below: 0.3, name: 'Gnev Babe Roge', title: 'Kotlovi otrova', mult: { atkCd: 0.7 }, cast: [0, 3] },
+    {
+      below: 0.75,
+      name: 'Kotlovi',
+      title: 'Razbij kotlove!',
+      spawn: [{ unit: 'kotao', count: { base: 1, perPlayer: 0.5, hard: [[4, 1]] }, r: 7 }],
+      immuneWhile: 'kotao',
+      hint: 'Dok kotlovi kuvaju, Baba Roga je neranjiva: razbij kotlove!',
+    },
+    {
+      below: 0.5,
+      name: 'Plave oči',
+      title: 'Uzmi plavu kuglu',
+      cast: 5,
+    },
+    {
+      below: 0.25,
+      name: 'Gnev Babe Roge',
+      title: 'Ne stoj u mestu',
+      mult: { atkCd: 0.7 },
+      cast: [0, 3],
+      hint: 'Gnev: otrov pada tamo gde stojiš. Kreći se!',
+    },
   ],
   drops: ['metla-babe-roge'],
 };

@@ -146,9 +146,19 @@ export function damage(s, src, u, amount, opts = {}) {
     if (!opts.dot) emit(s, { e: 'hit', id: u.id, x: u.x, z: u.z, n: 0, immune: true });
     return 0;
   }
-  let amt = amount * (1 + (u.vuln || 0)) * armorMult((u.armor || 0) + (u.armorMod || 0));
-  if (u.guard && s.hooks.guard) amt *= s.hooks.guard(s, src, u); // dvostruki stit TD bosova (td-towers.js)
-  if (u.side === 0) amt *= s.mods.dmgTaken || 1;
+  // pure: tacna steta (kazna mehanike bosa je deo maksimalnog zivota), bez oklopa i modifikatora tezine
+  let amt = opts.pure ? amount : amount * (1 + (u.vuln || 0)) * armorMult((u.armor || 0) + (u.armorMod || 0));
+  if (!opts.pure && u.guard && s.hooks.guard) amt *= s.hooks.guard(s, src, u); // dvostruki stit TD bosova (td-towers.js)
+  if (!opts.pure && u.side === 0) amt *= s.mods.dmgTaken || 1;
+  // lekcija: prvi smrtonosni udarac jedne mehanike/magije bosa junak prezivi sa 1 zivota (uci caku)
+  if (opts.lesson && u.type === 'hero' && amt >= u.hp + (u.shield || 0)) {
+    u.learned ??= new Set();
+    if (!u.learned.has(opts.lesson)) {
+      u.learned.add(opts.lesson);
+      amt = Math.max(0, u.hp - 1 + (u.shield || 0));
+      emit(s, { e: 'boss', kind: 'lesson', id: u.id, key: opts.lesson, x: u.x, z: u.z });
+    }
+  }
   if (u.shield > 0) {
     const a = Math.min(u.shield, amt);
     u.shield -= a;
