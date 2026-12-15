@@ -376,6 +376,9 @@ export function botsThink(s, bots, { fieldBudget = Infinity } = {}) {
       siegeInput(s, b.pid, { mx: 0, my: 0 });
       continue;
     }
+    // kontekstno dugme: parry/izmicanje kad najavljen udarac pada na njega, zavrsni kad je brojac pun (kombo.js);
+    // ide pre bezanja iz upozorenja, jer uspesan parry je bolji od bezanja (kad kombo nije ukljucen, ne radi nista)
+    if (botWantsGuard(s, h)) siegeCommand(s, b.pid, { kind: 'guard' });
     // mehanika bosa (kugla, siguran krug, lanac, rasirivanje, upozorenje): to ide pre svega ostalog
     const must = b.tactics === false ? null : bossTactic(s, h);
     if (must) {
@@ -414,8 +417,6 @@ export function botsThink(s, bots, { fieldBudget = Infinity } = {}) {
       siegeInput(s, b.pid, { mx: 0, my: 0 });
       continue;
     }
-    // kontekstno dugme: parry/izmicanje kad najavljen udarac pada na njega, zavrsni kad je brojac pun (kombo.js)
-    if (botWantsGuard(s, h)) siegeCommand(s, b.pid, { kind: 'guard' });
     // magije: cim su spremne i ima neprijatelja u blizini
     const near = nearestOf(foes, h.x, h.z);
     // povratak ima smisla samo daleko od bunara i kad niko ne udara (steta prekida kanalisanje, a bot bi ga
