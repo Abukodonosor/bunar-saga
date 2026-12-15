@@ -41,6 +41,18 @@ auto-test (`node tools/quick-check.mjs`). Ovaj opis se dopunjuje posle svakog sp
 
 ### Šta je provereno
 
+- Hero Siege mapa v4 (`feat/hs-mapa`): `make check` 710 testova (709 prošlo, 1 preskočen), 9/9 merenja brzine, lint
+  i format. Novi testovi: staze nisu prave (put ≥ 12% duži od prave linije, bočni otklon ≥ 8 polja, račve), staze se
+  ne dodiruju osim pred kapijom, svaka staza ulazi kroz svoju kapiju, zgrade ne zatvaraju put, mapa odgovara
+  generatoru; predstraža gađa i pada, čudovište bira zgradu uz svoju stazu, vatra → pepeo, podizanje zlatom, stanje i
+  efekat sela, obnova posle talasa, mini-mapa telefona, determinizam.
+- Brzi auto-test (5 min, 1 i 4 igrača): `dolina-osam` bez grešaka, mapa validna, 0 zaglavljenih, Bunar 100%, najgori
+  korak 3,4 ms.
+- Balans botovima (seme 7), minuti partije, pre → posle: težina 1: 22,8 → 22,8 / 22,0 → 22,4 / 20,7 → 22,3 (1/4/8
+  igrača); težina 3: 24,8 → 23,9 / 22,3 → 23,7 / 30,3 → 24,1; težina 5: sam gubi i pre i posle, 30,1 → 23,9 /
+  28,4 → 26,9. Tempo i čekanje opsade nisu menjani.
+- Slike pre/posle 1920×891 u headless Chrome-u: `docs/img/hs-map-before-*.png`, `docs/img/hs-map-after-*.png`.
+
 - `make check`: 697 testova (696 prošlo, 1 preskočen), 9/9 merenja brzine, lint i format.
 - Brzi auto-test (5 min simulacije, 1 i 4 igrača): `dolina-osam` i `td-centar` bez grešaka, mape validne, bez
   zaglavljenih čudovišta. Bunar 100% (TD sa 4 igrača 82%). Najgori korak je 8,5 ms (opsada) i 7,3 ms (TD).
@@ -50,9 +62,14 @@ auto-test (`node tools/quick-check.mjs`). Ovaj opis se dopunjuje posle svakog sp
 ### Šta nije provereno
 
 - Pravi telefoni i prava soba preko mreže; igranje ljudi.
+- Nova mapa na pravom GPU-u (slike su iz softverskog renderera) i stanja zgrada u prikazu B na pravom telefonu.
 
 ### Poznati problemi i rizici
 
+- Zgrade ne postaju providne kad je junak iza njih; visoke zgrade su zato samo u selima, ≥ 6 polja od puta.
+- Predstraže na velikom ekranu nemaju animaciju pucanja (strela leti, model miruje).
+- U jednom merenju balansa (težina 5, 8 igrača) zabeležen je jedan korak od 5,6 s dok je mašina bila preopterećena
+  (load ~76); ponovljeno merenje iste partije: najgori korak 43 ms.
 - TD: najgori korak simulacije sa 4 igrača i mnogo rušenja je do ~28 ms (preračunavanje puteva).
 - Otvorena TD traka na telefonu prekriva dugmad zuma.
 - Kontrolne tačke se ne vide na mini-mapi telefona.
@@ -96,6 +113,18 @@ auto-test (`node tools/quick-check.mjs`). Ovaj opis se dopunjuje posle svakog sp
 
 ### What was checked
 
+- Hero Siege map v4 (`feat/hs-mapa`): `make check` 710 tests (709 passed, 1 skipped), 9/9 performance checks, lint
+  and format. New tests: lanes are not straight (path ≥ 12% longer than the straight line, side offset ≥ 8 cells,
+  forks), lanes never touch except in front of their gate, each lane enters through its own gate, buildings never
+  close a lane, the map matches its generator; outposts shoot and fall, monsters pick buildings beside their own
+  lane, fire → ash, rebuilding for gold, village state and effect, rebuild after waves, phone minimap, determinism.
+- Quick auto-test (5 min, 1 and 4 players): `dolina-osam` with no errors, valid map, 0 stuck, Well 100%, worst step
+  3.4 ms.
+- Bot balance (seed 7), match minutes before → after: difficulty 1: 22.8 → 22.8 / 22.0 → 22.4 / 20.7 → 22.3 (1/4/8
+  players); difficulty 3: 24.8 → 23.9 / 22.3 → 23.7 / 30.3 → 24.1; difficulty 5: solo loses before and after,
+  30.1 → 23.9 / 28.4 → 26.9. Hero Siege tempo and waiting were not changed.
+- Before/after screenshots at 1920×891 in headless Chrome: `docs/img/hs-map-before-*.png`, `docs/img/hs-map-after-*.png`.
+
 - `make check`: 697 tests (696 passed, 1 skipped), 9/9 performance checks, lint and format.
 - Quick auto-test (5 simulated minutes, 1 and 4 players): `dolina-osam` and `td-centar` with no errors, valid
   maps and no stuck monsters. Well at 100% (TD with 4 players 82%). Worst step 8.5 ms (Hero Siege) and 7.3 ms (TD).
@@ -105,9 +134,15 @@ auto-test (`node tools/quick-check.mjs`). Ovaj opis se dopunjuje posle svakog sp
 ### Not checked
 
 - Real phones and a real room over the network; human play.
+- The new map on a real GPU (shots use the software renderer) and building states in view B on a real phone.
 
 ### Known issues and risks
 
+- Buildings do not turn see-through when a hero is behind them; tall buildings are therefore only in villages,
+  ≥ 6 cells from the road.
+- Outposts have no shooting animation on the big screen (the arrow flies, the model stays idle).
+- One balance run (difficulty 5, 8 players) logged a single 5.6 s step while the machine was overloaded (load ~76);
+  re-running the same match gave a worst step of 43 ms.
 - TD: the worst simulation step with 4 players and many breaks is up to ~28 ms (path recalculation).
 - The open TD bar on the phone covers the zoom buttons.
 - Checkpoints are not shown on the phone minimap.

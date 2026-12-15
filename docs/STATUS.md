@@ -73,6 +73,9 @@ git switch test/nova-verzija && make start      # igra na portu 5577 (pre toga, 
   | 3      | 24,8 → 23,9 (bunar 64%)        | 22,3 → 23,7 | 30,3 → 24,1 |
   | 5      | poraz 28,6 → poraz 27,5 (isto) | 30,1 → 23,9 | 28,4 → 26,9 |
 
+- Hero Siege mapa v4: `make check` 710 testova (709 prošlo, 1 preskočen), 9/9 merenja brzine; brzi auto-test za
+  `dolina-osam` bez grešaka i bez zaglavljenih (1 igrač: 232 ubistva, 4 igrača: 422), najgori korak 3,4 ms. Grubi
+  sloj cele mape je 58 372 kocke (stara mapa 63 431).
 - `make check` na ovoj grani: 697 testova (696 prošlo, 1 preskočen), 9/9 merenja brzine, lint i format čisti.
 - U headless Chrome-u, bez servera:
   - `node tools/zoom-check.cjs`: zum, dva prsta, palice, pamćenje.
