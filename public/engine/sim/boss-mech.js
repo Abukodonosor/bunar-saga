@@ -75,6 +75,11 @@ export function startMech(s, ctx, eff) {
     key = `${ctx.ability ?? 'boss'}:${eff.type}`;
   if (eff.type === 'alert') return alertOf(s, boss, eff.text ?? 'move', eff.t ?? 2);
   if (!inArena(boss)) return;
+  // jedna mehanika u isto vreme: dve sa suprotnim zahtevima (krug i kugla) bile bi nepostene; nova se odlaze
+  if ((s.mechs ?? []).some(m => m.boss === boss && !m.done)) {
+    (boss.mechQueue ??= []).push({ ctx, eff });
+    return;
+  }
   hintOnce(s, boss, ctx.ability ?? eff.type, eff.hint);
   const players = playersIn(s, area),
     diff = s.difficulty ?? 1;
@@ -118,8 +123,10 @@ const within = (a, b, r) => (a.x - b.x) ** 2 + (a.z - b.z) ** 2 <= r * r;
 const punish = (s, m, h, pct) => damage(s, m.boss, h, h.maxHp * pct, { lesson: m.key, pure: true, mech: m.type });
 
 export function tickMechs(s, dt) {
-  if (!s.mechs?.length) return;
-  for (const m of s.mechs) {
+  const done = [],
+    waiting = (s.mechWaiting ??= new Set()); // bosovi sa odlozenom mehanikom (stanje partije, redom ubacivanja)
+  if (!s.mechs?.length && !waiting.size) return;
+  for (const m of s.mechs ?? []) {
     m.t -= dt;
     // markeri prate junake
     for (const zn of m.zones)
@@ -140,6 +147,7 @@ export function tickMechs(s, dt) {
       }
     if (m.t > 0) continue;
     m.done = true;
+    done.push(m);
     if (m.boss.dead) continue;
     const list = heroesIn(s, m.area);
     if (m.type === 'spread') {
@@ -165,7 +173,25 @@ export function tickMechs(s, dt) {
       emit(s, { e: 'boss', kind: 'blast', id: m.boss.id, color: 'red', x: m.boss.x, z: m.boss.z });
     }
   }
-  s.mechs = s.mechs.filter(m => !m.done);
+  s.mechs = (s.mechs ?? []).filter(m => !m.done);
+  // odlozena mehanika krece kad bos vise nema aktivnu (posle kratkog predaha od 1,5 s)
+  for (const m of done) {
+    const q = m.boss.mechQueue;
+    if (q?.length && !m.boss.dead) {
+      m.boss.mechWait = (s.t ?? 0) + 1.5;
+      waiting.add(m.boss);
+    }
+  }
+  for (const b of waiting) {
+    if (b.dead || !b.mechQueue?.length) {
+      waiting.delete(b);
+      continue;
+    }
+    if ((s.t ?? 0) < b.mechWait || s.mechs.some(m => m.boss === b)) continue;
+    const { ctx, eff } = b.mechQueue.shift();
+    if (!b.mechQueue.length) waiting.delete(b);
+    startMech(s, ctx, eff);
+  }
 }
 
 // Pogled za bota i telefon: sta se upravo trazi od junaka (za taktiku i strelicu ka kugli)
