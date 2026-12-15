@@ -53,10 +53,25 @@ git switch test/nova-verzija && make start      # igra na portu 5577 (pre toga, 
     poluprovidne, mala tačka kad nešto traži pažnju, skuplja se strelicom. Na telefonu čekić pokazuje broj kula.
   - Detalji su u `docs/TD-REDIZAJN.md`. Predlog za ekonomiju (knjige za kule, prah, knjige junaka sa granicom) i
     više mapa je u odeljcima 10 i 11 i **čeka odluku posle probe**.
+- **Hero Siege mapa v4 (`feat/hs-mapa`)**: `dolina-osam` sa krivudavim stazama, dve račve, rekom i mostovima,
+  4 kapije zamka (staze se spajaju po dve tek pred kapijom), 8 sela i 22 naše predstraže. Predstraže gađaju hordu,
+  čudovišta ruše predstraže i kuće pored svoje staze, srušeno gori pa ostaje pepeo, poruke „Selo … gori“ i
+  „Predstraža … pada“. Živo selo daje zlato svakog talasa i jača predstraže; spaljeno to gubi, ništa ne oduzima.
+  Junak podiže zlatom (čekić / G), ili tim plati posle 3 talasa. Mini-mapa sa ikonama, editor sa otiscima. Detalji:
+  `docs/MAPA.md` (odeljci 1–3a) i `docs/ENGINE.md` 7.12; slike `docs/img/hs-map-before-*.png` i `hs-map-after-*.png`.
 - Na `main` još nisu dva ranija commita sa `hero-siege` (nadimak, pozadina telefona); ovde jesu, jer obe grane
   polaze od njih.
 
 **Provereno**
+
+- Hero Siege mapa v4, balans botovima (`node tools/bot-balance.mjs --mode=opsada --levels=1,3,5 --players=1,4,8`,
+  seme 7), trajanje partije u minutima (pre → posle):
+
+  | Težina | 1 igrač                        | 4 igrača    | 8 igrača    |
+  | ------ | ------------------------------ | ----------- | ----------- |
+  | 1      | 22,8 → 22,8                    | 22,0 → 22,4 | 20,7 → 22,3 |
+  | 3      | 24,8 → 23,9 (bunar 64%)        | 22,3 → 23,7 | 30,3 → 24,1 |
+  | 5      | poraz 28,6 → poraz 27,5 (isto) | 30,1 → 23,9 | 28,4 → 26,9 |
 
 - `make check` na ovoj grani: 697 testova (696 prošlo, 1 preskočen), 9/9 merenja brzine, lint i format čisti.
 - U headless Chrome-u, bez servera:
@@ -72,6 +87,8 @@ git switch test/nova-verzija && make start      # igra na portu 5577 (pre toga, 
 
 **Nije provereno**
 
+- Nova Hero Siege mapa: izgled je viđen samo na slikama iz headless Chrome-a (softverski renderer); stanja zgrada na
+  telefonu (prikaz B) i dugme „Podigni ponovo“ su provereni node testovima, ne na pravom telefonu.
 - Pravi telefoni i prava soba (telefon - server - domaćin preko mreže), ni za zum ni za TD.
 - Igranje ljudi u TD-u. Botovi grade samo uz prilaze ulaza.
 - Domet gradnje je smanjen sa 5 na 3,5 polja; balans botova posle toga nije ponovo meren.
@@ -92,6 +109,9 @@ git switch test/nova-verzija && make start      # igra na portu 5577 (pre toga, 
 - Kamera telefona u arenama i sobama je popravljena (junak je bio uz ivicu, ispod trake); ćoškovi i ivice su
   pokriveni testom (`test/phone-camera.test.js`).
 - Voxel modeli kula po nivoima i granama (traženo) još nisu urađeni.
+- Hero Siege mapa v4: zgrade ne postaju providne kad je junak iza njih; zato visoke zgrade (zvonik, vetrenjača,
+  krčma) stoje samo u selima, najmanje 6 polja od sredine puta. Predstraže ne pokazuju animaciju pucanja na velikom
+  ekranu (crta ih teren u mirovanju).
 
 ## Kako probati
 

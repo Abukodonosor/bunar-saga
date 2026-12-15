@@ -22,6 +22,20 @@ auto-test (`node tools/quick-check.mjs`). Ovaj opis se dopunjuje posle svakog sp
   - Kolona akcija na računaru (T G E F R) i brojač kula na čekiću na telefonu.
   - Najava sledeće kapije: traka, mini-mapa, strelica na ivici ekrana, bljesak i rog.
   - Opcione početne tačke junaka (`heroStarts`), bez ikakve veze igrač ↔ deo mape za gradnju.
+- **Hero Siege: nova mapa `dolina-osam` v4 (grana `feat/hs-mapa`)**
+  - Staze krivudaju (serpentine kroz močvaru i planinu), prelaze reku mostom, dve se račvaju (oko sela Brezje na
+    ostrvu i oko brda sa osmatračnicom) i spajaju se po dve tek pred zamkom. Zamak ima 4 kapije (dve severne, zapadna,
+    istočna). Krajnje staze su duže (~40% duže od prave linije), unutrašnje kraće (~15–25%).
+  - Oblasti sa svojim svetlom: močvara, planina sa vodopadom, reka, šuma, ruševine, brda, zgarište pred zamkom.
+    Put sa ivicom od kaldrme, baklje na stubu, naše zastave, ograde i fenjeri u selima.
+  - 8 sela (kolibe, kuće, štala, kovačnica, krčma, zvonik, vetrenjača, bunar, tezge, kola, burad) i 22 naše
+    predstraže (2–4 po stazi). Novi voxel modeli u stilu igre, sa svetlim prozorima i dimom.
+  - **Zgrade-mete**: predstraže gađaju hordu; čudovišta ruše predstraže i kuće pored svoje staze (bez dugih
+    skretanja). Srušena zgrada gori, pa ostaje pepeo. Poruke „Selo … gori“, „Predstraža … pada“. Živo selo daje
+    zlato svakog talasa i jača predstraže u blizini; spaljeno to gubi, ali nikad ništa ne oduzima. Junak podiže
+    zgradu zlatom (čekić na telefonu, G na računaru), ili se sama podigne posle 3 talasa za zlato tima.
+  - Mini-mapa: predstraža plavi kvadrat (srušena crvena), selo kućica zelena / narandžasta / siva; putevi staza.
+  - Editor mape crta predstraže, sela i otiske kuća. Alat `tools/hs-map-shots.cjs` za slike pre/posle.
 - Ranije na `hero-siege`: naslovna strana, nadimak bez automatskog popunjavanja, pozadina na telefonu.
 - Alat `tools/quick-check.mjs`: botovi ~5 minuta na svakoj mapi iz lobija, sa izveštajem.
 
@@ -63,6 +77,20 @@ auto-test (`node tools/quick-check.mjs`). Ovaj opis se dopunjuje posle svakog sp
   - Action column for the computer player (T G E F R); the phone hammer shows the tower count.
   - Next gate announcement: top bar, minimap, screen-edge arrow, flash and horn.
   - Optional hero start points (`heroStarts`), with no player-to-map link for building.
+- **Hero Siege: new `dolina-osam` v4 map (branch `feat/hs-mapa`)**
+  - Lanes snake through swamp and mountains, cross a river on bridges, two of them fork (around the island village
+    Brezje and around a watchtower hill) and they only merge pairwise in front of the castle, which now has 4 gates
+    (two north, west, east). Outer lanes are longer (~40% over the straight line), inner ones shorter (~15–25%).
+  - Regions with their own light: swamp, mountain with a waterfall, river, forest, ruins, hills, burnt land before
+    the castle. Roads with cobbled edges, torches on posts, our banners, fences and lanterns in villages.
+  - 8 villages (huts, houses, barn, smithy, inn, bell tower, windmill, well, stalls, carts, barrels) and 22 of our
+    outposts (2–4 per lane). New voxel models in the game's style, with lit windows and chimney smoke.
+  - **Building targets**: outposts shoot the horde; monsters break outposts and houses beside their own lane (no long
+    detours). A broken building burns and leaves ash. Messages "Selo … gori", "Predstraža … pada". A living village
+    pays gold every wave and boosts nearby outposts; a burnt one loses that but never takes anything away. Heroes
+    rebuild for gold (phone hammer, G on the computer), or the team pays automatically after 3 waves.
+  - Minimap: outpost blue square (red when destroyed), village hut green / orange / grey; lane paths.
+  - The map editor draws outposts, villages and house footprints. `tools/hs-map-shots.cjs` takes before/after shots.
 - Earlier on `hero-siege`: title screen, no auto-filled nickname, phone backdrop.
 - `tools/quick-check.mjs`: bots play ~5 minutes on every lobby map, with a report.
 

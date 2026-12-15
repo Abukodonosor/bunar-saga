@@ -240,7 +240,7 @@ Ovo su dogovori između delova koji se rade paralelno. Imena su konačna; ko ih 
 ### 7.10 Zamak oko bunara
 
 - Bunar je u dvorištu ZAMKA u sredini (još veća mapa). Mapa: `castle: { rect: [x, z, w, h], gates: [{ id, x, z, w,
-rot, lane? }] }`; zidine i kule su teren/props (ne prolazi se), kapije su otvori u zidinama okrenuti ka stazama.
+rot, lane?, lanes? }] }` (kapiju može da deli više staza: `lanes`, a staza zna svoju kapiju u `gate`); zidine i kule su teren/props (ne prolazi se), kapije su otvori u zidinama okrenuti ka stazama.
 - Navigacija: dinamičke prepreke `nav.setBlock(id, cells, mask)` / `nav.clearBlock(id)`; `nav.move(x, z, dx, dz, r,
 mask)` — maska strane (neprijatelji ne prolaze kroz živu kapiju, junaci prolaze). Flow field ka bunaru vodi KROZ
   kapije, pa neprijatelji stanu pred zatvorenu kapiju i napadaju je.
@@ -266,6 +266,37 @@ mask)` — maska strane (neprijatelji ne prolaze kroz živu kapiju, junaci prola
 - **Svetla iz sadržaja**: props mogu imati `light: { color, r, flicker }` (baklje, fenjeri, bunar); render ih skuplja.
 - **Predmeti**: `rarity: 'obican' | 'redak' | 'epski' | 'legendarni'`, `icon` = id ikonice iz `content/icons/<id>.js`
   (pixel ikonica kao niz redova + paleta, ista na telefonu i velikom ekranu), `desc`, `recipe`. Najmanje 25 predmeta.
+
+### 7.12 Zgrade uz staze: predstraže i sela (`engine/sim/buildings.js`)
+
+Jedan sistem „zgrada-meta“ sa kapijama i kulama zamka (7.10): sve su u `s.defenses`, imaju život, čudovišta ih
+napadaju (`castle.afterEnemyMove`), junak ih popravlja i podiže zlatom.
+
+- **Podaci:** mapa nosi položaje (`outposts: [{ id, kind, lane, name, model, ruin, x, z, rot }]`, `villages: [{ id,
+name, lane, calm, x, z, r, buildings: [{ id, kind, model, ruin, x, z, rot, w, d, light?, smoke? }] }]`), a sadržaj
+  brojke: `mode.buildings = { kinds, village, seek, xpShare }` iz `content/modes/zgrade.js` (`BUILDING_KINDS`: `hp`,
+  `armor`, `dmg`/`range`/`atkCd` za predstražu, `repair`, `rebuild`, `reward`, `ruin`, `size`, `blocks`,
+  `destructible`). Isti podatak čita generator mape (otisak, da li zatvara polja). Mod bez `buildings` (TD) nema
+  nijednu zgradu.
+- **Predstraže** (`s.outposts`, `kind: 'outpost'`) gađaju najbližeg neprijatelja (`tickCastle`, kao kule zamka). Uz
+  živo selo otvorene staze (do `village.near` polja) gađaju jače (`village.outpostDmg`). Ubistvo predstraže daje svakom
+  junaku `xpShare` iskustva (inače bi predstraža „krala“ iskustvo junaku koji napada kasarnu).
+- **Izbor mete:** `seekBuilding(s, e)` (u `ai.tickEnemy`, kad neprijatelj nema junaka za metu): samo zgrade uz SVOJU
+  stazu (`lane`), do `seek.r` polja od ivice zgrade, predstraže pre kuća; bez dugih skretanja. Ako `seek.leash`
+  sekundi nema udarca (zaglavljeno iza drveta), odustaje i tu zgradu više ne bira. Bosovi, letači, finalni talas i
+  logori farmi ne skreću.
+- **Stanja zgrade:** `alive` → (srušena) `burning` (`village.burnT` s, vatra i dim) → `ruin` (pepeo, model `ruin`).
+  Selo: `alive` dok je srušeno manje od `village.lost` kuća i ništa ne gori, `burning`, `destroyed`. Živo selo
+  otvorene staze daje svakom junaku `village.gold` zlata na početku talasa; spaljeno to gubi, ali **nikad ne oduzima**.
+- **Obnova:** junak pored zgrade `{ kind: 'repair', tower: id }` (telefon/računar: dugme „Popravi“ / „Podigni ponovo“
+  sa cenom; dok gori ne može), ili sama posle `village.rebuild.waves` talasa za `rebuild.cost` (predstraža: svoja cena)
+  koje deli ceo tim, kad u blizini nema neprijatelja.
+- **Događaji:** `{ e: 'outpost' | 'house', id, phase: 'hit' | 'broken' | 'rebuilt', name }`, `{ e: 'village', id, name,
+state }` (HUD: „Selo Brezje gori“, „Predstraža u močvari pada“), `{ e: 'village', phase: 'gold', n }`.
+- **Crtanje:** teren crta predstraže i kuće kao velike props (`far`), a `createTerrain(..., { buildingState: id => 0 |
+1 | 2 })` bira ruševinu, vatru i dim (svetlo prozora postaje vatra, pa nestaje). Veliki ekran dodaje traku života
+  oštećenih zgrada; telefon dobija stanja u pogledu (`view.bld`). Mini-mapa: predstraža plavi kvadrat (srušena crvena),
+  selo kućica zelena / narandžasta / siva.
 
 ## 8. TD rezim („Odbrana kulama", mod `td`, mapa `td-centar`)
 
