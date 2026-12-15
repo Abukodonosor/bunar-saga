@@ -5,7 +5,7 @@
 // Dogadjaji `{ e: 'boss', kind: 'enter' | 'phase' | 'armor' | 'down', ... }` crtaju najavu, natpise i traku zivota.
 import { emit } from './units.js';
 import { spawnEnemy } from './spawn.js';
-import { hintOnce, scaled } from './boss-mech.js';
+import { hintOnce, scaled, inArena } from './boss-mech.js';
 
 // Da li magija bosa radi u tekucoj fazi (e.rage = broj predjenih faza; 0 = pocetna).
 export const abilityOn = (e, ab) => (ab.from ?? 0) <= e.rage && e.rage < (ab.until ?? Infinity);
@@ -66,7 +66,8 @@ export function tickBossPhases(s, e, dt, cast) {
     });
     // pratioci faze (npr. kotlovi, nova ptica): broj raste sa brojem junaka i tezinom; dok su zivi boss je
     // neranjiv ako faza ima `immuneWhile`
-    for (const mn of ph.spawn ?? []) {
+    // (samo u areni ili sobi: na stazi, npr. u Odbrani kulama, bos nema pratioce faze ni neranjivost)
+    for (const mn of inArena(e) ? (ph.spawn ?? []) : []) {
       const n = scaled(mn.count ?? 1, s.heroes.filter(h => !h.dead && h.area === e.area).length, s.difficulty ?? 1);
       for (let k = 0; k < n; k++) {
         const a = (k / n) * Math.PI * 2 + 0.4,
@@ -77,7 +78,7 @@ export function tickBossPhases(s, e, dt, cast) {
         spawnEnemy(s, mn.unit, x, z, { area: e.area, aggroR: 0 });
       }
     }
-    if (ph.immuneWhile) e.immuneKey = ph.immuneWhile;
+    if (ph.immuneWhile && inArena(e)) e.immuneKey = ph.immuneWhile;
     hintOnce(s, e, `phase-${e.rage}`, ph.hint);
     const list = ph.cast === undefined ? [] : Array.isArray(ph.cast) ? ph.cast : [ph.cast];
     for (const i of list) {

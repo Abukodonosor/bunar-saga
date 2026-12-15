@@ -31,17 +31,26 @@ export function scaled(v, players, difficulty = 1) {
   return Math.max(v.min ?? 1, Math.round(n));
 }
 
-// tacka u areni (ili oko bosa na glavnoj mapi), dalje od bosa bar `away`
+export const REACH = 8; // kugle i krugovi su do ovoliko polja od sredista junaka: stigne i spor junak za MIN_T
+// tacka do REACH od sredista junaka (u areni), dalje od bosa bar `away`: dostupna svima na vreme
 function spot(s, boss, away = 4) {
-  const ar = s.areaRect;
-  for (let k = 0; k < 30; k++) {
-    const x = ar ? ar[0] + 3 + s.rng.next() * (ar[2] - 6) : boss.x + (s.rng.next() * 2 - 1) * 10,
-      z = ar ? ar[1] + 3 + s.rng.next() * (ar[3] - 6) : boss.z + (s.rng.next() * 2 - 1) * 10;
+  const list = heroesIn(s, boss.area ?? 'main'),
+    cx = list.length ? list.reduce((a, h) => a + h.x, 0) / list.length : boss.x,
+    cz = list.length ? list.reduce((a, h) => a + h.z, 0) / list.length : boss.z,
+    ar = s.areaRect;
+  for (let k = 0; k < 40; k++) {
+    const a = s.rng.next() * Math.PI * 2,
+      r = 2 + s.rng.next() * (REACH - 2),
+      x = cx + Math.cos(a) * r,
+      z = cz + Math.sin(a) * r;
+    if (ar && (x < ar[0] + 1.5 || z < ar[1] + 1.5 || x > ar[0] + ar[2] - 1.5 || z > ar[1] + ar[3] - 1.5)) continue;
     if ((x - boss.x) ** 2 + (z - boss.z) ** 2 < away * away) continue;
     if (s.nav.walkable(x, z)) return { x, z };
   }
-  return { x: boss.x + away, z: boss.z };
+  return { x: cx, z: cz };
 }
+// mehanike vaze samo u areni ili sobi (bos koji hoda stazom, npr. u Odbrani kulama, ostaje kakav je bio)
+export const inArena = boss => (boss.area ?? 'main') !== 'main';
 
 const alertOf = (s, boss, text, t) => {
   boss.alert = { text, until: (s.t ?? 0) + t }; // i telefonu kroz pogled (bossesView)
@@ -64,8 +73,9 @@ export function startMech(s, ctx, eff) {
     area = boss.area ?? 'main',
     t = Math.max(MIN_T, eff.t ?? MIN_T),
     key = `${ctx.ability ?? 'boss'}:${eff.type}`;
-  hintOnce(s, boss, ctx.ability ?? eff.type, eff.hint);
   if (eff.type === 'alert') return alertOf(s, boss, eff.text ?? 'move', eff.t ?? 2);
+  if (!inArena(boss)) return;
+  hintOnce(s, boss, ctx.ability ?? eff.type, eff.hint);
   const players = playersIn(s, area),
     diff = s.difficulty ?? 1;
   const m = { type: eff.type, boss, area, t, key, pct: eff.pct ?? 0.4, r: eff.radius ?? 3, zones: [] };
