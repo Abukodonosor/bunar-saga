@@ -167,7 +167,19 @@ test('razlog odbijanja: svaki ima svoj tekst, domet pise koliko polja', () => {
   assert.equal(v.reach, 3.5);
   assert.deepEqual(v.keep, { x: s.td.grid.well.x, z: s.td.grid.well.z, r: 3.5 });
   // tekst svakog razloga koji sim vraca je razlicit i nije opsti „Ovde se ne gradi"
-  const reasons = ['far', 'well', 'gate', 'terrain', 'occupied', 'mob', 'noGold', 'limit', 'limitWall', 'bounds'];
+  const reasons = [
+    'far',
+    'well',
+    'gate',
+    'checkpoint',
+    'terrain',
+    'occupied',
+    'mob',
+    'noGold',
+    'limit',
+    'limitWall',
+    'bounds',
+  ];
   for (const lang of ['sr', 'en']) {
     const texts = reasons.map(k => tdText(lang, `why.${k}`, { n: 3.5 }));
     assert.equal(new Set(texts).size, reasons.length, lang);

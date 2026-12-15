@@ -28,7 +28,7 @@ function parsePath(p) {
     len: n(p.len),
     grow: n(p.grow),
     closed: n(p.closed),
-    lanes: list(p.lanes, 8, L => {
+    lanes: list(p.lanes, 64, L => {
       if (!isObj(L)) return null;
       const t = isObj(L.target) ? L.target : null;
       return {

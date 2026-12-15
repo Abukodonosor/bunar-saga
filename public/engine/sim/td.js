@@ -27,7 +27,7 @@ import {
   initPath,
   syncTower,
   lanePath,
-  laneLine,
+  laneLines,
   openLanes,
   pathCells,
   coverAt,
@@ -679,24 +679,35 @@ function selView(s, h) {
 
 // Put otvorenih staza: duzina u poljima i koliko je produzen u odnosu na praznu mapu. Linije se salju samo onome ko ih
 // gleda (h.tdPath), a zatvorena staza uvek, sa kulom koju cudovista ruse.
+// Put ide po delovima izmedju kontrolnih tacaka: `lanes` su DELOVI puta otvorenih staza (svaki jednom, iako ga dele
+// staze), sa svojom duzinom, bojom i kulom koju rusi kad je zatvoren; duzina i produzenje su po stazi.
 export function pathView(s, h = null) {
-  const lanes = openLanes(s).map(L => {
-    const p = lanePath(s, L),
-      t = p.tower;
-    return {
-      len: Math.round(p.len),
-      base: Math.round(L.base),
-      open: p.open,
-      target: t ? { id: t.id, name: t.def.name, x: t.x, z: t.z } : null,
-      line: !p.open || !h || h.tdPath ? laneLine(s, L) : null,
-    };
+  const totals = openLanes(s).map(L => {
+    const p = lanePath(s, L);
+    return { len: Math.round(p.len), base: Math.round(L.base), open: p.open };
   });
-  const free = lanes.filter(L => L.open);
+  const seen = new Set(),
+    lanes = [];
+  for (const L of openLanes(s))
+    for (const g of laneLines(s, L)) {
+      if (seen.has(g.id)) continue;
+      seen.add(g.id);
+      const t = g.tower;
+      lanes.push({
+        id: g.id,
+        len: g.len,
+        open: g.open,
+        target: t ? { id: t.id, name: t.def.name, x: t.x, z: t.z } : null,
+        line: !g.open || !h || h.tdPath ? g.line : null,
+      });
+    }
+  const free = totals.filter(L => L.open);
   return {
     on: !!h?.tdPath,
     len: free.length ? Math.min(...free.map(L => L.len)) : 0,
     grow: free.length ? Math.min(...free.map(L => L.len - L.base)) : 0,
-    closed: lanes.length - free.length,
+    closed: totals.length - free.length,
+    totals, // po stazi: { len, base, open }
     lanes,
   };
 }

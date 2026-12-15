@@ -227,13 +227,16 @@ const inRect = (r, x, z) => x >= r[0] && z >= r[1] && x < r[0] + r[2] && z < r[1
 // Bunara (da se ne zazida potpuno, uz njega uvek ostaje prolaz) i na samom ulazu cudovista.
 export const KEEP = 3.5; // Bunar je 4 x 4 polja: oko njega ostaje prsten od ~1,5 polja
 export const GATE = 1; // samo polje ulaza
+export const CHECKPOINT = 2; // oko kontrolne tacke (kraj dela puta) se ne gradi: tacka se ne moze zazidati
+const NEAR_WELL = 9; // krajevi delova ovoliko blizu Bunara nisu kontrolne tacke za gradnju
 
 // { w, h, walk, level, zone (1 = gradi se, 0 = ne), why (zasto ne: 0, NO_TERRAIN, NO_WELL, NO_GATE), blocked,
 //   well: { x, z }, keep, spawns: [indeksi] }
 export const NO_TERRAIN = 1,
   NO_WELL = 2,
-  NO_GATE = 3;
-const WHY = [null, 'terrain', 'well', 'gate'];
+  NO_GATE = 3,
+  NO_CHECKPOINT = 4;
+const WHY = [null, 'terrain', 'well', 'gate', 'checkpoint'];
 export function createTdGrid(map) {
   const { w, h, kind, level } = decodeTerrain(map);
   const n = w * h,
@@ -246,7 +249,17 @@ export function createTdGrid(map) {
     well = map.well,
     gates = list(map.lanes)
       .filter(l => l.spawn)
-      .map(l => l.spawn);
+      .map(l => l.spawn),
+    // kontrolne tacke: krajevi delova puta (racvanja, spajanja). Krajevi uz sam Bunar (ulaz u kameni krug) ne
+    // sire zabranu gradnje: tu vec vazi mali krug oko Bunara.
+    points = [
+      ...new Map(
+        list(map.paths)
+          .map(p => list(p.points).at(-1))
+          .filter(q => q && !(well && (q[0] - well.x) ** 2 + (q[1] - well.z) ** 2 < NEAR_WELL ** 2))
+          .map(q => [`${q[0]},${q[1]}`, q]),
+      ).values(),
+    ];
   for (let i = 0; i < n; i++) {
     walk[i] = WALK[kind[i]];
     const x = (i % w) + 0.5,
@@ -254,14 +267,16 @@ export function createTdGrid(map) {
     if (!walk[i]) why[i] = NO_TERRAIN;
     else if (well && (x - well.x) ** 2 + (z - well.z) ** 2 < keep * keep) why[i] = NO_WELL;
     else if (gates.some(p => (x - p.x) ** 2 + (z - p.z) ** 2 < gate * gate)) why[i] = NO_GATE;
+    else if (points.some(q => (x - q[0]) ** 2 + (z - q[1]) ** 2 < CHECKPOINT * CHECKPOINT)) why[i] = NO_CHECKPOINT;
     else zone[i] = 1;
   }
   const cellOf = p => Math.floor(p.z) * w + Math.floor(p.x);
   const spawns = gates.map(cellOf);
-  return { w, h, walk, level, zone, why, blocked, well, keep, spawns };
+  return { w, h, walk, level, zone, why, blocked, well, keep, spawns, points };
 }
 
-// Zasto se na polje i ne gradi: null (sme), 'terrain' (voda, litica, zid mape), 'well' (krug oko Bunara), 'gate'.
+// Zasto se na polje i ne gradi: null (sme), 'terrain' (voda, litica, zid mape), 'well' (krug oko Bunara), 'gate',
+// 'checkpoint' (krug oko kontrolne tacke).
 export const cellWhy = (g, i) => WHY[g.why[i]] ?? null;
 
 // BFS od bunara (4 pravca, stepenik <= 1) preko prohodnih, nezauzetih polja; `extra` = polje (ili niz polja) koje

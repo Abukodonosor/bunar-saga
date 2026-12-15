@@ -50,15 +50,17 @@ test('svaki ulaz ima 4 rute slicne duzine koje se racvaju, spajaju i zavrsavaju 
   assert.equal(new Set(ends).size, 8, '24 zavrsna dela idu kroz 8 istih prolaza');
 });
 
-test('gradi se na celom podu osim malog kruga oko Bunara i samih ulaza; sa svakog ulaza se stize', () => {
+test('gradi se na celom podu osim malih krugova oko Bunara, ulaza i kontrolnih tacaka; sa svakog ulaza se stize', () => {
   const g = createTdGrid(map),
     at = (x, z) => z * W + x,
     c = W / 2;
   let walk = 0,
     zone = 0;
   for (let i = 0; i < g.walk.length; i++) ((walk += g.walk[i]), (zone += g.zone[i]));
-  assert.ok(zone > walk * 0.995, `${zone} od ${walk} prohodnih polja`);
-  assert.ok(walk - zone <= 16 + 8 * 4, 'zabranjeno je samo par polja oko Bunara i na ulazima');
+  assert.ok(zone > walk * 0.96, `${zone} od ${walk} prohodnih polja`);
+  assert.ok(walk - zone <= 16 + 8 * 4 + g.points.length * 13, 'zabranjeno je samo par polja po tacki');
+  const [px, pz] = g.points.find(q => Math.hypot(q[0] - c, q[1] - c) > 20);
+  assert.equal(cellWhy(g, at(Math.floor(px), Math.floor(pz))), 'checkpoint', 'kontrolna tacka se ne zazidava');
   assert.equal(g.zone[at(c, 62)], 1, 'i na samom putu');
   assert.equal(g.zone[at(c + 3, c)], 1, 'vec dva polja od ivice Bunara');
   assert.equal(cellWhy(g, at(c + 2, c)), 'well', 'tik uz Bunar ne');
