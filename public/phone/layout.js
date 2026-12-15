@@ -1,3 +1,5 @@
+import { radiusFor } from '../engine/input/sticks.js';
+
 // Jednostavan raspored igre na telefonu (oba prikaza, uspravno i polozeno): dve palice, cetiri magije u luku oko
 // desnog palca, torba tik iznad njih i jedan red malih ikonica gore. CISTO (testira se u node-u): ui.js odavde uzima mesta dugmadi magija
 // i centre nepokretnih palica, pa se palica za nisan i luk magija nikad ne preklapaju.
@@ -70,4 +72,57 @@ export function stickAnchors(w, h, R, { swap = false, big = false } = {}) {
   }
   const mirror = p => [w - p[0], p[1]];
   return swap ? { left: mirror(move), right: mirror(aim) } : { left: move, right: aim };
+}
+
+// Dugmad zuma pored mini-mape (prikaz B, phone.css .zoom-btns): pravougaonik { x, y, w, h } koji kontekstno dugme
+// ne sme da dira. Brojke prate CSS (polozeno top 58 / left 100, uspravno top 108 / left 132; "−" 56 px, "+" 40 px).
+export function zoomBox(w, h, { swap = false } = {}) {
+  const port = h > w,
+    left = port ? 132 : 100,
+    top = port ? 108 : 58,
+    bw = 56,
+    bh = 56 + 8 + 40;
+  return { x: swap ? w - left - bw : left, y: top, w: bw, h: bh };
+}
+
+// Kontekstno dugme (parry, izmicanje, zavrsni; docs/KOMBO.md): najblize slobodno mesto ultimate-u (desni palac) koje
+// ne dira magije, torbu, obe nepokretne palice (i najvece), gornju traku ni dugmad zuma, na strani luka. Trazi se po
+// krugovima oko ultimate-a, od blizeg ka daljem. Vraca { x, y, r } (centar i poluprecnik, px).
+export function komboBtn(w, h, { swap = false, big = false } = {}) {
+  const arc = abilityArc(w, h, { swap: false, big }),
+    bag = inventoryGrid(w, h, { swap: false, big }),
+    k = Math.min(1.25, Math.max(0.8, Math.min(w, h) / 390)) * (big ? 1.12 : 1),
+    r = Math.round(30 * k),
+    gap = 8,
+    R = Math.round(radiusFor(w, h) * 1.25), // najveca palica (podesavanje "l")
+    sticks = stickAnchors(w, h, R, { swap: false, big }),
+    zoom = zoomBox(w, h),
+    top = topBarH(w, h),
+    ult = arc.btns[3];
+  const circ = (x, y, c, cr) => Math.hypot(x - c.x, y - c.y) < r + cr + gap;
+  const rect = (x, y, q) => {
+    const nx = Math.max(q.x, Math.min(x, q.x + q.w)),
+      ny = Math.max(q.y, Math.min(y, q.y + q.h));
+    return Math.hypot(x - nx, y - ny) < r + gap;
+  };
+  const free = (x, y) =>
+    x - r >= gap &&
+    x + r <= w - gap &&
+    y - r >= top + gap &&
+    y + r <= h - gap &&
+    x >= w / 2 &&
+    !arc.btns.some(b => circ(x, y, b, b.r)) &&
+    !bag.slots.some(q => rect(x, y, { x: q.x, y: q.y, w: q.s, h: q.s })) &&
+    ![sticks.left, sticks.right].some(p => circ(x, y, { x: p[0], y: p[1] }, R)) &&
+    !rect(x, y, zoom);
+  let best = null;
+  for (let d = ult.r + r + gap; d < Math.max(w, h) && !best; d += 4)
+    for (let a = 180; a <= 270 && !best; a += 5) {
+      const t = (a * Math.PI) / 180,
+        x = Math.round(ult.x + Math.cos(t) * d),
+        y = Math.round(ult.y + Math.sin(t) * d);
+      if (free(x, y)) best = { x, y, r };
+    }
+  best ??= { x: Math.round(w / 2), y: top + gap + r, r }; // ne bi trebalo: test proverava sve velicine
+  return swap ? { ...best, x: w - best.x } : best;
 }

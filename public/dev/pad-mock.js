@@ -28,6 +28,8 @@ export const MOCK_STATES = [
   'td',
   'tdGrana',
   'tdKula',
+  'kombo',
+  'komboFin',
 ];
 
 // Pravo stablo Tesle na zadatom nivou sa uzetim cvorovima (isti kod kao u partiji)
@@ -216,6 +218,8 @@ function base() {
     },
     target: null,
     vote: null,
+    // kontekstno dugme (docs/KOMBO.md): Tesla je ranged, pa izmice
+    kombo: { mode: 'dodge', n: 4, max: 10, cd: 0, cdMax: 3, threat: false, fin: 'chain', ok: 0, last: '' },
     well: { hp: 820, maxHp: 1000 },
     msg: '',
   };
@@ -273,6 +277,13 @@ export function mockView(state = 'play') {
         of: 3,
       };
       break;
+    case 'kombo':
+      // najavljen udarac pada na junaka: dugme svetli crveno
+      v.kombo = { ...v.kombo, n: 7, threat: true };
+      break;
+    case 'komboFin':
+      v.kombo = { ...v.kombo, mode: 'fin', n: 10 };
+      break;
     case 'dead':
       v.hero.dead = true;
       v.hero.hp = 0;
@@ -296,6 +307,7 @@ export function mockView(state = 'play') {
     case 'tdKula': {
       const defs = [...kule, kip];
       // ulazi na mini-mapi (sever, istok i jug otvoreni, zapad se otvara sledeci) i najava u traci
+      v.kombo = null; // Odbrana kulama nema kombo
       v.map.in = [128, 6, 0, 250, 128, 2, 128, 250, 4, 6, 128, 6 + 8];
       v.stage = gateText('sr', 8, [6], 12);
       const here = {
