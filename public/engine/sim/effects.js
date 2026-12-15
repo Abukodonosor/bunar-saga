@@ -56,8 +56,15 @@ export function num(v, level = 1) {
 
 const alive = u => !u.dead;
 
-// Jedinice u obliku efekta. foe = protivnicka strana od bacaca.
+// Jedinice u obliku efekta. foe = protivnicka strana od bacaca. Najavljen udarac (s.tele, kombo.js) preskace junaka
+// koji je na vreme parirao ili izmakao.
 export function select(s, ctx, eff, foe) {
+  const out = pick(s, ctx, eff, foe);
+  if (!s.tele || !foe || !s.hooks.teleSkip) return out;
+  return out.filter(u => !s.hooks.teleSkip(s, s.tele, u));
+}
+
+function pick(s, ctx, eff, foe) {
   if (s.dirty) rebuild(s); // posle guranja/skoka hes mora da zna nove polozaje
   const hash = s.hash[foe ? 1 - ctx.side : ctx.side];
   const shape = eff.shape || (foe ? 'circle' : 'self');
@@ -782,7 +789,12 @@ export function tickZones(s, dt) {
       ctx.point = c;
       if (zn.aura)
         emit(s, { e: 'aura', phase: 'pulse', id: zn.id, hero: ctx.caster.id, x: round1(c.x), z: round1(c.z) });
+      // najavljen udarac neprijatelja: kombo.js zna da bas on pada (parry, izmicanje, tolerancija kasnjenja)
+      const tele = zn.tg && zn.side === 1 && s.hooks.teleDone ? zn : null;
+      s.tele = tele;
       for (const eff of zn.effects) run(s, ctx, eff);
+      s.tele = null;
+      if (tele) s.hooks.teleDone(s, tele);
     }
     zn.t -= dt;
     if (zn.t <= 0) {

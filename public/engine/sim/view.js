@@ -13,6 +13,7 @@ import { sideOf } from '../../logic/sides.js';
 const sideOfMap = (s, p) => sideOf(p.x, p.z, s.well?.x ?? s.w / 2, s.well?.z ?? s.h / 2);
 import { bossesView } from './bosses.js';
 import { realSec } from './tempo.js';
+import { komboView } from './kombo.js';
 
 export const MINIMAP = 64; // mini-mapa je mreza 64x64 (kvantizovano, da poruka bude mala)
 
@@ -201,6 +202,11 @@ export function viewFor(s, pid) {
         ult: slot === 3,
       })),
       statuses: h.statuses.map(st => ({ id: st.id, t: secs(st.t) })),
+      // parry/izmicanje/kombo (kombo.js); null = mod ga nema
+      kombo: (() => {
+        const k = komboView(s, h);
+        return k && { ...k, cd: secs(k.cd), cdMax: secs(k.cdMax) };
+      })(),
     },
     inventory: h.inv.map((it, slot) => {
       if (!it) return null;

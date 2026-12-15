@@ -8,6 +8,7 @@ import { createHero, tickHero, cast, abilityCd } from './heroes.js';
 import { tickEnemy, tickSummon, tickStructure, tickWell } from './ai.js';
 import { tickProjectiles } from './projectiles.js';
 import { tickZones } from './effects.js';
+import { komboCfg, guardCommand, komboPower, tickKombo, teleSkip, teleTaken, teleDone } from './kombo.js';
 import { createDirector, tickDirector, onKill } from './director.js';
 import { buy, itemCommand, fail, buildShops } from './shop.js';
 import { rebuild } from './units.js';
@@ -133,7 +134,10 @@ export function createSiege({
     noRespawn: false,
     talents,
     hooks: { onKill },
+    kombo: komboCfg(mode), // parry, izmicanje i kombo (kombo.js); null = iskljuceno
+    tele: null, // najavljen udarac koji upravo pada (effects.js)
   };
+  if (s.kombo) Object.assign(s.hooks, { teleSkip, teleTaken, teleDone });
   // kombinacije: iz moda + one koje junaci donose sa sobom (novi junak ne trazi izmenu moda)
   const combos = [...(mode.combos || [])];
   for (const p of players) for (const c of content.hero(p.heroId)?.combos || []) combos.push(c);
@@ -231,9 +235,10 @@ export function siegeCommand(s, pid, cmd) {
       if (h.silence) return fail('silenced');
       if (h.cds[slot] > 0) return fail('cooldown');
       // poboljsanje mesta magije (upgrades.js): jaca magija za ovo bacanje, krace hladjenje
+      // kombo: brojac jaca magiju (kombo.js)
       const up = slotMod(h, slot),
         pw = h.power;
-      h.power = pw * up.power;
+      h.power = pw * up.power * komboPower(s, h);
       const r = cast(s, h, ab, h.input);
       h.power = pw;
       if (!r.ok) return r;
@@ -258,6 +263,12 @@ export function siegeCommand(s, pid, cmd) {
       if (!e) return fail('noTarget');
       h.target = e.id;
       return { ok: true, id: e.id };
+    }
+    case 'guard': {
+      // kontekstno dugme: parry, izmicanje ili zavrsni udarac (kombo.js)
+      const r = guardCommand(s, h);
+      if (r.ok) cancelRecall(s, h);
+      return r;
     }
     case 'buy':
       return buy(s, h, cmd.item, cmd.shop);
@@ -313,6 +324,7 @@ export function step(s) {
   rebuild(s);
   for (const h of s.heroes) {
     tickHero(s, h, DT);
+    tickKombo(s, h, DT);
     tickRecall(s, h, DT);
     tickJob(s, h, DT);
     tickUpgrades(s, h, DT);

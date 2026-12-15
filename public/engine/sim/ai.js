@@ -6,6 +6,7 @@ import { fireProjectile } from './projectiles.js';
 import { cast } from './heroes.js';
 import { blockByWalls } from './walls.js';
 import { abilityOn, tickBossPhases, tickBossArmor } from './bosses.js';
+import { heavyStrike } from './kombo.js';
 
 const inReach = (a, b, range) => {
   const r = range + (a.r || 0) + (b.r || 0);
@@ -42,6 +43,7 @@ function step(s, u, dx, dz, dt) {
 }
 
 function hitTarget(s, u, t) {
+  if (u.type === 'enemy' && heavyStrike(s, u, t)) return; // kombo: najavljen tezak udarac elitnih
   const amt = u.dmg * (1 + buffSum(u, 'dmg'));
   u.atkT = u.atkCd / (1 + buffSum(u, 'atkSpeed'));
   u.face = Math.atan2(t.z - u.z, t.x - u.x);
