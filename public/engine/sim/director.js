@@ -535,6 +535,10 @@ export function onKill(s, u, killer) {
     if (killer && killer.type === 'hero' && !near.includes(killer)) near.push(killer);
     const share = near.length > 1 ? (eco.xpShare ?? 0.7) : 1;
     for (const h of near) giveXp(s, h, u.xp * share);
+    // ubistvo nase predstraze daleko od junaka: deo iskustva svima (inace predstraza "krade" iskustvo junaku
+    // koji napada kasarnu, a horda stize do bunara jaca od njega)
+    const ox = killer?.kind === 'outpost' ? (s.mode.buildings?.xpShare ?? 0) : 0;
+    if (ox > 0) for (const h of s.heroes) if (!near.includes(h)) giveXp(s, h, u.xp * ox);
   }
   const drops = u.def.drops;
   let item = null,

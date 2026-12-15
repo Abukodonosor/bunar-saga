@@ -62,3 +62,6 @@ export const VILLAGE = {
 // Cudovista: koliko daleko od sebe (polja, do ivice zgrade) primete zgradu uz stazu; predstraze imaju prednost.
 // leash = posle ovoliko sekundi bez udarca odustaju od zgrade (zaglavljeni iza drveta i sl.).
 export const SEEK = { r: 6, leash: 6 };
+
+// Ubistvo predstraze daleko od junaka: ovaj deo iskustva dobija svaki junak (vidi director.onKill).
+export const OUTPOST_XP = 0.6;

@@ -6,6 +6,7 @@ import { fireProjectile } from './projectiles.js';
 import { cast } from './heroes.js';
 import { blockByWalls } from './walls.js';
 import { abilityOn, tickBossPhases, tickBossArmor } from './bosses.js';
+import { seekBuilding } from './buildings.js';
 
 const inReach = (a, b, range) => {
   const r = range + (a.r || 0) + (b.r || 0);
@@ -150,8 +151,13 @@ export function tickEnemy(s, e, dt) {
         dz = t.z - e.z;
       }
     } else if (s.area === 'main' && s.well) {
-      const w = s.well;
-      if (inReach(e, w, e.range)) {
+      const w = s.well,
+        b = s.outposts?.length || s.houses?.length ? seekBuilding(s, e) : null;
+      if (b) {
+        // zgrada uz stazu (predstraza, kuca sela): prilazi; udarac zadaje castle.afterEnemyMove kad je u dometu
+        dx = b.x - e.x;
+        dz = b.z - e.z;
+      } else if (inReach(e, w, e.range)) {
         if (e.atkT <= 0) hitWell(s, e);
       } else if (e.fly && !e.td) {
         dx = w.x - e.x;
