@@ -8,6 +8,7 @@ const POTION = it => it && it.usable && it.kind === 'consumable';
 // kapija ili kula zamka -> dugmad „Popravi" / „Unapredi" (null cena = dugme se ne prikazuje)
 const defense = d => ({
   id: d.id,
+  ...(d.kind === 'outpost' || d.kind === 'house' ? { kind: d.kind, name: d.name } : {}),
   hp: d.hp,
   broken: d.broken,
   lvl: d.level,
@@ -43,6 +44,8 @@ function mapV2(mm, size) {
       size,
     ),
     sh: flatQ(mm.shops || [], size),
+    op: flatQ(mm.outposts || [], size, p => p[2]), // predstraze [x, z, ziva]
+    vl: flatQ(mm.villages || [], size, p => p[2]), // sela [x, z, 0 zivo / 1 gori / 2 spaljeno]
     cs: mm.castle ? [mm.castle[0], mm.castle[1], mm.castle[2], mm.castle[3]].map(v => up(v, size)) : [],
     rm: (mm.rooms || []).flatMap(r => r.map(v => up(v, size))),
     ar: (mm.arenas || []).flatMap(r => r.map(v => up(v, size))),
@@ -168,6 +171,7 @@ export function toPhoneView(v, ctx) {
     ...(ctx.tree ? { tree: ctx.tree } : {}),
     gates: (v.gates || []).map(defense),
     towers: (v.towers || []).map(defense),
+    bld: v.bld || [],
     job: v.job ? { id: v.job.id, left: v.job.t } : null,
     // TD rezim: talas, gradnja ispred junaka, vrste kula, kula u blizini (telefon cita kroz parseViewExt)
     td: v.td

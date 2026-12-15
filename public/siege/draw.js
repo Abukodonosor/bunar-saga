@@ -384,6 +384,22 @@ export function createSiegeDraw(r, vox, content, sprite) {
         else r.shape('box', st.x, y, st.z, 2.4, 3, 2.4, 0, hex(st.kind === 'iceTower' ? '#9fe3ff' : '#5a3a2a'));
         bar(st.x, y + 4.2, st.z, Math.max(0, st.hp / st.maxHp), 2.6, st.kind === 'iceTower' ? ICE : RED, 0.16);
       }
+      // predstraze i kuce sela (model i ruševinu crta teren): traka zivota samo dok je ostecena, plava za predstrazu
+      if (s.area === 'main')
+        for (const list of [s.outposts, s.houses])
+          for (const d of list ?? [])
+            if (!d.broken && d.hp < d.maxHp - 0.5) {
+              const y = nav.height(d.x, d.z);
+              bar(
+                d.x,
+                y + (d.kind === 'outpost' ? 3.8 : 3.2),
+                d.z,
+                d.hp / d.maxHp,
+                2.2,
+                d.kind === 'outpost' ? HP : RED,
+                0.14,
+              );
+            }
       // kule igraca (TD rezim): model po nivou, krug u boji graditelja, zvezdice nivoa, zivot kad je ostecena
       for (const tw of s.td?.towers ?? []) {
         const md = model(tw.model),

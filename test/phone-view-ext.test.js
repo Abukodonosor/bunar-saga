@@ -167,3 +167,30 @@ test('ikonice: redovi + paleta (objekat ili niz), los podatak = null, crtanje ce
   assert.equal(rarityOf('epski'), 'epski');
   assert.equal(rarityOf('x'), 'obican');
 });
+
+test('zgrade uz staze: stanja za 3D (bld) i dugme Popravi / Podigni ponovo sa cenom', () => {
+  const ext = parseViewExt({
+    bld: [['dubrava-1', 1], ['predstraza-3-1', 2], ['los', 7], 'x'],
+    towers: [
+      {
+        id: 'predstraza-3-1',
+        kind: 'outpost',
+        name: 'u močvari (3. staza)',
+        hp: 0,
+        maxHp: 1,
+        near: true,
+        repair: 220,
+        broken: true,
+      },
+      { id: 'dubrava-2', kind: 'house', name: 'Dubrava', hp: 0.5, maxHp: 1, near: true, repair: 40 },
+      { id: 'odbrana-1', hp: 0.5, maxHp: 1, near: true, repair: 120 },
+    ],
+  });
+  assert.deepEqual(ext.bld, [
+    ['dubrava-1', 1],
+    ['predstraza-3-1', 2],
+  ]);
+  const keys = contextActions(ext, 1000).map(a => a.key);
+  assert.deepEqual(keys, ['act.rebuild', 'act.repairBuilding', 'act.repairTower']);
+  assert.equal(contextActions(ext, 100)[0].off, true, 'nema zlata za podizanje');
+});

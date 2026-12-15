@@ -202,6 +202,10 @@ export function parseViewExt(d) {
       };
     }),
     td: parseTd(v.td),
+    // predstraze i kuce sela koje nisu cele: [[id, 1 gori | 2 ruševina]]
+    bld: list(v.bld, 96, p =>
+      Array.isArray(p) && safeId(p[0]) && (p[1] === 1 || p[1] === 2) ? [safeId(p[0]), p[1]] : null,
+    ),
     towers: list(v.towers, 16, t => {
       const id = isObj(t) ? (safeId(t.id) ?? (Number.isInteger(t.id) ? t.id : null)) : null;
       if (id === null) return null;
@@ -212,6 +216,8 @@ export function parseViewExt(d) {
         hp,
         maxHp,
         level: Math.round(num(t.lvl ?? t.level, 1, 99, 1)),
+        kind: t.kind === 'outpost' || t.kind === 'house' ? t.kind : 'tower', // predstraza / kuca sela / kula zamka
+        broken: t.broken === true,
         near: t.near === true,
         upgradeCost: cost(t.upgrade ?? t.upgradeCost),
         repairCost: cost(t.repair ?? t.repairCost),
@@ -277,8 +283,9 @@ export function contextActions(ext, gold = Infinity) {
     if (!t.near) continue;
     if (t.hp < t.maxHp && t.repairCost !== null)
       out.push({
-        key: 'act.repairTower',
-        params: { cost: t.repairCost },
+        // predstraza ili kuca sela: popravi / podigni sa imenom; kula zamka kao ranije
+        key: t.kind === 'tower' || !t.kind ? 'act.repairTower' : t.broken ? 'act.rebuild' : 'act.repairBuilding',
+        params: { cost: t.repairCost, name: t.name || '' },
         msg: { k: 'repair', tower: t.id },
         off: gold < t.repairCost,
       });

@@ -1,6 +1,7 @@
 // Hero Siege: glavni mod. Staze -> ledene kule -> finalni talas -> arene bosova (Bas Celik na kraju).
 // Sve brojke koje odredjuju trajanje partije (20-30 pravih min na tezini 1) su ovde; bot test (test/sim-bot*.test.js) ih proverava.
 import { statuses, combos } from './rules.js';
+import { BUILDING_KINDS, VILLAGE, SEEK, OUTPOST_XP } from './zgrade.js';
 
 export default {
   id: 'opsada',
@@ -129,6 +130,8 @@ export default {
     repair: { cost: 120, dur: 4, pct: 0.6 },
     rebuild: { cost: 300, dur: 6, pct: 0.5, safeR: 7 },
   },
+  // zgrade uz staze (ENGINE 7.12): predstraze i sela sa mape; cudovista ih ruse, junaci podizu zlatom
+  buildings: { kinds: BUILDING_KINDS, village: VILLAGE, seek: SEEK, xpShare: OUTPOST_XP },
   playerScale: { bossHp: 0.8, structureHp: 0.05, laneShare: 1.5 },
   bossGrowth: 0.8, // bosovi rastu nesto sporije od talasa
   phases: [

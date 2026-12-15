@@ -1,129 +1,139 @@
-# Mapa „Dolina osam staza“ (raspored v3) i format mapa
+# Mapa „Dolina osam staza“ (raspored v4) i format mapa
 
-Status: v3 (2026-12-10); TD mape su u odeljcima 11 (`td-centar`, igra se) i 10 (`td-hodnici`, isključena). Mapa je podatak u `public/content/maps/dolina-osam.js` (napravljen generatorom
-`public/content/maps/gen/dolina-osam.gen.js`); navigacija, provera i crtanje su u `public/engine/world/` i
-`public/engine/render/` i ne znaju za ovu mapu po imenu (vidi [ENGINE.md](ENGINE.md), odeljci 3, 7.1, 7.6 i 7.10).
+Status: v4 (2026-12-15: krivudave staze, račve, sela, predstraže, zamak sa 4 kapije); TD mape su u odeljcima 11
+(`td-centar`, igra se) i 10 (`td-hodnici`, isključena). Mapa je podatak u `public/content/maps/dolina-osam.js`
+(napravljen generatorom `public/content/maps/gen/dolina-osam.gen.js`); navigacija, provera i crtanje su u
+`public/engine/world/` i `public/engine/render/` i ne znaju za ovu mapu po imenu (vidi [ENGINE.md](ENGINE.md), odeljci
+3, 7.1, 7.6, 7.10 i 7.12).
 
-![Dolina osam staza: cela mapa](img/level-after-full.png)
+![Dolina osam staza v4: cela mapa](img/hs-map-after-full.png)
+
+Pre (v3, prave paralelne staze) i posle (v4):
+
+![Pre: cela mapa](img/hs-map-before-full.png) ![Posle: cela mapa](img/hs-map-after-full.png)
 
 ## 1. Raspored
 
-Raspored je **inspirisan klasičnom hero siege mapom iz žanra** (izdužena mapa, baza dole, hodnici gore, arene), ali
-je ovo **naša, šira verzija**: 8 paralelnih staza za do 8 igrača, zamak sa kapijama oko bunara, centralni trg sa
-ruševinama između dva niza hodnika, tematske oblasti između hodnika, mreža soba za događaje i naša imena i izgled.
-Ne kopira se 1:1 i nema slobodne gradnje lavirinta.
-
-Mreža je **232 × 370 polja** (1 polje = 1 jedinica sveta); bojište (`play`) je **232 × 264** (z 60–323), iznad
-njega je arena bosova, ispod sobe događaja. Odozgo nadole (kamera gleda sa juga, tj. odozdo na skici):
+Raspored je **inspirisan klasičnom hero siege mapom iz žanra**, ali je ovo **naša, šira verzija**: 8 staza za do 8
+igrača, koje **ne idu pravo na bunar**. Mreža je **232 × 370 polja** (1 polje = 1 jedinica sveta); bojište (`play`)
+je **232 × 264** (z 60–323), iznad njega je arena bosova, ispod sobe događaja. Odozgo nadole (kamera gleda sa juga):
 
 ```
- z=4    ┌──────────────── VELIKA ARENA BOSOVA (120×54, 4 stuba ▓, zarovi, barjaci) ────────────────┐
-        │      ▓▓                                                              ▓▓                   │
-        │                        (  kameni prsten, boss gore, ulaz dole  )                          │
-        │      ▓▓                                                              ▓▓                   │
- z=57   └───────────────────────────────── samo teleportom ─────────────────────────────────────────┘
- z=60   ####################################################################################  stene
-        ## [K1]|▲|[K2]|▲|[K3]|▲|[K4]|▲|[K5]|▲|[K6]|▲|[K7]|▲|[K8] ##   TABOR: 8 dvorišta kasarni (K),
-        ##  ↓L  |  ↓L  |  ↓L  |  ↓L  |  ↓L  |  ↓L  |  ↓L  |  ↓L   ##   ledena kula (L) uz svaku, palisade,
- z=92   ##  ║   ▲   ║   ▲   ║   ▲   ║   ▲   ║   ▲   ║   ▲   ║   ▲   ║   ##   šatori, vatre, barjaci između (▲)
-        ~ ~ ║ MOČVARA ║ ~ ~ ║ ~ ~ ║ ~ ║ PLANINA ║ ≈≈≈ reka u kanjonu ≈≈≈ ║ ≈ mostovi ║    8 GORNJIH HODNIKA
-   farma3 ○ ║  vrbe   ║ trska, lokvanji ║ jele, stene, sneg ║ osmatračnica ║ ○ farma3      (zidovi, baklje)
- z=150  ═══════════════════════════════════════════════════════════════════════════════════
-   farma2 ○ ┊ ┊ luk ┊ ┊ stubovi ┊ ┊   ( KIP ) [RETKA]   ┊ ┊ ruševine ┊ ┊ ○ farma2    CENTRALNI TRG (ruševine):
-        T   ┊ ┊     ┊ ┊         ┊ ┊   fenjeri, teleport  ┊ ┊         ┊ ┊   T         8 pravih puteva gore→dole
- z=196  ═══════════════════════════════════════════════════════════════════════════════════
-        ║ ŠUMA: hrast, bor, breza ║ STARI HRAST ║ T ║ ║ POLJE: njive, kuće ║ VETRENJAČA ║    8 DONJIH HODNIKA
-   farma1 ○ ║ pečurke, paprat ║  T  ║  T  ║ T ║ ║ ograde, voćke ║ ║ ║ ○ farma1      teleport u sredini svakog
- z=256  ┌══════╪══════╪══════╪══════╪══════╪══════╪══════╪══════╪══════┐   ╪ = kapija, ◆ = odbrambena kula
-        │ ◆╪◆   ◆╪◆   ◆╪◆   ◆╪◆   ◆╪◆   ◆╪◆   ◆╪◆   ◆╪◆   (sever: viši zid)      │
-        │   \      \      \     \     /     /      /      /                     │   ZAMAK (216×64):
-        │      [ORUŽJE]        ( B U N A R )        [OKLOP]                       │   dvorište za borbu,
-        │      [KNJIGE]      kameni trg, fenjeri    [NAPICI]                      │   4 kule-prodavnice
-        │  kuće  bašte                                           kuće  bašte      │
- z=319  └──────────────────────────── (jug: najniži zid, ka kameri) ─────────────┘
- z=328  ▢ farma ▢ preživljavanje ▢ retko ▢ dvoboj ▢ farma ▢ preživljavanje ▢ retko ▢ dvoboj   SOBE DOGAĐAJA
- z=349  ▢ retko ▢ dvoboj ▢ farma ▢ preživljavanje ▢ ...                                       (2×8, samo teleportom)
+ z=4    ┌──────────────── VELIKA ARENA BOSOVA (120×54, samo teleportom) ────────────────┐
+ z=60   ## [K1] [K2] [K3] [K4] [K5] [K6] [K7] [K8] ##   TABOR: 8 dvorišta kasarni, ledene kule, šatori
+ z=92    ╲   ╲    ╲    ╲    ╲    ╲    ╲    ╲          MOČVARA (levo) / PLANINA (desno): sve staze
+          )   )    )    )    )    )    )    )         krivudaju zajedno (serpentine), između njih
+         ╱   ╱    ╱    ╱    ╱    ╱    ╱    ╱          bare, vrbe, stene, jele; vodopad u planini
+ z=158  ≈≈≈╪≈≈≈╪≈≈≈≈╪≈≈≈≈╪≈≈≈≈╪≈≈≈≈╪≈≈≈≈╪≈≈≈≈╪≈≈≈≈≈    REKA preko cele mape, most na svakoj stazi
+ z=184   │   │   ┌┴┐   │    │   ┌┴┐   │    │          ŠUMA │ RUŠEVINE │ BRDA: račva 3. staze oko
+         │   │   │S│   │    │   │▲│   │    │          ostrva sa selom Brezje (S), račva 6. staze
+         │   │   └┬┘   │    │   └┬┘   │    │          oko brda sa osmatračnicom (▲); sela uz staze
+ z=236   ╲   ╲    │    │    │    │   ╱    ╱           ZGARIŠTE: spaljene kuće, pepeo, ruševine,
+          ╲   ╲    ╲  ╱      ╲  ╱   ╱    ╱            kip junaka; staze se spajaju po dve
+ z=266   │    ╲    ┌──╪────────────╪──┐   ╱   │       ZAMAK: 4 kapije (╪): dve na severu,
+         └─────╪═══│    ( BUNAR )    │═══╪───┘       zapadna i istočna; 4 kule-prodavnice
+ z=319             └─────────────────┘
+ z=328  ▢ sobe događaja (2×8, samo teleportom)
 ```
 
-- **Tok:** neprijatelji izlaze iz kasarni gore (`spawn`), idu svojim gornjim hodnikom, pravim putem preko trga,
-  donjim hodnikom do **svoje kapije**, ruše je i napadaju bunar. Putevi su jeftiniji od trave u flow field-u
-  (`GROUND[...].cost`), pa čudovišta drže svoju stazu i preko otvorenog trga (test to proverava za svaku stazu).
-- **Dužina staze:** od kasarne do bunara ~206–267 polja (unutrašnje staze kraće); junaci se vraćaju povratkom do
-  bunara (7.3) i teleportima.
-- **Prelazak između staza:** samo preko trga, kroz dvorište zamka i teleportima (hodnici su zatvoreni zidovima).
+- **Tok:** neprijatelji izlaze iz kasarni gore (`spawn`), idu svojom stazom (krivine, most preko reke, račva), a tek
+  pred zamkom se staze spajaju po dve na istu kapiju (`kapija-zapad`: 1 i 2, `kapija-sever-z`: 3 i 4,
+  `kapija-sever-i`: 5 i 6, `kapija-istok`: 7 i 8). Ruše kapiju i napadaju bunar.
+- **Staze su odvojene:** oko svake staze je pojas prepreke (drveće, stene ili voda, `RING = 2,5` polja iza trave), pa
+  čudovište nikad ne pređe na tuđu stazu; test proverava da se od kasarne ne stiže do druge staze osim pred kapijom.
+- **Dužine:** krajnje staze idu oko zamka do bočnih kapija i duže su (~40% duže od prave linije, „duge, sigurnije“),
+  unutrašnje idu na severne kapije (~15–25% duže, „kratke, rizične“):
+
+| Staza | Otvara se (`order`) | Kapija      | Dužina puta | Račva                   | Predstraže | Sela                     |
+| ----- | ------------------- | ----------- | ----------- | ----------------------- | ---------- | ------------------------ |
+| 1     | 3                   | zapad       | 272         | –                       | 3          | Vrbica (mirno), Selište  |
+| 2     | 7                   | zapad       | 258         | –                       | 2          | –                        |
+| 3     | 1                   | sever-zapad | 218         | oko sela Brezje         | 4          | Brezje (ostrvo), Dubrava |
+| 4     | 5                   | sever-zapad | 233         | –                       | 2          | –                        |
+| 5     | 6                   | sever-istok | 229         | –                       | 2          | Lipovac                  |
+| 6     | 2                   | sever-istok | 217         | oko brda (osmatračnica) | 4          | Zabrđe (mirno), Rakita   |
+| 7     | 8                   | istok       | 264         | –                       | 2          | –                        |
+| 8     | 4                   | istok       | 276         | –                       | 3          | Jasenovo (mirno)         |
+
+(dužina u poljima od izlaza iz tabora do kapije, `lanes[].length`; ceo put čudovišta do bunara je 250–325)
+
+- **Prelazak između staza:** samo kroz zamak (junaci prolaze kroz žive kapije) i teleportima (po jedan na svakoj
+  stazi i uz svaku farmu).
 
 ### Oblasti (teme)
 
-| Oblast     | Gde (polja)          | Tema       | Izgled                                                                       |
-| ---------- | -------------------- | ---------- | ---------------------------------------------------------------------------- |
-| `tabor`    | z 60–91, cela širina | `tabor`    | tamna zgažena zemlja, palisade, šatori, žarovi, barjaci zla, stene sa strane |
-| `mocvara`  | z 92–149, levo       | `mocvara`  | mutne bare, plićak sa trskom, lokvanji, vrbe i suva stabla, magla, svici     |
-| `planina`  | z 92–149, desno      | `planina`  | stene sa vrhovima i snegom, jele, reka u kanjonu, mostovi, osmatračnica      |
-| `rusevine` | z 150–195            | `rusevine` | centralni trg: lukovi, stubovi, zidovi, kip junaka, retka prodavnica         |
-| `suma`     | z 196–255, levo      | `suma`     | gusta šuma (hrast, bor, breza), pečurke, paprat, panjevi, stari hrast        |
-| `polje`    | z 196–255, desno     | `polje`    | zlatne njive u parcelama, živice, kuće sa ogradama, voćke, vetrenjača        |
-| `zamak`    | z 256–323            | `dvor`     | zidine, kapije, dvorište, kameni trg oko bunara, kuće i bašte uz jug         |
+| Oblast     | Gde (polja)          | Tema       | Izgled                                                                 |
+| ---------- | -------------------- | ---------- | ---------------------------------------------------------------------- |
+| `tabor`    | z 60–91, cela širina | `tabor`    | tamna zgažena zemlja, palisade, šatori, žarovi, barjaci zla            |
+| `mocvara`  | z 92–157, levo       | `mocvara`  | bare, nasipi sa plićakom, vrbe, trska, lokvanji, magla, svici          |
+| `planina`  | z 92–157, desno      | `planina`  | stene sa snegom, jele, staze na višem nivou, vodopad, stara stražara   |
+| `reka`     | z 158–183            | `reka`     | reka preko cele mape, mostovi, vrbe; hladno plavičasto svetlo          |
+| `suma`     | z 184–235, levo      | `suma`     | gusta šuma, stari hrast, retka prodavnica uz 2. stazu                  |
+| `rusevine` | z 184–235, sredina   | `rusevine` | stubovi, lukovi i zidovi ruševina između 4. i 5. staze                 |
+| `brda`     | z 184–235, desno     | `polje`    | brda i stene, sela Zabrđe i Rakita, osmatračnica na ostrvu račve       |
+| `zgariste` | z 236–265            | `zgariste` | pepeo, spaljene kuće, suva stabla, crven dimni odsjaj; kip junaka      |
+| `zapad`    | z 266–323, levo      | `suma`     | prilaz zapadnoj kapiji, selo Selište                                   |
+| `zamak`    | z 266–323, sredina   | `dvor`     | zidine, 4 kapije, dvorište, kameni trg oko bunara, kuće i bašte uz jug |
+| `istok`    | z 266–323, desno     | `polje`    | prilaz istočnoj kapiji, selo Jasenovo                                  |
 
-Svaka oblast nosi i spisak drveća (`trees`, a `edgeTrees` = niže vrste uz puteve, da ne zaklanjaju) i sitnih ukrasa
-(`decor: [[model, znakovi tla, gustina]]`); teren ih raspoređuje po poljima deterministički, pa mapa ne nosi hiljade
-zapisa. Boje tla se na granici oblasti blago mešaju (uzorci do 6 polja okolo), a izgled scene (svetlo, nebo, vinjeta)
-glatko prelazi na temu oblasti u kojoj je kamera.
+Svaka oblast nosi spisak drveća (`trees`, a `edgeTrees` = niže vrste uz puteve) i sitnih ukrasa (`decor`); teren ih
+raspoređuje po poljima deterministički. Izgled scene (svetlo, nebo, magla, vinjeta) glatko prelazi na temu oblasti u
+kojoj je kamera.
+
+Uz puteve: put (`,`) sa ivicom od kaldrme (`c`) se jasno razlikuje od trave i šume, baklje na stubu (`baklja-stub`)
+naizmenično levo i desno na ~16 polja, plave zastave uz predstraže, ograde i fenjeri u selima, mostovi (`most`).
 
 ## 2. Staze, kapije i otvaranje po broju igrača
 
-Staze su `staza-1` … `staza-8` s leva na desno (sredina hodnika `x = 32 + 24·i`). Otvoreno je
-`min(8, max(2, igrača))` staza, **redom po `order`**, tako da je svaki početni niz što ravnomernije raspoređen:
+Staze su `staza-1` … `staza-8` s leva na desno (izlaz iz tabora `x = 32 + 24·i`). Mod `opsada` otvara
+`max(1, ⌈igrača / 2⌉)` staza **redom po `order`**: 3 (sever-zapad), 6 (sever-istok), 1 (zapad), 8 (istok), pa
+4, 5, 2, 7. Prve četiri su na četiri različite kapije.
 
-| `order` | Staza | Otvorena za | Najmanji razmak otvorenih hodnika |
-| ------- | ----- | ----------- | --------------------------------- |
-| 1, 2    | 3 i 6 | 1–2 igrača  | 72 polja                          |
-| 3, 4    | 1 i 8 | 3–4 igrača  | 48 polja                          |
-| 5, 6    | 4 i 5 | 5–6 igrača  | 24 polja                          |
-| 7, 8    | 2 i 7 | 7–8 igrača  | 24 polja                          |
-
-Svaka staza ima `gate` (id kapije) i `corridor` (pravougaonici gornjeg i donjeg hodnika). Kasarna (`barracks`) je u
-dvorištu tabora, čudovišta izlaze 14 polja niže (`spawn`), ledena kula (`iceTower`) je u dvorištu, desno.
+Svaka staza ima `gate` (id kapije), `length`, `path` (proređen put za mini-mapu i editor, `[[x, z], ...]`) i, ako se
+račva, `fork: { from, to, around }`. Kapija ima `lanes` (sve staze koje vode na nju) i `lane` (prva, stari oblik).
+Generator: telo staze je `x(z)` = glatko od izlaza iz tabora do kraja + zajednički talas doline (serpentine gore,
+mirnije uz reku i dole) + svoje krivine; račva je ostrvo između dve grane `±F`; rep su prave do kapije.
 
 ## 3. Zamak (ENGINE.md 7.10)
 
-`castle: { rect: [8, 256, 216, 64], gates: [{ id, x, z, w, rot, lane }] }` — 8 kapija širine 6 na severnom zidu,
-svaka naspram svog hodnika (`rot = π`: lice modela kapije gleda ka stazi). Zidine su 2 polja debele (`Z`, ne prolazi
-se), kapije su polja `k` (prohodna u terenu; zatvara ih simulacija dinamičkim blokom).
+`castle: { rect: [52, 266, 128, 54], gates: [{ id, x, z, w, rot, lane, lanes }] }` — 4 kapije širine 6: dve na
+severnom zidu (`rot = π`), zapadna (`rot = −π/2`) i istočna (`rot = π/2`). Uz svaku kapiju dve odbrambene kule
+(`towers`, 8). Zidine su 2 polja debele (`Z`), kapije su polja `k` (zatvara ih simulacija dinamičkim blokom).
 
-- **Navigacija:** `gateCells(gate)` daje polja kapije; simulacija dok je kapija živa zove
-  `nav.setBlock(gate.id, gateCells(gate), MASK_ENEMY)`, a kad padne `nav.clearBlock(gate.id)`. Neprijatelji se kreću
-  sa `nav.move(x, z, dx, dz, r, MASK_ENEMY)` i staju pred zatvorenom kapijom; junaci (`MASK_HERO` ili bez maske)
-  prolaze. Flow field ne gleda dinamičke blokove, pa vodi **kroz** kapije; `nav.blockedAt(x, z, mask)` kaže da li je
-  tačka u bloku. `gateFront(gate, d)` je tačka ispred kapije (napolje). Sve je O(1) po pozivu.
-- **Validator:** svaka staza ima kapiju, od kasarne se stiže do svoje kapije, od kapije do bunara, a kad su sve
-  kapije zatvorene do bunara se spolja ne stiže (zidine su zatvorene).
-- **Odbrambene kule:** `towers: [{ id, x, z, kind: 'odbrana', wall: gateId }]`, po dve uz svaku kapiju (16), na zidu.
-  Modeli `kula-odbrana-1/2/3` (nivoi). Ugaone kule zamka (`kula-zamak`) su samo ukras.
-- **Ne zaklanja junake:** zid je visok 1,05 na severu (iza su kapije i čudovišta), 0,8 sa strane i 0,55 na jugu (ka
-  kameri); kule su niske (1,8–2,6), bunar je otvoren, bez krova.
-- **Crtanje:** dok simulacija ne crta kapije i kule kao zgrade, teren ih crta iz podataka (`kapija` u stanju `idle`,
-  `kula-odbrana-1`); kad ih simulacija crta sama, `createTerrain(r, map, { castleStructures: false })`. Model
-  `kapija` ima animacije `idle` (zatvorena), `open`, `hit` i `broken` (srušena).
+- **Navigacija i validator:** kao ranije (`gateCells`, `nav.setBlock`); validator prihvata kapiju koju deli više
+  staza: staza nalazi kapiju po `gate`, od kasarne se stiže do svoje kapije, a kad su sve kapije zatvorene do bunara
+  se spolja ne stiže.
 
-![Zamak](img/level-after-castle.png)
+![Zamak sa 4 kapije](img/hs-map-after-castle.png)
 
-![Junak uz severni zid i kapiju](img/level-after-courtyard.png)
+### 3a. Predstraže i sela (ENGINE.md 7.12)
+
+- **Predstraže** (`outposts`, 22): nase drvene osmatračnice sa strelcima, 2–4 uz svaku stazu (duže staze više), na
+  proplanku uz put, otisak 2×2 (zatvara polja, ali nikad put). Ime za poruke: „u močvari (3. staza)“.
+- **Sela** (`villages`, 8): kuće raznih veličina (kolibica < mala kuća < kuća, štala, kovačnica < krčma, zvonik,
+  vetrenjača) sa otiskom (`B`, zatvara polja) i sitnice (bunar, tezga, kola, burad, sanduci, stog, vatra: bunar i tezga
+  zatvaraju polje, ostalo ne). Prednja sela su uz put (čudovišta ih vide i pale), mirna (`calm`) su dalje i do njih
+  vodi stazica. Proplanak sela/farme sme da bude prohodan samo daleko od drugih staza (Voronoi sa pojasom od 3 polja),
+  pa ni sela ne spajaju staze.
+- **Ne zaklanjaju junake:** prozirnost iza zgrada nije urađena; zato visoke zgrade (zvonik 5,0, vetrenjača 4,5,
+  krčma 3,4) stoje samo u selima, najmanje 6 polja od sredine puta, a predstraža je niska (3,4) i uz ivicu trave.
+- **Mini-mapa:** predstraža plavi kvadrat (srušena crvena), selo kućica zelena / narandžasta (gori) / siva.
+
+![Selo na ostrvu račve](img/hs-map-after-village.png) ![Zgarište pred zamkom](img/hs-map-after-front.png)
 
 ## 4. Prodavnice, teleporti, farme, orijentiri, sobe
 
-| Polje       | Sadržaj                                                                                                        |
-| ----------- | -------------------------------------------------------------------------------------------------------------- |
-| `shops`     | `oruzje`, `oklop`, `knjige`, `napici` oko bunara u dvorištu (~20 polja od bunara), `retko` na trgu (~110)      |
-| `shop`      | stari oblik (jedna prodavnica) = kula napitaka, dok simulacija ne pređe na `shops`                             |
-| `teleports` | 15 kamenih ploča: po jedna u sredini svakog donjeg hodnika, 3 uz farme sa svake strane, jedna na trgu          |
-| `farms`     | 6 logora (vatra, šator/koliba): `tier` 1 dole (šuma, polje), 2 na krilima trga, 3 gore (močvara, planina)      |
-| `landmarks` | kip junaka, retka prodavnica, stari hrast (šuma), vetrenjača (polje), osmatračnica (planina), koliba (močvara) |
-| `plaza`     | `{ rect, x, z }` centralnog trga                                                                               |
-| `arenas`    | `arena-bosova` 120×54 iznad tabora, `pillars` (4 stuba), `entry` dole, `bossSpawn` gore                        |
-| `rooms`     | 16 soba 24×19 (2 reda × 8) ispod zamka: `farma`, `prezivljavanje`, `retko`, `dvoboj`; `entry` i `theme`        |
+| Polje       | Sadržaj                                                                                                 |
+| ----------- | ------------------------------------------------------------------------------------------------------- |
+| `shops`     | `oruzje`, `oklop`, `knjige`, `napici` oko bunara u dvorištu (~20 polja od bunara), `retko` uz 2. stazu  |
+| `shop`      | stari oblik (jedna prodavnica) = kula napitaka                                                          |
+| `teleports` | 14 kamenih ploča: po jedna na svakoj stazi i uz svaku farmu                                             |
+| `farms`     | 6 logora uz krajnje staze (1 i 8), sa stazicom: `tier` 3 gore, 2 u sredini, 1 dole                      |
+| `landmarks` | kip junaka, osmatračnica (ostrvo račve), stara stražara, stari hrast, koliba u močvari, vodopad         |
+| `arenas`    | `arena-bosova` 120×54 iznad tabora, `pillars` (4 stuba), `entry` dole, `bossSpawn` gore                 |
+| `rooms`     | 16 soba 24×19 (2 reda × 8) ispod zamka: `farma`, `prezivljavanje`, `retko`, `dvoboj`; `entry` i `theme` |
 
-Do farmi se stiže bočnim stazama sa krila trga (gore u močvaru/planinu, dole u šumu/polje). Arena i sobe su zatvorene
-i dostupne samo teleportom (validator proverava).
+Arena i sobe su zatvorene i dostupne samo teleportom (validator proverava).
 
 ## 5. Format mape
 
@@ -131,17 +141,19 @@ i dostupne samo teleportom (validator proverava).
 export default {
   id: 'dolina-osam',
   name: 'Dolina osam staza',
-  layout: 'siege-v3',
+  layout: 'siege-v4',
   size: [232, 370], // cela mreža (bojište + arena + sobe), polja; najviše 512
   play: [0, 60, 232, 264], // bojište (kamera, staze); arena i sobe su van njega
   regions: [{ id, theme, rect, trees?, edgeTrees?, decor? }], // ne preklapaju se; pokrivaju svako prohodno polje
   well: { x, z },
   shop: { x, z, r }, // stari oblik
-  castle: { rect, gates: [{ id, x, z, w, rot, lane }] },
-  plaza: { rect, x, z },
+  castle: { rect, gates: [{ id, x, z, w, rot, lane, lanes }] },
+  plaza: { rect, x, z }, // opciono (v3)
   shops: [{ id, kind, x, z, r }],
   towers: [{ id, x, z, kind: 'odbrana', wall }],
-  lanes: [{ id, order, spawn, barracks, iceTower, gate, corridor: [[x, z, w, h], ...] }],
+  lanes: [{ id, order, spawn, barracks, iceTower, gate, length, path: [[x, z], ...], fork? }],
+  outposts: [{ id, kind, lane, name, model, ruin, light, x, z, rot }], // predstraze (ENGINE 7.12)
+  villages: [{ id, name, lane, calm, x, z, r, buildings: [{ id, kind, model, ruin, x, z, rot, w, d, light?, smoke? }] }],
   teleports: [{ id, x, z }],
   farms: [{ id, x, z, r, tier }],
   landmarks: [{ id, kind, x, z, name }],
@@ -251,6 +263,22 @@ public/content/maps/dolina-osam.js`. Ručne izmene iz editora se lepe u `dolina-
 ako se ponovo pokrene: trajne izmene idu u generator.
 
 ## 9. Pre i posle
+
+### v3 → v4 (krivudave staze, sela, predstraže; 1920×891, `node tools/hs-map-shots.cjs --tag=after`)
+
+| Pogled      | Pre (v3)                                                 | Posle (v4)                                                                                                                                                      |
+| ----------- | -------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| cela mapa   | [hs-map-before-full](img/hs-map-before-full.png)         | [hs-map-after-full](img/hs-map-after-full.png)                                                                                                                  |
+| močvara     | [hs-map-before-swamp](img/hs-map-before-swamp.png)       | [hs-map-after-swamp](img/hs-map-after-swamp.png)                                                                                                                |
+| planina     | [hs-map-before-mountain](img/hs-map-before-mountain.png) | [hs-map-after-mountain](img/hs-map-after-mountain.png)                                                                                                          |
+| reka / trg  | [hs-map-before-river](img/hs-map-before-river.png)       | [hs-map-after-river](img/hs-map-after-river.png)                                                                                                                |
+| šuma / selo | [hs-map-before-village](img/hs-map-before-village.png)   | [hs-map-after-village](img/hs-map-after-village.png)                                                                                                            |
+| pred zamkom | [hs-map-before-front](img/hs-map-before-front.png)       | [hs-map-after-front](img/hs-map-after-front.png)                                                                                                                |
+| zamak       | [hs-map-before-castle](img/hs-map-before-castle.png)     | [hs-map-after-castle](img/hs-map-after-castle.png)                                                                                                              |
+| igra (HUD)  | [hs-map-before-game](img/hs-map-before-game.png)         | [hs-map-after-game](img/hs-map-after-game.png)                                                                                                                  |
+| samo v4     |                                                          | [Brezje na ostrvu račve](img/hs-map-after-brezje.png), [vodopad](img/hs-map-after-waterfall.png), [selo gori, srušena predstraža](img/hs-map-after-burning.png) |
+
+### v1 → v3
 
 Pre (v1, 96×96, vedra paleta): trg, staza i cela mapa.
 

@@ -44,6 +44,10 @@ test('registri: svi modeli su tu, jedinstveni id-jevi, ime i grupa', () => {
       ...['osmatracnica', 'palisada', 'panj', 'paprat', 'pecurke', 'portal', 'sator', 'shop', 'skrinja'],
       ...['stari-hrast', 'stog', 'stub', 'stub-arena', 'stub-srusen', 'suvo-drvo', 'teleport-kamen', 'trska'],
       ...['trupac', 'vetrenjaca', 'vocka', 'vrba', 'well', 'zar', 'zid-rusevina'],
+      // selo i predstraze uz staze (selo.js)
+      ...['baklja-stub', 'bunarce', 'bure', 'kola', 'kolibica', 'kovacnica', 'krcma', 'predstraza'],
+      ...['predstraza-rusevina', 'rusevina-mala', 'rusevina-velika', 'sanduci', 'staja', 'tezga', 'vodopad'],
+      ...['zastava', 'zvonik'],
       // TD kule (mod 'Odbrana kulama'): 13 vrsta x 3 modela, tacno one iz sadrzaja
       ...[...kule, kip].flatMap(k => [1, 2, 3].map(l => `${k.model}-${l}`)),
     ].sort(),

@@ -248,6 +248,14 @@ export function createMinimap({ map, content = null, parent = document.body } = 
       g.stroke();
     }
     for (const l of map.lanes || []) {
+      // staza v4: put kao tanka linija (krivine i racve se vide i na maloj mapi)
+      if (Array.isArray(l.path) && l.path.length > 1) {
+        g.beginPath();
+        l.path.forEach(([x, z], k) => (k ? g.lineTo(X(x), Z(z)) : g.moveTo(X(x), Z(z))));
+        g.strokeStyle = '#d8c09a55';
+        g.lineWidth = Math.max(1.5, u * 0.7);
+        g.stroke();
+      }
       const c = l.corridor;
       if (Array.isArray(c) && c.length === 4 && c.every(Number.isFinite)) strokeRect(c, '#00000040', 1);
       else if (c?.rect) strokeRect(c.rect, '#00000040', 1);
@@ -317,6 +325,17 @@ export function createMinimap({ map, content = null, parent = document.body } = 
           g.fillRect(X(t.x) - u * 0.75 + k * u * 0.6, Z(t.z) - u * 1.5, u * 0.4, u * 0.4);
         }
     }
+    // predstraze uz staze: plavi kvadrat (srusena crvena); sela: kucica zelena (zivo) / narandzasta (gori) / siva
+    for (const o of mk.outposts ?? []) box(o.x, o.z, u * 1.2, o.state === 'alive' ? '#3a8dff' : '#e2453c');
+    const VCOL = { alive: '#5fd06a', burning: '#ff9628', dead: '#6d6a70' };
+    const hut = (x, y) => (
+      g.moveTo(x - u, y + u * 0.8),
+      g.lineTo(x - u, y - u * 0.1),
+      g.lineTo(x, y - u * 1.1),
+      g.lineTo(x + u, y - u * 0.1),
+      g.lineTo(x + u, y + u * 0.8)
+    );
+    for (const v of mk.villages ?? []) path(v.x, v.z, VCOL[v.state] ?? VCOL.alive, hut, 1.5);
     // kule igraca (TD rezim): kvadrat u boji vlasnika, veci sa nivoom
     for (const t of mk.td ?? []) box(t.x, t.z, u * (0.8 + 0.2 * t.level), t.color || '#d8c070');
     // ulazi cudovista: otvoren = ljubicast romb sa slovom strane; sledeci = veci narandzast romb sa pulsirajucim

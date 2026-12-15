@@ -19,6 +19,7 @@ import { initUpgrades, tickUpgrades, choose } from './upgrades.js';
 import { initCamps, tickCamps, afterCampMove } from './camps.js';
 import { tickPerch } from './perch.js';
 import { initCastle, tickCastle, afterEnemyMove, tickJob, repair, upgradeTower } from './castle.js';
+import { initBuildings, tickBuildings } from './buildings.js';
 import {
   buildTower,
   sellTower,
@@ -194,6 +195,7 @@ export function createSiege({
   for (const h of s.heroes) initTalents(s, h);
   initCastle(s);
   createDirector(s);
+  initBuildings(s); // posle reditelja: selo daje efekat samo na otvorenoj stazi
   initCamps(s, seed);
   rebuild(s);
   return s;
@@ -349,6 +351,7 @@ export function step(s) {
     if (e.td && s.area === 'main') siegeStep(s, e, px, pz, DT);
   }
   tickCastle(s, DT);
+  tickBuildings(s, DT);
   tickTdTowers(s, DT);
   tickCamps(s, DT);
   if (s.area === 'main') for (const st of s.structures) tickStructure(s, st, DT);

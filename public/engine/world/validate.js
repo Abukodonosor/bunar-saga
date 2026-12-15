@@ -159,11 +159,13 @@ export function validateMap(map) {
       if (!cells.length || cells.some(([cx, cz]) => !nav.walkable(cx + 0.5, cz + 0.5)))
         err.push(`${where}: kapija '${g.id}' nije cela na prohodnim poljima`);
       else if (!reach(g)) err.push(`${where}: od kapije '${g.id}' se ne stize do bunara`);
-      if (g.lane !== undefined && !lanes.some(l => l.id === g.lane))
-        err.push(`${where}: kapija '${g.id}' pominje nepostojecu stazu '${g.lane}'`);
+      for (const id of [g.lane, ...list(g.lanes)])
+        if (id !== undefined && !lanes.some(l => l.id === id))
+          err.push(`${where}: kapija '${g.id}' pominje nepostojecu stazu '${id}'`);
     }
+    // vise staza sme da deli kapiju (spajaju se pred zamkom): staza nalazi kapiju po `gate`, kapija stazu po `lanes`
     for (const l of lanes) {
-      const g = gates.find(q => q.lane === l.id);
+      const g = gates.find(q => q.id === l.gate) ?? gates.find(q => q.lane === l.id || list(q.lanes).includes(l.id));
       if (!g) {
         err.push(`${where}: staza '${l.id}' nema kapiju`);
         continue;
