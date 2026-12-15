@@ -6,7 +6,7 @@ Stara 2D TD igra je u istoriji repoa (commit `0a8f34e`).
 ## Za probu: grana `test/nova-verzija` (2026-12-15)
 
 Lokalna integraciona grana za jedan PR (`test/nova-verzija` → `main`): `origin/main` + `feat/phone-zoom` +
-`exp/td-heroj-i-kule` + `fix/phone-camera`. Grane se spajaju ovde čim su zelene i prođu brzi auto-test. Opis PR-a:
+`exp/td-heroj-i-kule` + `fix/phone-camera` + `fix/boss-oneshot` (bosovi, `docs/BOSOVI.md`). Grane se spajaju ovde čim su zelene i prođu brzi auto-test. Opis PR-a:
 `docs/PR-OPIS.md`. Ručna proba: `docs/PROBA.md`. Nije na GitHub-u.
 
 **Brzi auto-test** (`node tools/quick-check.mjs`, 5 min simulacije):
@@ -20,6 +20,10 @@ Lokalna integraciona grana za jedan PR (`test/nova-verzija` → `main`): `origin
 
 Obe mape prolaze validaciju. „Junaci čekaju“ u TD-u su botovi koji stoje uz stazu duže od 20 s, a ne zaglavljivanje.
 `td-hodnici` sada nije izbor u lobiju.
+
+**Posle spajanja bosova** (brzi auto-test isti, bez grešaka i zaglavljenih; TD sa 4 igrača Bunar 100%). Celih
+partija opsade botovima: težina 1 pobeda za 24,7 / 23,6 / 20,6 min (1 / 4 / 8 igrača), težina 3 za 26,2 / 22,2 min
+(1 / 4). TD: 19,9 min sam, 23,8 min sa 4. Proba bosa: `/siege/?boss=babaroga` ili `?boss=bascelik`.
 
 ```sh
 git switch test/nova-verzija && make start      # igra na portu 5577 (pre toga, ako treba: npm ci)
