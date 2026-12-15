@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import map from '../public/content/maps/td-centar.js';
 import generate from '../public/content/maps/gen/td-centar.gen.js';
 import { createNav, validateMap } from '../public/engine/world/nav.js';
-import { routeFor, allRoutes, createTdGrid } from '../public/engine/world/td.js';
+import { routeFor, allRoutes, createTdGrid, cellWhy } from '../public/engine/world/td.js';
 import { createFlow, tracePath } from '../public/engine/world/td-flow.js';
 
 const clone = o => JSON.parse(JSON.stringify(o));
@@ -50,18 +50,22 @@ test('svaki ulaz ima 4 rute slicne duzine koje se racvaju, spajaju i zavrsavaju 
   assert.equal(new Set(ends).size, 8, '24 zavrsna dela idu kroz 8 istih prolaza');
 });
 
-test('gradi se na celom podu osim oko Bunara i na samim ulazima; sa svakog ulaza se stize', () => {
+test('gradi se na celom podu osim malog kruga oko Bunara i samih ulaza; sa svakog ulaza se stize', () => {
   const g = createTdGrid(map),
     at = (x, z) => z * W + x,
     c = W / 2;
   let walk = 0,
     zone = 0;
   for (let i = 0; i < g.walk.length; i++) ((walk += g.walk[i]), (zone += g.zone[i]));
-  assert.ok(zone > walk * 0.95, `${zone} od ${walk} prohodnih polja`);
+  assert.ok(zone > walk * 0.995, `${zone} od ${walk} prohodnih polja`);
+  assert.ok(walk - zone <= 16 + 8 * 4, 'zabranjeno je samo par polja oko Bunara i na ulazima');
   assert.equal(g.zone[at(c, 62)], 1, 'i na samom putu');
-  assert.equal(g.zone[at(c + 4, c)], 0, 'uz Bunar ne');
+  assert.equal(g.zone[at(c + 3, c)], 1, 'vec dva polja od ivice Bunara');
+  assert.equal(cellWhy(g, at(c + 2, c)), 'well', 'tik uz Bunar ne');
+  assert.equal(cellWhy(g, at(c, c)), 'terrain', 'Bunar sam nije tlo');
+  assert.equal(cellWhy(g, at(4, 50)), 'terrain', 'voda');
   const spawn = map.lanes[0].spawn;
-  assert.equal(g.zone[at(Math.floor(spawn.x), Math.floor(spawn.z))], 0, 'na ulazu ne');
+  assert.equal(cellWhy(g, at(Math.floor(spawn.x), Math.floor(spawn.z))), 'gate', 'na samom ulazu ne');
   const f = createFlow(g);
   for (const l of map.lanes) assert.ok(tracePath(f, at(Math.floor(l.spawn.x), Math.floor(l.spawn.z))).open, l.id);
 });

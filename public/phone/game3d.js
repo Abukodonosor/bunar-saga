@@ -202,8 +202,10 @@ export function createGame3D(parent, opts = {}) {
     },
     entities: () => lastFrame?.ents ?? [],
     // TD: mesto za kulu ispred junaka { cx, cz, ok, range } (null = traka je zatvorena)
-    setBuild(spot, size = 2) {
+    // rings: { reach, keep } iz view.td (krug dometa oko junaka, zabranjeni krug oko Bunara)
+    setBuild(spot, size = 2, rings = null) {
       sdraw.build = spot ? { ...spot, size } : null;
+      sdraw.rings = spot ? rings : null;
     },
     setPath(lanes) {
       sdraw.path = lanes;

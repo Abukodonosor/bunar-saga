@@ -31,14 +31,17 @@ const TEXT = {
     choose: 'Izaberi granu:',
     broken: 'SRUŠENA',
     power: 'snaga',
-    'why.far': 'Priđi bliže',
+    'why.far': 'Predaleko od junaka (najviše {n} polja)',
+    'why.well': 'Zabranjena zona oko Bunara',
+    'why.gate': 'Ulaz čudovišta',
+    'why.terrain': 'Ne gradi se na vodi ni litici',
     'why.zone': 'Ovde se ne gradi',
-    'why.occupied': 'Mesto je zauzeto',
+    'why.occupied': 'Zauzeto',
     'why.mob': 'Čudovište je na mestu',
     'why.bounds': 'Van mape',
-    'why.noGold': 'Nema dovoljno zlata',
-    'why.limit': 'Tim ima najviše kula',
-    'why.limitWall': 'Tim ima najviše zidova',
+    'why.noGold': 'Nema zlata',
+    'why.limit': 'Dostignut limit kula',
+    'why.limitWall': 'Dostignut limit zidova',
     'why.limitType': 'Imaš najviše ovih kula',
     'why.heroLevel': 'Junak mora biti nivo {n}',
     'why.unsafe': 'Sačekaj: kulu upravo ruše',
@@ -65,14 +68,17 @@ const TEXT = {
     choose: 'Pick a branch:',
     broken: 'BROKEN',
     power: 'power',
-    'why.far': 'Come closer',
+    'why.far': 'Too far from your hero (max {n} tiles)',
+    'why.well': 'No building next to the Well',
+    'why.gate': 'Monster entrance',
+    'why.terrain': 'Not on water or cliffs',
     'why.zone': 'No building here',
-    'why.occupied': 'The spot is taken',
+    'why.occupied': 'Taken',
     'why.mob': 'A monster is standing there',
     'why.bounds': 'Outside the map',
     'why.noGold': 'Not enough gold',
-    'why.limit': 'The team has the most towers',
-    'why.limitWall': 'The team has the most walls',
+    'why.limit': 'Tower limit reached',
+    'why.limitWall': 'Wall limit reached',
     'why.limitType': 'You have the most of these',
     'why.heroLevel': 'Your hero must be level {n}',
     'why.unsafe': 'Wait: the tower is under attack',
@@ -106,7 +112,8 @@ export function tdModel(td, gold, ui, info = () => null) {
       cover: td.spot?.ok ? td.spot.cover : 0,
       grow: td.spot?.ok ? td.spot.grow : 0,
       closes: !!td.spot?.ok && !cur.def?.trap && !!td.spot.closes,
-      need: cur.def?.heroLevel ?? null,
+      // broj u razlogu: nivo junaka, ili domet gradnje (3,5 polja) kad je mesto predaleko
+      need: why === 'far' ? (td.reach ?? 3.5) : (cur.def?.heroLevel ?? null),
       why,
     },
     here: td.here,
@@ -139,6 +146,7 @@ export function createTdPanel({ send, info, lang = () => 'sr', keys = false, onC
       h = m.here;
     const btn = (act, label, { off = false, cls = '', data = '' } = {}) =>
       `<button type="button" class="${cls}" data-td="${act}" ${data}${off ? ' disabled' : ''}>${label}</button>`;
+    const num = v => (typeof v === 'number' && lang() === 'sr' ? String(v).replace('.', ',') : v);
     const next =
       `<div class="tdp-top"><b>${esc(t('title'))} ${esc(m.count)}</b><small>${esc(t('walls'))} ${esc(m.walls)}</small>` +
       (m.path
@@ -176,7 +184,7 @@ export function createTdPanel({ send, info, lang = () => 'sr', keys = false, onC
         ? `<div class="tdp-cur"><span><b>${esc(c.name)}</b>${c.range ? ` · ${esc(t('range'))} ${c.range}` : ''}${c.cover ? ` · ${esc(t('covers', { n: c.cover }))}` : ''}${c.grow > 0 ? ` · <i>${esc(t('grows', { n: c.grow }))}</i>` : ''}${
             c.closes ? `<small class="warn">${esc(t('closes'))}</small>` : `<small>${esc(c.desc)}</small>`
           }</span>` +
-          btn('build', c.why ? esc(t(`why.${c.why}`, { n: c.need })) : `${esc(t('build'))} ● ${c.cost}`, {
+          btn('build', c.why ? esc(t(`why.${c.why}`, { n: num(c.need) })) : `${esc(t('build'))} ● ${c.cost}`, {
             off: !!c.why,
             cls: 'go',
           }) +

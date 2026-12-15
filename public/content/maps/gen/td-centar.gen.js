@@ -11,7 +11,7 @@ export const W = 176,
 const C = 88; // sredina: Bunar
 const R = { portal: 82, outer: 48, inner: 31, circle: 15, well: 5 };
 const FLOOR = 6; // pod je do ovoliko polja od sredine puta
-const BUILD = { keep: 7, spawn: 3 }; // gradi se svuda osim `keep` polja oko Bunara i `spawn` polja oko ulaza
+const BUILD = { keep: 3.5, spawn: 1 }; // gradi se svuda osim malog kruga oko Bunara i samog ulaza
 const NAMES = ['sever', 'severoistok', 'istok', 'jugoistok', 'jug', 'jugozapad', 'zapad', 'severozapad'];
 // redosled otvaranja: suprotne strane, pa izmedju njih (svaki pocetni niz je ravnomerno rasporedjen)
 const ORDER = [1, 5, 3, 7, 2, 6, 4, 8];

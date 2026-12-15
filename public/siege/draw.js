@@ -26,6 +26,7 @@ const RED = hex('#e2453c'),
   ENEMY_RING = hex('#c0302a'),
   BUILD_OK = hex('#7be07b'),
   BUILD_NO = hex('#e2453c'),
+  BUILD_REACH = hex('#9fd8ff'), // krug dometa gradnje oko junaka
   BUILD_WARN = hex('#ffc23a'),
   RUBBLE = hex('#4a4640'),
   CHARGE = hex('#8fe0ff'),
@@ -420,10 +421,21 @@ export function createSiegeDraw(r, vox, content, sprite) {
           t,
         );
       }
-      // TD: mesto i domet kule koju igrac drzi u ruci (h.tdPick): ispred junaka, a za racunar ispod misa (`cursor`)
-      if (s.td && !s.over)
+      // TD: mesto i domet kule koju igrac drzi u ruci (h.tdPick): ispred junaka, a za racunar ispod misa (`cursor`).
+      // Uz to krug dometa gradnje oko junaka i mali crveni krug oko Bunara u kom se ne gradi.
+      if (s.td && !s.over) {
+        const g = s.td.grid,
+          reachR = s.mode?.td?.build?.reach ?? 3.5;
+        let keepShown = false;
         for (const h of s.heroes ?? []) {
           if (h.dead || !here(h) || !h.tdPick) continue;
+          r.ring(h.x, h.z, reachR, BUILD_REACH, 0.55, nav.height(h.x, h.z) + 0.06);
+          if (!keepShown && g?.well) {
+            keepShown = true;
+            const wy = nav.height(g.well.x, g.well.z) + 0.07;
+            r.ring(g.well.x, g.well.z, g.keep, BUILD_NO, 0.85 + 0.1 * Math.sin(t * 4), wy);
+            r.decal(g.well.x, wy - 0.01, g.well.z, g.keep, g.keep, 0, 1, 0.04, BUILD_NO, 0.25, true);
+          }
           const n = s.mode?.td?.build?.size ?? 2;
           const at =
             cursor?.hero === h ? { cx: Math.round(cursor.x - n / 2), cz: Math.round(cursor.z - n / 2) } : undefined;
@@ -436,6 +448,7 @@ export function createSiegeDraw(r, vox, content, sprite) {
           r.decal(cx, y + 0.08, cz, n / 2, n / 2, 0, 2, 0.35, c, 0.7, true);
           if (p.range) r.decal(cx, y + 0.1, cz, p.range, p.range, 0, 1, 0.03, c, 0.7, true);
         }
+      }
       // neprijatelji: horde u jednostavnijem LOD-u (300+ na ekranu), bosovi i elitni u punom
       for (const e of s.enemies ?? []) {
         if (!here(e)) continue;

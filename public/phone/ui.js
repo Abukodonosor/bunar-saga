@@ -854,7 +854,7 @@ export function createPhoneUI(root, opts = {}) {
     shopBtn.classList.toggle('on', panel === 'shop');
     const list = contextActions(ext, view.hero.gold);
     tdp.update(ext.td, view.hero.gold);
-    g3d?.setBuild?.(tdp.open ? ext.td?.spot : null, ext.td?.size);
+    g3d?.setBuild?.(tdp.open ? ext.td?.spot : null, ext.td?.size, { reach: ext.td?.reach, keep: ext.td?.keep });
     // linije puta kroz lavirint: na zahtev, a zatvorena staza uvek
     g3d?.setPath?.(ext.td?.path?.lanes.filter(l => ext.td.path.on || !l.open) ?? []);
     const shut = ext.td?.path?.lanes.find(l => !l.open)?.target?.name ?? null;

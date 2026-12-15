@@ -66,7 +66,7 @@ export default {
     // puta svoje stete, a bosovi jos `smash` puta jace i sa zahvatom
     build: {
       size: 2,
-      reach: 5,
+      reach: 3.5, // od junaka do sredine kule
       refund: 0.7,
       repair: 0.35,
       calm: 2,

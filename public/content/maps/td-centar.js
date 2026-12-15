@@ -160,7 +160,7 @@ export default {
     { model: 'stub', x: 78.8, z: 65.8, rot: 0 },
   ],
   mode: 'td',
-  build: { keep: 7, spawn: 3 },
+  build: { keep: 3.5, spawn: 1 },
   paths: [
     {
       id: 'staza-sever-ulaz',

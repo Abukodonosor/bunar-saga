@@ -436,7 +436,7 @@ prostoru; nema `owner`, `starts` ni boja po igraču. Generator: `gen/td-centar.g
 | unutrašnji prsten | 31          | drugo račvanje; susedni ulazi dele prolaze                      |
 | kameni krug       | 15          | Bunar, junaci, 4 prodavnice                                     |
 
-- Pod je širok 12 polja. `build: { keep: 7, spawn: 3 }`: gradi se na svakom prohodnom polju osim toliko oko Bunara i ulaza.
+- Pod je širok 12 polja. `build: { keep: 3.5, spawn: 1 }`: gradi se na svakom prohodnom polju osim malog kruga oko Bunara (prsten od ~1,5 polja oko njega) i samog polja ulaza.
 - Put čudovišta ne zavisi od nacrtanih puteva: računa ga `engine/world/td-flow.js` (najkraći kroz lavirint). Nacrtane rute
   (`paths`) prate samo letači.
 

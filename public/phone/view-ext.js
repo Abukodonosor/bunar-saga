@@ -57,6 +57,11 @@ function parseTd(t) {
     walls: Math.round(num(t.walls, 0, 999, 0)),
     wallCap: isNum(t.wallCap) ? Math.round(num(t.wallCap, 1, 999, 1)) : null,
     path: parsePath(t.path),
+    // krugovi pri otvorenoj gradnji: domet junaka i mali krug oko Bunara u kom se ne gradi
+    reach: num(t.reach, 1, 10, 3.5),
+    keep: isObj(t.keep)
+      ? { x: num(t.keep.x, 0, 9999, 0), z: num(t.keep.z, 0, 9999, 0), r: num(t.keep.r, 0, 20, 0) }
+      : null,
     // cx, cz, range: gde prikaz B crta mesto i krug dometa
     spot: sp
       ? {

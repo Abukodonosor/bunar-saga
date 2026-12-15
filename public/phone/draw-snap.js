@@ -36,6 +36,7 @@ const RED = hex('#e2453c'),
   DARK = [0.12, 0.08, 0.12, 1],
   TELE = hex('#ff4a2a'); // upozorenje pred udar (isto kao na velikom ekranu)
 const colorOf = c => (typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c) ? hex(c) : [1, 1, 1]);
+const REACH = colorOf('#9fd8ff'); // TD: krug dometa gradnje oko junaka
 
 // heightAt(x, z) = visina tla (teren); gfx = gfxSettings(...) iz prefs.js
 export function createSnapDraw(r, vox, content, sprite) {
@@ -134,6 +135,7 @@ export function createSnapDraw(r, vox, content, sprite) {
   const api = {
     missing,
     build: null, // TD: mesto za kulu (game3d.setBuild)
+    rings: null, // TD: { reach, keep } dok je gradnja otvorena
     path: [], // TD: put cudovista kroz lavirint (game3d.setPath)
     // frame = interp.sample(...); meId = moj junak; color = moja boja
     draw(frame, heightAt, gfx, t) {
@@ -146,6 +148,14 @@ export function createSnapDraw(r, vox, content, sprite) {
           c = colorOf(b.ok ? '#7be07b' : '#e2453c');
         r.decal(x, y + 0.08, z, b.size / 2, b.size / 2, 0, 2, 0.35, c, 0.7, true);
         if (b.range) r.decal(x, y + 0.1, z, b.range, b.range, 0, 1, 0.03, c, 0.7, true);
+        const me = frame.ents.find(e => e.id === frame.me),
+          k = api.rings?.keep;
+        if (me && api.rings?.reach) r.ring(me.x, me.z, api.rings.reach, REACH, 0.55, heightAt(me.x, me.z) + 0.06);
+        if (k?.r) {
+          const wy = heightAt(k.x, k.z) + 0.07;
+          r.ring(k.x, k.z, k.r, colorOf('#e2453c'), 0.85 + 0.1 * Math.sin(t * 4), wy);
+          r.decal(k.x, wy - 0.01, k.z, k.r, k.r, 0, 1, 0.04, colorOf('#e2453c'), 0.25, true);
+        }
       }
       for (const z of frame.ents) {
         if (z.type !== 'zone') continue;

@@ -10,6 +10,7 @@ import { spawnEnemy } from '../public/engine/sim/spawn.js';
 import { kill } from '../public/engine/sim/units.js';
 import { waveUnits, towerCap, wallCap } from '../public/engine/sim/td.js';
 import { playMatch, joinMidMatch } from '../public/engine/sim/bot.js';
+import { tdModel, tdText } from '../public/engine/ui/td-panel.js';
 
 const mode = content.mode('td');
 
@@ -74,7 +75,7 @@ test('gradnja: svako svuda; razlozi odbijanja i zajednicko ogranicenje tima', ()
   assert.ok(buildAt(s, 'p2', 'strelara', list[1]).ok, 'drugi igrac gradi pored prvog');
   assert.equal(buildAt(s, 'p1', 'nema-te-kule', list[2]).reason, 'unknownTower');
   const c = s.w / 2;
-  assert.equal(buildAt(s, 'p1', 'strelara', { cx: c + 3, cz: c }).reason, 'zone', 'uz Bunar');
+  assert.equal(buildAt(s, 'p1', 'strelara', { cx: c + 2, cz: c - 1 }).reason, 'well', 'tik uz Bunar');
   assert.ok(buildAt(s, 'p1', 'strelara', { cx: c - 1, cz: 64 }).ok, 'i na samom putu');
   const h = s.players.p1;
   h.x = h.z = c;
@@ -97,6 +98,94 @@ test('gradnja: svako svuda; razlozi odbijanja i zajednicko ogranicenje tima', ()
   assert.deepEqual([why('strelara'), why('zid')], ['limit', null], 'zidovi se broje posebno');
   for (const spot of spots(s)) buildAt(s, 'p1', 'zid', spot);
   assert.ok(s.td.towers.filter(t => t.def.wall).length <= wallCap(s));
+});
+
+// najblize mesto 2x2 (sva cetiri polja smeju) tacki (x, z)
+function spotNear(s, x, z) {
+  const g = s.td.grid,
+    ok = (cx, cz) =>
+      [0, 1].every(dz =>
+        [0, 1].every(dx => g.zone[(cz + dz) * g.w + cx + dx] === 1 && !s.td.cell.has((cz + dz) * g.w + cx + dx)),
+      );
+  for (let r = 0; r < 40; r++)
+    for (let dz = -r; dz <= r; dz++)
+      for (let dx = -r; dx <= r; dx++) {
+        const cx = Math.round(x) + dx,
+          cz = Math.round(z) + dz;
+        if (cx >= 0 && cz >= 0 && cx < g.w - 1 && cz < g.h - 1 && ok(cx, cz)) return { cx, cz };
+      }
+  return null;
+}
+
+test('gradnja BILO GDE: krajevi mape, sve oblasti, uz svaku rutu; ne na vodi ni tik uz Bunar', () => {
+  const s = makeTd({ n: 8, gold: 1e7 });
+  const W = s.td.grid.w,
+    H = s.td.grid.h,
+    built = [];
+  const tryAt = (x, z, what) => {
+    const at = spotNear(s, x, z);
+    assert.ok(at, `${what}: ima mesta`);
+    const r = buildAt(s, 'p1', 'zid', at);
+    assert.ok(r.ok, `${what} (${at.cx}, ${at.cz}): ${r.reason}`);
+    built.push(at);
+  };
+  // cetiri ugla i sredine ivica
+  for (const [x, z] of [
+    [2, 2],
+    [W - 4, 2],
+    [2, H - 4],
+    [W - 4, H - 4],
+    [W / 2, 2],
+    [W / 2, H - 4],
+    [2, H / 2],
+    [W - 4, H / 2],
+  ])
+    tryAt(x, z, `kraj ${x},${z}`);
+  // sve oblasti: mreza 5 x 5 preko cele mape
+  for (let i = 0; i < 5; i++)
+    for (let j = 0; j < 5; j++) tryAt(((i + 0.5) * W) / 5, ((j + 0.5) * H) / 5, `oblast ${i},${j}`);
+  // uz svaku rutu: sredina i blizu ulaza
+  for (const L of s.map.lanes) {
+    const pts = s.map.paths.filter(p => p.lane === L.id).flatMap(p => p.points);
+    for (const q of [pts[Math.floor(pts.length / 2)], pts[2]]) tryAt(q[0] + 2, q[1] + 2, `uz ${L.id}`);
+  }
+  assert.ok(built.length >= 33 + 16);
+  // voda (rub mape) i krug oko Bunara: jasan razlog
+  assert.equal(buildAt(s, 'p1', 'zid', { cx: 3, cz: 50 }).reason, 'terrain');
+  const c = s.w / 2;
+  assert.equal(buildAt(s, 'p1', 'zid', { cx: c + 2, cz: c - 1 }).reason, 'well');
+  assert.equal(buildAt(s, 'p1', 'zid', { cx: c - 2, cz: c + 2 }).reason, 'well');
+  const sp = s.map.lanes[0].spawn;
+  assert.equal(buildAt(s, 'p1', 'zid', { cx: Math.floor(sp.x), cz: Math.floor(sp.z) }).reason, 'gate');
+  // krug oko Bunara je mali: vec 3 polja od njegove ivice se gradi
+  assert.ok(buildAt(s, 'p1', 'zid', spotNear(s, c + 3, c)).ok);
+});
+
+test('razlog odbijanja: svaki ima svoj tekst, domet pise koliko polja', () => {
+  const s = makeTd({ n: 1, gold: 1e6 });
+  const v = viewFor(s, 'p1').td;
+  assert.equal(v.reach, 3.5);
+  assert.deepEqual(v.keep, { x: s.td.grid.well.x, z: s.td.grid.well.z, r: 3.5 });
+  // tekst svakog razloga koji sim vraca je razlicit i nije opsti „Ovde se ne gradi"
+  const reasons = ['far', 'well', 'gate', 'terrain', 'occupied', 'mob', 'noGold', 'limit', 'limitWall', 'bounds'];
+  for (const lang of ['sr', 'en']) {
+    const texts = reasons.map(k => tdText(lang, `why.${k}`, { n: 3.5 }));
+    assert.equal(new Set(texts).size, reasons.length, lang);
+    assert.ok(!texts.includes(tdText(lang, 'why.zone')), lang);
+    assert.ok(texts[0].includes('3.5'), texts[0]);
+  }
+  const m = tdModel({ ...v, spot: { ok: false, reason: 'far' } }, 1e6, { pick: 'zid' });
+  assert.deepEqual([m.cur.why, m.cur.need], ['far', 3.5]);
+  for (const r of ['well', 'terrain', 'occupied'])
+    assert.equal(tdModel({ ...v, spot: { ok: false, reason: r } }, 1e6, { pick: 'zid' }).cur.why, r);
+  assert.equal(tdModel({ ...v, spot: { ok: true } }, 0, { pick: 'zid' }).cur.why, 'noGold');
+  // limit zidova
+  const t = makeTd({ n: 1, gold: 1e7 });
+  let last = null;
+  for (let k = 0; k < 200 && last?.reason !== 'limitWall'; k++)
+    last = buildAt(t, 'p1', 'zid', spotNear(t, 20 + (k % 12) * 3, 20 + Math.floor(k / 12) * 3));
+  assert.equal(last.reason, 'limitWall');
+  assert.equal(viewFor(t, 'p1').td.types.find(x => x.id === 'zid').why, 'limitWall');
 });
 
 test('unapredjenje tudje kule sme, prodaja ne (osim kad graditelja vise nema); povrat 70%', () => {

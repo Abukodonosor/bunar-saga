@@ -3,12 +3,13 @@
 //
 // Podaci mape:
 //   lanes[]: { id, owner (slot 0-7), color, spawn, path (id prvog dela puta), build: [[x, z, w, h], ...] }
+//     (owner, build i starts su ostatak stare mape sa zonama po igracu: gradnja ih vise NE gleda, vidi createTdGrid)
 //   paths[]: { id, lane, points: [[x, z], ...], next: [id, ...], split?: 'even' | 'weights', weights?: [...] }
 //     - prvi deo staze pocinje kod spawn-a; deo bez `next` (ili prazan niz) zavrsava kod bunara
 //     - `next` sa vise id-eva je racvanje; grane se kasnije spajaju tako sto vise delova ima isti `next`
 //   starts[]: { slot, x, z } pocetna tacka igraca, u zoni njegove staze
-//   build: { keep, spawn } ZAJEDNICKA gradnja na celoj mapi, bez zona: svako polje osim kruga `keep` oko bunara i
-//     `spawn` polja oko ulaza. Mapa sa `build` nema owner/starts.
+//   build: { keep, spawn } poluprecnik malog kruga oko bunara i oko samih ulaza u kom se ne gradi (bez `build`:
+//     KEEP i GATE). Mapa sa `build` nema owner/starts.
 import { decodeTerrain, WALK, MAX_STEP } from './format.js';
 
 const isNum = v => typeof v === 'number' && Number.isFinite(v);
@@ -220,40 +221,48 @@ export function tdErrors(map, walkAt, where = `mapa '${map.id}'`) {
 }
 const inRect = (r, x, z) => x >= r[0] && z >= r[1] && x < r[0] + r[2] && z < r[1] + r[3];
 
-// ---- gradnja: mreza polja (prohodno, cija zona, zauzeto) i provera da put ostaje otvoren
+// ---- gradnja: mreza polja (prohodno, sme li se graditi, zauzeto) i provera da put ostaje otvoren
 
-// { w, h, walk, level, zone (slot + 1 po polju, 0 = ne gradi se), blocked, well: [cx, cz], spawns: [indeksi] }
+// Gradi se BILO GDE na prohodnom tlu: nema zona po igracu, koridora ni pojaseva. Ne gradi se samo u malom krugu oko
+// Bunara (da se ne zazida potpuno, uz njega uvek ostaje prolaz) i na samom ulazu cudovista.
+export const KEEP = 3.5; // Bunar je 4 x 4 polja: oko njega ostaje prsten od ~1,5 polja
+export const GATE = 1; // samo polje ulaza
+
+// { w, h, walk, level, zone (1 = gradi se, 0 = ne), why (zasto ne: 0, NO_TERRAIN, NO_WELL, NO_GATE), blocked,
+//   well: { x, z }, keep, spawns: [indeksi] }
+export const NO_TERRAIN = 1,
+  NO_WELL = 2,
+  NO_GATE = 3;
+const WHY = [null, 'terrain', 'well', 'gate'];
 export function createTdGrid(map) {
   const { w, h, kind, level } = decodeTerrain(map);
   const n = w * h,
     walk = new Uint8Array(n),
     zone = new Uint8Array(n),
+    why = new Uint8Array(n),
     blocked = new Uint8Array(n);
-  for (let i = 0; i < n; i++) walk[i] = WALK[kind[i]];
-  for (const l of list(map.lanes))
-    for (const r of list(l.build))
-      if (isRect(r))
-        for (let z = Math.max(0, r[1]); z < Math.min(h, r[1] + r[3]); z++)
-          for (let x = Math.max(0, r[0]); x < Math.min(w, r[0] + r[2]); x++)
-            if (walk[z * w + x]) zone[z * w + x] = (Number.isInteger(l.owner) ? l.owner : 7) + 1;
-  if (map.build) sharedZone(map, { w, h, walk, zone });
+  const keep = isNum(map.build?.keep) ? map.build.keep : KEEP,
+    gate = isNum(map.build?.spawn) ? map.build.spawn : GATE,
+    well = map.well,
+    gates = list(map.lanes)
+      .filter(l => l.spawn)
+      .map(l => l.spawn);
+  for (let i = 0; i < n; i++) {
+    walk[i] = WALK[kind[i]];
+    const x = (i % w) + 0.5,
+      z = Math.floor(i / w) + 0.5;
+    if (!walk[i]) why[i] = NO_TERRAIN;
+    else if (well && (x - well.x) ** 2 + (z - well.z) ** 2 < keep * keep) why[i] = NO_WELL;
+    else if (gates.some(p => (x - p.x) ** 2 + (z - p.z) ** 2 < gate * gate)) why[i] = NO_GATE;
+    else zone[i] = 1;
+  }
   const cellOf = p => Math.floor(p.z) * w + Math.floor(p.x);
-  const spawns = list(map.lanes)
-    .filter(l => l.spawn)
-    .map(l => cellOf(l.spawn));
-  return { w, h, walk, level, zone, blocked, well: map.well, spawns };
+  const spawns = gates.map(cellOf);
+  return { w, h, walk, level, zone, why, blocked, well, keep, spawns };
 }
 
-// Zajednicka gradnja (map.build): zona 1 = svako prohodno polje osim kruga oko bunara i samih ulaza.
-function sharedZone(map, g) {
-  const { keep = 0, spawn = 0 } = map.build;
-  const free = [{ ...map.well, r: keep }, ...list(map.lanes).map(l => ({ ...l.spawn, r: spawn }))];
-  for (let i = 0; i < g.walk.length; i++) {
-    const x = (i % g.w) + 0.5,
-      z = Math.floor(i / g.w) + 0.5;
-    if (g.walk[i] && free.every(p => (x - p.x) ** 2 + (z - p.z) ** 2 >= p.r * p.r)) g.zone[i] = 1;
-  }
-}
+// Zasto se na polje i ne gradi: null (sme), 'terrain' (voda, litica, zid mape), 'well' (krug oko Bunara), 'gate'.
+export const cellWhy = (g, i) => WHY[g.why[i]] ?? null;
 
 // BFS od bunara (4 pravca, stepenik <= 1) preko prohodnih, nezauzetih polja; `extra` = polje (ili niz polja) koje
 // se proverava kao da je vec zauzeto. Vraca Uint8Array posecenih polja.
@@ -292,16 +301,15 @@ function reachFromWell(g, extraIn = -1) {
   return seen;
 }
 
-// Moze li prepreka (kula) na polje (cx, cz)? Kao grid.canPlace sa main grane, ali nad TD mapom: samo u zoni
-// gradnje (i samo u svojoj, ako je dat `owner`), ne na zauzetom polju ni ispod cudovista (`occupied` = indeksi
-// polja), i posle gradnje svaki spawn i svako cudoviste i dalje stize do bunara bar jednom granom.
-// Vraca { ok: true } ili { ok: false, reason: 'bounds' | 'zone' | 'owner' | 'occupied' | 'mob' | 'blocks' }.
-export function canBuild(g, cx, cz, { owner, occupied = [] } = {}) {
+// Moze li prepreka (kula) na polje (cx, cz)? Bilo gde gde se gradi (zone), ne na zauzetom polju ni ispod cudovista
+// (`occupied` = indeksi polja), i posle gradnje svaki spawn i svako cudoviste i dalje stize do bunara bar jednom
+// granom (provera za editor mapa; u igri put sme da se zatvori, engine/sim/td.js).
+// Vraca { ok: true } ili { ok: false, reason: 'bounds' | 'terrain' | 'well' | 'gate' | 'occupied' | 'mob' | 'blocks' }.
+export function canBuild(g, cx, cz, { occupied = [] } = {}) {
   if (!Number.isInteger(cx) || !Number.isInteger(cz) || cx < 0 || cz < 0 || cx >= g.w || cz >= g.h)
     return { ok: false, reason: 'bounds' };
   const i = cz * g.w + cx;
-  if (!g.zone[i]) return { ok: false, reason: 'zone' };
-  if (owner !== undefined && g.zone[i] !== owner + 1) return { ok: false, reason: 'owner' };
+  if (!g.zone[i]) return { ok: false, reason: cellWhy(g, i) };
   if (g.blocked[i]) return { ok: false, reason: 'occupied' };
   if (occupied.includes(i)) return { ok: false, reason: 'mob' };
   const seen = reachFromWell(g, i);
@@ -330,9 +338,9 @@ export function allSpawnsReach(g) {
 
 // ---- kule vece od jednog polja i putanje cudovista kroz lavirint
 
-// Kao canBuild, ali za vise polja odjednom (kula 2x2): sva polja u zoni (i svojoj), slobodna, bez cudovista, i
+// Kao canBuild, ali za vise polja odjednom (kula 2x2): sva polja gde se gradi, slobodna, bez cudovista, i
 // posle gradnje SVIH svaki spawn i svako cudoviste i dalje stize do bunara. cells: [[cx, cz], ...].
-export function canBuildCells(g, cells, { owner, occupied = [] } = {}) {
+export function canBuildCells(g, cells, { occupied = [] } = {}) {
   const idx = [];
   for (const c of cells) {
     const [cx, cz] = c;
@@ -341,8 +349,7 @@ export function canBuildCells(g, cells, { owner, occupied = [] } = {}) {
     idx.push(cz * g.w + cx);
   }
   if (!idx.length) return { ok: false, reason: 'bounds' };
-  for (const i of idx) if (!g.zone[i]) return { ok: false, reason: 'zone' };
-  if (owner !== undefined) for (const i of idx) if (g.zone[i] !== owner + 1) return { ok: false, reason: 'owner' };
+  for (const i of idx) if (!g.zone[i]) return { ok: false, reason: cellWhy(g, i) };
   for (const i of idx) if (g.blocked[i]) return { ok: false, reason: 'occupied' };
   for (const i of idx) if (occupied.includes(i)) return { ok: false, reason: 'mob' };
   const seen = reachFromWell(g, idx);

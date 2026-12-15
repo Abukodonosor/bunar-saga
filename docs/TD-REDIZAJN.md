@@ -11,7 +11,7 @@ kreće se, napada, baca 4 magije, skuplja iskustvo, talente i predmete. Tim od z
 ## Šta je novo
 
 - **Jedna zajednička mapa, `td-centar`.** Bunar i svi junaci su u sredini, čudovišta dolaze sa najviše 8 ulaza. Nema zona.
-- **Slobodna gradnja svuda.** Čudovišta idu najkraćim putem. Put sme i **potpuno da se zatvori**: tada idu na najslabiju i
+- **Slobodna gradnja svuda.** Svaki junak gradi bilo gde na prohodnom tlu, gde god stigne (odeljak 2.1). Čudovišta idu najkraćim putem. Put sme i **potpuno da se zatvori**: tada idu na najslabiju i
   najbližu prepreku, ruše je i prolaze kroz ruševinu.
 - **Junak prolazi kroz kule** i može da stoji na njima; čudovišta ga i tada napadaju.
 - **15 vrsta kula i Junakov kip.** Jeftin **zid** (15 zlata) se broji posebno. Pet načina usporavanja se nadovezuje.
@@ -33,7 +33,8 @@ kreće se, napada, baca 4 magije, skuplja iskustvo, talente i predmete. Tim od z
 ## 1. Mapa `td-centar`
 
 176×176 polja. Sa 8 ulaza na rubu vode prilazi široki 12 polja, pa dva prstena sa račvanjima i 8 zraka do kamenog kruga sa
-Bunarom. Najkraći put je oko 90 polja. Gradi se na svakom prohodnom polju osim 7 polja oko Bunara i 3 oko ulaza.
+Bunarom. Najkraći put je oko 90 polja. Gradi se na svakom prohodnom polju (11.108 polja); izuzeci su samo 16 polja tik uz
+Bunar i polja samih ulaza (odeljak 2.1).
 
 - **Ulazi se otvaraju postepeno** (odeljak 6), a novi se najavi pre talasa.
 - **Prilaz ulaza** (34 polja) je najbolje mesto za cik-cak, jer tu nema drugog puta. Ceo prilaz produži put za oko 45 polja.
@@ -56,6 +57,30 @@ Bunarom. Najkraći put je oko 90 polja. Gradi se na svakom prohodnom polju osim 
 pritiska na dugme, kula koja je meta je obeležena, a piše „Put zatvoren: napadaju ovu kulu“. Pri gradnji žuti okvir i
 tekst upozoravaju da bi kula zatvorila put. Za svaku kulu piše koliko polja puta pokriva (na zavojima više) i koliko
 produžava put.
+
+### 2.1 Gde se gradi
+
+Nema zona, koridora, pojaseva ni mesta po igraču: **svi grade svuda**, a lavirint ide preko cele mape. Polje mora biti:
+
+| Uslov                      | Razlog na crvenom polju (sr / en)                                      |
+| -------------------------- | ---------------------------------------------------------------------- |
+| junak dovoljno blizu       | „Predaleko od junaka (najviše 3,5 polja)“ / „Too far from your hero …“ |
+| prohodno tlo               | „Ne gradi se na vodi ni litici“ (voda, litica, zid mape, sam Bunar)    |
+| van malog kruga oko Bunara | „Zabranjena zona oko Bunara“                                           |
+| nije sam ulaz čudovišta    | „Ulaz čudovišta“ (samo polje gde se pojavljuju)                        |
+| slobodno                   | „Zauzeto“ (druga kula), „Čudovište je na mestu“                        |
+| zlato i ograničenje tima   | „Nema zlata“, „Dostignut limit kula“, „Dostignut limit zidova“         |
+
+- **Krug oko Bunara** je mali (poluprečnik 3,5 polja od sredine, a Bunar je 4×4): uz Bunar ostaje prsten od oko 1,5
+  polja, pa se on ne može zazidati sasvim uz kamen, a već 3 polja od njegove ivice se gradi. Da li je put zatvoren
+  odlučuje lavirint (gore), ne ovaj krug.
+- **Domet gradnje** je 3,5 polja od junaka do sredine kule (`td.build.reach`). Junak šeta svuda, pa gradi gde stigne.
+- Dok je gradnja otvorena, na tlu se vide **plavi krug dometa oko junaka** i **crveni krug zabranjene zone oko Bunara**,
+  na velikom ekranu i na telefonu (prikaz B). Razlog piše na dugmetu „Gradi“ u traci.
+- Podaci: `build: { keep: 3.5, spawn: 1 }` u mapi (`engine/world/td.js`, `createTdGrid`, `cellWhy`). Zone po trakama i
+  vlasnici iz stare mape `td-hodnici` se više ne gledaju, a editor više nema alat „zona“; crta samo krug oko Bunara.
+- Testovi (`test/td-mode.test.js`, `test/map-td-centar.test.js`): gradnja na četiri ugla i sredinama ivica, u svih
+  25 delova mape i uz svaku rutu uspeva; voda, polje tik uz Bunar i sam ulaz se odbijaju; svaki razlog ima svoj tekst.
 
 **Brzina:** posle gradnje se ponovo računaju samo polja čiji je put išao preko izmenjenih. Jedna kula košta oko 0,3 ms, a
 rezultat je isti kao računanje iz početka (test sa 300 nasumičnih izmena).

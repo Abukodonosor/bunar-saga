@@ -3,7 +3,7 @@
 // lavirint je u td-path.js, kule u borbi u td-towers.js. Dogadjaji su { e: 'maze', kind: 'build' | 'sell' | 'upgrade' |
 // 'repair' | 'broken' | 'closed' | 'opened' | 'charge' | 'income' | 'leak' | 'cleared' | 'open', ... }.
 // Sve je deterministicko (redosled, s.rng), kao i ostatak simulacije.
-import { createTdGrid, allRoutes, routeFor } from '../world/td.js';
+import { createTdGrid, allRoutes, routeFor, cellWhy } from '../world/td.js';
 import { MASK_ENEMY } from '../world/nav.js';
 import { emit } from './units.js';
 import { spawnEnemy } from './spawn.js';
@@ -342,8 +342,9 @@ const footprint = (s, cx, cz) => {
 };
 const centerOf = (s, cx, cz) => ({ x: cx + size(s) / 2, z: cz + size(s) / 2 });
 
-// Pravila mesta: domet junaka, pod, slobodno. Put sme da se zatvori (cudovista tada ruse kule).
-// Vraca { ok } ili { ok: false, reason: 'far' | 'bounds' | 'zone' | 'occupied' }.
+// Pravila mesta: domet junaka, prohodno tlo van malog kruga oko Bunara i ulaza, slobodno. Nikakvih zona: gradi se
+// bilo gde gde junak stigne. Put sme da se zatvori (cudovista tada ruse kule).
+// Vraca { ok } ili { ok: false, reason: 'far' | 'bounds' | 'terrain' | 'well' | 'gate' | 'occupied' }.
 function spotRules(s, h, cx, cz) {
   const T = s.td,
     g = T.grid,
@@ -352,7 +353,7 @@ function spotRules(s, h, cx, cz) {
   const cells = footprint(s, cx, cz);
   for (const [x, z] of cells) {
     if (x < 0 || z < 0 || x >= g.w || z >= g.h) return fail('bounds');
-    if (!g.zone[z * g.w + x]) return fail('zone');
+    if (!g.zone[z * g.w + x]) return fail(cellWhy(g, z * g.w + x));
   }
   for (const [x, z] of cells) if (T.cell.has(z * g.w + x)) return fail('occupied');
   return OK;
@@ -616,6 +617,9 @@ export function tdView(s, h) {
     mine: T.towers.filter(x => x.owner === h).length,
     pick: h.tdPick ?? null,
     spot: spot ? { ...spot } : null,
+    // krugovi pri otvorenoj gradnji: domet junaka i mali krug oko Bunara u kom se ne gradi
+    reach: reach(s),
+    keep: T.grid.well ? { x: T.grid.well.x, z: T.grid.well.z, r: T.grid.keep } : null,
     types: (cfg(s).towers || []).map(d => {
       const cost = priceFor(s, h, d, d.levels[0].cost),
         why = typeRules(s, h, d).reason ?? null;
