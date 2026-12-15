@@ -965,7 +965,19 @@ export function createPhoneUI(root, opts = {}) {
     if (shut && shut !== lastShut) showToast(tr('td.shut', { name: shut }), 3500);
     lastShut = shut;
     toolsBtn.hidden = !list.length && !ext.td;
-    badge(toolsBtn, list.length > 1 ? String(list.length) : '');
+    // TD: cekic je gradnja; broj kula na njemu i mala tacka kad ima zlata za neku kulu (opsada: popravke kapija)
+    const td = ext.td,
+      tl = td ? 'hud.build' : 'hud.tools';
+    if (toolsBtn.dataset.tl !== tl) {
+      toolsBtn.dataset.tl = tl;
+      toolsBtn.title = tr(tl);
+      toolsBtn.setAttribute('aria-label', tr(tl));
+    }
+    badge(
+      toolsBtn,
+      td ? (td.cap ? `${td.towers}/${td.cap}` : String(td.towers)) : list.length > 1 ? String(list.length) : '',
+    );
+    toolsBtn.classList.toggle('attn', !!td && !tdp.open && td.types.some(x => x.can));
     if (!list.length && panel === 'acts') panel = null;
     const btns = list.map(a =>
       press(

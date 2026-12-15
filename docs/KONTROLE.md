@@ -53,6 +53,20 @@ M) važe u oba konteksta i ne preklapaju se ni sa jednim od njih (test: `test/in
 
 ### 2.1 Igrač (računar igra)
 
+**Kolona akcija** (`public/siege/action-col.js`): uska kolona uz levu ivicu ekrana, ikonice jedna ispod druge.
+
+- **T** talenti, **G** gradnja (samo u Odbrani kulama), **E** prodavnica, **F** torba, **R** povratak. Klik je isto
+  što i taster.
+- Ikone su male (38 px) i poluprovidne dok miruju, a pune na hover. Slovo tastera je sitno u uglu, a brojači su mali:
+  neiskorišćeni poeni, kule `9/16`, torba `2/6`, sekunde povratka.
+- Kad nešto traži pažnju (poeni za talent, dovoljno zlata za kulu, ima šta da se kupi u blizini), ikona kratko
+  zasija, a posle ostaje samo mala zlatna tačka.
+- Strelica ispod skuplja kolonu i to se pamti (`localStorage 'tda.actcol'`).
+- Ne preklapa karticu junaka, mini-mapu, traku gradnje (ona se otvara desno od kolone) ni panel kule. Talenti
+  računara su tu, a ne na kartici.
+- Telefon nema ovu kolonu: njegove ikonice su već u gornjem redu, a uz levu ivicu su mini-mapa, dugmad zuma i leva
+  palica. U TD-u čekić u tom redu pokazuje broj kula i malu tačku kad ima zlata za neku kulu.
+
 | Taster                      | Radnja                                                                                   |
 | --------------------------- | ---------------------------------------------------------------------------------------- |
 | W A S D / strelice          | hodanje (dijagonala iste brzine kao prava linija)                                        |

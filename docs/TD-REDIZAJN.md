@@ -158,7 +158,7 @@ Sam igrač dobija 60% više zlata, jer mu niko ne deli zaradu. Većem timu čudo
 
 | Radnja         | Telefon                                                | Računar                                        |
 | -------------- | ------------------------------------------------------ | ---------------------------------------------- |
-| otvori         | čekić: uska traka **gore**, palice ostaju slobodne     | `H` ili `G`                                    |
+| otvori         | čekić: uska traka **gore**, palice ostaju slobodne     | `H`, `G` ili ikona G u koloni akcija (levo)    |
 | izaberi vrstu  | kategorija (Lavirint, Napad, Magija, Podrška), pa kula | `7` `8` `9` `0` kategorija, `1`-`6` kula       |
 | sagradi        | „Gradi“: ispred junaka                                 | klik: na mestu kursora; zidovi se ređaju redom |
 | prikaži put    | dugme „Put“ u traci                                    | `Q`, i kad je traka zatvorena                  |

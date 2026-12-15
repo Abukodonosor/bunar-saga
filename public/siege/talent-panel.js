@@ -104,6 +104,9 @@ export function createTalentPanel({ root, send = () => {} }) {
       open = v;
       draw();
     },
+    get open() {
+      return open;
+    },
     key(code) {
       const list = tree && tal ? firstPicks(tree, tal) : [];
       if (!list.length) return false;

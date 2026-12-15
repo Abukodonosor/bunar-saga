@@ -2623,3 +2623,15 @@ button.sell {
     right: 132px;
   }
 }
+
+/* TD: cekic (gradnja) sa malom tackom kad ima zlata za neku kulu; bez treperenja */
+.ico.attn::after {
+  content: '';
+  position: absolute;
+  right: 3px;
+  top: 3px;
+  width: 7px;
+  height: 7px;
+  background: #ffd36b;
+  border-radius: 50%;
+}
