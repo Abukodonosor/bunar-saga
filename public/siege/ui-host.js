@@ -49,7 +49,7 @@ export function createHostPanels({ root, map = null, content = null, send = () =
     let x = p ? p.x + 56 : W / 2 - w / 2;
     if (p && x + w > W - 8) x = p.x - 56 - w;
     const y = p ? p.y - h / 2 : H / 2 - h / 2;
-    box.style.left = `${Math.round(Math.max(8, Math.min(W - w - 8, x)))}px`;
+    box.style.left = `${Math.round(Math.max(56, Math.min(W - w - 8, x)))}px`; // ne preko kolone akcija
     box.style.top = `${Math.round(Math.max(64, Math.min(H - h - 8, y)))}px`;
   };
   const tds = createTdSel({ send, lang: getLang, keys: true, place: placeSel });
@@ -266,6 +266,9 @@ export function createHostPanels({ root, map = null, content = null, send = () =
     },
     get buildOpen() {
       return tdp.open;
+    },
+    get invOpen() {
+      return invOpen;
     },
     // klik na tlo { x, z }: TD panel gradnje otvoren = gradi izabranu kulu na tom mestu (klik je potrosen); inace
     // ako je kod kule prodavnice, otvori bas nju i vrati true

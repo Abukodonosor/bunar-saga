@@ -194,7 +194,7 @@
 }
 /* racunar domacina: levo, iznad kartice junaka, da sredina ekrana (junak) ostane slobodna */
 #host-panels .tdp {
-  left: 0.5rem;
+  left: 3.4rem; /* desno od kolone akcija (siege/action-col.js) */
   bottom: 10rem;
   width: min(30rem, 36vw);
   pointer-events: auto;

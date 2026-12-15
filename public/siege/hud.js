@@ -17,6 +17,7 @@ import {
   cycle,
 } from './ui-format.js';
 import { createHostPanels } from './ui-host.js';
+import { createActionCol } from './action-col.js';
 import { createVotePanel } from './vote-panel.js';
 import { createTalentPanel } from './talent-panel.js';
 import { treeView, isOpen } from '../engine/sim/talents.js';
@@ -92,6 +93,18 @@ export function createHud(opts) {
   });
   const votePanel = createVotePanel({ root: $('host-panels'), send: m => send?.(m) });
   const talentPanel = createTalentPanel({ root: $('host-panels'), send: m => send?.(m) });
+  // kolona akcija racunara (T G E F R) uz levu ivicu; klik je isto sto i taster
+  const actCol = createActionCol({
+    lang: getLang,
+    onAct: id => (id === 'recall' ? send?.({ k: 'recall' }) : api.panel(id)),
+  });
+  $('host-panels').append(actCol.el);
+  const actOpen = () => ({
+    talents: talentPanel.open,
+    build: host.buildOpen,
+    shop: host.shopOpen,
+    inv: host.invOpen,
+  });
   let tree = { h: null, t: null }; // tekst stabla junaka racunara (isti dok traje partija)
 
   // ---------------- staticki tekstovi (data-t) i podesavanja
@@ -333,8 +346,9 @@ export function createHud(opts) {
       setStyle(c.xpFill, 'width', `${need > 0 ? pct(h.xp, need) : 100}%`);
       setText(c.gold, compact(h.gold));
       const tp = h.tal && !o.auto?.has(p.id) ? h.tal.points : 0;
-      setText(c.tal, tp ? `★ ${tp}${p.id === hostId ? ' · T' : ''}` : '');
-      setHidden(c.tal, !tp);
+      // racunar ima talente u koloni akcija (T), pa ih kartica pokazuje samo za druge igrace
+      setText(c.tal, tp ? `★ ${tp}` : '');
+      setHidden(c.tal, !tp || p.id === hostId);
       setText(c.dead, h.dead ? `✝ ${tx('respawn', { s: Math.ceil(realSec(Math.max(0, h.respawnT))) })}` : '');
       h.def.abilities.slice(0, 4).forEach((ab, i) => {
         const x = c.abils[i],
@@ -519,6 +533,7 @@ export function createHud(opts) {
       flash.clear();
       cdMax.clear();
       host.reset();
+      actCol.update(null);
       votePanel.update(null);
       talentPanel.toggle(false);
       talentPanel.update(null, null);
@@ -694,7 +709,7 @@ export function createHud(opts) {
       const me = s.players[hostId] && players.has(hostId) && o.hostActive !== false;
       const who = pid => players.get(pid)?.name || s.players[pid]?.name || '';
       votePanel.update(s.over ? null : voteView(s, me ? hostId : null), !!me, who);
-      if (!me) (host.update(null), talentPanel.update(null, null));
+      if (!me) (host.update(null), talentPanel.update(null, null), actCol.update(null));
       else if (ms - hostViewAt > 100) {
         hostViewAt = ms;
         hostView = viewFor(s, hostId);
@@ -702,6 +717,7 @@ export function createHud(opts) {
         const h = s.players[hostId];
         if (tree.h !== h) tree = { h, t: treeView(h) };
         talentPanel.update(tree.t, s.over ? null : hostView.talents);
+        actCol.update(s.over ? null : hostView, actOpen());
       }
       if (s.over && !endShown) ((endShown = true), showEnd(s, list));
     },
