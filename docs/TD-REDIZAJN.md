@@ -166,6 +166,41 @@ Sam igrač dobija 60% više zlata, jer mu niko ne deli zaradu. Većem timu čudo
 
 Krug na tlu je domet: zeleno može, žuto zatvara put, crveno ne može. Dok je traka zatvorena, `1`-`4` su magije.
 
+## 7.1 Sledeće (traženo, NIJE urađeno)
+
+Redosled koji je korisnik zadao. Ništa od ovoga još nije u kodu. Sve komande proverava domaćin (domet, zlato,
+vlasništvo), a rezultat mora biti isti za isto seme.
+
+1. **Meni za gradnju i rušenje**
+   - Izabrana kula ostaje aktivna dok se ne otkaže (serijska gradnja); klik/tap postavlja.
+   - Prevlačenje po tlu postavlja **liniju zidova**, uz pregled cele linije sa ukupnom cenom i novom dužinom puta.
+   - Dugmad za 5 poslednjih kula; tasteri `1`-`9` i `Q`/`E` za prethodnu/sledeću. Prikaz puta tada mora na drugi
+     taster, jer je sada na `Q`.
+   - **Režim „Ruši“** (dugme i taster `X`): tap prodaje (70%). Prevlačenje ruši sve ispod, uz crvenu senku i ukupan
+     povraćaj pre potvrde.
+   - **„Vrati“** (undo) za poslednju gradnju ili rušenje u prvih par sekundi, sa odbrojavanjem.
+   - Telefon: veliki ciljevi, meni uz desni palac iznad magija, ne prekriva palice, radi u A i B.
+   - Potvrda samo za skupe radnje: kula nivoa 4+ traži kratko dvostruko potvrđivanje, zid nikad.
+   - Otvoreno pitanje: domet od 3,5 polja ograničava liniju na 3-4 zida. Predlog je da početak bude u dometu, a linija
+     ima do 8 delova u krugu dvostrukog dometa. To odlučuje korisnik.
+2. **Panel zgrade na običan klik/tap** (kad gradnja nije aktivna): mali panel iznad kule ili zida sa imenom, nivoom,
+   životom i krugom dometa.
+   - Velika dugmad: **Prodaj** (sa iznosom), **Unapredi** (cena i šta daje; na nivou 3 izbor grane A/B), Popravi i
+     Info kad treba.
+   - Zatvara se tapom van njega ili `Esc`.
+   - **Prodaja je najlakša radnja**: jedan dodir bez potvrde, osim kule nivoa 4+. Na računaru još `Delete` ili `X` za
+     izabranu kulu ili kulu pod kursorom, i desni klik kao brza prodaja. Na telefonu je dugme uz desni palac.
+   - Testovi za sve tri putanje prodaje, liniju, masovno rušenje, povraćaj, undo, determinizam i mrežne poruke.
+3. **Nosači**: zid i bedem (`mount: true`) nose kulu.
+   - Kula 2×2 sme na nosače samo ako ih potpuno pokriva; plaća se samo kula.
+   - Kula na nosaču dobija bonus visine (npr. +15% dometa).
+   - Nosač je i dalje prepreka; čudovišta napadaju nosač, a kad padne, kula se ruši ili gubi deo života.
+   - Prodaja kule ostavlja zidove. Prodaja zida ispod kule traži potvrdu i prodaje oba.
+   - Pregled pokazuje „na nosaču“ i bonus; panel kule ima „Prodaj samo kulu“.
+   - Jedna ili dve posebne kule nosača (npr. bedem „Svetogorov kamen“) sa više slotova.
+   - Botovi postavljaju strelce iza bedema. Testovi: postavljanje, delimično pokrivanje se odbija, bonus, pad nosača,
+     prodaja, put ostaje blokiran.
+
 ## 8. Razmotreno, a nije urađeno
 
 Ovo su izbori koji bi možda bili bolji, ali menjaju zahtev. Traže odluku korisnika.
