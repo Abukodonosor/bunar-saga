@@ -11,7 +11,7 @@ export default {
   dmg: 0,
   armor: 3,
   speed: 0,
-  range: 0,
+  range: 0.5,
   atkCd: 1,
   gold: 120,
   xp: 300,

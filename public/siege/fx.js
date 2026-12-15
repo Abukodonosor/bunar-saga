@@ -4,6 +4,7 @@
 // Vreme je vreme simulacije (s.t): pauza zamrzne efekte. Budzeti (cestice, svetla, brojevi, iskre po frejmu) su
 // fiksni, bez rasta i bez alokacije po frejmu u vrucim petljama, pa 300+ cudovista ostaje glatko.
 // Manje efekata: localStorage 'tda.fx' = 'low' (ili taster F): bez bljeska i drmanja, manje cestica.
+import { MECH_LOOK } from '../logic/boss-alerts.js';
 import { createParticles, emit, updateParticles, drawParticles } from '../render/particles.js';
 import { hex, MAX_LIGHTS } from '../render/gl.js';
 import { GLYPH_RECTS, GLYPH_W, GLYPH_H } from '../render/sprites.js';
@@ -1213,7 +1214,8 @@ export function createFx({ audio, content = null } = {}) {
         drawTelegraph(r, z, tg);
         continue;
       }
-      let look = index.zone.get(z.kind);
+      // markeri mehanika bosa (rasirivanje, lanac, kugle, sigurni krugovi) imaju svoj izgled
+      let look = MECH_LOOK[z.kind] ?? index.zone.get(z.kind);
       if (!look) index.zone.set(z.kind, (look = zoneDefault('physical')));
       let st = zoneState.get(z);
       if (!st) zoneState.set(z, (st = { acc: 0, next: 0.1, seed: (rnd() * 1000) | 0 }));

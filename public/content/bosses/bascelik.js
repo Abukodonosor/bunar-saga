@@ -51,13 +51,15 @@ export default {
       target: 'enemy',
       range: 3,
       effects: [
+        // smrtonosan za junake sa malo zivota: najava 1,2 s i „POMERI SE!" (docs/BOSOVI.md, postenost)
+        { type: 'alert', text: 'move', t: 1.2 },
         {
           type: 'delay',
           at: 'self',
           shape: 'cone',
           radius: 3.5,
           angle: 100,
-          t: 0.8,
+          t: 1.2,
           hold: true,
           effects: [
             { type: 'damage', atk: 1.6 },

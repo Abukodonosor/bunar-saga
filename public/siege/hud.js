@@ -4,6 +4,7 @@
 // igram/gledam). Donji desni ugao (~25% x 25%) ostaje slobodan za mini-mapu.
 import { tx, getLang, nextLang, onLang } from './lang.js';
 import { gateText, sideShort } from '../logic/sides.js';
+import { alertText } from '../logic/boss-alerts.js';
 import { nextGates } from '../engine/sim/td.js';
 import { $, el, esc, setText, setHtml, setStyle, setClass, setHidden, replay } from './ui-dom.js';
 import {
@@ -624,6 +625,9 @@ export function createHud(opts) {
       if (ev.e === 'teleport') banner(ev.to === 'main' ? tx('back') : tx('teleport'), ms, 2.5, 'phase');
       // bosovi: najava, faza, oklop (ptica), pad sa nagradom
       if (ev.e === 'boss') {
+        // mehanika bosa: velika najava (sta uraditi) i objasnjenje cake pri prvoj upotrebi
+        if (ev.kind === 'alert') banner(alertText(ev.text, getLang()), ms, Math.max(1.5, ev.t ?? 2), 'alert');
+        else if (ev.kind === 'hint' && ms > bannerUntil) banner(ev.text, ms, 4, 'phase');
         if (ev.kind === 'enter') bossIntro(ev, ms);
         else if (ev.kind === 'phase' && ev.name)
           banner(`${content.unit(ev.boss)?.name ?? ''}: ${ev.name}`, ms, 3, 'danger');

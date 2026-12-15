@@ -3,6 +3,7 @@
 // telefon, pa radi i u testovima balansa i u pregledacu (partija botova za gledaoce, popuna praznih mesta).
 // Sta kupuje dolazi iz plana; botPlan(content) ga izvodi iz oblika predmeta (vrsta, statovi, cena).
 import { siegeInput, siegeCommand, siegeTick, takeEvents, STEP } from './siege.js';
+import { bossTactic } from './boss-mech.js';
 import { realSec } from './tempo.js';
 import { initTalents, autoTalents } from './talents.js';
 import { shopsInReach } from './shop.js';
@@ -372,6 +373,13 @@ export function botsThink(s, bots, { fieldBudget = Infinity } = {}) {
     if (h.dead) {
       shopping(s, b, h);
       siegeInput(s, b.pid, { mx: 0, my: 0 });
+      continue;
+    }
+    // mehanika bosa (kugla, siguran krug, lanac, rasirivanje, upozorenje): to ide pre svega ostalog
+    const must = b.tactics === false ? null : bossTactic(s, h);
+    if (must) {
+      const l = Math.hypot(must.x - h.x, must.z - h.z) || 1;
+      siegeInput(s, b.pid, { mx: (must.x - h.x) / l, my: (must.z - h.z) / l });
       continue;
     }
     // malo zivota: napitak, pa nazad do bunara

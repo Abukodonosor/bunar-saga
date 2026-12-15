@@ -9,6 +9,8 @@ import { createRegistry } from '../engine/content/registry.js';
 import { createNav } from '../engine/world/nav.js';
 import { createSiege, siegeInput, siegeCommand, siegeTick, takeEvents, viewFor, step } from '../engine/sim/siege.js';
 import { spawnEnemy } from '../engine/sim/spawn.js';
+import { jumpToBoss } from '../engine/sim/director.js';
+import { giveXp, xpToNext } from '../engine/sim/heroes.js';
 import { parsePhoneMsg, newerSeq } from '../engine/net/protocol.js';
 import {
   createDesktop,
@@ -44,7 +46,8 @@ import { createFx } from './fx.js';
 import { createHud } from './hud.js';
 import { createLobbyScene } from './lobby-scene.js';
 import { pickView, abilityIcon } from './pick-view.js';
-import { treeView, levelMark } from '../engine/sim/talents.js';
+import { treeView, levelMark, autoTalents } from '../engine/sim/talents.js';
+import { tickUpgrades } from '../engine/sim/upgrades.js';
 import { createSoundButtons } from './sound-buttons.js';
 import { createNameTags } from '../engine/ui/name-tags.js';
 import { createTicker } from '../engine/ui/ticker.js';
@@ -500,6 +503,19 @@ function startGame({ autoPlay = false } = {}) {
   hud.show('game');
   audio.music(musicThemeFor(s));
   for (const id of players.keys()) sendView(id, true);
+  // proba bosa: /siege/?boss=babaroga (ili bascelik, humbaba...): odmah arena, junaci nivo 25 i 3000 zlata
+  const want = new URLSearchParams(location.search).get('boss');
+  if (want && jumpToBoss(s, want))
+    for (const h of s.heroes) {
+      for (let k = 0; k < 200 && h.level < 25; k++) giveXp(s, h, xpToNext(s, h.level) + 1);
+      autoTalents(s, h); // poeni talenata potroseni (inace prozor prve magije prekriva borbu)
+      // ponude poboljsanja za predjene nivoe: odmah prva opcija (inace prozor izbora prekriva borbu)
+      tickUpgrades(s, h, 0);
+      const pid = Object.keys(s.players).find(k => s.players[k] === h);
+      for (let k = 0; k < 40 && h.choices?.length; k++) siegeCommand(s, pid, { kind: 'choose', option: 0 });
+      h.hp = h.maxHp;
+      h.gold += 3000;
+    }
 }
 function backToLobby() {
   mode = 'lobby';

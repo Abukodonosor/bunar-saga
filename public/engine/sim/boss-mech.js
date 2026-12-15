@@ -44,7 +44,7 @@ function spot(s, boss, away = 4) {
 }
 
 const alertOf = (s, boss, text, t) => {
-  boss.alert = { text, until: (s.t ?? 0) + t };
+  boss.alert = { text, until: (s.t ?? 0) + t }; // i telefonu kroz pogled (bossesView)
   emit(s, { e: 'boss', kind: 'alert', id: boss.id, boss: boss.kind, text, t, x: boss.x, z: boss.z });
 };
 
@@ -54,6 +54,7 @@ export function hintOnce(s, boss, key, text) {
   boss.hinted ??= new Set();
   if (boss.hinted.has(key)) return;
   boss.hinted.add(key);
+  boss.hint = { text, until: (s.t ?? 0) + 6 }; // telefon cita objasnjenje iz pogleda
   emit(s, { e: 'boss', kind: 'hint', id: boss.id, boss: boss.kind, text, x: boss.x, z: boss.z });
 }
 
@@ -193,4 +194,46 @@ export function mechView(s, h) {
     }
   }
   return out;
+}
+
+// Taktika za bota (i test „takticki bot"): tacka u koju junak mora sada, ili null. Redom po vaznosti: kugla (ili
+// stati uz onog ko je ima), siguran krug, lanac (uz oznacenog), rasirivanje (dalje od suseda), pa izlazak iz
+// upozorenja na tlu (odlozen udar bosa).
+export function bossTactic(s, h) {
+  const d = (p, q) => Math.hypot(p.x - q.x, p.z - q.z);
+  const nearest = list => list.reduce((a, b) => (!a || d(b, h) < d(a, h) ? b : a), null);
+  const ms = mechView(s, h);
+  for (const m of ms) {
+    if (m.type === 'orbs' && !m.held) {
+      const orb = nearest(m.orbs),
+        mate = m.share > 0 ? nearest(m.holders) : null;
+      if (mate && (!orb || d(mate, h) < d(orb, h))) return d(mate, h) > m.share - 0.7 ? mate : null;
+      if (orb) return orb;
+    }
+  }
+  for (const m of ms)
+    if (m.type === 'safe') {
+      const c = nearest(m.at);
+      if (c && d(c, h) > m.r - 0.7) return c;
+    }
+  for (const m of ms) if (m.type === 'stack' && !m.me && d(m.at, h) > m.r - 0.8) return m.at;
+  for (const m of ms)
+    if (m.type === 'spread') {
+      const o = nearest(m.others);
+      if (o && d(o, h) < m.r + 0.6) {
+        const l = d(o, h) || 1;
+        return { x: h.x + ((h.x - o.x) / l) * 3, z: h.z + ((h.z - o.z) / l) * 3 };
+      }
+    }
+  // odlozen udar (upozorenje na tlu): izadji iz kruga najkracim putem
+  for (const zn of s.zones) {
+    if (!zn.tg || zn.area !== (h.area ?? 'main') || zn.side === h.side) continue;
+    const r = (zn.tg.shape === 'line' ? (zn.tg.w ?? 2) / 2 + 1 : zn.r) + 0.8;
+    const l = Math.hypot(h.x - zn.x, h.z - zn.z);
+    if (zn.tg.shape === 'circle' && l < r) {
+      const k = l || 1;
+      return { x: zn.x + ((h.x - zn.x) / k) * r, z: zn.z + ((h.z - zn.z) / k) * r };
+    }
+  }
+  return null;
 }

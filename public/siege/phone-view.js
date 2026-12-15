@@ -251,6 +251,9 @@ export function toPhoneView(v, ctx) {
       of: b.of,
       pn: b.phaseName,
       im: b.immune,
+      al: b.alert?.text ?? '', // najava mehanike (kljuc natpisa)
+      at: b.alert?.t ?? 0, // sekunde do udara
+      hi: b.hint ?? '', // objasnjenje cake
     })),
     stage: ctx.stageText ?? '',
     msg: ctx.msgText ?? '',

@@ -2665,3 +2665,52 @@ button.sell {
     white-space: nowrap;
   }
 }
+
+/* mehanika bosa: najava velika gore u sredini (ispod trake), objasnjenje sitno; ne primaju dodire */
+.boss-alert {
+  position: absolute;
+  left: 50%;
+  top: 100px; /* ispod trake bosa, iznad junaka (sredina ekrana) */
+  z-index: 9;
+  transform: translateX(-50%);
+  padding: 4px 14px;
+  font-size: 22px;
+  font-weight: 800;
+  color: #fff3d6;
+  background: #8a1f17e6;
+  border: 2px solid #ffd36b;
+  border-radius: 10px;
+  white-space: nowrap;
+  pointer-events: none;
+  text-shadow: 0 2px 0 #000;
+}
+.boss-hint {
+  position: absolute;
+  left: 50%;
+  top: 102px;
+  z-index: 8;
+  transform: translateX(-50%);
+  max-width: 60%;
+  padding: 3px 10px;
+  font-size: 13px;
+  color: #ffe6b0;
+  background: #14111ad9;
+  border: 1px solid #7a5a32;
+  border-radius: 8px;
+  text-align: center;
+  pointer-events: none;
+}
+.boss-alert[hidden],
+.boss-hint[hidden] {
+  display: none;
+}
+@media (orientation: portrait) {
+  .boss-alert {
+    top: 112px;
+    font-size: 18px;
+  }
+  .boss-hint {
+    top: 114px;
+    max-width: 90%;
+  }
+}

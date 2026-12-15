@@ -137,6 +137,10 @@ export function bossesView(s, max = 4) {
       // TD dvostruki stit: 'shut' = trenutno ga ne udaraju i junak i kula (td-towers.js)
       guard: e.guard ? (s.hooks.guardOpen?.(s, e) ? 'open' : 'shut') : null,
       key: d.invulnerableWhile?.alive || null,
+      // mehanike bosa: najava koja traje (kljuc natpisa i sekunde) i kratko objasnjenje cake
+      alert:
+        e.alert && s.t < e.alert.until ? { text: e.alert.text, t: Math.round((e.alert.until - s.t) * 10) / 10 } : null,
+      hint: e.hint && s.t < e.hint.until ? e.hint.text : '',
     });
     if (out.length >= max) break;
   }

@@ -4,7 +4,8 @@
 // jedinicu (pticu) pa bosa i bacaju magije kad su spremne. Baš Čelik je neranjiv dok ptica ne padne.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { siegeTick, STEP, takeEvents, siegeCommand, viewFor } from '../public/engine/sim/siege.js';
+import { siegeTick, STEP, takeEvents, siegeCommand, siegeInput, viewFor } from '../public/engine/sim/siege.js';
+import { bossTactic } from '../public/engine/sim/boss-mech.js';
 import { teleport, roomFor } from '../public/engine/sim/director.js';
 import { cast } from '../public/engine/sim/heroes.js';
 import { toPhoneView } from '../public/siege/phone-view.js';
@@ -27,6 +28,14 @@ function drive(s, boss) {
   const t = key || boss;
   for (const h of s.heroes) {
     if (h.dead) continue;
+    // mehanika bosa (kugla, krug, lanac, rasirivanje): prvo nju (isto kao botovi)
+    const must = bossTactic(s, h);
+    if (must) {
+      const l = Math.hypot(must.x - h.x, must.z - h.z) || 1;
+      siegeInput(s, playerOf(s, h), { mx: (must.x - h.x) / l, my: (must.z - h.z) / l });
+      continue;
+    }
+    siegeInput(s, playerOf(s, h), { mx: 0, my: 0 });
     siegeCommand(s, playerOf(s, h), { kind: 'target', id: t.id });
     if (Math.hypot(t.x - h.x, t.z - h.z) < 8)
       for (let slot = 0; slot < 4; slot++)

@@ -196,6 +196,21 @@ function tickPhase(s, dt) {
 
 const bossCount = s => Math.max(1, Math.round(s.mods.bossCount || 1));
 
+// Proba bosa (dev prečica `?boss=<id>` na velikom ekranu): odmah faza arena sa tim bosom za ~3 s, talasi na
+// `wave` (sila bosa kao u pravoj partiji). Junake podize pozivalac (heroes.js). Vraca false za nepoznatog bosa.
+export function jumpToBoss(s, kind, { wave = 40 } = {}) {
+  const i = s.mode.phases.findIndex(p => p.kind === 'arenas' && p.bosses?.includes(kind));
+  if (i < 0) return false;
+  s.dir.phase = i - 1;
+  nextPhase(s);
+  s.dir.wave = Math.max(s.dir.wave ?? 0, wave);
+  const a = s.dir.arenas;
+  a.idx = s.mode.phases[i].bosses.indexOf(kind);
+  a.state = 'pause';
+  a.t = 3;
+  return true;
+}
+
 // --- arene ---------------------------------------------------------------------------------------------
 
 function arenaFor(s, id, idx) {

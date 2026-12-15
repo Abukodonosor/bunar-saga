@@ -1,5 +1,6 @@
 // Crtanje snimka (prikaz B) na telefonu: isti modeli iz registra sadrzaja i ista pravila kao siege/draw.js, ali
 // iz interpoliranih entiteta snimka (engine/net/snapshot.js), sa podesavanjima za slabije telefone (gfx).
+import { MECH_LOOK } from '../logic/boss-alerts.js';
 import { drawPaths } from '../engine/render/td-lines.js';
 import { hex } from '../render/gl.js';
 import { FLAG } from '../engine/net/snapshot.js';
@@ -178,6 +179,17 @@ export function createSnapDraw(r, vox, content, sprite) {
       }
       for (const z of frame.ents) {
         if (z.type !== 'zone') continue;
+        const mech = MECH_LOOK[z.model];
+        if (mech) {
+          // marker mehanike bosa: pun ili isprekidan okvir, kugla je svetla i ima stub svetla (vidi se i bez boje)
+          const c = colorOf(mech.color),
+            y = heightAt(z.x, z.z) + 0.06;
+          r.ring(z.x, z.z, z.r, c, 0.95, y);
+          r.blob(z.x, z.z, z.r, mech.fill, y - 0.01, c);
+          if (z.model.startsWith('orb-'))
+            r.glow('oct', z.x, y + 0.8 + Math.sin(t * 4) * 0.15, z.z, 0.45, 0.45, 0.45, t, c, 0.95);
+          continue;
+        }
         if (z.model.startsWith('tg-')) {
           telegraph(z, heightAt(z.x, z.z) + 0.08, t);
           continue;

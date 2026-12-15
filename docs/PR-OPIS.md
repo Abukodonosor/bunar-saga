@@ -22,6 +22,12 @@ auto-test (`node tools/quick-check.mjs`). Ovaj opis se dopunjuje posle svakog sp
   - Kolona akcija na računaru (T G E F R) i brojač kula na čekiću na telefonu.
   - Najava sledeće kapije: traka, mini-mapa, strelica na ivici ekrana, bljesak i rog.
   - Opcione početne tačke junaka (`heroStarts`), bez ikakve veze igrač ↔ deo mape za gradnju.
+- **Bosovi (uzorak: Baba Roga i Baš Čelik)**, `docs/BOSOVI.md`:
+  - biblioteka mehanika: „POMERI SE!“, raširite se, skupite se, kugle u boji, sigurni krugovi, totemi;
+  - četiri faze i taktika: stajanje i udaranje ne pobeđuje;
+  - najava i objašnjenje čake na velikom ekranu i telefonu, lekcija (prvi smrtonosni udarac se preživi);
+  - prečica za probu `/siege/?boss=…`;
+  - test poštenosti nad svim bosovima: Baš Čelikov udarac u kupi je bio nepošten (0,8 s), sada ima 1,2 s.
 - Ranije na `hero-siege`: naslovna strana, nadimak bez automatskog popunjavanja, pozadina na telefonu.
 - Alat `tools/quick-check.mjs`: botovi ~5 minuta na svakoj mapi iz lobija, sa izveštajem.
 
@@ -42,6 +48,8 @@ auto-test (`node tools/quick-check.mjs`). Ovaj opis se dopunjuje posle svakog sp
 - TD: najgori korak simulacije sa 4 igrača i mnogo rušenja je do ~28 ms (preračunavanje puteva).
 - Otvorena TD traka na telefonu prekriva dugmad zuma.
 - Kontrolne tačke se ne vide na mini-mapi telefona.
+- Bosovi: mehanike imaju samo uzorci. Kugle i krugovi se ne vide na mini-mapi. Na velikom ekranu nema strelice
+  ka kugli (na telefonu se vidi stub svetla nad kuglom).
 - U uspravnom položaju najavu kapije kratko prekriva poruka „Put zatvoren“.
 
 ## English
@@ -63,6 +71,12 @@ auto-test (`node tools/quick-check.mjs`). Ovaj opis se dopunjuje posle svakog sp
   - Action column for the computer player (T G E F R); the phone hammer shows the tower count.
   - Next gate announcement: top bar, minimap, screen-edge arrow, flash and horn.
   - Optional hero start points (`heroStarts`), with no player-to-map link for building.
+- **Bosses (sample: Baba Roga and Baš Čelik)**, `docs/BOSOVI.md`:
+  - a mechanics library: "MOVE!", spread, stack, coloured orbs, safe circles, totems;
+  - four phases and tactics: standing and hitting does not win;
+  - announcements and mechanic hints on the big screen and phone; a lesson (the first lethal hit is survived);
+  - a shortcut `/siege/?boss=…`;
+  - a fairness test over all bosses: Baš Čelik's cone strike was unfair (0.8 s), now 1.2 s.
 - Earlier on `hero-siege`: title screen, no auto-filled nickname, phone backdrop.
 - `tools/quick-check.mjs`: bots play ~5 minutes on every lobby map, with a report.
 
@@ -83,4 +97,6 @@ auto-test (`node tools/quick-check.mjs`). Ovaj opis se dopunjuje posle svakog sp
 - TD: the worst simulation step with 4 players and many breaks is up to ~28 ms (path recalculation).
 - The open TD bar on the phone covers the zoom buttons.
 - Checkpoints are not shown on the phone minimap.
+- Bosses: only the samples have mechanics. Orbs and circles are not on the minimap. The big screen has no arrow
+  to the orb (the phone shows a light pillar over it).
 - In portrait, the "Path closed" toast briefly covers the gate announcement.
