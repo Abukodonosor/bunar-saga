@@ -212,8 +212,8 @@ const REGIONS = [
 // (fork) je ostrvo izmedju dve grane (+-off). Rep vodi do kapije. Kapije: [id, x, z, rot, ime strane].
 const GATES = [
   { id: 'kapija-zapad', x: 53, z: 292, rot: -Math.PI / 2, side: 'zapad' },
-  { id: 'kapija-sever-z', x: 92, z: 267, rot: Math.PI, side: 'severozapad' },
-  { id: 'kapija-sever-i', x: 140, z: 267, rot: Math.PI, side: 'severoistok' },
+  { id: 'kapija-sever-z', x: 80, z: 267, rot: Math.PI, side: 'severozapad' },
+  { id: 'kapija-sever-i', x: 152, z: 267, rot: Math.PI, side: 'severoistok' },
   { id: 'kapija-istok', x: 179, z: 292, rot: Math.PI / 2, side: 'istok' },
 ];
 const wiggle = (a, f) => z => a * bump(z, 150, 240) * Math.sin((z - 150) * f);
@@ -245,8 +245,8 @@ const LANES = [
     gate: 1,
     fork: [188, 238, 10, 'selo'],
     tail: [
-      [84, 256],
-      [92, 262],
+      [79, 256],
+      [80, 262],
     ],
   },
   {
@@ -254,8 +254,8 @@ const LANES = [
     gate: 1,
     wig: z => 4 * bump(z, 182, 244),
     tail: [
-      [96, 256],
-      [92, 262],
+      [92, 256],
+      [82, 262],
     ],
   },
   {
@@ -263,8 +263,8 @@ const LANES = [
     gate: 2,
     wig: z => -3 * bump(z, 180, 242),
     tail: [
-      [136, 256],
-      [140, 262],
+      [140, 256],
+      [150, 262],
     ],
   },
   {
@@ -272,8 +272,8 @@ const LANES = [
     gate: 2,
     fork: [186, 236, 9, 'brdo'],
     tail: [
-      [146, 256],
-      [140, 262],
+      [154, 256],
+      [152, 262],
     ],
   },
   {
@@ -761,12 +761,14 @@ export default function generate() {
         z = Math.round(best.z);
       clearing(i, x, z, 2.8);
       block(Math.floor(x) - 1, Math.floor(z) - 1, 2, 2, 'X');
-      const region = regionOf(Math.floor(x), Math.floor(z));
+      const region = regionOf(Math.floor(x), Math.floor(z)),
+        base = `${OUTPOST_NAMES[region] ?? 'uz stazu'} (${i + 1}. staza)`,
+        same = outposts.filter(o => o.lane === `staza-${i + 1}` && o.name.startsWith(base)).length;
       outposts.push({
         id: `predstraza-${i + 1}-${n + 1}`,
         kind: 'predstraza',
         lane: `staza-${i + 1}`,
-        name: OUTPOST_NAMES[region] ?? 'uz stazu',
+        name: same ? `${base.slice(0, -1)}, ${['', 'II', 'III', 'IV'][same]})` : base, // "u močvari (3. staza, II)"
         model: BUILDING_KINDS.predstraza.model,
         ruin: BUILDING_KINDS.predstraza.ruin,
         light: LIGHTS.predstraza,
