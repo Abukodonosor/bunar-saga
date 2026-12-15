@@ -3,6 +3,56 @@
 Stanje na dan 2026-12-12. Kod je na GitHub-u (`origin/main`); na server još nije postavljen.
 Stara 2D TD igra je u istoriji repoa (commit `0a8f34e`).
 
+## Za probu: grana `test/nova-verzija` (2026-12-15)
+
+Lokalna integraciona grana: `origin/main` + `feat/phone-zoom` + `exp/td-heroj-i-kule`. Nije na GitHub-u i nije
+spojena u `main`.
+
+```sh
+git switch test/nova-verzija && make start      # igra na portu 5577 (pre toga, ako treba: npm ci)
+```
+
+**Šta je novo**
+
+- **Zum na telefonu (prikaz B):**
+  - Podrazumevani pogled je širi: 1,3× u Hero Siege-u, 1,6× u Odbrani kulama.
+  - Odaljava se do 2,2× tog pogleda; približava se samo malo više nego ranije.
+  - Veliko dugme **−** i manje **+** stoje pored mini-mape.
+  - Zumira i pinch sa dva prsta van palica, a na računaru točkić. Zum se pamti po uređaju.
+  - Domaćin šalje šire snimke.
+- **Odbrana kulama (TD redizajn):**
+  - Zajednička mapa `td-centar`, Bunar u sredini, do 8 ulaza.
+  - Junak gradi kule i zidove **bilo gde** na prohodnom tlu, do 3,5 polja od sebe. Ne gradi se samo u malom krugu oko
+    Bunara i na samom ulazu.
+  - Lavirint preko cele mape: zatvoren put znači da čudovišta ruše kulu.
+  - 15 vrsta kula, 5 nivoa, grane, jeftin zid, usporavanja i prikaz puta (Q / „Put“).
+  - Crveno polje kaže razlog. Krug dometa oko junaka i crveni krug oko Bunara vide se dok je gradnja otvorena.
+  - Detalji su u `docs/TD-REDIZAJN.md`.
+- Na `main` još nisu dva ranija commita sa `hero-siege` (nadimak, pozadina telefona); ovde jesu, jer obe grane
+  polaze od njih.
+
+**Provereno**
+
+- `make check` na ovoj grani: 668 testova (667 prošlo, 1 preskočen), 9/9 merenja brzine, lint i format čisti.
+- U headless Chrome-u, bez servera:
+  - `node tools/zoom-check.cjs`: zum, dva prsta, palice, pamćenje.
+  - `node tools/td-check.cjs`: traka, lavirint, zatvoren put, grane, partija botova.
+  - `node tools/phone-shots.cjs --only=phone-td`.
+- Balans TD botovima: težine 1-3 se dobijaju, 5 uglavnom, 7-10 uglavnom gube.
+
+**Nije provereno**
+
+- Pravi telefoni i prava soba (telefon - server - domaćin preko mreže), ni za zum ni za TD.
+- Igranje ljudi u TD-u. Botovi grade samo uz prilaze ulaza.
+- Domet gradnje je smanjen sa 5 na 3,5 polja; balans botova posle toga nije ponovo meren.
+
+**Poznato da ne radi ili fali**
+
+- Kad je TD traka otvorena na telefonu, pokriva dugmad zuma (zatvori traku pa zumiraj).
+- Meni za brzu gradnju i rušenje (linija zidova, „Ruši“, „Vrati“), panel zgrade na klik i kule na nosačima još
+  nisu urađeni; plan je u `docs/TD-REDIZAJN.md`, odeljak 7.1.
+- Na težinama 7-10 TD je za botove pretežak.
+
 ## Kako probati
 
 ```sh
