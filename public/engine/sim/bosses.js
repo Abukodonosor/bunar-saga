@@ -114,6 +114,8 @@ export function bossesView(s, max = 4) {
       of: phaseCount(d),
       phaseName: ph?.name || '',
       immune: !!e.immune,
+      // TD dvostruki stit: 'shut' = trenutno ga ne udaraju i junak i kula (td-towers.js)
+      guard: e.guard ? (s.hooks.guardOpen?.(s, e) ? 'open' : 'shut') : null,
       key: d.invulnerableWhile?.alive || null,
     });
     if (out.length >= max) break;

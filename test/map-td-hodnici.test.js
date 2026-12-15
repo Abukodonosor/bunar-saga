@@ -162,22 +162,21 @@ test('routeFor: deterministicki; even deli tacno ravnomerno, weights po tezinama
   assert.deepEqual(routeFor(fake, 'nema', 0), { ids: [], points: [] });
 });
 
-test('gradnja: samo u zoni (i svojoj), nikad ne zatvara sve grane; jedna grana sme da se zatvori', () => {
+test('gradnja: svuda na prohodnom tlu (zone po igracu se vise ne gledaju), nikad ne zatvara sve grane', () => {
   const g = createTdGrid(map);
   const lane = map.lanes.find(l => l.id === 'staza-zapad-gore');
   const other = map.lanes.find(l => l.id === 'staza-istok-gore');
-  assert.equal(canBuild(g, 0, 0).reason, 'zone');
-  assert.equal(canBuild(g, Math.floor(map.well.x), Math.floor(map.well.z) - 8).reason, 'zone', 'dvoriste nije zona');
+  assert.equal(canBuild(g, 0, 0).reason, 'terrain');
+  assert.equal(canBuild(g, Math.floor(map.well.x), Math.floor(map.well.z) - 8).ok, true, 'i u dvoristu');
+  assert.equal(canBuild(g, Math.floor(map.well.x) + 2, Math.floor(map.well.z)).reason, 'well', 'tik uz Bunar ne');
   const [ox, oz] = other.build[0];
-  assert.equal(canBuild(g, ox, oz, { owner: lane.owner }).reason, 'owner');
-  assert.equal(canBuild(g, ox, oz, { owner: other.owner }).ok, true);
+  assert.equal(canBuild(g, ox, oz).ok, true, 'i u nekadasnjoj tudjoj zoni');
   // zatvori celu levu granu (red preko kolone grane): dozvoljeno, desna grana ostaje
   const [lx, lz, lw] = lane.build[1],
     [rx, rz, rw] = lane.build[2];
-  for (let x = lx; x < lx + lw; x++) assert.equal(build(g, x, lz + 5, { owner: lane.owner }).ok, true, `levo ${x}`);
+  for (let x = lx; x < lx + lw; x++) assert.equal(build(g, x, lz + 5).ok, true, `levo ${x}`);
   assert.ok(allSpawnsReach(g));
-  for (let x = rx; x < rx + rw - 1; x++)
-    assert.equal(build(g, x, rz + 5, { owner: lane.owner }).ok, true, `desno ${x}`);
+  for (let x = rx; x < rx + rw - 1; x++) assert.equal(build(g, x, rz + 5).ok, true, `desno ${x}`);
   // poslednje polje desne grane bi zatvorilo sve puteve
   assert.deepEqual(canBuild(g, rx + rw - 1, rz + 5), { ok: false, reason: 'blocks' });
   assert.equal(canBuild(g, lx, lz + 5).reason, 'occupied');
@@ -188,15 +187,15 @@ test('gradnja: samo u zoni (i svojoj), nikad ne zatvara sve grane; jedna grana s
   assert.equal(canBuild(g, rx + rw - 1, rz + 5).ok, true, 'leva grana opet otvorena');
 });
 
-test('gradnja: nasumicnih 3000 pokusaja u svim zonama nikad ne zatvori put nijednom spawn-u', () => {
+test('gradnja: nasumicnih 3000 pokusaja po nekadasnjim zonama nikad ne zatvori put nijednom spawn-u', () => {
   const g = createTdGrid(map);
   let s = 12345,
     built = 0;
   const rnd = n => ((s = (Math.imul(s, 1103515245) + 12345) >>> 0), s % n);
-  const rects = map.lanes.flatMap(l => l.build.map(r => [l, r]));
+  const rects = map.lanes.flatMap(l => l.build);
   for (let k = 0; k < 3000; k++) {
-    const [l, r] = rects[rnd(rects.length)];
-    if (build(g, r[0] + rnd(r[2]), r[1] + rnd(r[3]), { owner: l.owner }).ok) built++;
+    const r = rects[rnd(rects.length)];
+    if (build(g, r[0] + rnd(r[2]), r[1] + rnd(r[3])).ok) built++;
   }
   assert.ok(built > 1500, `${built}`);
   assert.ok(allSpawnsReach(g));

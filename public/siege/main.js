@@ -579,11 +579,17 @@ function watchAction(a) {
 }
 
 // ---------------- racunar kao igrac (WASD + mis, klik zakljucava metu)
+// tacka tla ispod piksela prozora
+function groundAt(x, y) {
+  const b = $('view').getBoundingClientRect();
+  return pickGround(cam, ((x - b.left) / b.width) * 2 - 1, 1 - ((y - b.top) / b.height) * 2, nav.height);
+}
 const desktop = createDesktop({
   send: m => onMessage(HOST, m),
   active: hostActive,
   canUse: i => hud.canUse(i),
   onPanel: p => hud.panel(p),
+  onKey: code => hud.tdKey(code),
   heroScreen: () => {
     const h = s?.players[HOST];
     if (!h || !cam.vp) return null;
@@ -822,7 +828,11 @@ function frame(ms) {
     if (covered()) return loadFrame();
     director.game(s, dt, aspect);
     if (!dbg.noTerrain) terrain.draw(cam, t, Math.max(0, s.well.hp / s.well.maxHp));
-    if (!dbg.noUnits) sdraw.draw(s, s.t, nav);
+    if (!dbg.noUnits) {
+      // TD: sa otvorenom trakom kula mesto prati misa, inace je ispred junaka
+      const g = hud.buildOpen && mouse ? groundAt(mouse.x, mouse.y) : null;
+      sdraw.draw(s, s.t, nav, g ? { hero: s.players[HOST], x: g.x, z: g.z } : null);
+    }
     fx.draw(r, s);
     const sh = fx.takeShake();
     if (sh) director.shake(sh.amp, sh.dur);

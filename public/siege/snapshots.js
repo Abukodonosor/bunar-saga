@@ -121,8 +121,8 @@ export function createSnapshotter({ content = null, hz = HZ } = {}) {
         face: 0,
         anim: t.anim ?? 'idle',
         animT: t.animT ?? 0,
-        hp: 1,
-        flags: 0,
+        hp: Math.max(0, t.hp / t.maxHp),
+        flags: t.broken ? FLAG.dead : 0,
         ex: Math.round((t.r ?? 1) * 100),
       });
     }

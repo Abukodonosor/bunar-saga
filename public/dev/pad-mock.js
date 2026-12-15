@@ -1,6 +1,8 @@
 // Lazni `view` za proveru telefona bez domacina (public/dev/pad.html) i za testove. CISTO.
 // Oblik je onaj koji ocekuje parseView (public/engine/net/protocol.js); integrator mapira viewFor(sim) na njega.
 // mockWorld pravi lazne snimke (prikaz B) oko bunara, da se 3D na telefonu vidi bez domacina.
+import kule from '../content/td/kule.js';
+import { kip } from '../content/td/sinergije.js';
 import { encodeSnap, createStringTable, FLAG } from '../engine/net/snapshot.js';
 import contentIndex from '../content/index.js';
 import { createRegistry } from '../engine/content/registry.js';
@@ -22,6 +24,8 @@ export const MOCK_STATES = [
   'auto',
   'first',
   'talents',
+  'td',
+  'tdGrana',
 ];
 
 // Pravo stablo Tesle na zadatom nivou sa uzetim cvorovima (isti kod kao u partiji)
@@ -284,6 +288,66 @@ export function mockView(state = 'play') {
       v.hero.lvl = first ? 1 : 7;
       v.abil = v.abil.map((a, i) => ({ ...a, cd: 0, lvl: 0, on: open[i], lock: !open[i] }));
       return Object.assign(v2(v), { tal, tree });
+    }
+    case 'td':
+    case 'tdGrana': {
+      const defs = [...kule, kip];
+      const here = {
+        id: 'td-1',
+        name: state === 'td' ? 'Oluja' : 'Strelara',
+        level: state === 'td' ? 4 : 2,
+        max: 5,
+        up: state === 'td' ? 770 : null,
+        sell: 340,
+        repair: state === 'td' ? 60 : null,
+        broken: false,
+        power: 165,
+        branches:
+          state === 'td' ? null : kule[0].branches.map(b => ({ name: b.name, desc: b.desc, cost: b.levels[0].cost })),
+      };
+      return Object.assign(v2(v), {
+        gates: [],
+        towers: [],
+        td: {
+          state: 'wave',
+          t: 0,
+          wave: 7,
+          of: 20,
+          size: 2,
+          towers: 9,
+          cap: 34,
+          walls: 41,
+          wallCap: 88,
+          path:
+            state === 'td'
+              ? { on: true, len: 133, grow: 44, closed: 0, lanes: [{ open: true, line: [20, 10, 20, 30] }] }
+              : {
+                  on: false,
+                  len: 0,
+                  grow: 0,
+                  closed: 1,
+                  lanes: [{ open: false, target: { name: 'Zid', x: 20, z: 20 }, line: [] }],
+                },
+          spot: {
+            cx: 20,
+            cz: 20,
+            ok: true,
+            reason: null,
+            range: 7,
+            cover: 14,
+            grow: state === 'td' ? 6 : 0,
+            closes: state !== 'td',
+          },
+          types: defs.map(d => ({
+            id: d.id,
+            name: d.name,
+            cat: d.cat,
+            cost: d.levels[0].cost,
+            can: d.levels[0].cost < 140,
+          })),
+          here,
+        },
+      });
     }
     case 'auto':
       return Object.assign(v2(v), { auto: true });

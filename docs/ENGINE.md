@@ -267,74 +267,60 @@ mask)` — maska strane (neprijatelji ne prolaze kroz živu kapiju, junaci prola
 - **Predmeti**: `rarity: 'obican' | 'redak' | 'epski' | 'legendarni'`, `icon` = id ikonice iz `content/icons/<id>.js`
   (pixel ikonica kao niz redova + paleta, ista na telefonu i velikom ekranu), `desc`, `recipe`. Najmanje 25 predmeta.
 
-## 8. TD rezim („Odbrana kulama", mod `td`, mapa `td-hodnici`)
+## 8. TD rezim („Odbrana kulama", mod `td`, mapa `td-centar`)
 
-Drugi mod igre (lobi: dugme **Mod**, taster **Y**, pamti se u `localStorage 'tda.mode'`). Mod je sadržaj
-(`content/modes/td.js` + kule u `content/modes/td-kule.js`); engine dobija opštu fazu `maze` (`engine/sim/td.js`) i
-opšte mehanizme. Pravila mape i gradnje (graf puteva, `canBuild`) su u `engine/world/td.js` i `docs/MAPA.md` (10).
+Drugi mod igre (lobi: dugme **Mod**, taster **Y**, pamti se u `localStorage 'tda.mode'`). Šta igrač radi i zašto je u
+[TD-REDIZAJN.md](TD-REDIZAJN.md); ovde je kako je napravljeno.
 
-### 8.1 Podaci moda
+| Deo                              | Gde                                                           |
+| -------------------------------- | ------------------------------------------------------------- |
+| brojke moda (talasi, ekonomija)  | `content/modes/td.js`                                         |
+| kule; veze sa junacima i kip     | `content/td/kule.js`; `content/td/sinergije.js`               |
+| modeli `td-<vrsta>-1..3`         | `content/models/props/td-kule.js`, `td-kule-2.js`             |
+| talasi, gradnja, prodaja, pogled | `engine/sim/td.js` (faza `maze`)                              |
+| put kroz lavirint i rušenje      | `engine/sim/td-path.js`, polje puta `engine/world/td-flow.js` |
+| kule u borbi, aure, štit         | `engine/sim/td-towers.js`                                     |
+| plan lavirinta za botove         | `engine/sim/td-maze.js`                                       |
+| linija puta na tlu               | `engine/render/td-lines.js`                                   |
+| traka za gradnju                 | `engine/ui/td-panel.js` (telefon i računar)                   |
 
-```js
-{ id: 'td', map: 'td-hodnici',                     // mod bira mapu (main.js pravi svet te mape)
-  castle: { gates: false, towers: false },          // kapije i kule zamka ne postoje (odbrana su kule igraca)
-  phases: [{ id, kind: 'maze', text, objective }],
-  td: {
-    build: { size: 2, reach: 3.5, refund: 0.7 },    // kula size x size polja; gradi se do reach od junaka
-    lanes: { min: 2, max: 8 },
-    leak: { dmg, elite, boss },                     // steta bunaru kad cudoviste stigne (puta elite / boss)
-    waves: { count, first, pause, gap, every, gold, growth: {...}, bonus: { gold, perWave },
-             tiers: [{ from, units: [[id, n]] }], bossEvery, bosses: [{ unit, hp }] },
-    towers: [{ id, name, desc, model, projectile, air, effect: { type, ... }, levels: [{ cost, dmg, range, atkCd, ...}] }],
-  } }
-```
+### 8.1 Podaci kule
 
-- Vrste efekata kula (`TD_EFFECTS`): `single`, `slow` (status pri pogotku, `levels[].slow`), `burn` (gorenje
-  `levels[].dps` + mali rasprsak), `chain` (munja, `levels[].jumps`, `effect.falloff/reach`), `splash` (udar u krugu
-  `levels[].radius`; `air: false` = ne gađa leteće). Validator (`schema.js`) proverava vrste, nivoe, statuse i
-  jedinice talasa. Model nivoa L je `${model}-${L}` (`content/models/props/td-kule.js`).
-- Novi tip efekta kule = jedan `case` u `sim/td.js` (`shoot`) + ime u `TD_EFFECTS`; nova kula = zapis u
-  `td-kule.js` + tri modela.
+`{ id, name, cat, desc, model, projectile, air, hp, charge, effect, levels: [2], branches: [{ id, name, desc, effect,
+levels: [3] }, ...] }`, opciono `wall` (zid, broji se posebno), `trap` (na podu, prelazi se), `limit` (po igraču), `heroLevel`, `roles` (ponašanje po klasi
+junaka). Vrste efekata (`TD_EFFECTS`): `single`, `multi`, `chain`, `splash`, `trap`, `wall`, `aura`, `heal`, `summon`, `income`;
+uz njih `status`, `also` i `target` (`strong` = najviše života, `fresh` = bez tog statusa). Polja po nivou su opisana na
+vrhu `kule.js`, a `schema.js` ih proverava. Nova kula je zapis i tri modela; nova vrsta efekta je grana u `td-towers.js`.
 
 ### 8.2 Simulacija
 
-- **Staze:** igrač donosi `slot` (mesto boje u sobi, `PLAYER_COLORS`); staza čiji je `owner` taj slot je njegova
-  (`h.tdLane`). Junak bez svoje staze dobija sledeću po `order`. Dok je aktivnih staza manje od `lanes.min`, dodaju
-  se staze bez vlasnika: **zajedničke** (svako sme da gradi i prodaje na njima). Junak kreće iz `map.starts` svog
-  slota. Junak koji uđe usred partije (`joinMidMatch`) dobija svoju stazu samo ako je zajednička staza baš njegovog
-  slota, inače pomaže na zajedničkim.
-- **Talasi:** `build` (odbrojavanje `first`, posle očišćenog talasa `pause`) → `wave` (iz svake aktivne staze izlazi
-  po jedno čudovište na `every` s, sastav iz `tiers` po rastu `growth`; svaki `bossEvery`-ti talas boss sa `hp` delom
-  života i pola pratnje) → sledeći talas kad je sve očišćeno, ili najkasnije `gap` s posle izlaska (talasi se tada
-  preklapaju). Talas n je očišćen kad nijedno njegovo čudovište ne čeka i nije živo: nagrada `bonus` svakom junaku.
-  Pobeda kad je poslednji talas očišćen; poraz kad bunar padne (kao u opsadi).
-- **Rute:** čudovište k-to na stazi dobija `routeFor(map, lane, k)` (grane `even`/`weights`). Kretanje ide kroz kuku
-  `s.hooks.steer` (ai.js je zove za jedinice sa `e.td` umesto flow field-a bunara): polje puta njegove rute
-  (`routeField` nad TD mrežom; polja zone koja pripadaju drugim granama su zabranjena, `laneDeny`). Kad kule zatvore
-  rutu (sa spawn-a se ne stiže), čudovište prelazi na sledeću otvorenu granu (`{ e: 'maze', kind: 'reroute' }`); van
-  svoje rute ili kad su sve zatvorene ide najkraćim putem (pravilo gradnje garantuje da postoji). Letači prate tačke
-  rute pravo (preko kula). Polja se računaju ponovo samo za stazu u kojoj se gradilo (~2-10 ms po polju).
-- **Gradnja:** komanda `{ kind: 'build', type, cx?, cz? }` (bez polja: mesto ispred junaka, `frontSpot`). Razlozi
-  odbijanja: `far`, `bounds`, `zone` (van zone ili zona neaktivne staze), `owner` (tuđa staza), `occupied`, `mob`
-  (čudovište na mestu), `blocks` (zatvorilo bi sve puteve nekog spawn-a ili čudovišta), `noGold`, `unknownTower`.
-  Kula je dinamička prepreka (`nav.setBlock`, maska neprijatelja; `s.enemyMask` uključuje masku u `nav.move` samo u
-  ovom modu), junaci prolaze kroz kule. `{ kind: 'upgrade', tower }` (svako, uz zlato) i `{ kind: 'sell', tower }`
-  (samo graditelj; zajednička staza: svako) traže junaka u dometu kule; prodaja vraća `refund` uloženog.
-- **Kule** gađaju najbliže živo čudovište u dometu; zlato i ubistvo idu graditelju (`tower.owner`).
-- **Curenje:** čudovište talasa koje stigne do bunara udari ga jednom (`leak`) i nestaje bez zlata.
+- **Staze:** `td.lanes.open` kaže koliko ih je otvoreno od kog talasa, za 1..8 igrača. Nova se najavi događajem `open`.
+- **Put:** `createFlow(grid)` drži jedno polje za celu mapu; `syncTower` mu javlja svaku promenu kule, a `update` računa samo
+  izmenjeni deo. Cena kule je `BLOCK` + život, pa slobodan put uvek ima prednost. `lanePath` je put jedne staze,
+  `tryCells` šta bi nova kula uradila putu, `coverAt` koliko polja puta je u krugu.
+- **Rušenje:** `steer` zaustavi čudovište pred kulom (`stop`), a `tdSiege` je udara posle kretanja. `build.siege` i
+  `build.smash` su jačina udaraca po kulama.
+- **Usporenja:** `mode.slowCap` uključuje množenje različitih usporenja do te granice; bez njega važi najjače.
+- **Talasi:** `build` (odbrojavanje) → `wave` → sledeći kad je sve očišćeno ili najkasnije `gap` s posle izlaska. Svaki
+  `bossEvery`-ti ima bosa na svakoj stazi. `team` i `solo` u `waves` prilagođavaju težinu broju igrača.
+- **Gradnja** (`build`, `upgrade` sa `branch`, `repair`, `sell`, `pick`): razlozi odbijanja su `far`, `bounds`, `zone`,
+  `occupied`, `mob`, `limit`, `limitWall`, `limitType`, `heroLevel`, `noGold`, `branch`, `broken`,
+  `unsafe`, `maxLevel`.
+- **Snaga kule** (`powerOf`) je 1 + blizina junaka + omiljena vrsta + aura + punjenje (`td.bonds`). Magija junaka pozove
+  `chargeTowers` posle uspešnog bacanja.
+- **Dvostruki štit:** jedinica sa `e.guard` u `damage()` pita `s.hooks.guard`. Bez te oznake (ceo Hero Siege) ništa se ne
+  menja.
+- **Prizvani kule** imaju `home` i vraćaju se njoj umesto junaku.
 
 ### 8.3 Pogled i događaji
 
-- `viewFor(...).td`: `{ state: 'build' | 'wave' | 'done', size, t, wave, of, boss, lane: { id, color }, towers,
-spot: { cx, cz, ok, reason }, types: [{ id, name, cost, can }], here: { id, type, name, level, max, up, sell, mine } }`
-  (`spot` je mesto ispred junaka, keš po polju i verziji mreže; `here` je kula u dometu). U opsadi `td: null`.
-- Mini-mape: `mapMarkers(s).td` (velika: kvadrat u boji vlasnika), `minimap.tdTowers` u pogledu. Mod bez kapija/kula
-  zamka ih nema ni na mini-mapi. Prikaz B dobija kule kao `structure` (id `tower.uid`).
-- Događaji: `{ e: 'wave', n, of, td: true, boss, lanes }` na početku talasa; `{ e: 'maze', kind: 'build' | 'upgrade' |
-'sell' | 'leak' | 'cleared' | 'reroute', ... }` (`x, z` gde ima mesta; `cleared` nosi `gold`). HUD daje natpise,
-  `fx.js` stub svetla/prašinu/udar u bunar, zvuk ide na postojeće `build`, `sell`, `leak`, `cleared`.
-- Botovi (`bot.js`): grade redom vrste duž puteva svoje staze (`tdCandidates`), posle ih unapređuju, brane sobu; sa
-  puno zlata idu da grade i kroz borbu. Partija botova (Auto play) ide do kraja.
+- `viewFor(...).td`: `{ state, size, t, wave, of, boss, towers, cap, walls, wallCap, path, mine, pick, spot: { cx, cz, ok, reason, range, cover, grow, closes },
+types: [{ id, name, cat, cost, can, why }], here }`; `here` nosi `up`, `branches`, `repair`, `sell`, `hp`, `broken`, `power`.
+- `mapMarkers(s)`: `td` (kule) i `tdIn` (ulazi, `next: true` = otvara se sledeći).
+- Događaji: `{ e: 'wave', n, of, td: true, boss, lanes }` i `{ e: 'maze', kind }`: `build`, `upgrade`, `repair`, `sell`,
+  `broken`, `charge`, `income`, `open`, `closed`, `opened`, `leak`, `cleared`.
+- **Botovi** (`tdMazeGoal`): bore se gde je najopasnije, popravljaju, grade lavirint po planu (`mazePlan`) i kule koje timu fale (`tdWant`), i unapređuju;
+  posle svakog drugog talasa kupuju predmete za junaka. `tools/bot-balance.mjs --mode=td` ispisuje i udeo štete junaka.
 
 ## 9. Bosovi (`engine/sim/bosses.js`, `content/bosses`)
 

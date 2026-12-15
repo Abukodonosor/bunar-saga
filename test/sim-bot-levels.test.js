@@ -20,7 +20,7 @@ test('opsada, tezina 10: sam bot izgubi', () => {
 });
 
 test('TD: tezina 3 se dobija, 10 ne', () => {
-  const map = content.map('td-hodnici');
+  const map = content.map('td-centar');
   const play = difficulty => {
     const s = createSiege({
       content,

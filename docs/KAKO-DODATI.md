@@ -587,7 +587,10 @@ nav funkcije iz [ENGINE.md](ENGINE.md), odeljak 3 (plus opciono `setBlock`/`clea
 
 ### TD mapa u editoru
 
-TD mapa (`mode: 'td'`, npr. `td-hodnici`, [MAPA.md](MAPA.md) odeljak 10) ima staze sa vlasnikom (slot igrača),
+TD mod igra na zajedničkoj mapi `td-centar` ([MAPA.md](MAPA.md) odeljak 11), koja se menja u generatoru; u editoru se
+gleda i proverava (`?map=td-centar`). Nova kula: [ENGINE.md](ENGINE.md) 8.1. Ostatak ovog odeljka važi za mape sa zonama.
+
+Mapa sa zonama (npr. `td-hodnici`, odeljak 10) ima staze sa vlasnikom (slot igrača),
 zonom gradnje, početnom tačkom i grafom puteva koji se racva i spaja. Sve se menja u editoru:
 
 1. `npm start`, pa `http://localhost:8080/dev/map-editor.html?map=td-hodnici` (ili izaberi mapu u listi). Levo su

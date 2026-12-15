@@ -11,6 +11,9 @@ import { NAME_MAX } from '../logic/names.js';
 import { saveNick, nickField } from '../net/nick.js';
 import { createPinch, pinchZone, zoomLimits, clampZoom, stepZoom, viewScale, BASE, WHEEL } from './zoom.js';
 import { logoSvg } from '../lobby/logo.js';
+import { createTdPanel } from '../engine/ui/td-panel.js';
+import kule from '../content/td/kule.js';
+import { kip } from '../content/td/sinergije.js';
 import { tr, toggleLang, onLang, getLang, setLang, LANGS } from './i18n.js';
 import { statLines, shopBlock, cdFrac, fmtSec, mapRect, qToPx, tapToWorld, nearestIndex } from './logic.js';
 import { parseViewExt, shopInReach, contextActions, itemMeta, recipeParts } from './view-ext.js';
@@ -64,6 +67,7 @@ export function createPhoneUI(root, opts = {}) {
     wasDead = false,
     toastTimer = null,
     ext = parseViewExt(null), // dopune v2 (prodavnice-kule, brzi napici, povratak, izbor, kapije, kule)
+    lastShut = null, // kula koju cudovista ruse (poruka samo kad se promeni)
     shopSel = null, // id kule cija je prodavnica otvorena
     choiceSent = null, // izbor poslat za ovaj nivo (popup se skriva dok domacin ne javi novi)
     viewMode = desk ? 'B' : (opts.viewMode ?? loadView()), // 'A' | 'B'
@@ -190,7 +194,8 @@ export function createPhoneUI(root, opts = {}) {
   });
   const mapBtn = ico('map-btn', 'map', 'hud.mapBtn', () => openPanel('map'));
   mapBtn.append(h('b', { class: 'meter' }, h('i')));
-  const toolsBtn = ico('tools-btn', 'tools', 'hud.tools', () => openPanel('acts'));
+  // cekic: u TD modu traka za gradnju kula, inace popravke kapija i kula zamka
+  const toolsBtn = ico('tools-btn', 'tools', 'hud.tools', () => (ext.td ? openTd() : openPanel('acts')));
   // jedno dugme menja prikaz A <-> B (domacin saznaje preko { k: 'mode' })
   const modeBtn = ico('mode-btn', null, 'set.view', () => setMode(viewMode === 'B' ? 'A' : 'B'));
   const modeGlyphs = { A: glyphEl(HUD_ICONS.cube, 24), B: glyphEl(HUD_ICONS.pad, 24) };
@@ -273,6 +278,19 @@ export function createPhoneUI(root, opts = {}) {
   const miniCv = h('canvas');
   const miniBox = press(h('button', { class: 'mini', 'data-tl': 'hud.mapBtn' }, miniCv), () => openPanel('map'));
   // stvari u blizini (kapija, kula zamka): mali spisak ispod ikonice alata
+  const tdInfo = new Map([...kule, kip].map(d => [d.id, d]));
+  const tdp = createTdPanel({
+    send: m => (send(m), buzz(15)),
+    info: id => tdInfo.get(id),
+    lang: getLang,
+    keys: desk,
+    onClose: () => toolsBtn.classList.remove('on'),
+  });
+  function openTd(on = !tdp.open) {
+    if (on && panel) openPanel(null);
+    tdp.toggle(on);
+    toolsBtn.classList.toggle('on', tdp.open);
+  }
   const acts = h('div', { class: 'acts' });
   const actsPanel = h('div', { class: 'panel actsp', hidden: '' }, acts);
 
@@ -466,6 +484,7 @@ export function createPhoneUI(root, opts = {}) {
     shopPanel,
     mapPanel,
     actsPanel,
+    tdp.el,
     talents.panel,
     talents.first,
     voteOv,
@@ -507,7 +526,14 @@ export function createPhoneUI(root, opts = {}) {
         send,
         active: () => screen === 'play',
         heroScreen: () => g3d?.heroScreen() ?? null,
-        pick: (x, y) => (tapWorld(x, y), null), // metu salje tapWorld (neprijatelj ili najblizi tacki)
+        // otvorena traka kula: klik na tlo gradi; inace metu salje tapWorld (neprijatelj ili najblizi tacki)
+        pick: (x, y) => {
+          const g = tdp.open ? g3d?.ground(x, y) : null;
+          if (!g || !tdp.groundClick(g)) tapWorld(x, y);
+          return null;
+        },
+        // 7 8 9 prvo pripadaju otvorenom izboru (zelja, prva magija, poboljsanje)
+        onKey: code => !(/^Digit[789]$/.test(code) && (view.vote || talents.picking || ext.choice)) && tdp.key(code),
         canUse: i => !!view.inv[i]?.use,
         onPanel: deskPanel,
       })
@@ -535,6 +561,8 @@ export function createPhoneUI(root, opts = {}) {
       if (open) ((invSel = i), render());
       return;
     }
+    if (name === 'build' && ext.td) return openTd();
+    if (!name && tdp.open) return openTd(false);
     const p = { talents: 'tal', build: 'acts' }[name];
     if (p) return openPanel(p);
     if (panel) openPanel(null); // Esc
@@ -885,7 +913,14 @@ export function createPhoneUI(root, opts = {}) {
     shopBtn.classList.toggle('near', towerShops ? !!near : view.shop.near);
     shopBtn.classList.toggle('on', panel === 'shop');
     const list = contextActions(ext, view.hero.gold);
-    toolsBtn.hidden = !list.length;
+    tdp.update(ext.td, view.hero.gold);
+    g3d?.setBuild?.(tdp.open ? ext.td?.spot : null, ext.td?.size, { reach: ext.td?.reach, keep: ext.td?.keep });
+    // linije puta kroz lavirint: na zahtev, a zatvorena staza uvek
+    g3d?.setPath?.(ext.td?.path?.lanes.filter(l => ext.td.path.on || !l.open) ?? []);
+    const shut = ext.td?.path?.lanes.find(l => !l.open)?.target?.name ?? null;
+    if (shut && shut !== lastShut) showToast(tr('td.shut', { name: shut }), 3500);
+    lastShut = shut;
+    toolsBtn.hidden = !list.length && !ext.td;
     badge(toolsBtn, list.length > 1 ? String(list.length) : '');
     if (!list.length && panel === 'acts') panel = null;
     const btns = list.map(a =>
@@ -1454,6 +1489,7 @@ export function createPhoneUI(root, opts = {}) {
     },
     toggleSettings: on => toggleSettings(on),
     tapWorld: (x, y) => tapWorld(x, y),
+    openTowers: id => (openTd(true), tdp.choose(id)), // za proveru (dev stranica, slike)
     get stickPrefs() {
       return { ...stickPrefs };
     },

@@ -1,5 +1,7 @@
 // Modeli cudovista, prizvanih bica i struktura: grade se, imaju animacije i LOD za hordu, drze budzet lica
 // (horda od 300+ mora da ostane jeftina) i stoje na tlu.
+import kule from '../public/content/td/kule.js';
+import { kip } from '../public/content/td/sinergije.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { modelHeight } from '../public/engine/voxel/builder.js';
@@ -42,10 +44,8 @@ test('registri: svi modeli su tu, jedinstveni id-jevi, ime i grupa', () => {
       ...['osmatracnica', 'palisada', 'panj', 'paprat', 'pecurke', 'portal', 'sator', 'shop', 'skrinja'],
       ...['stari-hrast', 'stog', 'stub', 'stub-arena', 'stub-srusen', 'suvo-drvo', 'teleport-kamen', 'trska'],
       ...['trupac', 'vetrenjaca', 'vocka', 'vrba', 'well', 'zar', 'zid-rusevina'],
-      // TD kule (mod 'Odbrana kulama'): 5 vrsta x 3 nivoa
-      ...['kamenomet', 'moranin-kamen', 'perunov-hrast', 'strelara', 'svarogova-vatra'].flatMap(k =>
-        [1, 2, 3].map(l => `td-${k}-${l}`),
-      ),
+      // TD kule (mod 'Odbrana kulama'): 13 vrsta x 3 modela, tacno one iz sadrzaja
+      ...[...kule, kip].flatMap(k => [1, 2, 3].map(l => `${k.model}-${l}`)),
     ].sort(),
   );
   for (const md of monsters) assert.ok(md.meta.name && md.meta.group === 'monsters', md.id);

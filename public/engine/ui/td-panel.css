@@ -1,0 +1,205 @@
+/* Traka za gradnju kula (engine/ui/td-panel.js): telefon i racunar. Uska i gore, da palice ostanu slobodne. */
+.tdp {
+  position: absolute;
+  z-index: 6;
+  display: grid;
+  gap: 4px;
+  padding: 5px 6px;
+  color: #ece4d6;
+  background: #14111af2;
+  border: 2px solid #7a5a32;
+  border-radius: 10px;
+  box-shadow: 0 4px 0 #040306;
+  font-size: 13px;
+  touch-action: pan-x;
+}
+.tdp[hidden] {
+  display: none;
+}
+.tdp button {
+  min-width: 0;
+  min-height: 34px;
+  margin: 0;
+  padding: 3px 8px;
+  font: inherit;
+  color: #ece4d6;
+  background: #2a2430;
+  border: 2px solid #040306;
+  border-radius: 8px;
+  box-shadow: none;
+  cursor: pointer;
+  touch-action: pan-x;
+}
+.tdp button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.tdp small {
+  display: block;
+  font-size: 11px;
+  font-weight: 500;
+  color: #b0a596;
+}
+.tdp-cats,
+.tdp-list,
+.tdp-cur,
+.tdp-here {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.tdp-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.tdp-top b {
+  color: #d9a441;
+}
+.tdp-top button {
+  margin-left: auto;
+  min-height: 30px;
+}
+.tdp-top button.on {
+  color: #14111a;
+  background: #8fe0ff;
+}
+.tdp-top button.shut {
+  color: #fff;
+  background: #a8402f;
+}
+.tdp-top button.shut small {
+  color: #ffd9d0;
+}
+.tdp-cats button {
+  flex: 1;
+}
+.tdp-cats button.x {
+  flex: none;
+}
+.tdp small.warn {
+  white-space: normal;
+  color: #ff9a8a;
+}
+.tdp-cur i {
+  color: #8fe0ff;
+  font-style: normal;
+}
+.tdp-cats button.on,
+.tdp-list button.on {
+  color: #14111a;
+  background: #d9a441;
+}
+.tdp-list button.on small {
+  color: #3b2d12;
+}
+.tdp-list {
+  overflow-x: auto;
+  scrollbar-width: none;
+  overscroll-behavior: contain;
+}
+.tdp-list button {
+  position: relative;
+  flex: none;
+  min-height: 42px;
+}
+.tdp-list button.no {
+  opacity: 0.6;
+}
+.tdp-list button.on.no {
+  opacity: 0.85;
+}
+.tdp-list small {
+  color: #e8c36a;
+}
+.tdp kbd {
+  margin-right: 4px;
+  padding: 0 4px;
+  font: inherit;
+  font-size: 11px;
+  color: #ece4d6;
+  background: #040306;
+  border-radius: 4px;
+}
+.tdp-cur span,
+.tdp-here > span {
+  flex: 1;
+  min-width: 0;
+}
+.tdp-cur small {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.tdp button.go {
+  background: #3f7a4e;
+}
+.tdp button.fix {
+  background: #3c5a8c;
+}
+.tdp button.sell {
+  background: #7a3a2c;
+}
+.tdp-here {
+  flex-wrap: wrap;
+  padding-top: 4px;
+  border-top: 1px solid #3b3140;
+}
+.tdp-here i {
+  color: #ff9a8a;
+  font-style: normal;
+}
+.tdp-br {
+  flex: 1 1 100%;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+}
+.tdp-br > small {
+  grid-column: 1 / -1;
+}
+.tdp-br button {
+  text-align: left;
+}
+/* telefon: ispod trake sa zivotom i ikonicama, izmedju mini-mape i torbe */
+.phone .tdp {
+  top: 54px;
+  left: 14%;
+  right: 23%;
+}
+@media (orientation: portrait) {
+  .phone .tdp {
+    top: 106px;
+    left: 4px;
+    right: 4px;
+  }
+  .phone .tdp-cats button {
+    padding: 3px 5px;
+    font-size: 12px;
+  }
+  .phone .tdp-here > span {
+    flex-basis: 100%;
+  }
+  .phone .tdp-here button {
+    flex: 1;
+  }
+}
+/* nizak ekran: dok se bira grana, vrste za gradnju se sklone, da palice ostanu slobodne */
+@media (max-height: 430px) {
+  .phone .tdp:has(.tdp-br) .tdp-list,
+  .phone .tdp:has(.tdp-br) .tdp-cur {
+    display: none;
+  }
+}
+/* racunar domacina: levo, iznad kartice junaka, da sredina ekrana (junak) ostane slobodna */
+#host-panels .tdp {
+  left: 0.5rem;
+  bottom: 10rem;
+  width: min(30rem, 36vw);
+  pointer-events: auto;
+  font-size: 0.85rem;
+}
+#host-panels .tdp small {
+  font-size: 0.72rem;
+}

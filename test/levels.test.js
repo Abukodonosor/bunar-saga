@@ -106,7 +106,7 @@ test('opsada: pretnja raste sa tezinom i sa brojem igraca; horde dolaze i sa zat
 });
 
 test('TD: visa tezina salje dodatnu cetu na svaku granu staze', () => {
-  const map = content.map('td-hodnici');
+  const map = content.map('td-centar');
   const mk = n =>
     createSiege({
       content,

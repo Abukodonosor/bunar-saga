@@ -25,7 +25,13 @@ export function route(m) {
     case 'repair':
       return { cmd: m.gate ? { kind: 'repair', gate: m.gate } : { kind: 'repair', tower: m.tower } };
     case 'upgrade':
-      return { cmd: { kind: 'upgrade', tower: m.tower } };
+      return {
+        cmd: { kind: 'upgrade', tower: m.tower, ...(m.branch === undefined ? {} : { branch: m.branch }) },
+      };
+    case 'tdPath':
+      return { cmd: { kind: 'path', on: m.v } };
+    case 'tdPick':
+      return { cmd: { kind: 'pick', type: m.type } };
     case 'build':
       // TD: bez polja simulacija gradi ispred junaka
       return {
@@ -57,6 +63,6 @@ export function takesControl(rt) {
     const i = rt.input;
     return !!(i.mx || i.my || Number.isFinite(i.ax) || Number.isFinite(i.ay));
   }
-  if (rt.cmd) return !['vote', 'choose', 'talent'].includes(rt.cmd.kind);
+  if (rt.cmd) return !['vote', 'choose', 'talent', 'pick', 'path'].includes(rt.cmd.kind);
   return false;
 }

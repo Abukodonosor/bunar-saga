@@ -342,6 +342,12 @@ export function createMinimap({ map, content = null, parent = document.body } = 
       g.strokeStyle = '#0b0e1c';
       g.stroke();
     };
+    const dia = (x, y) => (
+      g.moveTo(x, y - u * 1.2),
+      g.lineTo(x + u * 1.2, y),
+      g.lineTo(x, y + u * 1.2),
+      g.lineTo(x - u * 1.2, y)
+    );
     const cross = (x, z, size) => {
       g.beginPath();
       g.moveTo(X(x) - size, Z(z) - size);
@@ -377,6 +383,9 @@ export function createMinimap({ map, content = null, parent = document.body } = 
     }
     // kule igraca (TD rezim): kvadrat u boji vlasnika, veci sa nivoom
     for (const t of mk.td ?? []) box(t.x, t.z, u * (0.8 + 0.2 * t.level), t.color || '#d8c070');
+    // ulazi cudovista: ljubicast romb, a onaj koji se tek otvara treperi
+    for (const p of mk.tdIn ?? [])
+      if (!p.next || Math.floor(performance.now() / 350) % 2) path(p.x, p.z, p.next ? '#ff5a4a' : '#b07aff', dia);
     for (const gt of mk.gates) {
       const alive = gt.state === 'alive';
       const len = Math.max(u * 1.6, X(gt.w)),

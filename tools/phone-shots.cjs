@@ -32,6 +32,17 @@ for (const [w, h] of [
     ['izbor-nivoa', 's=choice'],
   ])
     SHOTS.push({ name: `phone-A-${name}-${w}x${h}`, w, h, q: `${q}&view=A` });
+for (const [w, h, view] of [
+  [360, 780, 'A'],
+  [390, 844, 'A'],
+  [844, 390, 'B'],
+  [740, 360, 'A'],
+])
+  for (const [name, q] of [
+    ['kule', 's=td&td=svarogova-vatra'],
+    ['grane', 's=tdGrana&td=barjak'],
+  ])
+    SHOTS.push({ name: `phone-td-${name}-${w}x${h}`, w, h, q: `${q}&view=${view}` });
 // pre partije: ulaz, cekanje i izbor junaka na nocnoj sceni sa pocetne strane
 for (const [w, h] of [
   [360, 780],

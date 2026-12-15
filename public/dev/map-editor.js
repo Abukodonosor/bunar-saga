@@ -1,6 +1,6 @@
 // Editor mapa: plan odozgo (crtanje tla, visina, oznaka) + 3D prikaz voxel terena, provera uzivo, izvoz modula.
 // Parametri adrese: ?map=<id>  &shot=1 (samo 3D preko celog ekrana, za screenshot)  &cx=&cz=&view= (kamera).
-// TD mape (`mode: 'td'` ili `paths`): zone gradnje po igracu, pocetne tacke, graf puteva (racvanje/spajanje),
+// TD mape (`mode: 'td'` ili `paths`): krug oko Bunara u kom se ne gradi, pocetne tacke, graf puteva (racvanje/spajanje),
 // probne kule koje proveravaju da put do bunara ostaje otvoren (docs/KAKO-DODATI.md, "TD mapa u editoru").
 import maps from '../content/maps/index.js';
 import { createRenderer } from '../render/gl.js';
@@ -18,7 +18,7 @@ import { createTerrain } from '../engine/render/terrain.js';
 import { createCamera, frameCamera, pickGround } from '../engine/render/camera.js';
 import { createVoxelRenderer } from '../engine/voxel/render.js';
 import { gateCells } from '../engine/world/castle.js';
-import { routeFor, allRoutes, createTdGrid, canBuild } from '../engine/world/td.js';
+import { routeFor, allRoutes, createTdGrid, canBuild, KEEP, GATE } from '../engine/world/td.js';
 import { PLAYER_COLORS } from '../logic/chars.js';
 import contentIndex from '../content/index.js';
 import { createRegistry } from '../engine/content/registry.js';
@@ -85,8 +85,6 @@ toolButton($('place-tools'), 'arena: bossSpawn', { type: 'arena', v: 'bossSpawn'
 toolButton($('place-tools'), 'props', { type: 'prop' });
 // TD alati (rade nad izabranom stazom i putem)
 toolButton($('td-tools'), 'start igrača', { type: 'td-start' }, '#ffffff');
-toolButton($('td-tools'), 'zona +', { type: 'td-zone' }, '#8bd45c');
-toolButton($('td-tools'), 'zona −', { type: 'td-unzone' }, '#ef5b7b');
 toolButton($('td-tools'), 'tačka (pomeri)', { type: 'td-move' }, '#f2c14e');
 toolButton($('td-tools'), 'tačka +', { type: 'td-add' }, '#f2c14e');
 toolButton($('td-tools'), 'tačka −', { type: 'td-del' }, '#f2c14e');
@@ -329,13 +327,6 @@ function drawPlan() {
   }
   for (const l of map.landmarks ?? []) dot(l, '#ffffff', '*');
   for (const t of map.towers ?? []) dot(t, '#3d6fd1', 'o', Math.max(3, cell * 0.6));
-  if (drag2) {
-    pc.strokeStyle = '#ffffff';
-    pc.setLineDash([4, 3]);
-    const [x0, z0, x1, z1] = dragRect();
-    pc.strokeRect(...P(x0, z0), (x1 - x0) * cell, (z1 - z0) * cell);
-    pc.setLineDash([]);
-  }
   function dot(p, c, label, rad = Math.max(4, cell * 0.8)) {
     const [x, y] = P(p.x, p.z);
     pc.fillStyle = c;
@@ -352,19 +343,22 @@ function drawPlan() {
   }
 }
 
-// TD sloj plana: zone u boji vlasnika (izabrana staza jace), putevi sa tackama (racvanje = vise izlaza),
-// pocetne tacke kao X, probne kule.
+// TD sloj plana: gradi se svuda na prohodnom tlu, pa se crta samo mali krug oko Bunara (i oko ulaza) u kom se ne
+// gradi; putevi sa tackama (racvanje = vise izlaza), pocetne tacke kao X, probne kule.
 function drawTd(P) {
   const sel = curLane();
-  for (const l of map.lanes) {
-    pc.fillStyle = (l.color ?? '#ffffff') + (l === sel ? '66' : '33');
-    for (const r of l.build ?? []) pc.fillRect(...P(r[0], r[1]), r[2] * cell, r[3] * cell);
-    if (l === sel) {
-      pc.strokeStyle = l.color ?? '#fff';
-      pc.lineWidth = 1;
-      for (const r of l.build ?? []) pc.strokeRect(...P(r[0], r[1]), r[2] * cell, r[3] * cell);
-    }
-  }
+  const keep = map.build?.keep ?? KEEP,
+    gate = map.build?.spawn ?? GATE;
+  pc.strokeStyle = '#e2453c';
+  pc.lineWidth = 2;
+  const circle = (p, rad) => {
+    const [x, y] = P(p.x, p.z);
+    pc.beginPath();
+    pc.arc(x, y, rad * cell, 0, Math.PI * 2);
+    pc.stroke();
+  };
+  if (map.well) circle(map.well, keep);
+  for (const l of map.lanes) if (l.spawn) circle(l.spawn, gate);
   const cur = curPath();
   for (const p of map.paths ?? []) {
     const lane = map.lanes.find(l => l.id === p.lane);
@@ -395,14 +389,7 @@ function drawTd(P) {
   pc.fillStyle = '#3a8dff';
   for (const [x, z] of testTowers) pc.fillRect(...P(x, z), cell, cell);
 }
-let drag2 = null, // { x0, z0, x1, z1 } dok se vuce pravougaonik zone
-  movePt = null; // [path, indeks tacke] dok se vuce tacka
-const dragRect = () => [
-  Math.floor(Math.min(drag2.x0, drag2.x1)),
-  Math.floor(Math.min(drag2.z0, drag2.z1)),
-  Math.floor(Math.max(drag2.x0, drag2.x1)) + 1,
-  Math.floor(Math.max(drag2.z0, drag2.z1)) + 1,
-];
+let movePt = null; // [path, indeks tacke] dok se vuce tacka
 // najbliza tacka puta izabrane staze: [path, i, udaljenost]
 function nearestPoint(p) {
   let best = null;
@@ -416,11 +403,6 @@ function nearestPoint(p) {
 const snap = v => Math.round(v * 2) / 2;
 function applyTd(p, first) {
   const lane = curLane();
-  if (tool.type === 'td-zone') {
-    if (first) drag2 = { x0: p.x, z0: p.z, x1: p.x, z1: p.z };
-    else if (drag2) ((drag2.x1 = p.x), (drag2.z1 = p.z));
-    return drawPlan();
-  }
   if (tool.type === 'td-move') {
     if (first) {
       const n = nearestPoint(p);
@@ -438,10 +420,7 @@ function applyTd(p, first) {
     return changed(false);
   }
   if (!first) return;
-  if (tool.type === 'td-unzone') {
-    const k = (lane.build ?? []).findIndex(r => p.x >= r[0] && p.z >= r[1] && p.x < r[0] + r[2] && p.z < r[1] + r[3]);
-    if (k >= 0) lane.build.splice(k, 1);
-  } else if (tool.type === 'td-start') {
+  if (tool.type === 'td-start') {
     map.starts ??= [];
     const s = map.starts.find(q => q.slot === lane.owner);
     if (s) ((s.x = snap(p.x)), (s.z = snap(p.z)));
@@ -549,12 +528,6 @@ plan.addEventListener('mousemove', e => {
   if (painting) apply(p, false);
 });
 addEventListener('mouseup', () => {
-  if (drag2) {
-    const [x0, z0, x1, z1] = dragRect();
-    drag2 = null;
-    (curLane().build ??= []).push([x0, z0, x1 - x0, z1 - z0]);
-    changed(false);
-  }
   movePt = null;
   if (painting) ((painting = false), (dirty3d = true));
 });

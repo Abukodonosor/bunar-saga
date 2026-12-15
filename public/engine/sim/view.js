@@ -78,7 +78,16 @@ export function mapMarkers(s) {
     shops,
     well: s.well ? { x: s.well.x, z: s.well.z, hp: s.well.hp / (s.well.maxHp || 1) } : null,
     // kule igraca (TD rezim): polozaj, nivo i boja vlasnika
-    td: (s.td?.towers || []).map(t => ({ x: t.x, z: t.z, level: t.level, color: t.owner?.color ?? null })),
+    td: (s.td?.towers || []).map(t => ({
+      x: t.x,
+      z: t.z,
+      level: t.level,
+      color: t.broken ? '#55545a' : (t.owner?.color ?? null),
+    })),
+    // TD: ulazi cudovista (otvoreni i onaj koji se otvara sledeci), za mini-mapu
+    tdIn: (s.td?.lanes || [])
+      .filter(L => L.from <= s.td.wave + 1)
+      .map(L => ({ x: L.lane.spawn.x, z: L.lane.spawn.z, next: L.from > s.td.wave })),
   };
 }
 

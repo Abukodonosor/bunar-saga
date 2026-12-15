@@ -1,6 +1,6 @@
 # Mapa „Dolina osam staza“ (raspored v3) i format mapa
 
-Status: v3 (2026-12-10); TD mapa `td-hodnici` (td-v1, 2026-12-11) je u odeljku 10. Mapa je podatak u `public/content/maps/dolina-osam.js` (napravljen generatorom
+Status: v3 (2026-12-10); TD mape su u odeljcima 11 (`td-centar`, igra se) i 10 (`td-hodnici`, isključena). Mapa je podatak u `public/content/maps/dolina-osam.js` (napravljen generatorom
 `public/content/maps/gen/dolina-osam.gen.js`); navigacija, provera i crtanje su u `public/engine/world/` i
 `public/engine/render/` i ne znaju za ovu mapu po imenu (vidi [ENGINE.md](ENGINE.md), odeljci 3, 7.1, 7.6 i 7.10).
 
@@ -285,8 +285,10 @@ ne stigne tekstura po materijalu.
 
 ## 10. TD mapa „Hodnici osam zastava“ (`td-hodnici`, raspored `td-v1`)
 
-Mapa za **TD režim** (junaci grade kule i prave lavirint), odvojena od hero siege mape: `dolina-osam` ostaje kakva je.
-**Sada je igriva:** mod „Odbrana kulama" (`content/modes/td.js`, `map: 'td-hodnici'`) se bira u lobiju (dugme Mod,
+**Isključena opcija** od redizajna (odeljak 11): TD mod sada igra na `td-centar`. Ova mapa sa zonama po igraču ostaje u
+repou samo za editor i testove mape; mod više ne podržava zone.
+
+Ranije: mod „Odbrana kulama" (`content/modes/td.js`, `map: 'td-hodnici'`) se bira u lobiju (dugme Mod,
 taster Y) i `siege/main.js` tada pravi svet ove mape (teren bez kapija zamka, nav, kamera, mini-mapa). Pravila
 (talasi po rutama, gradnja kula u zonama, curenje u bunar) su u `docs/ENGINE.md`, odeljak 8. Pregled:
 `/dev/map-editor.html?map=td-hodnici` (plan + 3D, TD alati, vidi [KAKO-DODATI.md](KAKO-DODATI.md), „TD mapa u
@@ -418,3 +420,24 @@ gledane jedna pored druge:
 `world-perf` ~36 ms). `canBuild` ~0,8 ms. Gradnja celog terena ~0,3 s (blizu ~96 000 kocki, daleko ~45 000).
 
 ![Editor: TD alati](img/map-td-editor.png)
+
+## 11. Zajednička TD mapa „Bunar u sredini“ (`td-centar`, raspored `td-v2`)
+
+Mapa moda „Odbrana kulama“ ([TD-REDIZAJN.md](TD-REDIZAJN.md)). Svi junaci kreću od Bunara u sredini i igraju na istom
+prostoru; nema `owner`, `starts` ni boja po igraču. Generator: `gen/td-centar.gen.js`
+(`node public/content/maps/gen/build.mjs td-centar && npx prettier --write public/content/maps/td-centar.js`), test:
+`test/map-td-centar.test.js`.
+
+| Deo               | Poluprečnik | Šta je                                                          |
+| ----------------- | ----------- | --------------------------------------------------------------- |
+| ulazi (8 portala) | 82          | na svakih 45°, redom otvaranja `order`: suprotne strane prvo    |
+| prilaz            | 82 do 48    | 34 polja, jedini put od ulaza: ovde se najviše isplati lavirint |
+| spoljni prsten    | 48          | račvanje levo ili desno do prolaza na 22,5°                     |
+| unutrašnji prsten | 31          | drugo račvanje; susedni ulazi dele prolaze                      |
+| kameni krug       | 15          | Bunar, junaci, 4 prodavnice                                     |
+
+- Pod je širok 12 polja. `build: { keep: 3.5, spawn: 1 }`: gradi se na svakom prohodnom polju osim malog kruga oko Bunara (prsten od ~1,5 polja oko njega) i samog polja ulaza.
+- Put čudovišta ne zavisi od nacrtanih puteva: računa ga `engine/world/td-flow.js` (najkraći kroz lavirint). Nacrtane rute
+  (`paths`) prate samo letači.
+
+![TD mapa „Bunar u sredini“: borba](img/td-borba.png)

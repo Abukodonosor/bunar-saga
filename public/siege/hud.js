@@ -362,7 +362,7 @@ export function createHud({ content, hostId, map = null, send = null, onLobby = 
       list
         .map(b => {
           const pips = Array.from({ length: b.of }, (_, i) => `<em class="${i <= b.phase ? 'on' : ''}"></em>`).join('');
-          const sub = b.immune ? tx('boss.immune') : b.phaseName || b.title;
+          const sub = b.immune ? tx('boss.immune') : b.guard === 'shut' ? tx('td.guard') : b.phaseName || b.title;
           return (
             `<div class="boss-row${b.immune ? ' immune' : ''}">` +
             `<b>${esc(b.name)}<span class="pips" title="${esc(tx('boss.phase', { n: b.phase + 1, of: b.of }))}">${pips}</span></b>` +
@@ -586,6 +586,12 @@ export function createHud({ content, hostId, map = null, send = null, onLobby = 
       if (ev.e === 'maze' && ev.kind === 'cleared')
         banner(tx('td.cleared', { n: ev.n, gold: ev.gold }), ms, 2.5, 'good');
       if (ev.e === 'maze' && ev.kind === 'leak' && ms > bannerUntil) banner(tx('td.leak'), ms, 1.5, 'danger');
+      if (ev.e === 'maze' && ev.kind === 'open' && ev.n > 1) banner(tx('td.open'), ms, 4, 'danger');
+      const towerName = s.td?.byId.get(ev.id)?.def.name ?? '';
+      if (ev.e === 'maze' && ev.kind === 'broken' && ms > bannerUntil)
+        banner(tx('td.broken', { name: towerName }), ms, 1.5, 'danger');
+      if (ev.e === 'maze' && ev.kind === 'closed') banner(tx('td.closed', { name: towerName }), ms, 3.5, 'danger');
+      if (ev.e === 'maze' && ev.kind === 'opened' && ms > bannerUntil) banner(tx('td.opened'), ms, 1.5, 'good');
       if (ev.e === 'teleport') banner(ev.to === 'main' ? tx('back') : tx('teleport'), ms, 2.5, 'phase');
       // bosovi: najava, faza, oklop (ptica), pad sa nagradom
       if (ev.e === 'boss') {
@@ -699,6 +705,16 @@ export function createHud({ content, hostId, map = null, send = null, onLobby = 
       host.panel(name);
     },
     // klik na tlo { x, z } (posle pickGround): true = otvorena prodavnica, klik ne zakljucava metu
+    // TD: otvorena traka kula uzima brojeve (izbor kule) pre magija; vrsta u ruci za krug na tlu
+    // 7 8 9 prvo pripadaju otvorenom izboru (zelja, prva magija, poboljsanje)
+    tdKey: code =>
+      mode === 'game' &&
+      !!hostView &&
+      !(/^Digit[789]$/.test(code) && (hostView.vote || hostView.choice || hostView.talents?.first)) &&
+      host.tdKey(code),
+    get buildOpen() {
+      return mode === 'game' && !!hostView && host.buildOpen;
+    },
     groundClick: p => mode === 'game' && !!hostView && host.groundClick(p),
     // da li se predmet na mestu i moze upotrebiti (Z X C V B N)
     canUse: i => !!hostView?.inventory?.[i]?.usable,

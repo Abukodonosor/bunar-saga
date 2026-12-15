@@ -61,11 +61,13 @@ sadržaju i opisima magija ostaju u „sekundama igre“; odbrojavanja, hlađenj
   - 16 soba sa događajima, farme, arena bosova;
   - faze: staze → ledene kule → finalni talas → bosovi;
   - staze po broju igrača: sam igrač 1, inače jedna staza na dva junaka (jedan brani, drugi napada), najviše 8.
-- **Odbrana kulama (TD)** na mapi `td-hodnici` (168×256):
-  - 20 talasa, boss svaki 5.; čudovišta idu svojim rutama koje se račvaju i spajaju;
-  - junaci grade 5 vrsta kula (3 nivoa, prodaja vraća 70%) u zoni svoje staze;
-  - kule prave lavirint, a gradnja nikad ne zatvara sve puteve do bunara;
-  - telefon: čekić nudi gradnju, unapređenje i prodaju; računar: H otvara gradnju, klik na tlo gradi.
+- **Odbrana kulama (TD)** na mapi `td-centar` (176×176), eksperiment na grani `exp/td-heroj-i-kule`
+  ([TD-REDIZAJN.md](TD-REDIZAJN.md)):
+  - Bunar i svi junaci su u sredini, čudovišta sa do 8 ulaza idu najkraćim putem kroz lavirint koji tim gradi bilo gde;
+  - put sme da se zatvori: tada ruše najslabiju kulu na putu i prolaze kroz ruševinu, koja može da se obnovi;
+  - 15 vrsta kula (jeftin zid, pet usporavanja, napad, magija, podrška) i Junakov kip, 5 nivoa, dve grane;
+  - junak prolazi kroz kule, kule su jače uz njega, a bosovi imaju štit koji traži i junaka i kulu;
+  - telefon: čekić otvara traku, dugme „Put“; računar: H i brojevi, Q prikazuje put.
 - **20 junaka** sa po 4 magije (V = ultimate), pasivama, rangovima, transformacijama i kombinacijama statusa.
 - **42 predmeta** sa retkošću, ikonama i 10 recepata.
 

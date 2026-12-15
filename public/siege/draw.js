@@ -6,7 +6,8 @@
 import { hex } from '../render/gl.js';
 import { feel, abilityGeom } from './fx.js';
 import { HERO_VFX } from '../content/vfx/index.js';
-import { buildPreview } from '../engine/sim/td.js';
+import { buildPreview, pathView } from '../engine/sim/td.js';
+import { drawPaths } from '../engine/render/td-lines.js';
 
 const HORDE_LOD = 'horde';
 const FLY = 1.3; // visina letaca iznad tla
@@ -24,9 +25,13 @@ const RED = hex('#e2453c'),
   ICE = hex('#9fe3ff'),
   ENEMY_RING = hex('#c0302a'),
   BUILD_OK = hex('#7be07b'),
-  BUILD_NO = hex('#e2453c');
-// TD: razlozi zbog kojih se mesto ispred junaka boji crveno (van zone i daleko: nista se ne crta)
-const BUILD_SHOWN = new Set(['occupied', 'owner', 'blocks', 'mob']);
+  BUILD_NO = hex('#e2453c'),
+  BUILD_REACH = hex('#9fd8ff'), // krug dometa gradnje oko junaka
+  BUILD_WARN = hex('#ffc23a'),
+  RUBBLE = hex('#4a4640'),
+  CHARGE = hex('#8fe0ff'),
+  LEVEL = hex('#ffd34e'),
+  HP = hex('#6fd06a');
 // boja tela po statusu (mnozi boju modela): citljivo i u gomili od 300
 const STATUS_TINT = {
   stun: [1.2, 1.12, 0.7],
@@ -359,7 +364,7 @@ export function createSiegeDraw(r, vox, content, sprite) {
   }
 
   return {
-    draw(s, t, nav) {
+    draw(s, t, nav, cursor = null) {
       dt = lastT === null || t < lastT ? 0 : Math.min(0.1, t - lastT);
       lastT = t;
       const here = e => (e.area ?? 'main') === s.area;
@@ -375,25 +380,75 @@ export function createSiegeDraw(r, vox, content, sprite) {
         else r.shape('box', st.x, y, st.z, 2.4, 3, 2.4, 0, hex(st.kind === 'iceTower' ? '#9fe3ff' : '#5a3a2a'));
         bar(st.x, y + 4.2, st.z, Math.max(0, st.hp / st.maxHp), 2.6, st.kind === 'iceTower' ? ICE : RED, 0.16);
       }
-      // kule igraca (TD rezim): model po nivou, krug u boji vlasnika ispod
+      // kule igraca (TD rezim): model po nivou, krug u boji graditelja, zvezdice nivoa, zivot kad je ostecena
       for (const tw of s.td?.towers ?? []) {
         const md = model(tw.model),
-          y = nav.height(tw.x, tw.z);
-        if (md) vox.add(md, tw.x, y, tw.z, 0, tw.anim ?? 'idle', tw.animT ?? t);
-        else r.shape('box', tw.x, y, tw.z, 1.6, 2, 1.6, 0, hex('#5a4a3a'));
+          y = nav.height(tw.x, tw.z),
+          charged = tw.chargeT > 0;
+        tint[0] = tint[1] = tint[2] = tw.broken ? 0.32 : charged ? 1.25 : 1;
+        tint[3] = 0;
+        // rusevina: potonula, tamna, sa razbacanim kamenjem; vidi se da tu moze da se obnovi
+        if (md)
+          vox.add(md, tw.x, y - (tw.broken ? 0.75 : 0), tw.z, tw.broken ? 0.12 : 0, tw.anim ?? 'idle', tw.animT ?? t, {
+            tint,
+          });
+        if (tw.broken)
+          for (let k = 0; k < 6; k++)
+            r.shape(
+              'box',
+              tw.x + Math.sin(k * 2.1 + tw.x) * 0.95,
+              y,
+              tw.z + Math.cos(k * 1.7 + tw.z) * 0.95,
+              0.34,
+              0.22 + (k % 3) * 0.08,
+              0.3,
+              k,
+              RUBBLE,
+            );
         r.decal(tw.x, y + 0.05, tw.z, 1.05, 1.05, 0, 1, 0.12, colorCached(tw.owner?.color), 0.55, true);
+        if (charged) r.ring(tw.x, tw.z, 1.3 + 0.1 * Math.sin(t * 9), CHARGE, 0.8, y + 0.08);
+        for (let k = 0; k < tw.level; k++)
+          r.glow('oct', tw.x + (k - (tw.level - 1) / 2) * 0.34, y + 0.35, tw.z + 1.12, 0.2, 0.2, 0.2, 0, LEVEL, 0.85);
+        if (tw.hp < tw.maxHp) bar(tw.x, y + 3.1, tw.z, Math.max(0, tw.hp / tw.maxHp), 1.8, tw.broken ? RED : HP, 0.14);
       }
-      // TD: mesto za kulu ispred svakog junaka (zeleno = moze, crveno = zauzeto, tudje, zatvorilo bi put)
-      if (s.td && !s.over)
+      // TD: put cudovista na zahtev bilo kog igraca (h.tdPath), a zatvorena staza uvek crveno
+      if (s.td && !s.over) {
+        const all = (s.heroes ?? []).some(h => h.tdPath);
+        drawPaths(
+          r,
+          pathView(s).lanes.filter(l => all || !l.open),
+          (x, z) => nav.height(x, z),
+          t,
+        );
+      }
+      // TD: mesto i domet kule koju igrac drzi u ruci (h.tdPick): ispred junaka, a za racunar ispod misa (`cursor`).
+      // Uz to krug dometa gradnje oko junaka i mali crveni krug oko Bunara u kom se ne gradi.
+      if (s.td && !s.over) {
+        const g = s.td.grid,
+          reachR = s.mode?.td?.build?.reach ?? 3.5;
+        let keepShown = false;
         for (const h of s.heroes ?? []) {
-          if (h.dead || !here(h)) continue;
-          const p = buildPreview(s, h);
-          if (!p || (!p.ok && !BUILD_SHOWN.has(p.reason))) continue;
-          const n = s.mode?.td?.build?.size ?? 2,
-            cx = p.cx + n / 2,
-            cz = p.cz + n / 2;
-          r.decal(cx, nav.height(cx, cz) + 0.08, cz, n / 2, n / 2, 0, 2, 0.25, p.ok ? BUILD_OK : BUILD_NO, 0.5, true);
+          if (h.dead || !here(h) || !h.tdPick) continue;
+          r.ring(h.x, h.z, reachR, BUILD_REACH, 0.55, nav.height(h.x, h.z) + 0.06);
+          if (!keepShown && g?.well) {
+            keepShown = true;
+            const wy = nav.height(g.well.x, g.well.z) + 0.07;
+            r.ring(g.well.x, g.well.z, g.keep, BUILD_NO, 0.85 + 0.1 * Math.sin(t * 4), wy);
+            r.decal(g.well.x, wy - 0.01, g.well.z, g.keep, g.keep, 0, 1, 0.04, BUILD_NO, 0.25, true);
+          }
+          const n = s.mode?.td?.build?.size ?? 2;
+          const at =
+            cursor?.hero === h ? { cx: Math.round(cursor.x - n / 2), cz: Math.round(cursor.z - n / 2) } : undefined;
+          const p = buildPreview(s, h, at);
+          if (!p) continue;
+          const cx = p.cx + n / 2,
+            cz = p.cz + n / 2,
+            c = !p.ok ? BUILD_NO : p.closes ? BUILD_WARN : BUILD_OK, // zuto: zatvara put, kula postaje meta
+            y = nav.height(cx, cz);
+          r.decal(cx, y + 0.08, cz, n / 2, n / 2, 0, 2, 0.35, c, 0.7, true);
+          if (p.range) r.decal(cx, y + 0.1, cz, p.range, p.range, 0, 1, 0.03, c, 0.7, true);
         }
+      }
       // neprijatelji: horde u jednostavnijem LOD-u (300+ na ekranu), bosovi i elitni u punom
       for (const e of s.enemies ?? []) {
         if (!here(e)) continue;

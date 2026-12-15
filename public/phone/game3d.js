@@ -233,6 +233,21 @@ export function createGame3D(parent, opts = {}) {
       };
     },
     entities: () => lastFrame?.ents ?? [],
+    // TD: mesto za kulu ispred junaka { cx, cz, ok, range } (null = traka je zatvorena)
+    // rings: { reach, keep } iz view.td (krug dometa oko junaka, zabranjeni krug oko Bunara)
+    setBuild(spot, size = 2, rings = null) {
+      sdraw.build = spot ? { ...spot, size } : null;
+      sdraw.rings = spot ? rings : null;
+    },
+    setPath(lanes) {
+      sdraw.path = lanes;
+    },
+    // tacka tla ispod piksela (klik misem)
+    ground(px, py) {
+      if (!cam.inv) return null;
+      const b = canvas.getBoundingClientRect();
+      return pickGround(cam, ((px - b.left) / b.width) * 2 - 1, 1 - ((py - b.top) / b.height) * 2, heightAt);
+    },
     // moj junak na ekranu (mis nisani u odnosu na njega), ili null
     heroScreen() {
       const me = lastFrame?.ents.find(e => e.id === lastFrame.me);

@@ -17,7 +17,19 @@ import { initUpgrades, tickUpgrades, choose } from './upgrades.js';
 import { initCamps, tickCamps, afterCampMove } from './camps.js';
 import { tickPerch } from './perch.js';
 import { initCastle, tickCastle, afterEnemyMove, tickJob, repair, upgradeTower } from './castle.js';
-import { buildTower, sellTower, upgradeTd, isTdTower, tickTdTowers, tdLeak } from './td.js';
+import {
+  buildTower,
+  sellTower,
+  upgradeTd,
+  repairTd,
+  pickTower,
+  showPath,
+  siegeStep,
+  isTdTower,
+  tickTdTowers,
+  chargeTowers,
+  tdLeak,
+} from './td.js';
 
 export const DT = 1 / 30; // korak u sekundama igre
 export const STEP = DT / TEMPO; // koliko pravog vremena traje jedan korak (siegeTick(s, STEP) = tacno jedan korak)
@@ -114,7 +126,8 @@ export function createSiege({
     lastWish: null, // izabrana zelja, za prikaz posle glasanja
     mods,
     bossScale: 1 + (ps.bossHp || 0) * (n - 1),
-    rules: { statuses: Object.fromEntries((mode.statuses || []).map(x => [x.id, x])) },
+    // slowCap: mod u kom se razlicita usporenja sabiraju, do te granice (TD); bez nje vazi najjace
+    rules: { statuses: Object.fromEntries((mode.statuses || []).map(x => [x.id, x])), slowCap: mode.slowCap ?? null },
     combos: [],
     noRespawn: false,
     talents,
@@ -224,6 +237,7 @@ export function siegeCommand(s, pid, cmd) {
       if (!r.ok) return r;
       h.cds[slot] = abilityCd(h, ab) * up.cd;
       cancelRecall(s, h);
+      if (s.td) chargeTowers(s, h, ab); // TD: magija puni kule iste prirode
       return { ok: true };
     }
     case 'target': {
@@ -252,12 +266,16 @@ export function siegeCommand(s, pid, cmd) {
     case 'talent':
       return take(s, h, cmd.node);
     case 'repair':
-      return repair(s, h, cmd);
+      return isTdTower(s, cmd.tower) ? repairTd(s, h, cmd.tower) : repair(s, h, cmd);
     case 'upgrade':
       // kula igraca (TD) ili kula zamka
-      return isTdTower(s, cmd.tower) ? upgradeTd(s, h, cmd.tower) : upgradeTower(s, h, cmd);
+      return isTdTower(s, cmd.tower) ? upgradeTd(s, h, cmd.tower, cmd.branch) : upgradeTower(s, h, cmd);
     case 'build':
       return buildTower(s, h, cmd);
+    case 'pick':
+      return pickTower(s, h, cmd.type);
+    case 'path':
+      return showPath(s, h, cmd.on);
     case 'sell':
       return sellTower(s, h, cmd.tower);
     case 'item':
@@ -310,6 +328,7 @@ export function step(s) {
     tickEnemy(s, e, DT);
     if (e.camp) afterCampMove(s, e, px, pz, DT);
     else if (s.area === 'main') afterEnemyMove(s, e, px, pz);
+    if (e.td && s.area === 'main') siegeStep(s, e, px, pz, DT);
   }
   tickCastle(s, DT);
   tickTdTowers(s, DT);

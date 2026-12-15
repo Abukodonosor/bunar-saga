@@ -1,5 +1,5 @@
 // Dev stranica telefona: isti UI kao /phone/, ali bez domacina - lazni view (pad-mock.js) i send koji samo belezi.
-// Adresa: /dev/pad.html?s=play|pick|picked|shop|full|vote|dead|won|empty|tower|choice|join|wait  &panel=inv|shop  &item=0..5
+// Adresa: /dev/pad.html?s=play|pick|picked|shop|full|vote|dead|won|empty|tower|choice|join|wait|td|tdGrana  &panel=inv|shop  &item=0..5
 //   &bare=1  &hero=id (junak na pozornici izbora)  &abil=p|0..3 (otvoren opis magije)  &lang=sr|en
 //   &map=td (mapa Odbrane kulama: dalji zum)
 //   &view=A|B (B = 3D iz laznih snimaka, palica pomera junaka)  &set=1 (otvori podesavanja)
@@ -75,6 +75,7 @@ if (q.get('bare')) dev.hidden = log.hidden = true;
 go(q.get('s') ?? 'play');
 if (q.get('view') === 'B') ui.setMode('B', { tell: false });
 if (q.get('panel')) ui.openPanel(q.get('panel'));
+if (q.get('td')) ui.openTowers(q.get('td'));
 if (q.get('node')) ui.selectTalent(Number(q.get('node')));
 if (q.get('item')) ui.selectItem(Number(q.get('item')));
 if (q.get('set')) ui.toggleSettings(true);
