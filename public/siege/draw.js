@@ -28,6 +28,7 @@ const RED = hex('#e2453c'),
   BUILD_NO = hex('#e2453c'),
   BUILD_REACH = hex('#9fd8ff'), // krug dometa gradnje oko junaka
   SELECTED = hex('#ffd36b'), // izabrana TD kula (panel uz nju)
+  STRAY = hex('#ffb43a'), // TD lutalica
   BUILD_WARN = hex('#ffc23a'),
   RUBBLE = hex('#4a4640'),
   CHARGE = hex('#8fe0ff'),
@@ -489,6 +490,18 @@ export function createSiegeDraw(r, vox, content, sprite) {
           );
         }
         if ((e.boss || e.elite) && pos && e.range < 3) swing(e, pos, e.boss ? BOSS : RED, (e.range ?? 1.5) + 0.6, 120);
+        // TD lutalica (izasla iz koridora zbog guzve): zuta oznaka iznad glave i isprekidan put ispred nje
+        if (pos && e.td?.stray) {
+          const y = nav.height(pos.x, pos.z);
+          r.glow('pyr', pos.x, y + 2.6 + Math.sin(t * 5) * 0.15, pos.z, 0.35, 0.45, 0.35, 0, STRAY, 0.95, Math.PI);
+          const c = e.td.path?.cells ?? [],
+            w = s.td?.grid.w ?? 1;
+          for (let k = (e.td.path?.k ?? 0) + 2; k < c.length && k < (e.td.path?.k ?? 0) + 40; k += 3) {
+            const x = (c[k] % w) + 0.5,
+              z = Math.floor(c[k] / w) + 0.5;
+            r.decal(x, nav.height(x, z) + 0.08, z, 0.22, 0.22, 0, 1, 0, STRAY, 0.7, true);
+          }
+        }
       }
       for (const m of s.summons ?? []) {
         if (!here(m)) continue;

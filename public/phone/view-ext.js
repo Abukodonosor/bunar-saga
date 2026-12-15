@@ -112,6 +112,7 @@ function parseTd(t) {
     keep: isObj(t.keep)
       ? { x: num(t.keep.x, 0, 9999, 0), z: num(t.keep.z, 0, 9999, 0), r: num(t.keep.r, 0, 20, 0) }
       : null,
+    strays: Math.round(num(t.strays, 0, 999, 0)),
     // cx, cz, range: gde prikaz B crta mesto i krug dometa
     spot: sp
       ? {

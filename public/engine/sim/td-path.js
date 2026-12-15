@@ -193,7 +193,11 @@ export function steer(s, e) {
         out.z = (t.z - e.z) / l;
         return out;
       }
-    } else if (r) return r;
+    } else if (r) {
+      st.dx = r.x; // smer kretanja: guzva se meri ispred (td-crowd.js)
+      st.dz = r.z;
+      return r;
+    }
   }
   const i = Math.floor(e.z) * T.grid.w + Math.floor(e.x);
   if (!Number.isFinite(T.flow.dist[i])) return null; // gurnuto van poda: obicno polje bunara

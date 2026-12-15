@@ -4,6 +4,7 @@
 // 'repair' | 'broken' | 'closed' | 'opened' | 'charge' | 'income' | 'leak' | 'cleared' | 'open', ... }.
 // Sve je deterministicko (redosled, s.rng), kao i ostatak simulacije.
 import { createTdGrid, allRoutes, routeFor, cellWhy } from '../world/td.js';
+import { crowdTick, strayCount } from './td-crowd.js';
 import { MASK_ENEMY } from '../world/nav.js';
 import { emit } from './units.js';
 import { spawnEnemy } from './spawn.js';
@@ -281,6 +282,7 @@ export function tickTdPhase(s, ph, dt) {
     count = W.count ?? 1;
   if (!T || T.state === 'done') return false;
   if (s.tick % 15 === 0) watchPaths(s);
+  crowdTick(s, dt); // guzva u koridoru: deo cudovista izlazi na bok (td-crowd.js)
   if (T.state === 'build') {
     if ((T.t -= dt) <= 0) startWave(s);
     return false;
@@ -632,6 +634,7 @@ export function tdView(s, h) {
     mine: T.towers.filter(x => x.owner === h).length,
     pick: h.tdPick ?? null,
     spot: spot ? { ...spot } : null,
+    strays: strayCount(s), // lutalice van koridora (telefon: kratka poruka kad se pojave)
     // krugovi pri otvorenoj gradnji: domet junaka i mali krug oko Bunara u kom se ne gradi
     reach: reach(s),
     keep: T.grid.well ? { x: T.grid.well.x, z: T.grid.well.z, r: T.grid.keep } : null,
