@@ -23,15 +23,16 @@ Jedno **kontekstno dugme** (telefon: uz desni palac; računar: **Space**). Šta 
 | Brojač pun i nijedan udarac ne preti                           | **Završni**   | Završni udarac po vrsti junaka; brojač se prazni                             |
 
 - **Samo najavljeni udarci**: efekat `delay` neprijatelja (upozorenje na tlu, događaj `telegraph`). To su magije bosova
-  i novi **teški udarac elitnih čudovišta i super-creep-a** (svaki 4. napad elitnog čudovišta na junaka: zamah
-  `holdT`, krug upozorenja oko mete, 1,6× šteta). Obični udarci se ne blokiraju ni parry-jem ni izmicanjem.
+  i novi **teški udarac elitnih čudovišta i super-creep-a** (svaki 6. napad elitnog čudovišta na junaka: zamah `holdT` 0,8 s, krug
+  upozorenja oko mete, 1,3× šteta; skromno, jer je solo na težini 3 osetljiv: sa svakim 4. i 1,6× bot test je pao). Obični udarci se ne blokiraju ni parry-jem ni izmicanjem.
 - **Prozor**: 0,45 s igre (≈ 0,36 pravih s) posle pritiska. **Tolerancija za kašnjenje mreže**: pritisak koji stigne do
   0,15 s igre (≈ 0,12 s) _posle_ udarca i dalje važi: šteta tog udarca se vraća i računa se kao uspeh. Telefon šalje
   preko WebSocket-a, ~100 ms kašnjenja je normalno.
 - **Uspeh** (jednom po pritisku): +3 na brojač, hlađenje se skraćuje na 1 s igre. Parry: omama 1,5 s (bos 30%, kao i
   inače), kontra = 2,5× šteta napada junaka. Izmicanje: neranjivost na najavljene udarce 0,5 s.
-- **Promašaj**: pun hlađenje 3,75 s igre (3 prave s). Skok izmicanja se desi i bez pretnje.
-- Junak koji je pao od udarca ne dobija štetu nazad (tolerancija važi samo za žive).
+- **Promašaj**: puno hlađenje 3,75 s igre (3 prave s). Skok izmicanja se desi i bez pretnje.
+- Junak koji je pao od udarca ne dobija štetu nazad (tolerancija važi samo za žive). Kasni pritisak vraća samo štetu,
+  ne i omamu ili guranje tog udarca.
 
 ## Kombo brojač
 
@@ -68,7 +69,7 @@ counter }, dodge { dist, iframes }, heavy { every, t, mult, radius }, roles { ul
 
 - Okruglo dugme uz desni palac (`layout.js`, `komboBtn`): najbliže slobodno mesto luku magija koje ne dira magije,
   torbu, nepokretne palice (i najveće), gornju traku ni dugmad zuma kod mini-mape. Proverava se na 10 veličina ekrana.
-- Natpis: „Parry“ / „Izmakni“ / „Završni“; prsten oko dugmeta = brojač (10 crtica); hlađenje kao kod magija.
+- Natpis: „Parry“ / „Izmakni“ / „Završni“; zlatni prsten oko dugmeta i broj gore = brojač; hlađenje kao kod magija.
 - Pretnja (najavljen udarac pada na junaka): dugme svetli crveno. Uspeh: zeleni bljesak i vibracija `[30, 20, 60]`;
   završni: `[40, 30, 80]`; pritisak: kratka 15 ms.
 - Računar: na dugmetu piše `Space`.
