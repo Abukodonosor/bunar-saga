@@ -4,6 +4,7 @@
 // 'repair' | 'broken' | 'closed' | 'opened' | 'charge' | 'income' | 'leak' | 'cleared' | 'open', ... }.
 // Sve je deterministicko (redosled, s.rng), kao i ostatak simulacije.
 import { createTdGrid, allRoutes, routeFor, cellWhy } from '../world/td.js';
+import { crowdTick, strayCount } from './td-crowd.js';
 import { MASK_ENEMY } from '../world/nav.js';
 import { emit } from './units.js';
 import { spawnEnemy } from './spawn.js';
@@ -27,7 +28,7 @@ import {
   initPath,
   syncTower,
   lanePath,
-  laneLine,
+  laneLines,
   openLanes,
   pathCells,
   coverAt,
@@ -281,6 +282,7 @@ export function tickTdPhase(s, ph, dt) {
     count = W.count ?? 1;
   if (!T || T.state === 'done') return false;
   if (s.tick % 15 === 0) watchPaths(s);
+  crowdTick(s, dt); // guzva u koridoru: deo cudovista izlazi na bok (td-crowd.js)
   if (T.state === 'build') {
     if ((T.t -= dt) <= 0) startWave(s);
     return false;
@@ -632,6 +634,12 @@ export function tdView(s, h) {
     mine: T.towers.filter(x => x.owner === h).length,
     pick: h.tdPick ?? null,
     spot: spot ? { ...spot } : null,
+    strays: strayCount(s), // lutalice van koridora (telefon: kratka poruka kad se pojave)
+    // kontrolne tacke koje upravo svetle (cudoviste ih je proslo u poslednjih 1,2 s): [[x, z], ...]
+    lit: [...(T.cpT ?? [])]
+      .filter(([, t0]) => (s.t ?? 0) - t0 < 1.2)
+      .slice(0, 32)
+      .map(([k]) => k.split(',').map(Number)),
     // krugovi pri otvorenoj gradnji: domet junaka i mali krug oko Bunara u kom se ne gradi
     reach: reach(s),
     keep: T.grid.well ? { x: T.grid.well.x, z: T.grid.well.z, r: T.grid.keep } : null,
@@ -679,24 +687,35 @@ function selView(s, h) {
 
 // Put otvorenih staza: duzina u poljima i koliko je produzen u odnosu na praznu mapu. Linije se salju samo onome ko ih
 // gleda (h.tdPath), a zatvorena staza uvek, sa kulom koju cudovista ruse.
+// Put ide po delovima izmedju kontrolnih tacaka: `lanes` su DELOVI puta otvorenih staza (svaki jednom, iako ga dele
+// staze), sa svojom duzinom, bojom i kulom koju rusi kad je zatvoren; duzina i produzenje su po stazi.
 export function pathView(s, h = null) {
-  const lanes = openLanes(s).map(L => {
-    const p = lanePath(s, L),
-      t = p.tower;
-    return {
-      len: Math.round(p.len),
-      base: Math.round(L.base),
-      open: p.open,
-      target: t ? { id: t.id, name: t.def.name, x: t.x, z: t.z } : null,
-      line: !p.open || !h || h.tdPath ? laneLine(s, L) : null,
-    };
+  const totals = openLanes(s).map(L => {
+    const p = lanePath(s, L);
+    return { len: Math.round(p.len), base: Math.round(L.base), open: p.open };
   });
-  const free = lanes.filter(L => L.open);
+  const seen = new Set(),
+    lanes = [];
+  for (const L of openLanes(s))
+    for (const g of laneLines(s, L)) {
+      if (seen.has(g.id)) continue;
+      seen.add(g.id);
+      const t = g.tower;
+      lanes.push({
+        id: g.id,
+        len: g.len,
+        open: g.open,
+        target: t ? { id: t.id, name: t.def.name, x: t.x, z: t.z } : null,
+        line: !g.open || !h || h.tdPath ? g.line : null,
+      });
+    }
+  const free = totals.filter(L => L.open);
   return {
     on: !!h?.tdPath,
     len: free.length ? Math.min(...free.map(L => L.len)) : 0,
     grow: free.length ? Math.min(...free.map(L => L.len - L.base)) : 0,
-    closed: lanes.length - free.length,
+    closed: totals.length - free.length,
+    totals, // po stazi: { len, base, open }
     lanes,
   };
 }

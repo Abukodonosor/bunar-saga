@@ -28,7 +28,7 @@ function parsePath(p) {
     len: n(p.len),
     grow: n(p.grow),
     closed: n(p.closed),
-    lanes: list(p.lanes, 8, L => {
+    lanes: list(p.lanes, 64, L => {
       if (!isObj(L)) return null;
       const t = isObj(L.target) ? L.target : null;
       return {
@@ -112,6 +112,10 @@ function parseTd(t) {
     keep: isObj(t.keep)
       ? { x: num(t.keep.x, 0, 9999, 0), z: num(t.keep.z, 0, 9999, 0), r: num(t.keep.r, 0, 20, 0) }
       : null,
+    strays: Math.round(num(t.strays, 0, 999, 0)),
+    lit: list(t.lit, 32, q =>
+      Array.isArray(q) && q.length === 2 ? [num(q[0], 0, 9999, 0), num(q[1], 0, 9999, 0)] : null,
+    ),
     // cx, cz, range: gde prikaz B crta mesto i krug dometa
     spot: sp
       ? {

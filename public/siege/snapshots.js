@@ -82,6 +82,7 @@ export function createSnapshotter({ content = null, hz = HZ } = {}) {
           (u.elite ? FLAG.elite : 0) |
           (u.fly ? FLAG.fly : 0) |
           (tg ? FLAG.target : 0) |
+          (u.td?.stray ? FLAG.stray : 0) |
           (u.side === 1 ? FLAG.foe : 0),
         ex: Math.round((u.r ?? 0.4) * 100),
       });

@@ -3,6 +3,7 @@
 // ide do prve kule na najjeftinijem putu i rusi je. Letaci ne gledaju kule. Junaci prolaze kroz kule (nav maska).
 import { createFlow, tracePath, turns, BLOCK } from '../world/td-flow.js';
 import { routeFor } from '../world/td.js';
+import { initRoutes, applyRoutes, routeTrace, currentSeg, followSeg } from './td-route.js';
 import { MASK_ENEMY } from '../world/nav.js';
 import { emit, setAnim, buffSum } from './units.js';
 
@@ -13,9 +14,10 @@ const r1 = v => Math.round(v * 10) / 10;
 
 export function initPath(s) {
   const T = s.td;
-  T.flow = createFlow(T.grid);
+  T.flow = createFlow(T.grid); // zajednicko polje: poslednji deo do Bunara (posle poslednje kontrolne tacke)
   T.ver = 0; // menja se kad se promeni put (gradnja, prodaja, rusenje, popravka)
-  for (const L of T.lanes) L.base = tracePath(T.flow, L.spawn).len;
+  initRoutes(s); // polja delova puta izmedju kontrolnih tacaka (td-route.js)
+  for (const L of T.lanes) L.base = laneTrace(s, L).len;
 }
 
 // Cena prolaska: ziva kula je prepreka; jaca kosta vise, pa se bira najslabija. Zivot se gleda u cetvrtinama, da se
@@ -34,20 +36,50 @@ export function syncTower(s, t, gone = false) {
     if (solid) s.nav.setBlock?.(t.id, t.cells, MASK_ENEMY);
     else s.nav.clearBlock?.(t.id);
   }
-  if (T.flow.update(t.cells.map(i => [i, c]))) T.ver++;
+  const changes = t.cells.map(i => [i, c]);
+  const a = T.flow.update(changes),
+    b = applyRoutes(s, changes);
+  if (a || b) T.ver++;
+}
+
+// Put staze po njenim rutama (sve grane), deo po deo: { cells (svi delovi), segs: [{ id, cells, len, open, wall }],
+// len (prosek ruta: cudovista se ravnomerno dele), open (sve rute slobodne), wall (polje prve kule koju bi rusili) }
+function laneTrace(s, L) {
+  const seen = new Map();
+  let sum = 0,
+    open = true,
+    wall = -1;
+  for (const ids of L.routes) {
+    const r = routeTrace(s, ids);
+    sum += r.len;
+    open &&= r.open;
+    for (const g of r.segs) {
+      if (!seen.has(g.id)) seen.set(g.id, g);
+      if (!g.open && wall < 0) wall = g.wall;
+    }
+  }
+  const segs = [...seen.values()];
+  return { segs, cells: segs.flatMap(g => g.cells), len: L.routes.length ? sum / L.routes.length : 0, open, wall };
 }
 
 // put staze (kes do sledece promene): { cells, len, open, tower (koju ce rusiti) }
 export function lanePath(s, L) {
   if (L.path?.ver === s.td.ver) return L.path;
-  const p = tracePath(s.td.flow, L.spawn);
-  L.path = { ...p, ver: s.td.ver, tower: p.wall >= 0 ? s.td.cell.get(p.wall) : null, pts: null };
+  const p = laneTrace(s, L);
+  L.path = { ...p, ver: s.td.ver, tower: p.wall >= 0 ? s.td.cell.get(p.wall) : null };
   return L.path;
 }
-// tacke skretanja zaokruzene za crtanje: [x, z, x, z, ...]
-export function laneLine(s, L) {
-  const p = lanePath(s, L);
-  return (p.pts ??= turns(s.td.flow, p.cells).flatMap(([x, z]) => [r1(x), r1(z)]));
+// delovi puta staze za crtanje: [{ id, len, open, tower, line: [x, z, x, z, ...] }] (tacke skretanja)
+export function laneLines(s, L) {
+  const p = lanePath(s, L),
+    g = { w: s.td.grid.w };
+  return (p.lines ??= p.segs.map(q => ({
+    id: q.id,
+    len: Math.round(q.len),
+    open: q.open,
+    tower: q.wall >= 0 ? (s.td.cell.get(q.wall) ?? null) : null,
+    line: turns(g, q.cells).flatMap(([x, z]) => [r1(x), r1(z)]),
+  })));
 }
 export const openLanes = s => s.td.lanes.filter(L => L.from <= s.td.wave + 1);
 
@@ -83,15 +115,20 @@ export function tryCells(s, cells) {
   if (!cells.some(i => on.has(i))) r = { closes: false, grow: 0 };
   else {
     const before = lanes.map(L => lanePath(s, L));
-    const old = cells.map(i => [i, T.flow.toll[i]]);
+    const old = cells.map(i => [i, T.cell.get(i)?.toll ?? 0]);
     T.flow.update(cells.map(i => [i, BLOCK]));
+    applyRoutes(
+      s,
+      cells.map(i => [i, BLOCK]),
+    );
     r = { closes: false, grow: 0 };
     for (const [k, L] of lanes.entries()) {
-      const p = tracePath(T.flow, L.spawn);
+      const p = laneTrace(s, L);
       if (!p.open) r.closes = true;
       else if (before[k].open) r.grow = Math.max(r.grow, p.len - before[k].len);
     }
     T.flow.update(old);
+    applyRoutes(s, old);
   }
   T.tried.map.set(key, r);
   return r;
@@ -137,6 +174,30 @@ export function steer(s, e) {
     out.x = (tx - e.x) / l;
     out.z = (tz - e.z) / l;
     return out;
+  }
+  // ruta: deo po deo izmedju kontrolnih tacaka, u koridoru dela (td-route.js); zatvoren deo = rusi kulu
+  const seg = currentSeg(s, e);
+  if (seg !== null) {
+    const r = followSeg(s, e, seg);
+    if (r && r.wall !== undefined) {
+      const t = T.cell.get(r.wall);
+      if (t && boxD(t, e) <= hitReach(e)) {
+        st.hit = t;
+        out.x = out.z = 0;
+        out.stop = true;
+        return out;
+      }
+      if (t) {
+        const l = Math.hypot(t.x - e.x, t.z - e.z) || 1;
+        out.x = (t.x - e.x) / l;
+        out.z = (t.z - e.z) / l;
+        return out;
+      }
+    } else if (r) {
+      st.dx = r.x; // smer kretanja: guzva se meri ispred (td-crowd.js)
+      st.dz = r.z;
+      return r;
+    }
   }
   const i = Math.floor(e.z) * T.grid.w + Math.floor(e.x);
   if (!Number.isFinite(T.flow.dist[i])) return null; // gurnuto van poda: obicno polje bunara

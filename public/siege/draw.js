@@ -28,6 +28,8 @@ const RED = hex('#e2453c'),
   BUILD_NO = hex('#e2453c'),
   BUILD_REACH = hex('#9fd8ff'), // krug dometa gradnje oko junaka
   SELECTED = hex('#ffd36b'), // izabrana TD kula (panel uz nju)
+  STRAY = hex('#ffb43a'), // TD lutalica
+  CP_LIT = hex('#9fe3ff'), // TD kontrolna tacka kad talas prolazi
   BUILD_WARN = hex('#ffc23a'),
   RUBBLE = hex('#4a4640'),
   CHARGE = hex('#8fe0ff'),
@@ -422,6 +424,17 @@ export function createSiegeDraw(r, vox, content, sprite) {
           t,
         );
       }
+      // TD: kontrolna tacka svetli kratko kad je cudoviste prodje (s.td.cpT: kljuc tacke -> vreme)
+      if (s.td?.cpT)
+        for (const [key, t0] of s.td.cpT) {
+          const age = (s.t ?? 0) - t0;
+          if (age > 1.2) continue;
+          const [x, z] = key.split(',').map(Number),
+            y = nav.height(x, z),
+            a = 1 - age / 1.2;
+          r.ring(x, z, 2.2 + age, CP_LIT, 0.9 * a, y + 0.1);
+          r.decal(x, y + 0.09, z, 2, 2, 0, 1, 0.04, CP_LIT, 0.35 * a, true);
+        }
       // TD: kula koju je igrac kliknuo (h.tdSel, panel uz nju): zlatni okvir otiska i krug dometa
       if (s.td && !s.over)
         for (const h of s.heroes ?? []) {
@@ -489,6 +502,18 @@ export function createSiegeDraw(r, vox, content, sprite) {
           );
         }
         if ((e.boss || e.elite) && pos && e.range < 3) swing(e, pos, e.boss ? BOSS : RED, (e.range ?? 1.5) + 0.6, 120);
+        // TD lutalica (izasla iz koridora zbog guzve): zuta oznaka iznad glave i isprekidan put ispred nje
+        if (pos && e.td?.stray) {
+          const y = nav.height(pos.x, pos.z);
+          r.glow('pyr', pos.x, y + 2.6 + Math.sin(t * 5) * 0.15, pos.z, 0.35, 0.45, 0.35, 0, STRAY, 0.95, Math.PI);
+          const c = e.td.path?.cells ?? [],
+            w = s.td?.grid.w ?? 1;
+          for (let k = (e.td.path?.k ?? 0) + 2; k < c.length && k < (e.td.path?.k ?? 0) + 40; k += 3) {
+            const x = (c[k] % w) + 0.5,
+              z = Math.floor(c[k] / w) + 0.5;
+            r.decal(x, nav.height(x, z) + 0.08, z, 0.22, 0.22, 0, 1, 0, STRAY, 0.7, true);
+          }
+        }
       }
       for (const m of s.summons ?? []) {
         if (!here(m)) continue;

@@ -38,6 +38,8 @@ const RED = hex('#e2453c'),
 const colorOf = c => (typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c) ? hex(c) : [1, 1, 1]);
 const REACH = colorOf('#9fd8ff'); // TD: krug dometa gradnje oko junaka
 const SELECTED = colorOf('#ffd36b'); // TD: izabrana kula
+const STRAY = colorOf('#ffb43a'); // TD: lutalica
+const CP_LIT = colorOf('#9fe3ff'); // TD: kontrolna tacka kad talas prolazi
 
 // heightAt(x, z) = visina tla (teren); gfx = gfxSettings(...) iz prefs.js
 export function createSnapDraw(r, vox, content, sprite) {
@@ -138,10 +140,16 @@ export function createSnapDraw(r, vox, content, sprite) {
     build: null, // TD: mesto za kulu (game3d.setBuild)
     rings: null, // TD: { reach, keep } dok je gradnja otvorena
     sel: null, // TD: izabrana kula { x, z, range }
+    lit: [], // TD: kontrolne tacke koje svetle
     path: [], // TD: put cudovista kroz lavirint (game3d.setPath)
     // frame = interp.sample(...); meId = moj junak; color = moja boja
     draw(frame, heightAt, gfx, t) {
       drawPaths(r, api.path, heightAt, t);
+      for (const [x, z] of api.lit ?? []) {
+        const y = heightAt(x, z);
+        r.ring(x, z, 2.4, CP_LIT, 0.8, y + 0.1);
+        r.decal(x, y + 0.09, z, 2, 2, 0, 1, 0.04, CP_LIT, 0.3, true);
+      }
       if (api.sel) {
         const q = api.sel,
           y = heightAt(q.x, q.z);
@@ -200,6 +208,21 @@ export function createSnapDraw(r, vox, content, sprite) {
             unit(e, heightAt, gfx, { lod, barW: e.flags & FLAG.elite ? 1.4 : e.type === 'summon' ? 0.5 : 0.8 });
             if (e.flags & FLAG.target && !(e.flags & FLAG.dead))
               r.ring(e.x, e.z, (e.r ?? 0.4) + 0.45, RED, 0.95, heightAt(e.x, e.z) + 0.06);
+            // TD lutalica: zuta oznaka iznad glave
+            if (e.flags & FLAG.stray && !(e.flags & FLAG.dead))
+              r.glow(
+                'pyr',
+                e.x,
+                heightAt(e.x, e.z) + 2.6 + Math.sin(t * 5) * 0.15,
+                e.z,
+                0.35,
+                0.45,
+                0.35,
+                0,
+                STRAY,
+                0.95,
+                Math.PI,
+              );
             break;
           }
           case 'hero':

@@ -102,7 +102,7 @@ test('snimak: los ulaz ne prolazi, brojevi se ogranicavaju', () => {
   assert.equal(ct.list[1], '', 'losa niska postaje prazna');
   const big = decodeSnap({ k: 'snap', m: 1, t: 0, e: [1, 1, 0, -50, 1e12, 999, 0, -4, 1e9, 1e9, 0] }, ct);
   const e = big.frame.ents[0];
-  assert.ok(e.x === 0 && e.z > 0 && e.hp === 1 && e.flags === 255 && e.animT === 0);
+  assert.ok(e.x === 0 && e.z > 0 && e.hp === 1 && e.flags === 511 && e.animT === 0); // 9 bita (i lutalica)
 });
 
 test('ugao: kvantizacija i najkraci put interpolacije', () => {

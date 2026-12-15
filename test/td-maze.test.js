@@ -40,7 +40,11 @@ function walkTime(s, kind) {
   }
   return Infinity;
 }
-const way = s => pathView(s).lanes[0];
+// put prve staze: duzina i osnova po stazi, i kula koju rusi zatvoren deo puta
+const way = s => {
+  const v = pathView(s);
+  return { ...v.totals[0], target: v.lanes.find(l => !l.open)?.target ?? null };
+};
 
 test('zid produzava put: redovi sa naizmenicnim prolazom, i cudoviste ga zaista duze prelazi', () => {
   const s = calm();
@@ -214,7 +218,10 @@ test('blato na putu produzava vreme prolaska', () => {
   const s = calm();
   quiet(s);
   const t0 = walkTime(s);
-  for (const at of spots(s, { trap: true, gap: 4 }).slice(0, 5)) {
+  // blato na ulaznom delu, kroz koji prolaze sve grane prve staze (i probno cudoviste)
+  for (const at of spots(s, { trap: true, gap: 4 })
+    .filter(a => a.cz < 36)
+    .slice(0, 5)) {
     const t = tower(s, buildAt(s, 'p1', 'velesovo-blato', at));
     for (const branch of [undefined, 0]) siegeCommand(s, 'p1', { kind: 'upgrade', tower: t.id, branch });
   }
@@ -263,7 +270,7 @@ test('botovi: plan su redovi sa naizmenicnim prolazom; prave lavirint i popravlj
   playMatch(s, { maxMin: 6 });
   const walls = s.td.towers.filter(t => t.def.wall).length;
   assert.ok(walls >= 15, `zidova ${walls}`);
-  const best = Math.max(...pathView(s).lanes.map(l => l.len - l.base));
+  const best = Math.max(...pathView(s).totals.map(l => l.len - l.base));
   assert.ok(best >= 20, `put produzen za ${best}`);
 });
 

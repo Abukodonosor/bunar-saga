@@ -614,6 +614,7 @@ export function createHud(opts) {
       if (ev.e === 'maze' && ev.kind === 'broken' && ms > bannerUntil)
         banner(tx('td.broken', { name: towerName }), ms, 1.5, 'danger');
       if (ev.e === 'maze' && ev.kind === 'closed') banner(tx('td.closed', { name: towerName }), ms, 3.5, 'danger');
+      if (ev.e === 'maze' && ev.kind === 'strays') banner(tx('td.strays'), ms, 3, 'danger');
       if (ev.e === 'maze' && ev.kind === 'opened' && ms > bannerUntil) banner(tx('td.opened'), ms, 1.5, 'good');
       if (ev.e === 'teleport') banner(ev.to === 'main' ? tx('back') : tx('teleport'), ms, 2.5, 'phase');
       // bosovi: najava, faza, oklop (ptica), pad sa nagradom

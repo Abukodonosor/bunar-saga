@@ -152,6 +152,24 @@ export default function generate() {
     }
   });
 
+  // 1b) kontrolne tacke (kraj svakog dela puta, osim ulaza u kameni krug): par kamenih stubova uz ivicu poda,
+  // popreko na smer dolaska; svetle dok talas prolazi (siege/draw.js, phone/draw-snap.js)
+  const cps = new Map();
+  for (const q of paths) {
+    const e = q.points[q.points.length - 1],
+      b = q.points[q.points.length - 2];
+    if (Math.hypot(e[0] - C, e[1] - C) < 9 || cps.has(String(e))) continue;
+    cps.set(String(e), [e, b]);
+  }
+  for (const [e, b] of cps.values()) {
+    const dx = e[0] - b[0],
+      dz = e[1] - b[1],
+      l = Math.hypot(dx, dz) || 1,
+      px = -dz / l,
+      pz = dx / l;
+    for (const s of [-1, 1]) prop('stub', e[0] + px * s * (FLOOR + 1), e[1] + pz * s * (FLOOR + 1), 0, { far: 1 });
+  }
+
   // 2) teren: pod oko puteva i kameni krug, ostalo pune mase po oblasti
   const kind = new Array(W * H),
     level = new Uint8Array(W * H).fill(1);

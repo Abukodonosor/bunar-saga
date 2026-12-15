@@ -41,6 +41,7 @@ export const FLAG = Object.freeze({
   target: 32, // moja zakljucana meta
   me: 64,
   foe: 128, // strana neprijatelja
+  stray: 256, // TD: lutalica van koridora (oznaka iznad glave)
 });
 
 const TAU = Math.PI * 2;
@@ -90,7 +91,7 @@ function entInts(e, table) {
     table.id(e.anim ?? 'idle'),
     clampInt((e.animT ?? 0) * 100, 0, 65535),
     clampInt((e.hp ?? 1) * 100, 0, 100),
-    clampInt(e.flags ?? 0, 0, 255),
+    clampInt(e.flags ?? 0, 0, 511),
     ex,
   ];
 }
@@ -170,7 +171,7 @@ export function decodeSnap(d, table) {
     const model = str(a[o + 2]),
       anim = str(a[o + 6]);
     if (model === null || anim === null) missing = true;
-    const flags = clampInt(a[o + 9], 0, 255);
+    const flags = clampInt(a[o + 9], 0, 511);
     const ex = clampInt(a[o + 10], 0, 65535);
     ents.push({
       id: a[o],

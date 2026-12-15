@@ -18,7 +18,8 @@ import { createTerrain } from '../engine/render/terrain.js';
 import { createCamera, frameCamera, pickGround } from '../engine/render/camera.js';
 import { createVoxelRenderer } from '../engine/voxel/render.js';
 import { gateCells } from '../engine/world/castle.js';
-import { routeFor, allRoutes, createTdGrid, canBuild, KEEP, GATE } from '../engine/world/td.js';
+import { routeFor, allRoutes, createTdGrid, canBuild, KEEP, GATE, CHECKPOINT } from '../engine/world/td.js';
+import { checkpointsOf } from '../siege/minimap.js';
 import { PLAYER_COLORS } from '../logic/chars.js';
 import contentIndex from '../content/index.js';
 import { createRegistry } from '../engine/content/registry.js';
@@ -359,6 +360,9 @@ function drawTd(P) {
   };
   if (map.well) circle(map.well, keep);
   for (const l of map.lanes) if (l.spawn) circle(l.spawn, gate);
+  // kontrolne tacke (krajevi delova puta): cudovista ih prolaze redom, oko njih se ne gradi
+  pc.strokeStyle = '#9fe3ff';
+  for (const q of checkpointsOf(map)) circle({ x: q[0], z: q[1] }, CHECKPOINT);
   const cur = curPath();
   for (const p of map.paths ?? []) {
     const lane = map.lanes.find(l => l.id === p.lane);

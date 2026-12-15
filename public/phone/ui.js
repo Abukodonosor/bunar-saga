@@ -80,6 +80,7 @@ export function createPhoneUI(root, opts = {}) {
     zoom = loadZoom(),
     zoomSent = BASE, // sirina pogleda koju domacin zna (bez poruke racuna sa podrazumevanom)
     lastGapAsk = 0,
+    lastStrays = 0, // TD: broj lutalica u proslom pogledu
     shopTitle = null,
     meta = new Map(); // id predmeta -> { icon, rarity, recipe } (7.11)
 
@@ -958,12 +959,17 @@ export function createPhoneUI(root, opts = {}) {
     const sel = tdp.open ? null : (ext.td?.sel ?? null);
     tds.update(sel, view.hero.gold);
     g3d?.setSel?.(sel);
+    g3d?.setLit?.(ext.td?.lit ?? []);
     g3d?.setBuild?.(tdp.open ? ext.td?.spot : null, ext.td?.size, { reach: ext.td?.reach, keep: ext.td?.keep });
     // linije puta kroz lavirint: na zahtev, a zatvorena staza uvek
     g3d?.setPath?.(ext.td?.path?.lanes.filter(l => ext.td.path.on || !l.open) ?? []);
     const shut = ext.td?.path?.lanes.find(l => !l.open)?.target?.name ?? null;
     if (shut && shut !== lastShut) showToast(tr('td.shut', { name: shut }), 3500);
     lastShut = shut;
+    // guzva u koridoru: lutalice izlaze na bok (kratko, kad se pojave)
+    const strays = ext.td?.strays ?? 0;
+    if (strays > 0 && !lastStrays) showToast(tr('td.strays'), 3000);
+    lastStrays = strays;
     toolsBtn.hidden = !list.length && !ext.td;
     // TD: cekic je gradnja; broj kula na njemu i mala tacka kad ima zlata za neku kulu (opsada: popravke kapija)
     const td = ext.td,
