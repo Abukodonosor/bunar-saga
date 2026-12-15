@@ -40,6 +40,56 @@ function parsePath(p) {
   };
 }
 
+// kula u blizini ili izabrana: ime, nivo, cene
+function parseTower(hr) {
+  if (!isObj(hr) || !safeId(hr.id)) return null;
+  return {
+    id: safeId(hr.id),
+    name: safeText(hr.name, LIMITS.name),
+    level: level(hr.level),
+    max: level(hr.max),
+    up: cost(hr.up),
+    sell: cost(hr.sell),
+    repair: cost(hr.repair),
+    broken: hr.broken === true,
+    power: Math.round(num(hr.power, 0, 999, 100)),
+    branches: Array.isArray(hr.branches)
+      ? list(hr.branches, 2, b =>
+          isObj(b) ? { name: safeText(b.name, LIMITS.name), desc: safeText(b.desc), cost: cost(b.cost) ?? 0 } : null,
+        )
+      : null,
+  };
+}
+
+// izabrana kula (klik): panel uz nju sa prodajom, unapredjenjem i popravkom
+const WHYS = ['broken', 'maxLevel', 'far', 'noGold', 'owner'];
+function parseSel(x) {
+  const b = parseTower(x);
+  if (!b) return null;
+  const g = isObj(x.gain) ? x.gain : null;
+  return {
+    ...b,
+    hp: Math.round(num(x.hp, 0, 1e6, 0)),
+    maxHp: Math.round(num(x.maxHp, 1, 1e6, 1)),
+    range: num(x.range, 0, 30, 0),
+    x: num(x.x, 0, 9999, 0),
+    z: num(x.z, 0, 9999, 0),
+    wall: x.wall === true,
+    near: x.near === true,
+    reach: num(x.reach, 0, 20, 4.5),
+    upWhy: WHYS.includes(x.upWhy) ? x.upWhy : null,
+    sellWhy: WHYS.includes(x.sellWhy) ? x.sellWhy : null,
+    sellConfirm: x.sellConfirm === true,
+    gain: g
+      ? {
+          dmg: Math.round(num(g.dmg, -1e5, 1e5, 0)),
+          range: num(g.range, -30, 30, 0),
+          hp: Math.round(num(g.hp, -1e6, 1e6, 0)),
+        }
+      : null,
+  };
+}
+
 // TD rezim (docs/KONTROLE.md 5): talas, mesto ispred junaka, vrste kula, kula u blizini
 function parseTd(t) {
   if (!isObj(t)) return null;
@@ -88,27 +138,8 @@ function parseTd(t) {
           }
         : null;
     }),
-    here:
-      hr && safeId(hr.id)
-        ? {
-            id: safeId(hr.id),
-            name: safeText(hr.name, LIMITS.name),
-            level: level(hr.level),
-            max: level(hr.max),
-            up: cost(hr.up),
-            sell: cost(hr.sell),
-            repair: cost(hr.repair),
-            broken: hr.broken === true,
-            power: Math.round(num(hr.power, 0, 999, 100)),
-            branches: Array.isArray(hr.branches)
-              ? list(hr.branches, 2, b =>
-                  isObj(b)
-                    ? { name: safeText(b.name, LIMITS.name), desc: safeText(b.desc), cost: cost(b.cost) ?? 0 }
-                    : null,
-                )
-              : null,
-          }
-        : null,
+    here: parseTower(hr),
+    sel: parseSel(t.sel),
   };
 }
 

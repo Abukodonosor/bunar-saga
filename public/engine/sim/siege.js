@@ -24,6 +24,7 @@ import {
   repairTd,
   pickTower,
   showPath,
+  selectTower,
   siegeStep,
   isTdTower,
   tickTdTowers,
@@ -276,6 +277,8 @@ export function siegeCommand(s, pid, cmd) {
       return pickTower(s, h, cmd.type);
     case 'path':
       return showPath(s, h, cmd.on);
+    case 'select':
+      return selectTower(s, h, cmd);
     case 'sell':
       return sellTower(s, h, cmd.tower);
     case 'item':

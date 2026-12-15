@@ -428,6 +428,21 @@ export function pickTower(s, h, type) {
   h.tdPick = typeOf(s, type)?.id ?? null;
   return OK;
 }
+// select { tower } | { x, z } | { tower: null }: kula ili zid koji je igrac kliknuo (panel uz nju). Gleda se bilo koja
+// kula na mapi; prodaja i unapredjenje i dalje traze domet (sellTower, upgradeTd). Klik na prazno tlo zatvara panel.
+export function selectTower(s, h, { tower, x, z } = {}) {
+  const T = s.td;
+  if (!T) return fail('noTd');
+  let t = null;
+  if (tower !== undefined && tower !== null) t = T.byId.get(tower) ?? null;
+  else if (Number.isFinite(x) && Number.isFinite(z)) {
+    const cx = Math.floor(x),
+      cz = Math.floor(z);
+    if (cx >= 0 && cz >= 0 && cx < T.grid.w && cz < T.grid.h) t = T.cell.get(cz * T.grid.w + cx) ?? null;
+  }
+  h.tdSel = t?.id ?? null;
+  return { ok: true, id: h.tdSel };
+}
 // path { on }: igrac gleda put cudovista kroz lavirint (linija i duzina)
 export function showPath(s, h, on) {
   h.tdPath = !!on;
@@ -626,6 +641,39 @@ export function tdView(s, h) {
       return { id: d.id, name: d.name, cat: d.cat, cost, can: !why && h.gold >= cost, why };
     }),
     here: t && !h.dead ? towerView(s, h, t) : null,
+    sel: selView(s, h),
+  };
+}
+
+// Izabrana kula (h.tdSel) za panel uz nju: sve iz towerView, plus mesto, sme li junak da radi sa njom (domet), zasto
+// ne moze unapredjenje i sta ono daje. sellConfirm: skupa kula (nivo 4+) se prodaje tek posle brze potvrde.
+function selView(s, h) {
+  const t = h.tdSel ? s.td.byId.get(h.tdSel) : null;
+  if (!t || h.dead) return null;
+  const v = towerView(s, h, t),
+    near = nearTower(s, h, t),
+    cost = v.up ?? Math.min(...(v.branches ?? []).map(b => b.cost ?? Infinity));
+  const upWhy = t.broken ? 'broken' : t.level >= v.max ? 'maxLevel' : !near ? 'far' : h.gold < cost ? 'noGold' : null;
+  const next = !v.branches && t.level < v.max ? levelRow(t.def, t.level + 1, t.branch ?? 0) : null,
+    grown = buildCfg(s).hp ?? [1],
+    hpAt = L => (t.def.hp ?? 400) * grown[Math.min(grown.length, L) - 1];
+  return {
+    ...v,
+    x: t.x,
+    z: t.z,
+    wall: !!t.def.wall,
+    near,
+    reach: reach(s) + 1,
+    upWhy,
+    sellWhy: v.sell === null ? 'owner' : near ? null : 'far',
+    sellConfirm: t.level >= 4,
+    gain: next
+      ? {
+          dmg: Math.round((next.dmg ?? 0) - (t.st.dmg ?? 0)),
+          range: r1((next.range ?? 0) - (t.st.range ?? 0)),
+          hp: Math.round(hpAt(t.level + 1) - hpAt(t.level)),
+        }
+      : null,
   };
 }
 
@@ -686,4 +734,5 @@ export const costFor = (s, h, def) => priceFor(s, h, def, def.levels[0].cost);
 export const canPlaceType = (s, h, def) => typeRules(s, h, def).ok;
 export const tdFootprint = footprint;
 export { needsBranch, maxLevel, upCost, repairCost, openLanes, lanePath, pathCells, coverAt, tryCells };
+export { refundOf };
 export const siegeStep = (s, e, px, pz, dt) => tdSiege(s, e, px, pz, dt, hurtTower);

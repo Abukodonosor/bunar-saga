@@ -199,6 +199,8 @@ export function toPhoneView(v, ctx) {
                 branches: v.td.here.branches,
               }
             : null,
+          // izabrana kula (klik): panel uz nju; ceo oblik je mali, pa ide kakav jeste (parseViewExt ga proverava)
+          sel: v.td.sel ?? null,
         }
       : null,
     map: {
