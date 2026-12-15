@@ -608,6 +608,8 @@ export function parseView(d) {
       ga: parsePoints(m.ga, 16), // zive kapije
       gb: parsePoints(m.gb, 16), // srusene kapije
       sh: parsePoints(m.sh, 16), // kule-prodavnice
+      op: parseTriples(m.op, 32, 1), // predstraze [x, z, ziva 0/1]
+      vl: parseTriples(m.vl, 16, 2), // sela [x, z, 0 zivo / 1 gori / 2 spaljeno]
       cs: parsePoints(m.cs, 2).length === 4 ? parsePoints(m.cs, 2) : [], // zamak [x0, z0, x1, z1]
       rm: parseRects(m.rm, 32), // sobe dogadjaja
       ar: parseRects(m.ar, 8), // arene

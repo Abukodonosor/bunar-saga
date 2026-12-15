@@ -1427,6 +1427,21 @@ export function createPhoneUI(root, opts = {}) {
       },
       3,
     );
+    // predstraze uz staze: mali plavi kvadrat (srusena crvena); sela: zelena / narandzasta (gori) / siva tacka
+    const sq = (x, y, h) => g.rect(x - h, y - h, h * 2, h * 2);
+    const hut = (x, y, h) => (
+      g.moveTo(x - h, y + h),
+      g.lineTo(x - h, y),
+      g.lineTo(x, y - h),
+      g.lineTo(x + h, y),
+      g.lineTo(x + h, y + h)
+    );
+    each(m.op ?? [], (x, y, i) => shape(x, y, u * 1.6, m.op[i + 2] ? '#3a8dff' : '#e2453c', sq), 3);
+    each(
+      m.vl ?? [],
+      (x, y, i) => shape(x, y, u * 2.2, ['#5fd06a', '#ff9628', '#6d6a70'][m.vl[i + 2]] ?? '#5fd06a', hut),
+      3,
+    );
     // neprijateljske zgrade: kasarna = tamnocrven kvadrat, ledena kula = cijan trougao, srusene = sivi X
     all(m.br, u * 2 + 1, '#a02035');
     each(m.ic, (x, y) => shape(x, y, u * 2.6, '#8ff0ff', tri));

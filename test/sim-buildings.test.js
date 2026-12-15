@@ -3,7 +3,9 @@
 // stanje i efekat (zlato po talasu, jace predstraze) i obnavlja se posle talasa; sve deterministicki.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createSiege, siegeCommand } from '../public/engine/sim/siege.js';
+import { createSiege, siegeCommand, viewFor } from '../public/engine/sim/siege.js';
+import { toPhoneView } from '../public/siege/phone-view.js';
+import { parseView } from '../public/engine/net/protocol.js';
 import { hitDefense } from '../public/engine/sim/castle.js';
 import { seekBuilding } from '../public/engine/sim/buildings.js';
 import { createNav } from '../public/engine/world/nav.js';
@@ -185,4 +187,22 @@ test('deterministicko: isto seme, ista stanja zgrada', () => {
     return JSON.stringify([...s.outposts, ...s.houses].map(d => [d.id, Math.round(d.hp), d.state]));
   };
   assert.equal(play(), play());
+});
+
+test('mini-mapa telefona: predstraze i sela sa stanjem; pogled nosi stanja zgrada za 3D', () => {
+  const s = siege();
+  const o = s.outposts[0],
+    v = s.villages[0];
+  hitDefense(s, o, 1e9, null);
+  for (const d of v.houses) hitDefense(s, d, 1e9, null);
+  run(s, 0.1);
+  const raw = toPhoneView(viewFor(s, 'p1'), { content: s.content });
+  const p = parseView(JSON.parse(JSON.stringify(raw)));
+  assert.equal(p.map.op.length, s.outposts.length * 3);
+  assert.equal(p.map.op.filter((_, i) => i % 3 === 2 && _ === 0).length, 1, 'jedna srusena predstraza');
+  assert.ok(
+    p.map.vl.some((x, i) => i % 3 === 2 && x === 1),
+    'selo gori',
+  );
+  assert.ok(raw.bld.some(([id, st]) => id === o.id && st === 1));
 });

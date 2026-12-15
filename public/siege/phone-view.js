@@ -44,6 +44,8 @@ function mapV2(mm, size) {
       size,
     ),
     sh: flatQ(mm.shops || [], size),
+    op: flatQ(mm.outposts || [], size, p => p[2]), // predstraze [x, z, ziva]
+    vl: flatQ(mm.villages || [], size, p => p[2]), // sela [x, z, 0 zivo / 1 gori / 2 spaljeno]
     cs: mm.castle ? [mm.castle[0], mm.castle[1], mm.castle[2], mm.castle[3]].map(v => up(v, size)) : [],
     rm: (mm.rooms || []).flatMap(r => r.map(v => up(v, size))),
     ar: (mm.arenas || []).flatMap(r => r.map(v => up(v, size))),

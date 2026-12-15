@@ -274,6 +274,9 @@ export function viewFor(s, pid) {
           ruins: [...at(mk.barracks, b => b.state === 'dead'), ...at(mk.ice, b => b.state === 'dead')],
           towers: mk.towers.map(t => [...q(t.x, t.z), t.state === 'alive' ? t.level : 0]),
           gates: mk.gates.map(g => [...q(g.x, g.z), g.state === 'alive' ? 1 : 0]),
+          // predstraze [qx, qz, ziva 1/0], sela [qx, qz, 0 zivo / 1 gori / 2 spaljeno]
+          outposts: mk.outposts.map(o => [...q(o.x, o.z), o.state === 'alive' ? 1 : 0]),
+          villages: mk.villages.map(v => [...q(v.x, v.z), v.state === 'burning' ? 1 : v.state === 'dead' ? 2 : 0]),
           shops: mk.shops.map(o => q(o.x, o.z)),
           castle: c?.rect ? rect(c.rect) : null,
           rooms: (s.map.rooms || []).map(r => rect(r.rect)),
