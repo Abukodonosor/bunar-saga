@@ -5,8 +5,21 @@ Stara 2D TD igra je u istoriji repoa (commit `0a8f34e`).
 
 ## Za probu: grana `test/nova-verzija` (2026-12-15)
 
-Lokalna integraciona grana: `origin/main` + `feat/phone-zoom` + `exp/td-heroj-i-kule`. Nije na GitHub-u i nije
-spojena u `main`.
+Lokalna integraciona grana za jedan PR (`test/nova-verzija` → `main`): `origin/main` + `feat/phone-zoom` +
+`exp/td-heroj-i-kule` + `fix/phone-camera`. Grane se spajaju ovde čim su zelene i prođu brzi auto-test. Opis PR-a:
+`docs/PR-OPIS.md`. Ručna proba: `docs/PROBA.md`. Nije na GitHub-u.
+
+**Brzi auto-test** (`node tools/quick-check.mjs`, 5 min simulacije):
+
+| Mapa        | Igrača | Greške | Zaglavljeni              | Bunar | Ubistava | Korak (prosek / najgori) | Prvi talas / događaj / boss |
+| ----------- | ------ | ------ | ------------------------ | ----- | -------- | ------------------------ | --------------------------- |
+| dolina-osam | 1      | nema   | 0                        | 100%  | 188      | 0,11 / 4 ms              | 8 s / 96 s / posle 5 min    |
+| dolina-osam | 4      | nema   | 0                        | 100%  | 398      | 0,3 / 8,5 ms             | 8 s / 96 s / posle 5 min    |
+| td-centar   | 1      | nema   | 0 (junak-bot čeka)       | 100%  | 118      | 0,03 / 2,6 ms            | 44 s / 160 s / 223 s        |
+| td-centar   | 4      | nema   | 0 (junaci-botovi čekaju) | 82%   | 338      | 0,11 / 7,3 ms            | 44 s / 160 s / 225 s        |
+
+Obe mape prolaze validaciju. „Junaci čekaju“ u TD-u su botovi koji stoje uz stazu duže od 20 s, a ne zaglavljivanje.
+`td-hodnici` sada nije izbor u lobiju.
 
 ```sh
 git switch test/nova-verzija && make start      # igra na portu 5577 (pre toga, ako treba: npm ci)
@@ -45,7 +58,7 @@ git switch test/nova-verzija && make start      # igra na portu 5577 (pre toga, 
 
 **Provereno**
 
-- `make check` na ovoj grani: 688 testova (687 prošlo, 1 preskočen), 9/9 merenja brzine, lint i format čisti.
+- `make check` na ovoj grani: 697 testova (696 prošlo, 1 preskočen), 9/9 merenja brzine, lint i format čisti.
 - U headless Chrome-u, bez servera:
   - `node tools/zoom-check.cjs`: zum, dva prsta, palice, pamćenje.
   - `node tools/td-check.cjs`: traka, lavirint, zatvoren put, grane, partija botova.
@@ -76,6 +89,8 @@ git switch test/nova-verzija && make start      # igra na portu 5577 (pre toga, 
 - TD: najgori korak simulacije sa 4 igrača je oko 28 ms (prosek 0,3 ms), kad se posle rušenja preračunaju putevi
   mnogih čudovišta odjednom; u igri to može da bude kratko zastajanje.
 - Kontrolne tačke se ne vide na mini-mapi telefona, a dužina pojedinačnog dela puta se ne ispisuje.
+- Kamera telefona u arenama i sobama je popravljena (junak je bio uz ivicu, ispod trake); ćoškovi i ivice su
+  pokriveni testom (`test/phone-camera.test.js`).
 - Voxel modeli kula po nivoima i granama (traženo) još nisu urađeni.
 
 ## Kako probati
