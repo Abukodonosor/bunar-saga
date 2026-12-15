@@ -27,7 +27,19 @@ partija opsade botovima: težina 1 pobeda za 24,7 / 23,6 / 20,6 min (1 / 4 / 8 i
 
 **Posle spajanja parry/kombo**: `make check` 725 testova (724 prošlo, 1 preskočen), 9/9 merenja brzine. Brzi
 auto-test bez grešaka i zaglavljenih, Bunar 100% na obe mape. Najgori korak je u tom merenju bio 25-45 ms, a i
-prosek je bio 2-3 puta veći nego ranije, jer je mašina bila opterećena paralelnim radom. Ponoviti na mirnoj mašini.
+prosek je bio 2-3 puta veći nego ranije, jer je mašina bila opterećena paralelnim radom.
+
+**Posle spajanja Hero Siege mape v4** (sve grane zajedno): `make check` 738 testova (737 prošlo, 1 preskočen),
+9/9 merenja brzine. Brzi auto-test bez grešaka i zaglavljenih, Bunar 100% na obe mape. Najgori korak je opet
+2,3-4 ms (prosek 0,03-0,25 ms), pa su ranijih 25-45 ms bili od opterećenja mašine.
+
+Cele partije botovima:
+
+| Mod    | Težina | 1 igrač         | 4 igrača        | 8 igrača        |
+| ------ | ------ | --------------- | --------------- | --------------- |
+| Opsada | 1      | pobeda 21,3 min | pobeda 23,6 min | pobeda 22,6 min |
+| Opsada | 3      | pobeda 23,5 min | pobeda 26,2 min | —               |
+| TD     | 1      | pobeda 19,9 min | pobeda 23,8 min | —               |
 
 ```sh
 git switch test/nova-verzija && make start      # igra na portu 5577 (pre toga, ako treba: npm ci)
