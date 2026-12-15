@@ -24,6 +24,7 @@ import { createRenderer } from '../render/gl.js';
 import * as sprite from '../render/sprites.js';
 import { createVoxelRenderer } from '../engine/voxel/render.js';
 import { createTerrain } from '../engine/render/terrain.js';
+import { buildingStateOf } from '../engine/sim/buildings.js';
 import { pickGround } from '../engine/render/camera.js';
 import { hostRoom } from '../net/rooms.js';
 import { fetchJoinUrl } from '../net/qrlink.js';
@@ -118,6 +119,14 @@ const drawProp = (rr, p, y, t) => {
   const md = content.model(p.model);
   if (md) vox.add(md, p.x, y, p.z, p.rot ?? 0, 'idle', t);
 };
+// stanje predstraza i kuca sela iz tekuce partije (teren bira model ruševine, vatru i dim); van partije sve je celo
+let bsFor = null,
+  bsFn = null;
+const bstate = id => {
+  if (!s) return 0;
+  if (bsFor !== s) ((bsFor = s), (bsFn = buildingStateOf(s)));
+  return bsFn(id);
+};
 const worlds = new Map(); // id mape -> { map, nav, terrain, director, cam, minimap }
 function worldFor(id) {
   let w = worlds.get(id);
@@ -126,7 +135,7 @@ function worldFor(id) {
   // mod bez kapija zamka (TD): teren ih ne crta (inace bi stajale zatvorene na putu cudovista)
   const noGates = content.modes.some(md => (md.map ?? LOBBY_MAP) === id && md.castle?.gates === false);
   w = { map: m, nav: id === LOBBY_MAP ? lobbyNav : createNav(m) };
-  w.terrain = createTerrain(r, m, { drawProp, castleStructures: !noGates });
+  w.terrain = createTerrain(r, m, { drawProp, castleStructures: !noGates, buildingState: bstate });
   w.director = createDirector({ map: m });
   w.cam = w.director.cam;
   w.minimap = createMinimap({ map: m, content });

@@ -8,6 +8,7 @@ const POTION = it => it && it.usable && it.kind === 'consumable';
 // kapija ili kula zamka -> dugmad „Popravi" / „Unapredi" (null cena = dugme se ne prikazuje)
 const defense = d => ({
   id: d.id,
+  ...(d.kind === 'outpost' || d.kind === 'house' ? { kind: d.kind, name: d.name } : {}),
   hp: d.hp,
   broken: d.broken,
   lvl: d.level,
@@ -167,6 +168,7 @@ export function toPhoneView(v, ctx) {
     ...(ctx.tree ? { tree: ctx.tree } : {}),
     gates: (v.gates || []).map(defense),
     towers: (v.towers || []).map(defense),
+    bld: v.bld || [],
     job: v.job ? { id: v.job.id, left: v.job.t } : null,
     // TD rezim: talas, gradnja ispred junaka, vrste kula, kula u blizini (telefon cita kroz parseViewExt)
     td: v.td

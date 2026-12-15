@@ -63,6 +63,14 @@ export function mapMarkers(s) {
     return { id: t.id, x: t.x, z: t.z, state: stateOf(st) ?? 'alive', level: st?.level ?? t.level ?? 1 };
   });
   const shops = map.shops?.length ? map.shops.map(o => ({ x: o.x, z: o.z, kind: o.kind })) : map.shop ? [map.shop] : [];
+  // predstraze i sela (buildings.js): iz simulacije, a pre partije (lobi, editor) iz mape, cele
+  const VST = { alive: 'alive', burning: 'burning', destroyed: 'dead' };
+  const outposts = s.outposts?.length
+    ? s.outposts.map(o => ({ id: o.id, x: o.x, z: o.z, state: o.broken ? 'dead' : 'alive' }))
+    : (map.outposts || []).map(o => ({ id: o.id, x: o.x, z: o.z, state: 'alive' }));
+  const villages = s.villages?.length
+    ? s.villages.map(v => ({ id: v.id, x: v.x, z: v.z, state: VST[v.state] ?? 'alive' }))
+    : (map.villages || []).map(v => ({ id: v.id, x: v.x, z: v.z, state: 'alive' }));
   return {
     heroes: (s.heroes || []).map(h => ({
       id: h.id,
@@ -78,6 +86,8 @@ export function mapMarkers(s) {
     ice: enemyBase('iceTower', 'tower'),
     gates,
     towers,
+    outposts,
+    villages,
     shops,
     well: s.well ? { x: s.well.x, z: s.well.z, hp: s.well.hp / (s.well.maxHp || 1) } : null,
     // kule igraca (TD rezim): polozaj, nivo i boja vlasnika
@@ -230,6 +240,10 @@ export function viewFor(s, pid) {
     choice: choiceView(s, h),
     talents: talentsView(h),
     ...defensesView(s, h),
+    // predstraze i kuce sela koje nisu cele [id, 1 gori | 2 ruševina] (telefon menja model u ruševinu)
+    bld: [...(s.outposts || []), ...(s.houses || [])]
+      .filter(d => d.state !== 'alive')
+      .map(d => [d.id, d.state === 'burning' ? 1 : 2]),
     job: jobView(s, h),
     // TD rezim: talas, gradnja ispred junaka, vrste kula, kula u blizini (null u opsadi)
     td: s.td ? tdView(s, h) : null,

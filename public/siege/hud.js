@@ -622,6 +622,16 @@ export function createHud(opts) {
       if (ev.e === 'maze' && ev.kind === 'strays') banner(tx('td.strays'), ms, 3, 'danger');
       if (ev.e === 'maze' && ev.kind === 'opened' && ms > bannerUntil) banner(tx('td.opened'), ms, 1.5, 'good');
       if (ev.e === 'teleport') banner(ev.to === 'main' ? tx('back') : tx('teleport'), ms, 2.5, 'phase');
+      // zgrade uz staze (ENGINE 7.12): "Selo Brezje gori", "Predstraža u močvari pada", obnova
+      if (ev.e === 'village' && ev.state === 'burning')
+        banner(tx('village.burning', { name: ev.name }), ms, 3, 'danger');
+      if (ev.e === 'village' && ev.state === 'destroyed')
+        banner(tx('village.lost', { name: ev.name }), ms, 3, 'danger');
+      if (ev.e === 'village' && ev.state === 'alive' && ms > bannerUntil)
+        banner(tx('village.saved', { name: ev.name }), ms, 2.5, 'good');
+      if (ev.e === 'outpost' && ev.phase === 'broken') banner(tx('outpost.broken', { name: ev.name }), ms, 3, 'danger');
+      if (ev.e === 'outpost' && ev.phase === 'rebuilt' && ms > bannerUntil)
+        banner(tx('outpost.rebuilt', { name: ev.name }), ms, 2.5, 'good');
       // bosovi: najava, faza, oklop (ptica), pad sa nagradom
       if (ev.e === 'boss') {
         if (ev.kind === 'enter') bossIntro(ev, ms);

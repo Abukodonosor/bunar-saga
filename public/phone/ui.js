@@ -971,6 +971,7 @@ export function createPhoneUI(root, opts = {}) {
     g3d?.setBuild?.(tdp.open ? ext.td?.spot : null, ext.td?.size, { reach: ext.td?.reach, keep: ext.td?.keep });
     // linije puta kroz lavirint: na zahtev, a zatvorena staza uvek
     g3d?.setPath?.(ext.td?.path?.lanes.filter(l => ext.td.path.on || !l.open) ?? []);
+    g3d?.setBuildings?.(ext.bld);
     const shut = ext.td?.path?.lanes.find(l => !l.open)?.target?.name ?? null;
     if (shut && shut !== lastShut) showToast(tr('td.shut', { name: shut }), 3500);
     lastShut = shut;

@@ -45,6 +45,7 @@ export function createGame3D(parent, opts = {}) {
       p = aimAt(cam, x, z, w, aspect, boundsFor(curMap, x, z), 2);
     return focus ? { x: p.x, z: p.z - (w / aspect) * focus } : p;
   }
+  let bld = new Map(); // stanja predstraza i kuca sela (setBuildings)
   let terrain = null,
     curMap = null, // podaci mape (oblasti za granicu kamere)
     mapId = null,
@@ -86,6 +87,7 @@ export function createGame3D(parent, opts = {}) {
     const noGates = content.modes.some(m => m.map === id && m.castle?.gates === false);
     terrain = createTerrain(r, map, {
       castleStructures: !noGates,
+      buildingState: id => bld.get(id) ?? 0, // predstraze i kuce sela: cela / gori / ruševina (iz pogleda domacina)
       drawProp: (rr, p, y, t) => {
         const md = content.model(p.model);
         if (md) vox.add(md, p.x, y, p.z, p.rot ?? 0, 'idle', t);
@@ -273,6 +275,10 @@ export function createGame3D(parent, opts = {}) {
     },
     setPath(lanes) {
       sdraw.path = lanes;
+    },
+    // stanja zgrada uz staze [[id, 1 | 2]] iz pogleda (view.bld)
+    setBuildings(list) {
+      bld = new Map(list ?? []);
     },
     // tacka tla ispod piksela (klik misem)
     ground(px, py) {
