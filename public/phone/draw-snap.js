@@ -37,6 +37,7 @@ const RED = hex('#e2453c'),
   TELE = hex('#ff4a2a'); // upozorenje pred udar (isto kao na velikom ekranu)
 const colorOf = c => (typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c) ? hex(c) : [1, 1, 1]);
 const REACH = colorOf('#9fd8ff'); // TD: krug dometa gradnje oko junaka
+const SELECTED = colorOf('#ffd36b'); // TD: izabrana kula
 
 // heightAt(x, z) = visina tla (teren); gfx = gfxSettings(...) iz prefs.js
 export function createSnapDraw(r, vox, content, sprite) {
@@ -136,10 +137,20 @@ export function createSnapDraw(r, vox, content, sprite) {
     missing,
     build: null, // TD: mesto za kulu (game3d.setBuild)
     rings: null, // TD: { reach, keep } dok je gradnja otvorena
+    sel: null, // TD: izabrana kula { x, z, range }
     path: [], // TD: put cudovista kroz lavirint (game3d.setPath)
     // frame = interp.sample(...); meId = moj junak; color = moja boja
     draw(frame, heightAt, gfx, t) {
       drawPaths(r, api.path, heightAt, t);
+      if (api.sel) {
+        const q = api.sel,
+          y = heightAt(q.x, q.z);
+        r.ring(q.x, q.z, 1.5, SELECTED, 0.95, y + 0.09);
+        if (q.range) {
+          r.ring(q.x, q.z, q.range, SELECTED, 0.75, y + 0.1);
+          r.decal(q.x, y + 0.09, q.z, q.range, q.range, 0, 1, 0.03, SELECTED, 0.35, true);
+        }
+      }
       if (api.build) {
         const b = api.build,
           x = b.cx + b.size / 2,

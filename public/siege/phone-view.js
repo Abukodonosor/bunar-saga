@@ -181,6 +181,8 @@ export function toPhoneView(v, ctx) {
           walls: v.td.walls,
           wallCap: v.td.wallCap,
           path: v.td.path,
+          reach: v.td.reach,
+          keep: v.td.keep,
           spot: v.td.spot,
           types: v.td.types,
           here: v.td.here
@@ -197,6 +199,8 @@ export function toPhoneView(v, ctx) {
                 branches: v.td.here.branches,
               }
             : null,
+          // izabrana kula (klik): panel uz nju; ceo oblik je mali, pa ide kakav jeste (parseViewExt ga proverava)
+          sel: v.td.sel ?? null,
         }
       : null,
     map: {

@@ -234,6 +234,19 @@ export function parsePhoneMsg(d, opts = {}) {
       const tower = safeId(d.tower);
       return tower ? { k: 'sell', tower } : null;
     }
+    case 'tdSel': {
+      // TD: kula ili zid za panel uz nju; po id-u, po tacki na tlu (klik), ili null (zatvori)
+      if (d.tower === null) return { k: 'tdSel', tower: null };
+      if (d.tower !== undefined) {
+        const tower = safeId(d.tower);
+        return tower ? { k: 'tdSel', tower } : null;
+      }
+      const w = opts.bounds?.w,
+        h = opts.bounds?.h;
+      if (!isNum(w) || !isNum(h) || !isNum(d.x) || !isNum(d.z)) return null;
+      if (d.x < 0 || d.z < 0 || d.x > w || d.z > h) return null;
+      return { k: 'tdSel', x: Math.round(d.x * 10) / 10, z: Math.round(d.z * 10) / 10 };
+    }
     case 'talent': {
       const node = safeId(d.node);
       return node ? { k: 'talent', node } : null;

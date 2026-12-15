@@ -26,6 +26,7 @@ export const MOCK_STATES = [
   'talents',
   'td',
   'tdGrana',
+  'tdKula',
 ];
 
 // Pravo stablo Tesle na zadatom nivou sa uzetim cvorovima (isti kod kao u partiji)
@@ -290,7 +291,8 @@ export function mockView(state = 'play') {
       return Object.assign(v2(v), { tal, tree });
     }
     case 'td':
-    case 'tdGrana': {
+    case 'tdGrana':
+    case 'tdKula': {
       const defs = [...kule, kip];
       const here = {
         id: 'td-1',
@@ -346,6 +348,32 @@ export function mockView(state = 'play') {
             can: d.levels[0].cost < 140,
           })),
           here,
+          // tdKula: kliknuta kula sa panelom uz nju (unapredjenje i prodaja)
+          sel:
+            state === 'tdKula'
+              ? {
+                  ...here,
+                  name: 'Perunov hrast',
+                  level: 2,
+                  up: 160,
+                  branches: null,
+                  sell: 189,
+                  repair: 45,
+                  hp: 610,
+                  maxHp: 900,
+                  power: 125,
+                  range: 6.5,
+                  x: 52,
+                  z: 50,
+                  wall: false,
+                  near: true,
+                  reach: 4.5,
+                  upWhy: null,
+                  sellWhy: null,
+                  sellConfirm: false,
+                  gain: { dmg: 14, range: 0.5, hp: 450 },
+                }
+              : null,
         },
       });
     }

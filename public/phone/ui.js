@@ -21,7 +21,8 @@ import { iconEl, glyphEl } from './icons.js';
 import { createPickScreen } from './pick-screen.js';
 import { HUD_ICONS } from './hud-icons.js';
 import { h, press } from './dom.js';
-import { abilityArc, stickAnchors, inventoryGrid } from './layout.js';
+import { abilityArc, stickAnchors, inventoryGrid, topBarH } from './layout.js';
+import { createTdSel } from '../engine/ui/td-sel.js';
 import { createTalents } from './talents.js';
 import { createNameTags } from '../engine/ui/name-tags.js';
 import { createDesktop, bindDesktop, CAST_LABELS, ITEM_LABELS } from '../engine/input/desktop.js';
@@ -286,8 +287,31 @@ export function createPhoneUI(root, opts = {}) {
     keys: desk,
     onClose: () => toolsBtn.classList.remove('on'),
   });
+  // panel izabrane kule (tap na kulu u B ili klik na racunaru): uz desni palac, levo od magija i torbe, ispod trake
+  // gore; ne seze u donju polovinu gde su palci, a dugmad zuma su na drugoj strani (kod mini-mape)
+  const tds = createTdSel({
+    send: m => (send(m), buzz(15)),
+    lang: getLang,
+    keys: desk,
+    place: (sel, box) => {
+      const w = root.clientWidth || innerWidth,
+        hh = root.clientHeight || innerHeight,
+        swap = stickPrefs.swap;
+      box.classList.toggle('touch', !desk);
+      if (hh > w) {
+        Object.assign(box.style, { left: '12px', right: '12px', width: 'auto', top: `${topBarH(w, hh) + 70}px` });
+        return;
+      }
+      const arc = abilityArc(w, hh, { swap }),
+        bag = inventoryGrid(w, hh, { swap }),
+        bw = box.offsetWidth || 380;
+      const x = swap ? Math.max(arc.right, bag.right) + 8 : Math.min(arc.left, bag.left) - 8 - bw;
+      Object.assign(box.style, { left: `${Math.max(8, Math.round(x))}px`, right: '', top: `${topBarH(w, hh) + 4}px` });
+    },
+  });
   function openTd(on = !tdp.open) {
     if (on && panel) openPanel(null);
+    if (on) tds.close(); // dok se gradi, panel kule ne smeta
     tdp.toggle(on);
     toolsBtn.classList.toggle('on', tdp.open);
   }
@@ -485,6 +509,7 @@ export function createPhoneUI(root, opts = {}) {
     mapPanel,
     actsPanel,
     tdp.el,
+    tds.el,
     talents.panel,
     talents.first,
     voteOv,
@@ -529,11 +554,14 @@ export function createPhoneUI(root, opts = {}) {
         // otvorena traka kula: klik na tlo gradi; inace metu salje tapWorld (neprijatelj ili najblizi tacki)
         pick: (x, y) => {
           const g = tdp.open ? g3d?.ground(x, y) : null;
-          if (!g || !tdp.groundClick(g)) tapWorld(x, y);
+          if (g && tdp.groundClick(g)) return null;
+          if (!tapTower(x, y)) tapWorld(x, y);
           return null;
         },
         // 7 8 9 prvo pripadaju otvorenom izboru (zelja, prva magija, poboljsanje)
-        onKey: code => !(/^Digit[789]$/.test(code) && (view.vote || talents.picking || ext.choice)) && tdp.key(code),
+        onKey: code =>
+          !(/^Digit[789]$/.test(code) && (view.vote || talents.picking || ext.choice)) &&
+          (tdp.key(code) || tds.key(code)),
         canUse: i => !!view.inv[i]?.use,
         onPanel: deskPanel,
       })
@@ -674,8 +702,21 @@ export function createPhoneUI(root, opts = {}) {
     taps.delete(e.pointerId);
     if (!t0 || viewMode !== 'B' || !g3d) return;
     if (e.timeStamp - t0.t > TAP_MS || Math.hypot(e.clientX - t0.x, e.clientY - t0.y) > TAP_PX) return;
-    tapWorld(e.clientX, e.clientY);
+    if (!tapTower(e.clientX, e.clientY)) tapWorld(e.clientX, e.clientY);
   });
+  // TD, traka gradnje zatvorena: tap na kulu ili zid otvara panel uz desni palac (true = tap je potrosen); tap
+  // pored zatvara otvoren panel i ide dalje kao obican tap (meta)
+  function tapTower(x, y) {
+    if (!ext.td || tdp.open || !g3d?.pickTower) return false;
+    const p = g3d.pickTower(x, y);
+    if (p) {
+      tds.pickAt(p);
+      buzz(10);
+      return true;
+    }
+    if (tds.open) tds.close();
+    return false;
+  }
   function tapWorld(x, y) {
     const p = g3d?.pick(x, y);
     if (!p) return null;
@@ -914,6 +955,9 @@ export function createPhoneUI(root, opts = {}) {
     shopBtn.classList.toggle('on', panel === 'shop');
     const list = contextActions(ext, view.hero.gold);
     tdp.update(ext.td, view.hero.gold);
+    const sel = tdp.open ? null : (ext.td?.sel ?? null);
+    tds.update(sel, view.hero.gold);
+    g3d?.setSel?.(sel);
     g3d?.setBuild?.(tdp.open ? ext.td?.spot : null, ext.td?.size, { reach: ext.td?.reach, keep: ext.td?.keep });
     // linije puta kroz lavirint: na zahtev, a zatvorena staza uvek
     g3d?.setPath?.(ext.td?.path?.lanes.filter(l => ext.td.path.on || !l.open) ?? []);

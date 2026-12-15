@@ -53,22 +53,23 @@ M) važe u oba konteksta i ne preklapaju se ni sa jednim od njih (test: `test/in
 
 ### 2.1 Igrač (računar igra)
 
-| Taster                      | Radnja                                                                   |
-| --------------------------- | ------------------------------------------------------------------------ |
-| W A S D / strelice          | hodanje (dijagonala iste brzine kao prava linija)                        |
-| desni taster miša (držanje) | nišan ka mišu; pušten = automatski napad (`aimMode: 'always'`: miš uvek) |
-| levi klik na neprijatelja   | zaključava metu (klik na kulu prodavnice otvara baš nju)                 |
-| **1 2 3 4**                 | magije (**4 = ultimate**), uvek u smeru miša                             |
-| **Z X C V B N**             | upotrebi predmet sa mesta 1-6 u torbi (slovo piše na mestu)              |
-| **R**                       | povratak do bunara (kanalisanje)                                         |
-| **E** (ili Tab)             | prodavnica                                                               |
-| **F** (ili I)               | torba sa prodajom                                                        |
-| **T**                       | talenti (prva magija: 7 8 9, pa Enter)                                   |
-| **G** (ili H)               | TD: panel gradnje (vrste kula, kula u blizini: unapredi / prodaj)        |
-| klik na tlo (panel gradnje) | TD: gradi izabranu kulu na tom mestu (2x2, do 3,5 polja od junaka)       |
-| 7 / 8 / 9                   | izbor poboljšanja na nivou                                               |
-| F2                          | **Auto**: bot vodi mog junaka dok ne pritisnem bilo koji taster igre     |
-| Esc                         | otključaj metu i zatvori panel                                           |
+| Taster                      | Radnja                                                                                   |
+| --------------------------- | ---------------------------------------------------------------------------------------- |
+| W A S D / strelice          | hodanje (dijagonala iste brzine kao prava linija)                                        |
+| desni taster miša (držanje) | nišan ka mišu; pušten = automatski napad (`aimMode: 'always'`: miš uvek)                 |
+| levi klik na neprijatelja   | zaključava metu (klik na kulu prodavnice otvara baš nju)                                 |
+| **1 2 3 4**                 | magije (**4 = ultimate**), uvek u smeru miša                                             |
+| **Z X C V B N**             | upotrebi predmet sa mesta 1-6 u torbi (slovo piše na mestu)                              |
+| **R**                       | povratak do bunara (kanalisanje)                                                         |
+| **E** (ili Tab)             | prodavnica                                                                               |
+| **F** (ili I)               | torba sa prodajom                                                                        |
+| **T**                       | talenti (prva magija: 7 8 9, pa Enter)                                                   |
+| **G** (ili H)               | TD: panel gradnje (vrste kula, kula u blizini: unapredi / prodaj)                        |
+| klik na tlo (panel gradnje) | TD: gradi izabranu kulu na tom mestu (2x2, do 3,5 polja od junaka)                       |
+| klik na kulu ili zid        | TD (traka zatvorena): panel uz kulu; `X`/`Delete` prodaje, `U` unapređuje, `Esc` zatvara |
+| 7 / 8 / 9                   | izbor poboljšanja na nivou                                                               |
+| F2                          | **Auto**: bot vodi mog junaka dok ne pritisnem bilo koji taster igre                     |
+| Esc                         | otključaj metu i zatvori panel                                                           |
 
 Ista mapa važi i za računar koji je ušao u tuđu igru (`/phone/` sa tastaturom, odeljak 12). Kad računar samo gleda,
 brojevi 1-8 i dalje prate junake.
