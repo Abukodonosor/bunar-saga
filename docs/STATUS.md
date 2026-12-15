@@ -31,6 +31,13 @@ git switch test/nova-verzija && make start      # igra na portu 5577 (pre toga, 
     tlu. Dugmad: **Prodaj +iznos** (70%, jedan klik; nivo 4+ traži drugi klik), **Unapredi ● cena** ili dve grane,
     i **Popravi** kad je oštećena. Na računaru `X`/`Delete` prodaje, `U` unapređuje, `Esc` ili klik pored zatvara.
     Na telefonu panel stoji levo od torbe i magija.
+  - **Put po kontrolnim tačkama**: čudovišta prolaze krajeve delova puta redom (kameni stubovi koji zasvetle kad
+    talas prođe) i traže put samo kroz koridor dela. Jedan zid više ne šalje sve na drugi prsten. Svako drži svoj put
+    dok ga zid ne preseče ili dok novi nije bar 18% kraći. Oko tačaka se ne gradi.
+  - **Lutalice**: samo kad je u koridoru gužva, najviše 15% čudovišta izlazi na bok (žuta oznaka, poruka „Gužva:
+    lutalice izlaze na bok“). Bosovi nikad.
+  - **Kolona akcija na računaru** (levo): T talenti, G gradnja (samo TD), E prodavnica, F torba, R povratak. Male,
+    poluprovidne, mala tačka kad nešto traži pažnju, skuplja se strelicom. Na telefonu čekić pokazuje broj kula.
   - Detalji su u `docs/TD-REDIZAJN.md`. Predlog za ekonomiju (knjige za kule, prah, knjige junaka sa granicom) i
     više mapa je u odeljcima 10 i 11 i **čeka odluku posle probe**.
 - Na `main` još nisu dva ranija commita sa `hero-siege` (nadimak, pozadina telefona); ovde jesu, jer obe grane
@@ -38,11 +45,15 @@ git switch test/nova-verzija && make start      # igra na portu 5577 (pre toga, 
 
 **Provereno**
 
-- `make check` na ovoj grani: 676 testova (675 prošlo, 1 preskočen), 9/9 merenja brzine, lint i format čisti.
+- `make check` na ovoj grani: 688 testova (687 prošlo, 1 preskočen), 9/9 merenja brzine, lint i format čisti.
 - U headless Chrome-u, bez servera:
   - `node tools/zoom-check.cjs`: zum, dva prsta, palice, pamćenje.
   - `node tools/td-check.cjs`: traka, lavirint, zatvoren put, grane, partija botova.
   - `node tools/td-sel-check.cjs`: pravi klik mišem na kulu (1920x891), `U`, `X`, grana mišem, klik pored, `Esc`.
+  - `node tools/hud-col-check.cjs`: kolona akcija bez preklapanja, G otvara traku, skupljanje se pamti.
+- Balans TD posle puta po kontrolnim tačkama (seme 7):
+  - težina 1: pobeda sam (19,6 min) i sa 4 igrača (22,5 min);
+  - težina 5: sam gubi na talasu 17, a 4 igrača dobijaju (29,1 min).
   - `node tools/phone-shots.cjs --only=phone-td`.
 - Balans TD botovima: težine 1-3 se dobijaju, 5 uglavnom, 7-10 uglavnom gube.
 
@@ -62,6 +73,10 @@ git switch test/nova-verzija && make start      # igra na portu 5577 (pre toga, 
 - Knjige za kule, prah, granica za knjige junaka i izbor mape u lobiju još nisu urađeni (samo predlog).
 - U prikazu A (kontroler) nema tapa na kulu; tamo važi „kula u blizini“ u traci gradnje.
 - Na težinama 7-10 TD je za botove pretežak.
+- TD: najgori korak simulacije sa 4 igrača je oko 28 ms (prosek 0,3 ms), kad se posle rušenja preračunaju putevi
+  mnogih čudovišta odjednom; u igri to može da bude kratko zastajanje.
+- Kontrolne tačke se ne vide na mini-mapi telefona, a dužina pojedinačnog dela puta se ne ispisuje.
+- Voxel modeli kula po nivoima i granama (traženo) još nisu urađeni.
 
 ## Kako probati
 
