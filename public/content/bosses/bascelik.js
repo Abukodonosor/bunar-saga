@@ -32,11 +32,13 @@ export default {
       target: 'self',
       range: 7,
       effects: [
+        // lanci vuku sa 7 polja: junak uz bosa mora da stigne van kruga (1,6 s i „POMERI SE!"; docs/BOSOVI.md)
+        { type: 'alert', text: 'move', t: 1.6 },
         {
           type: 'delay',
           at: 'self',
           radius: 7,
-          t: 1,
+          t: 1.6,
           hold: true,
           effects: [
             { type: 'pull', dist: 4 },

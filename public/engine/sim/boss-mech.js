@@ -235,14 +235,26 @@ export function bossTactic(s, h) {
         return { x: h.x + ((h.x - o.x) / l) * 3, z: h.z + ((h.z - o.z) / l) * 3 };
       }
     }
-  // odlozen udar (upozorenje na tlu): izadji iz kruga najkracim putem
+  // odlozen udar (upozorenje na tlu): izadji iz kruga ili kupe (dalje od centra), iz linije bocno
   for (const zn of s.zones) {
     if (!zn.tg || zn.area !== (h.area ?? 'main') || zn.side === h.side) continue;
-    const r = (zn.tg.shape === 'line' ? (zn.tg.w ?? 2) / 2 + 1 : zn.r) + 0.8;
-    const l = Math.hypot(h.x - zn.x, h.z - zn.z);
-    if (zn.tg.shape === 'circle' && l < r) {
-      const k = l || 1;
-      return { x: zn.x + ((h.x - zn.x) / k) * r, z: zn.z + ((h.z - zn.z) / k) * r };
+    const vx = h.x - zn.x,
+      vz = h.z - zn.z,
+      l = Math.hypot(vx, vz) || 1,
+      { shape, dx = 1, dz = 0 } = zn.tg;
+    if (shape === 'circle' || shape === 'cone') {
+      const r = zn.r + 1;
+      const inCone =
+        shape !== 'cone' || (vx * dx + vz * dz) / l >= Math.cos((((zn.tg.angle ?? 90) / 2 + 15) * Math.PI) / 180);
+      if (l < r && inCone) return { x: zn.x + (vx / l) * (r + 0.5), z: zn.z + (vz / l) * (r + 0.5) };
+    } else if (shape === 'line') {
+      const along = vx * dx + vz * dz,
+        side = vx * dz - vz * dx,
+        half = (zn.tg.w ?? 2) / 2 + 1;
+      if (along >= -1 && along <= (zn.tg.len ?? 6) + 1 && Math.abs(side) < half) {
+        const sgn = side >= 0 ? 1 : -1;
+        return { x: h.x + dz * sgn * (half + 0.5), z: h.z - dx * sgn * (half + 0.5) };
+      }
     }
   }
   return null;
