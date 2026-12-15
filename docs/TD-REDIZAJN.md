@@ -58,6 +58,60 @@ pritiska na dugme, kula koja je meta je obeležena, a piše „Put zatvoren: nap
 tekst upozoravaju da bi kula zatvorila put. Za svaku kulu piše koliko polja puta pokriva (na zavojima više) i koliko
 produžava put.
 
+### 2.0 Kontrolne tačke, koridori i lutalice (DIZAJN, u izradi)
+
+**Problem:** jedno zajedničko polje puta do Bunara pretraži celu mapu. Jedan zid u lavirintu može da pošalje sva
+čudovišta na sasvim drugi prsten ili zrak, pa ceo izgrađeni lavirint prestane da važi.
+
+**Rešenje:** čudovišta idu po svojoj ruti, deo po deo, i u svakom delu traže put samo kroz koridor tog dela.
+
+- **Kontrolne tačke.** Ruta je niz delova puta iz mape (`paths`, na `td-centar` 80 delova). Kraj svakog dela je
+  kontrolna tačka: račvanje, spajanje ili ulaz u kameni krug.
+  - Na tlu je par kamenih stubova sa runom koji zasvetli dok talas prolazi; na mini-mapi je tačka.
+  - Čudovište mora da prođe tačke redom: put računa samo do sledeće tačke, ne do Bunara. Zato se lavirint između
+    dve tačke ne može zaobići.
+- **Koridor.** Koridor dela su polja do 8 polja od linije tog dela (širina 16: pod od 12 polja i ivica), plus
+  krug od 4 polja oko obe tačke. Van koridora čudovišta ne hodaju. Gradi se i dalje svuda, ali lavirint važi u
+  koridoru.
+  - Put u delu je isto polje najkraćeg puta kao do sada (2 pravo, 3 dijagonalno, kula je skup prolaz), samo na
+    isečku mape oko koridora i sa ciljem na sledećoj tački.
+  - Posle gradnje, rušenja ili popravke računa se samo izmenjeni deo, i to samo u poljima čiji koridor sadrži to
+    polje.
+  - Koridor se blago vidi na tlu (tamnija staza) i na mini-mapi.
+- **Ruta čudovišta.** Grana se bira pri pojavi, kao i do sada (`routeFor`, iz semena). Posle poslednje tačke (ulaz u
+  kameni krug) ide zajedničkim poljem do Bunara.
+- **Zatvoren deo.** Ako u delu nema slobodnog puta, polje vodi kroz najmanje kula, najslabiju i najbližu. Čudovište
+  staje i ruši je, kao i do sada.
+- **Tačke se ne zazidavaju.** U krugu od 2 polja oko kontrolne tačke ne gradi se, razlog je „Kontrolna tačka“.
+- **Stabilnost (histereza).** Čudovište pri ulasku u deo zapamti svoj put (niz polja) i drži ga dok važi. Novi put
+  uzima tek kad mu je stari zatvoren (kula na njemu), kad ga guranje odvede više od 2,5 polja od puta, ili kad je
+  novi kraći za bar 18%. Tako jedan novi zid ne okreće sve čudovišta odjednom: ona koja su već prošla nastavljaju
+  svojim putem, a ona iza njega uzimaju novi.
+- **Lutalice (samo kad je gužva).** Čudovište koje stoji u gužvi može da napusti koridor.
+  - Gužva: ispred njega (do 5 polja, u smeru kretanja) ima bar 8 čudovišta prosečne brzine ispod 50% njihove
+    pune, ili čeka iza drugog duže od 2 s.
+  - Tada svake sekunde ima šansu da postane lutalica (`s.rng`, deterministički). Šansa raste sa gužvom, najviše
+    25% u sekundi.
+  - Lutalica ide najkraćim slobodnim putem (bez koridora) do sledeće kontrolne tačke, pa dalje po ruti, i ostaje
+    lutalica do kraja.
+  - Granica: najviše 15% živih čudovišta talasa je lutalica u istom trenutku. Kad se gužva razredi, niko ne izlazi.
+  - Bosovi i vrste sa `stray: false` nikad ne skreću. Letači i dalje prelaze preko svega.
+  - Igrač ih vidi: ikonica iznad lutalice, isprekidana linija njenog puta i poruka „Gužva: lutalice izlaze na bok“
+    (jednom po talasu).
+  - Posledica: dobar lavirint sa mnogo usporenja pravi gužvu, pa ga deo čudovišta zaobilazi; bokove treba čuvati
+    kulama. Udeo je mali, pa se lavirint i dalje isplati.
+- **Prikaz puta.** Linija po delovima, sa dužinom po delu i ukupno; zatvoren deo je crven.
+- **Podaci.** Tačke i koridori se računaju iz `paths` u mapi, pa svaka mapa sa putevima ih ima bez dodatnog rada.
+  Editor ih crta.
+- **Testovi:**
+  - jedan nov zid ne menja put čudovišta koje je već iza njega;
+  - lavirint u delu produžava put;
+  - kroz drugi prsten se ne zaobilazi direktno ka Bunaru;
+  - histereza (18%);
+  - zatvoren deo vodi na kulu;
+  - lutalice: bez gužve niko, sa gužvom deo, granica od 15%, bosovi nikad;
+  - determinizam.
+
 ### 2.1 Gde se gradi
 
 Nema zona, koridora, pojaseva ni mesta po igraču: **svi grade svuda**, a lavirint ide preko cele mape. Polje mora biti:
