@@ -24,6 +24,7 @@ const LANE_X = i => 32 + 24 * i; // sredina izlaza iz dvorista kasarne
 const ORDER_SEQ = [2, 5, 0, 7, 3, 4, 1, 6]; // redosled otvaranja: 3. i 6. staza prve, pa krajnje...
 const M = 5; // pola sirine prohodnog pojasa staze (put 3 + trava 2)
 const RING = 2.5; // pojas prepreke oko svake staze: odvaja staze jednu od druge
+const THIN = 0.85; // deo drveca u dubini (daleko od puta) koji postaje tlo sume: budzet grubog sloja
 const Z_BODY = [88, 246]; // telo staze (krivine i racve); posle toga rep do kapije
 
 function hash(a, b, s = 0) {
@@ -456,19 +457,18 @@ export default function generate() {
     for (let x = 0; x < W; x++) {
       const r = regionOf(x, z),
         n = noise(x, z, 8, 1),
-        m = noise(x, z, 5, 2),
-        k = hash(x, z, 3);
-      if (r === 'mocvara') set(x, z, n < 0.45 ? '~' : 'T', n < 0.45 ? 0 : m > 0.75 ? 2 : 1);
+        m = noise(x, z, 5, 2);
+      if (r === 'mocvara') set(x, z, n < 0.45 ? '~' : 'T', n < 0.45 ? 0 : 1);
       else if (r === 'planina') {
         const l = Math.min(4, 3 + Math.floor(n * 2.2));
         set(x, z, m > 0.62 && l <= 3 ? 'T' : '#', m > 0.62 && l <= 3 ? 2 : l);
-      } else if (r === 'reka') set(x, z, k < 0.85 ? 'T' : '#', 1 + (n > 0.7 ? 1 : 0));
-      else if (r === 'suma') set(x, z, k < 0.93 ? 'T' : '#', 1 + (n > 0.62 ? 1 : 0) + (n > 0.78 ? 1 : 0));
+      } else if (r === 'reka') set(x, z, 'T', 1);
+      else if (r === 'suma') set(x, z, 'T', 1 + (n > 0.66 ? 1 : 0));
       else if (r === 'rusevine') set(x, z, m > 0.55 ? 'R' : 'T', 1 + (n > 0.6 ? 1 : 0));
       else if (r === 'brda') {
         const l = 1 + Math.floor(n * 2.6);
-        set(x, z, l >= 3 && m > 0.5 ? '#' : 'T', l);
-      } else if (r === 'zgariste') set(x, z, m > 0.68 ? 'R' : k < 0.12 ? '#' : 'T', 1);
+        set(x, z, l >= 3 && m > 0.72 ? '#' : 'T', Math.min(l, 2));
+      } else if (r === 'zgariste') set(x, z, m > 0.68 ? 'R' : 'T', 1);
       else if (r === 'zapad' || r === 'istok') set(x, z, 'T', 1);
       else set(x, z, 'T', 1);
     }
@@ -1050,6 +1050,14 @@ export default function generate() {
     block(x, z, 1, 1, 'X');
     prop(m, x + 0.5, z + 0.5, hash(x, z) * 6, m.startsWith('rusevina') ? { far: 1 } : {});
   }
+
+  // 8b) dubina sume: proredi drvece daleko od puta (tlo sume, X), pa grubi sloj (pogled na celu mapu) ima
+  //     isto kocki kao stara mapa; uz puteve i u pojasu prepreke sume ostaje gusta
+  for (let z = Z_UP; z < Z_PLAY_END; z++)
+    for (let x = 0; x < W; x++) {
+      const q = at(x, z);
+      if (kind[q] === 'T' && !lock[q] && dmin[q] > M + RING + 2 && hash(x, z, 99) < THIN) set(x, z, 'X');
+    }
 
   // 9) obod play dela: uvek prepreka
   for (let x = 0; x < W; x++)

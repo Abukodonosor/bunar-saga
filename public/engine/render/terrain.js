@@ -535,6 +535,9 @@ export function buildFarChunk(P, qx, qz) {
       x = i % w,
       z = (i - x) / w,
       y = top(i);
+    // tlo pod drvecem i preprekama je u grubom pogledu jedna boja (vidi se samo izmedju krosnji), pa se susedna
+    // polja spajaju u duze trake: manje kocki na velikim sumama
+    if (k === C.T || k === C.X) return shade(shade(t.grassA, 0.82), Math.round(shadow[i] * 4) / 4);
     const p = vnoise(x, z, 6, 2);
     let c;
     if (WATERY.has(k) && k !== C.b) c = mix(t.waterDeep, t.water, k === C.s ? 0.75 : 0.4);
@@ -546,7 +549,6 @@ export function buildFarChunk(P, qx, qz) {
     else if (k === C['#']) c = y >= 2.8 && t.snow ? t.snow : t.cliff;
     else if (k === C.Z) c = t.wall;
     else c = mix(t.grassA, t.grassB, Math.round(p * 3) / 3);
-    if (k === C.T || k === C.X) c = shade(c, 0.82);
     return shade(c, Math.round(shadow[i] * 8) / 8);
   };
   const capY = i => (WATERY.has(kind[i]) ? (kind[i] === C.b ? top(i) + 0.42 : waterY(i) + 0.03) : top(i));
@@ -569,7 +571,12 @@ export function buildFarChunk(P, qx, qz) {
       }
       const c = capColor(i),
         y = capY(i),
-        m = WATERY.has(kind[i]) && kind[i] !== C.b ? MAT.water : cellMat(P, x, z, i, y);
+        m =
+          WATERY.has(kind[i]) && kind[i] !== C.b
+            ? MAT.water
+            : kind[i] === C.T || kind[i] === C.X
+              ? MAT.grass // tlo sume u grubom pogledu: jedna boja i materijal (duze trake)
+              : cellMat(P, x, z, i, y);
       if (
         run >= 0 &&
         (y !== runY || m !== runM || c[0] !== runC[0] || c[1] !== runC[1] || c[2] !== runC[2] || x % 4 === 0)
@@ -591,9 +598,17 @@ export function buildFarChunk(P, qx, qz) {
       M = kind[i] === C['#'] ? MAT.stone : MAT.dirt;
       if (low < y - CAP - 1e-3)
         B(x + 0.5, low, z + 0.5, 1, y - CAP - low, 1, shade(kind[i] === C['#'] ? t.rockDark : t.soilDark, 0.9));
-      if (kind[i] === C.T) {
+      // LOD sume u grubom pogledu: u gustoj sumi krosnja na svakom drugom polju (sahovnica), malo veca, pa se
+      // izdaleka vidi ista suma sa upola manje kocki; usamljeno drvo (bez suseda drveta) se uvek crta
+      const dense = () =>
+        (kind[at(x + 1, z)] === C.T) +
+          (kind[at(x - 1, z)] === C.T) +
+          (kind[at(x, z + 1)] === C.T) +
+          (kind[at(x, z - 1)] === C.T) >=
+        2;
+      if (kind[i] === C.T && ((x + z) % 2 === 0 || !dense())) {
         const r = hash(x, z, 1),
-          s = 0.75 + r * 0.4,
+          s = (0.75 + r * 0.4) * ((x + z) % 2 === 0 && dense() ? 1.3 : 1),
           lf = shade(r < 0.5 ? t.leaf : t.leaf2, 0.9 + hash(x, z, 8) * 0.2);
         M = MAT.grass;
         B(x + 0.5, y + 0.5 * s, z + 0.5, 0.95 * s, 1.5 * s, 0.95 * s, lf, r * 3);
