@@ -141,6 +141,7 @@ export function toPhoneView(v, ctx) {
     })),
     quick: v.quick ?? [],
     recall: v.recall ?? null,
+    ...(h.kombo ? { kombo: h.kombo } : {}), // kontekstno dugme (parry, izmicanje, zavrsni); iskljuceno = nema polja
     choice: v.choice
       ? {
           lvl: v.choice.level,

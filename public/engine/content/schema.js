@@ -337,6 +337,37 @@ export function validate(input) {
     });
   }
 
+  // parry, izmicanje i kombo (docs/KOMBO.md): prozor u granicama koje igrac moze da pogodi, zavrsni udarci su efekti
+  function kombo(w, k) {
+    if (!isObj(k)) return err(w, 'mora biti objekat');
+    num(w, 'window', k.window, 0.2, 1);
+    num(w, 'late', k.late, 0, 0.3);
+    num(w, 'cd', k.cd, 0.5, 20);
+    num(w, 'cdOk', k.cdOk, 0.1, k.cd ?? 20);
+    num(w, 'max', k.max, 1, 50);
+    num(w, 'decayAfter', k.decayAfter, 0, 60);
+    num(w, 'decayEvery', k.decayEvery, 0.1, 60);
+    num(w, 'hitGain', k.hitGain, 0, 10);
+    num(w, 'guardGain', k.guardGain, 0, 20);
+    num(w, 'powerPerStack', k.powerPerStack, 0, 0.05);
+    if (!isObj(k.parry) || !isObj(k.dodge)) return err(w, 'treba parry i dodge');
+    num(w, 'parry.range', k.parry.range, 0.5, 6);
+    num(w, 'parry.stun', k.parry.stun, 0, 4);
+    num(w, 'parry.counter', k.parry.counter, 0, 10);
+    num(w, 'dodge.dist', k.dodge.dist, 0, 6);
+    num(w, 'dodge.iframes', k.dodge.iframes, 0.1, 1);
+    if (k.heavy !== undefined) {
+      num(w, 'heavy.every', k.heavy.every, 2, 20);
+      num(w, 'heavy.t', k.heavy.t, 0.4, 3);
+      num(w, 'heavy.mult', k.heavy.mult, 0, 5);
+      num(w, 'heavy.radius', k.heavy.radius, 0.5, 4);
+    }
+    if (!isObj(k.finishers) || !Object.keys(k.finishers).length) return err(w, 'treba finishers { vrsta: [efekti] }');
+    for (const [id, list] of Object.entries(k.finishers)) effects(`${w}.finishers.${id}`, list);
+    for (const [role, id] of Object.entries(k.roles || {}))
+      if (!k.finishers[id]) err(w, `roles.${role}: nema zavrsnog udarca ${id}`);
+  }
+
   for (const h of reg.heroes) {
     const w = `heroes/${h.id}`;
     if (!isStr(h.name)) err(w, 'nema ime');
@@ -461,6 +492,7 @@ export function validate(input) {
         if (k !== 'id' && k !== 'name' && !STATUS_FLAGS.includes(k)) err(w, `status ${st.id}: nepoznato ${k}`);
     }
     combos(w, m.combos);
+    if (m.kombo !== undefined) kombo(`${w}.kombo`, m.kombo);
     if (!isObj(m.well)) err(w, 'nema well');
     else num(w, 'well.hp', m.well.hp, 1, 1e7);
     const eco = m.economy;

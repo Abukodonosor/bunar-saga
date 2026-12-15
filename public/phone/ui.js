@@ -21,13 +21,13 @@ import { iconEl, glyphEl } from './icons.js';
 import { createPickScreen } from './pick-screen.js';
 import { HUD_ICONS } from './hud-icons.js';
 import { h, press } from './dom.js';
-import { abilityArc, stickAnchors, inventoryGrid, topBarH } from './layout.js';
+import { abilityArc, stickAnchors, inventoryGrid, topBarH, komboBtn } from './layout.js';
 import { createTdSel } from '../engine/ui/td-sel.js';
 import { sideShort, gateText } from '../logic/sides.js';
 import { alertText } from '../logic/boss-alerts.js';
 import { createTalents } from './talents.js';
 import { createNameTags } from '../engine/ui/name-tags.js';
-import { createDesktop, bindDesktop, CAST_LABELS, ITEM_LABELS } from '../engine/input/desktop.js';
+import { createDesktop, bindDesktop, CAST_LABELS, ITEM_LABELS, GUARD_LABEL } from '../engine/input/desktop.js';
 import { createDouble } from '../engine/ui/double.js';
 import {
   loadStickPrefs,
@@ -355,6 +355,42 @@ export function createPhoneUI(root, opts = {}) {
     return { b, name, cd, lvl, star };
   });
   const abil = h('div', { class: 'abils' }, ...abilBtns.map(a => a.b));
+  // kontekstno dugme (docs/KOMBO.md): parry / izmicanje / zavrsni; domacin bira sta radi, telefon samo salje
+  // { k: 'guard' }. Prsten = kombo brojac, crveno = najavljen udarac pada na junaka, zeleno = uspeh.
+  const komboName = h('span', { class: 'kname' }),
+    komboN = h('em', { class: 'kn' });
+  const komboB = h('button', { class: 'kombo', hidden: '' }, h('i', { class: 'sweep' }), komboName, komboN);
+  if (desk) komboB.append(h('kbd', { text: GUARD_LABEL }));
+  let komboOk = null,
+    komboFlash = null;
+  press(komboB, () => {
+    send({ k: 'guard' });
+    buzz(15);
+    komboB.classList.add('flash');
+    setTimeout(() => komboB.classList.remove('flash'), 150);
+  });
+  function renderKombo() {
+    const k = view.kombo;
+    komboB.hidden = !k;
+    if (!k) return void (komboOk = null);
+    const f = k.cdMax > 0 ? Math.min(1, k.cd / k.cdMax) : 0;
+    komboB.style.setProperty('--p', f);
+    komboB.style.setProperty('--k', k.n / k.max);
+    komboB.classList.toggle('cooling', f > 0);
+    komboB.classList.toggle('threat', k.threat && k.mode !== 'fin');
+    komboB.classList.toggle('full', k.n >= k.max);
+    komboB.dataset.mode = k.mode;
+    komboName.textContent = tr(`kombo.${k.mode}`);
+    komboN.textContent = k.n ? String(k.n) : '';
+    // uspeh (parry, izmicanje) ili zavrsni: brojac uspeha je porastao od proslog pogleda
+    if (komboOk !== null && k.ok > komboOk) {
+      buzz(k.last === 'fin' ? [40, 30, 80] : [30, 20, 60]);
+      komboB.classList.add('ok');
+      clearTimeout(komboFlash);
+      komboFlash = setTimeout(() => komboB.classList.remove('ok'), 450);
+    }
+    komboOk = k.ok;
+  }
   // torba: 6 mesta tik iznad magija. Kratak dodir na napitak = popij; ostalo (ili duze drzanje napitka) otvara malu
   // karticu sa opisom i prodajom. Dugmad stoje, menja im se samo sadrzaj (pogled stize 10x/s).
   const HOLD_MS = 450;
@@ -426,9 +462,16 @@ export function createPhoneUI(root, opts = {}) {
     inventoryGrid(w, hgt, { swap: stickPrefs.swap, big: viewMode === 'A' }).slots.forEach((p, i) => {
       bagBtns[i].b.style.cssText = `left:${p.x}px;top:${p.y}px;width:${p.s}px;height:${p.s}px`;
     });
+    const kb = komboBtn(w, hgt, { swap: stickPrefs.swap, big: viewMode === 'A' });
+    Object.assign(komboB.style, {
+      left: `${kb.x - kb.r}px`,
+      top: `${kb.y - kb.r}px`,
+      width: `${2 * kb.r}px`,
+      height: `${2 * kb.r}px`,
+    });
   }
 
-  const hud = h('div', { class: 'hud' }, top, miniBox, bossBox, tgBox, bag, abil);
+  const hud = h('div', { class: 'hud' }, top, miniBox, bossBox, tgBox, bag, abil, komboB);
 
   // kartica predmeta iz torbe (mesta su na ekranu, iznad magija)
   const invCard = h('div', { class: 'item-card' });
@@ -1091,6 +1134,7 @@ export function createPhoneUI(root, opts = {}) {
     talBtn.classList.toggle('near', talents.ready);
     badge(talBtn, talents.points ? String(talents.points) : '');
     renderChoice();
+    renderKombo();
     // magije
     view.abil.forEach((a, i) => {
       const u = abilBtns[i];

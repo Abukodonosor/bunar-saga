@@ -57,6 +57,11 @@ git switch test/nova-verzija && make start      # igra na portu 5577 (pre toga, 
     poluprovidne, mala tačka kad nešto traži pažnju, skuplja se strelicom. Na telefonu čekić pokazuje broj kula.
   - Detalji su u `docs/TD-REDIZAJN.md`. Predlog za ekonomiju (knjige za kule, prah, knjige junaka sa granicom) i
     više mapa je u odeljcima 10 i 11 i **čeka odluku posle probe**.
+- **Parry, izmicanje i kombo** (grana `feat/kombo-parry`, prototip, `docs/KOMBO.md`): kontekstno dugme uz desni
+  palac i **Space** na računaru, samo za najavljene udarce (bosovi, teški udarac elitnih i super-creep-a), prozor
+  0,36 s + 0,12 s tolerancije za kašnjenje, kombo brojač (jače magije, završni udarac po ulozi), botovi ga koriste.
+  **Podrazumevano isključeno**; domaćin ga uključuje u lobiju („Parry i kombo (eksperimentalno)“), pamti se u
+  pregledaču i važi za celu partiju. Isključeno je igra ista kao pre (`test/kombo-off.test.js`).
 - Na `main` još nisu dva ranija commita sa `hero-siege` (nadimak, pozadina telefona); ovde jesu, jer obe grane
   polaze od njih.
 
@@ -73,6 +78,8 @@ git switch test/nova-verzija && make start      # igra na portu 5577 (pre toga, 
   - težina 5: sam gubi na talasu 17, a 4 igrača dobijaju (29,1 min).
   - `node tools/phone-shots.cjs --only=phone-td`.
 - Balans TD botovima: težine 1-3 se dobijaju, 5 uglavnom, 7-10 uglavnom gube.
+- Parry/kombo: `test/kombo.test.js`, raspored dugmeta (10 ekrana), `node tools/kombo-shots.cjs` (844x390, A i B),
+  botovi sa kombom pobeđuju na težini 1 (1/4/8) i 3 (1 i 4 igrača).
 
 **Nije provereno**
 
@@ -96,6 +103,8 @@ git switch test/nova-verzija && make start      # igra na portu 5577 (pre toga, 
 - Kamera telefona u arenama i sobama je popravljena (junak je bio uz ivicu, ispod trake); ćoškovi i ivice su
   pokriveni testom (`test/phone-camera.test.js`).
 - Voxel modeli kula po nivoima i granama (traženo) još nisu urađeni.
+- Parry/kombo: nije probano na pravom telefonu ni sa ljudima; u uspravnom položaju dugme stoji na sredini ekrana;
+  kasni pritisak vraća samo štetu (ne i omamu); nema posebne animacije junaka.
 
 ## Kako probati
 

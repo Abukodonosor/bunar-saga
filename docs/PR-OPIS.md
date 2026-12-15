@@ -27,7 +27,22 @@ auto-test (`node tools/quick-check.mjs`). Ovaj opis se dopunjuje posle svakog sp
   - četiri faze i taktika: stajanje i udaranje ne pobeđuje;
   - najava i objašnjenje čake na velikom ekranu i telefonu, lekcija (prvi smrtonosni udarac se preživi);
   - prečica za probu `/siege/?boss=…`;
-  - test poštenosti nad svim bosovima: Baš Čelikov udarac u kupi je bio nepošten (0,8 s), sada ima 1,2 s.
+  - test poštenosti nad svim bosovima: Baš Čelikov udarac u kupi (0,8 s → 1,2 s) i lanci (1 s → 1,6 s) bili su nepošteni, šteta ista.
+- **Parry, izmicanje i kombo (Hero Siege, prototip; `docs/KOMBO.md`)**
+  - Jedno kontekstno dugme uz desni palac (računar: **Space**). Melee junak blizu napadača pare: udarac je blokiran,
+    napadač omamljen, junak uzvraća. Ranged junak (ili melee daleko od napadača) izmiče: kratak skok i kratka
+    neranjivost.
+  - Važi samo za najavljene udarce (krug na tlu): magije bosova i novi teški udarac elitnih čudovišta i super-creep-a
+    (svaki 6. napad na junaka, zamah 0,8 s, 1,3× šteta).
+  - Prozor 0,36 pravih s, plus 0,12 s tolerancije za kašnjenje mreže (šteta se vraća). Hlađenje 3 s, posle uspeha
+    0,8 s.
+  - Kombo brojač (0-10): osnovni napadi +1, uspeh +3, opada bez borbe. Magije su do 15% jače. Pun brojač daje završni
+    udarac po ulozi: udar oko sebe, lanac munje ili aura (lečenje i šteta savezniku).
+  - Znak (varnice, krug), zvuk na velikom ekranu, vibracija telefona, traka brojača na kartici igrača. Botovi ga
+    koriste. Sve brojke su u `content/modes/opsada.js`.
+  - **Podrazumevano isključeno.** Domaćin ga uključuje u lobiju: „Parry i kombo (eksperimentalno)“ pored efekata i
+    moda; pamti se u pregledaču domaćina i važi za celu partiju (menja se samo pre početka). Isključeno je igra ista
+    kao pre: isto stanje i isti događaji u istoj partiji sa botovima, bez polja u pogledu.
 - Ranije na `hero-siege`: naslovna strana, nadimak bez automatskog popunjavanja, pozadina na telefonu.
 - Alat `tools/quick-check.mjs`: botovi ~5 minuta na svakoj mapi iz lobija, sa izveštajem.
 
@@ -38,10 +53,21 @@ auto-test (`node tools/quick-check.mjs`). Ovaj opis se dopunjuje posle svakog sp
   zaglavljenih čudovišta. Bunar 100% (TD sa 4 igrača 82%). Najgori korak je 8,5 ms (opsada) i 7,3 ms (TD).
 - U headless Chrome-u: zum, panel kule (1920x891), kolona akcija, kapije, TD traka, slike telefona 844x390.
 - Balans TD botovima: težina 1 pobeda (1 i 4 igrača), težina 5 sam gubi, a sa 4 igrača pobeđuje.
+- Parry/kombo (`feat/kombo-parry`): `make check` 717 testova (716 prošlo, 1 preskočen), 9/9 merenja brzine (na
+  opterećenoj mašini jedno merenje je jednom palo sa 8,2 ms i prošlo pri ponovnom puštanju; isti broj kao pre izmene).
+  `test/kombo.test.js` (prozor, tolerancija, omama i kontra, izmicanje, samo najavljeni udarci, hlađenje, brojač,
+  završni po vrsti, teški udarac elitnih, determinizam, protokol, botovi) i raspored dugmeta na 10 veličina ekrana.
+  Botovi sa kombom: težina 1 pobeda za 21,5 / 23,0 / 20,8 min (1/4/8 igrača), težina 3 sam 20,9 min.
+  `node tools/kombo-shots.cjs`: dugme na 844x390 u prikazima A i B, bez preklapanja, šalje `{ k: 'guard' }`.
+  Brzi auto-test bez grešaka. Prekidač (podrazumevano isključen): `test/kombo-off.test.js` (isključeno = isto stanje i
+  događaji kao bez kombo podataka; uključeno menja partiju) i `node tools/kombo-lobby-check.cjs` (lobi, pamćenje,
+  partija prati izbor). Bot testovi balansa sada idu sa isključenim kombom (kao pre); brojke iznad su sa uključenim.
 
 ### Šta nije provereno
 
 - Pravi telefoni i prava soba preko mreže; igranje ljudi.
+- Parry/kombo: pravo kašnjenje telefona preko WebSocket-a, osećaj prozora za ljude, vibracija na pravom telefonu,
+  izgled znaka i zvuka na velikom ekranu (samo kod, bez slike), uspravni telefon (dugme je na sredini ekrana).
 
 ### Poznati problemi i rizici
 
@@ -51,6 +77,9 @@ auto-test (`node tools/quick-check.mjs`). Ovaj opis se dopunjuje posle svakog sp
 - Bosovi: mehanike imaju samo uzorci. Kugle i krugovi se ne vide na mini-mapi. Na velikom ekranu nema strelice
   ka kugli (na telefonu se vidi stub svetla nad kuglom).
 - U uspravnom položaju najavu kapije kratko prekriva poruka „Put zatvoren“.
+- Parry/kombo je prototip: solo na težini 3 je osetljiv (sa jačim teškim udarcem elitnih bot je gubio), pa su
+  brojke skromne. Kasni pritisak vraća samo štetu, ne i omamu tog udarca. Nema posebne animacije junaka. Natpis
+  tastera „Space parry“ u lobiju stoji i kad je kombo isključen (tada `Space` ne radi ništa).
 
 ## English
 
@@ -76,7 +105,22 @@ auto-test (`node tools/quick-check.mjs`). Ovaj opis se dopunjuje posle svakog sp
   - four phases and tactics: standing and hitting does not win;
   - announcements and mechanic hints on the big screen and phone; a lesson (the first lethal hit is survived);
   - a shortcut `/siege/?boss=…`;
-  - a fairness test over all bosses: Baš Čelik's cone strike was unfair (0.8 s), now 1.2 s.
+  - a fairness test over all bosses: Baš Čelik's cone strike (0.8 s → 1.2 s) and chains (1 s → 1.6 s) were unfair, same damage.
+- **Parry, dodge and combo (Hero Siege, prototype; `docs/KOMBO.md`)**
+  - One context button next to the right thumb (computer: **Space**). A melee hero close to the attacker parries:
+    the hit is blocked, the attacker is stunned and the hero counter-attacks. A ranged hero (or a melee hero far
+    from the attacker) dodges: a short dash with brief invulnerability.
+  - Only telegraphed hits count (ground warning): boss spells and a new heavy strike of elite monsters and super
+    creeps (every 6th attack on a hero, 0.8 s wind-up, 1.3× damage).
+  - Window 0.36 real s, plus 0.12 s tolerance for network lag (the damage is given back). Cooldown 3 s, 0.8 s after a
+    success.
+  - Combo counter (0-10): basic attacks +1, success +3, decays out of combat. Spells up to 15% stronger. A full
+    counter gives a finisher by role: area slam, chain lightning or an aura (heal and damage for allies).
+  - Sign (sparks, ring), sound on the big screen, phone vibration, counter bar on the player card. Bots use it.
+    All numbers are in `content/modes/opsada.js`.
+  - **Off by default.** The host turns it on in the lobby: "Parry and combo (experimental)" next to effects and
+    mode; remembered in the host browser and applied to the whole match (changeable only before it starts). Off is
+    the game as before: same state and events in the same bot match, no field in the views.
 - Earlier on `hero-siege`: title screen, no auto-filled nickname, phone backdrop.
 - `tools/quick-check.mjs`: bots play ~5 minutes on every lobby map, with a report.
 
@@ -87,10 +131,21 @@ auto-test (`node tools/quick-check.mjs`). Ovaj opis se dopunjuje posle svakog sp
   maps and no stuck monsters. Well at 100% (TD with 4 players 82%). Worst step 8.5 ms (Hero Siege) and 7.3 ms (TD).
 - Headless Chrome: zoom, tower panel (1920x891), action column, gates, TD bar, 844x390 phone screenshots.
 - TD bot balance: difficulty 1 wins (1 and 4 players); at difficulty 5 a solo player loses, 4 players win.
+- Parry/combo (`feat/kombo-parry`): `make check` 717 tests (716 passed, 1 skipped), 9/9 performance checks (on a
+  loaded machine one check failed once at 8.2 ms and passed on rerun; same number as before the change).
+  `test/kombo.test.js` (window, tolerance, stun and counter, dodge, telegraphed-only, cooldown, counter, finisher per
+  type, elite heavy strike, determinism, protocol, bots) and the button layout on 10 screen sizes. Bots with combo:
+  difficulty 1 wins in 21.5 / 23.0 / 20.8 min (1/4/8 players), difficulty 3 solo 20.9 min.
+  `node tools/kombo-shots.cjs`: the button at 844x390 in views A and B, no overlaps, sends `{ k: 'guard' }`.
+  Quick auto-test without errors. The flag (off by default): `test/kombo-off.test.js` (off = same state and events as
+  without combo data; on changes the match) and `node tools/kombo-lobby-check.cjs` (lobby, remembered, match follows
+  the choice). Bot balance tests now run with combo off (as before); the numbers above are with it on.
 
 ### Not checked
 
 - Real phones and a real room over the network; human play.
+- Parry/combo: real phone lag over WebSocket, how the window feels to people, vibration on a real phone, the
+  big-screen sign and sound (code only, no screenshot), portrait phones (the button sits mid-screen).
 
 ### Known issues and risks
 
@@ -100,3 +155,6 @@ auto-test (`node tools/quick-check.mjs`). Ovaj opis se dopunjuje posle svakog sp
 - Bosses: only the samples have mechanics. Orbs and circles are not on the minimap. The big screen has no arrow
   to the orb (the phone shows a light pillar over it).
 - In portrait, the "Path closed" toast briefly covers the gate announcement.
+- Parry/combo is a prototype: solo difficulty 3 is sensitive (a stronger elite heavy strike made the bot lose), so
+  the numbers are modest. A late press refunds only the damage, not that strike's stun. No dedicated hero animation.
+  The "Space parry" key hint in the lobby shows even when combo is off (Space then does nothing).

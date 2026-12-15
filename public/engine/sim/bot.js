@@ -24,6 +24,7 @@ import {
   tdFootprint,
 } from './td.js';
 import { mazePlan } from './td-maze.js';
+import { botWantsGuard } from './kombo.js';
 
 // Koliko cesto bot misli: svakih 6 koraka simulacije (5x u sekundi na 30 koraka/s).
 export const THINK_EVERY = 6;
@@ -413,6 +414,8 @@ export function botsThink(s, bots, { fieldBudget = Infinity } = {}) {
       siegeInput(s, b.pid, { mx: 0, my: 0 });
       continue;
     }
+    // kontekstno dugme: parry/izmicanje kad najavljen udarac pada na njega, zavrsni kad je brojac pun (kombo.js)
+    if (botWantsGuard(s, h)) siegeCommand(s, b.pid, { kind: 'guard' });
     // magije: cim su spremne i ima neprijatelja u blizini
     const near = nearestOf(foes, h.x, h.z);
     // povratak ima smisla samo daleko od bunara i kad niko ne udara (steta prekida kanalisanje, a bot bi ga

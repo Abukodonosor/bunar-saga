@@ -24,6 +24,7 @@ const playerCodes = () => [
   ...Object.keys(KEYS.ITEM),
   ...Object.keys(KEYS.PANEL),
   KEYS.RECALL,
+  KEYS.GUARD,
   KEYS.UNLOCK,
   'F2', // Auto (main.js)
   'Digit7',

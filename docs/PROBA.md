@@ -54,7 +54,7 @@ sledećim spajanjima; ova lista se dopunjuje.
 
 ## Kasnije u ovoj verziji
 
-| Stavka                                         | Šta treba da se desi                                         | Kako brzo | Radi / ne radi |
-| ---------------------------------------------- | ------------------------------------------------------------ | --------- | -------------- |
-| Parry, izmicanje, kombo _(još nije u verziji)_ | Dugme uz desni palac, prozor ~0,3 s, brojač i završni udarac |           |                |
-| Editor i nove mape _(još nije u verziji)_      | `/editor`, nove TD i Hero Siege mape u lobiju                |           |                |
+| Stavka                                    | Šta treba da se desi                                                                                                                             | Kako brzo                                                                                                                                                                                              | Radi / ne radi |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------- |
+| Parry, izmicanje, kombo                   | Isključeno: nema dugmeta ni brojača. Uključeno: dugme uz desni palac (crveno kad pada udarac), prozor ~0,36 s, brojač na kartici, završni udarac | lobi → Podešavanja → „Parry i kombo (eksperimentalno)“ **da**; pa super-creep (oklopni div, svaki 4. talas) ili boss: kad se pojavi krug na tlu, pritisni dugme (`Space`); pun brojač: dugme „Završni“ |                |
+| Editor i nove mape _(još nije u verziji)_ | `/editor`, nove TD i Hero Siege mape u lobiju                                                                                                    |                                                                                                                                                                                                        |                |

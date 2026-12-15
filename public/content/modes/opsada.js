@@ -47,6 +47,37 @@ export default {
     sell: 0.5,
     inArena: true, // u areni se kupuje bilo gde (nema puta do bunara)
   },
+  // parry, izmicanje i kombo (docs/KOMBO.md, engine/sim/kombo.js). Vremena su u sekundama igre (tempo 1,25: 0,45 s
+  // igre = 0,36 pravih). Samo najavljeni udarci (delay neprijatelja): bosovi i tezak udarac elitnih (`heavy`).
+  // Brojke vaze samo kad domacin ukljuci „Parry i kombo“ u lobiju (createSiege({ kombo: true })); podrazumevano ne.
+  kombo: {
+    window: 0.45, // prozor posle pritiska
+    late: 0.15, // tolerancija kasnjenja mreze: pritisak do ovoliko posle udarca vraca stetu
+    cd: 3.75, // hladjenje posle promasaja (i zavrsnog)
+    cdOk: 1, // hladjenje posle uspeha (dva udarca zaredom se mogu odbiti)
+    max: 10,
+    decayAfter: 5, // bez novog poena ovoliko, pa -1 svakih decayEvery
+    decayEvery: 1.25,
+    hitGain: 1, // osnovni napad koji pogodi
+    guardGain: 3, // uspesan parry ili izmicanje
+    powerPerStack: 0.015, // magije: +1,5% snage po poenu (najvise +15%)
+    finisherRange: 8,
+    parry: { range: 2.5, stun: 1.5, counter: 2.5 }, // counter: puta steta napada junaka
+    dodge: { dist: 2.5, iframes: 0.5 },
+    heavy: { every: 6, t: 0.8, mult: 1.3, radius: 1.3 }, // elitna cudovista i super-creep (skromno: solo na tezini 3)
+    roles: { tenk: 'aura', podrška: 'aura', borac: 'area', lukavac: 'area', strelac: 'chain', čarobnjak: 'chain' },
+    finishers: {
+      area: [
+        { type: 'damage', shape: 'circle', at: 'self', radius: 3, amount: { base: 60, perLevel: 15 }, atk: 1.5 },
+        { type: 'status', status: 'stun', shape: 'circle', at: 'self', radius: 3, dur: 0.6 },
+      ],
+      chain: [{ type: 'chain', jumps: 4, range: 5, falloff: 0.85, amount: { base: 50, perLevel: 14 }, atk: 1.2 }],
+      aura: [
+        { type: 'heal', shape: 'allies', radius: 7, pct: 0.12 },
+        { type: 'buff', shape: 'allies', radius: 7, stat: 'dmg', value: 0.2, dur: 5 },
+      ],
+    },
+  },
   // povratak do bunara (ENGINE 7.3): kanalisanje, hladjenje, poluprecnik kamene ploce
   recall: { channel: 3, cd: 30, padR: 1.5 },
   // talent stablo (docs/TALENTI.md): nivo daje poen; bez izbora se prva magija otkljuca sama posle `first` s

@@ -81,7 +81,9 @@ export function createHud(opts) {
       content.modes.map(m => m.id),
       content.modes[0]?.id ?? 'opsada',
     ),
-    fx = load('tda.fx', ['low', 'high'], 'high');
+    fx = load('tda.fx', ['low', 'high'], 'high'),
+    // parry i kombo (docs/KOMBO.md): pravilo cele partije, bira ga domacin pre pocetka; podrazumevano iskljuceno
+    kombo = load('tda.kombo', ['1', '0'], '0') === '1';
   // tezina 1..10 (content/levels); bira se samo otkljucana, po modu
   const gateArrows = []; // strelice ka ulazima koji se otvaraju sledeci (placeGates)
   const progress = createProgress({ max: content.levels.length, store: store() });
@@ -123,6 +125,8 @@ export function createHud(opts) {
     setText($('set-mode-v'), tx(`mode.${gameMode}`));
     drawLevels();
     setClass($('set-fx'), 'on', fx === 'high');
+    setText($('set-kombo-v'), kombo ? tx('on') : tx('off'));
+    setClass($('set-kombo'), 'on', kombo);
     if (mode === 'lobby') api.lobby(lastList);
     cardsKey = ''; // kartice se prave ponovo sa novim tekstovima
     endShown = false;
@@ -181,6 +185,13 @@ export function createHud(opts) {
     relabel();
     onLobby({ k: 'mode', v: gameMode });
   };
+  // samo u lobiju: partija koja je pocela ostaje sa pravilom sa kojim je pocela
+  const toggleKombo = () => {
+    if (mode !== 'lobby') return;
+    kombo = !kombo;
+    save('tda.kombo', kombo ? '1' : '0');
+    relabel();
+  };
   const toggleFx = () => {
     fx = fx === 'low' ? 'high' : 'low';
     save('tda.fx', fx);
@@ -191,6 +202,7 @@ export function createHud(opts) {
     if (!b) return;
     if (b.id === 'set-lang') nextLang();
     if (b.id === 'set-fx') toggleFx();
+    if (b.id === 'set-kombo') toggleKombo();
     if (b.id === 'set-mode') cycleMode();
     if (b.dataset.level) setLevel(+b.dataset.level);
     if (b.id === 'set-all') {
@@ -290,6 +302,10 @@ export function createHud(opts) {
         hp = el('div', 'bar hp', [hpFill, hpTxt]);
       const xpFill = el('i'),
         xp = el('div', 'bar xp', [xpFill]);
+      // kombo brojac (docs/KOMBO.md): tanka zlatna traka; bljesne na parry, izmicanje i zavrsni udarac
+      const kbFill = el('i'),
+        kb = el('div', 'bar kombo', [kbFill]);
+      kb.hidden = !h.kombo;
       const gold = el('span', 'gold-chip'),
         abils = h.def.abilities.slice(0, 4).map((ab, i) => {
           const mk = el('span', 'mk', abilityMark(ab.name)),
@@ -310,6 +326,7 @@ export function createHud(opts) {
           el('div', 'pc-head', [lvl, el('div', 'names', [main, sub]), tal, tf]),
           hp,
           xp,
+          kb,
           el('div', 'pc-foot', [
             gold,
             el(
@@ -327,7 +344,24 @@ export function createHud(opts) {
       card.dataset.id = p.id;
       setStyle(card, '--pc', p.color);
       root.append(card);
-      cards.set(p.id, { card, lvl, tf, hpFill, hpTxt, xpFill, gold, tal, abils, dead, autoTag, bot: !!p.bot });
+      cards.set(p.id, {
+        card,
+        lvl,
+        tf,
+        hpFill,
+        hpTxt,
+        xpFill,
+        kb,
+        kbFill,
+        kbOk: h.kombo?.ok ?? 0,
+        kbT: 0,
+        gold,
+        tal,
+        abils,
+        dead,
+        autoTag,
+        bot: !!p.bot,
+      });
     }
   }
   function updateCards(list, s, ms, o) {
@@ -350,6 +384,13 @@ export function createHud(opts) {
       setText(c.hpTxt, `${Math.ceil(Math.max(0, h.hp))} / ${Math.ceil(h.maxHp)}`);
       const need = xpToNext(s, h.level);
       setStyle(c.xpFill, 'width', `${need > 0 ? pct(h.xp, need) : 100}%`);
+      const k = h.kombo;
+      if (k) {
+        setStyle(c.kbFill, 'width', `${pct(k.n, s.kombo.max)}%`);
+        setClass(c.kb, 'full', k.n >= s.kombo.max);
+        if (k.ok > c.kbOk) ((c.kbOk = k.ok), (c.kbT = ms + 450));
+        setClass(c.kb, 'hit', c.kbT > ms);
+      }
       setText(c.gold, compact(h.gold));
       const tp = h.tal && !o.auto?.has(p.id) ? h.tal.points : 0;
       // racunar ima talente u koloni akcija (T), pa ih kartica pokazuje samo za druge igrace
@@ -492,6 +533,10 @@ export function createHud(opts) {
     // izabrana tezina (1..10) za createSiege
     get difficulty() {
       return level;
+    },
+    // parry i kombo za createSiege({ kombo }) (localStorage 'tda.kombo')
+    get kombo() {
+      return kombo;
     },
     // 'low' | 'high' (isto sto i localStorage 'tda.fx')
     get fx() {

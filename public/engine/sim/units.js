@@ -166,6 +166,7 @@ export function damage(s, src, u, amount, opts = {}) {
   }
   amt = Math.min(amt, u.hp);
   u.hp -= amt;
+  if (s.tele && u.type === 'hero' && s.hooks.teleTaken) s.hooks.teleTaken(s, s.tele, u, amt); // kombo.js
   const c = creditOf(src);
   if (c && c.type === 'hero') {
     c.dmgDone += amt;

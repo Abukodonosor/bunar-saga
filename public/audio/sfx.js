@@ -21,6 +21,9 @@ export const EVENT_SFX = {
   boss: () => 'boss',
   bossSkill: ev => `skill_${ev.boss}`,
   power: ev => `power_${ev.id}`,
+  // kontekstno dugme (docs/KOMBO.md): samo uspeh zvuci, pritisak bez udarca je tih
+  guard: ev => (ev.ok ? (ev.mode === 'parry' ? 'parry' : 'dodge') : null),
+  finisher: () => 'finisher',
 };
 
 export function sfxForEvent(ev) {
@@ -31,6 +34,38 @@ export function sfxForEvent(ev) {
 
 // len: koliko traje (za brojanje glasova); max: koliko istih u 100 ms; prio: ne gubi mesto kad je gungula.
 export const SFX = {
+  // parry: metalni "klink" (dva tona) + kratak sum
+  parry: {
+    len: 0.3,
+    max: 2,
+    prio: true,
+    play: s => {
+      s.tone({ type: 'triangle', f: 1320 * s.vary, to: 1180, a: 0.002, d: 0.22, vol: 0.14 });
+      s.tone({ type: 'sine', f: 1980 * s.vary, at: 0.01, a: 0.002, d: 0.18, vol: 0.07 });
+      s.noise({ filter: 'highpass', f: 3000, a: 0.002, d: 0.06, vol: 0.06 });
+    },
+  },
+  // izmicanje: kratak "fiju" vazduha
+  dodge: {
+    len: 0.25,
+    max: 2,
+    play: s => {
+      s.noise({ filter: 'bandpass', f: 900, to: 2600, q: 1.5, a: 0.02, d: 0.2, vol: 0.12 });
+      s.tone({ type: 'sine', f: 520 * s.vary, to: 880, a: 0.01, d: 0.15, vol: 0.05 });
+    },
+  },
+  // zavrsni udarac: dubok udar i akord nagore
+  finisher: {
+    len: 0.6,
+    max: 2,
+    prio: true,
+    play: s => {
+      s.tone({ type: 'sine', f: 110 * s.vary, to: 50, a: 0.005, d: 0.35, vol: 0.3 });
+      ['C5', 'G5', 'C6'].forEach((n, i) =>
+        s.tone({ type: 'triangle', f: N(n), at: 0.05 + i * 0.06, a: 0.005, d: 0.35, vol: 0.08 }),
+      );
+    },
+  },
   // pracka: kratak "fiju" gumice
   sling: {
     len: 0.09,

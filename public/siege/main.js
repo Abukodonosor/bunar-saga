@@ -485,6 +485,7 @@ function startGame({ autoPlay = false } = {}) {
     map,
     mode: modeId,
     difficulty: hud.difficulty,
+    kombo: hud.kombo, // parry i kombo: izbor domacina iz lobija vazi za celu partiju (telefoni ga vide kroz pogled)
     // slot = mesto boje u sobi (TD: staza cija je boja ista pripada ovom igracu)
     players: list.map(p => ({ id: p.id, heroId: p.hero, color: p.color, slot: slotOf(p.color) })),
     seed: Math.floor(Math.random() * 1e9),
