@@ -27,6 +27,7 @@ const RED = hex('#e2453c'),
   BUILD_OK = hex('#7be07b'),
   BUILD_NO = hex('#e2453c'),
   BUILD_REACH = hex('#9fd8ff'), // krug dometa gradnje oko junaka
+  SELECTED = hex('#ffd36b'), // izabrana TD kula (panel uz nju)
   BUILD_WARN = hex('#ffc23a'),
   RUBBLE = hex('#4a4640'),
   CHARGE = hex('#8fe0ff'),
@@ -421,6 +422,19 @@ export function createSiegeDraw(r, vox, content, sprite) {
           t,
         );
       }
+      // TD: kula koju je igrac kliknuo (h.tdSel, panel uz nju): zlatni okvir otiska i krug dometa
+      if (s.td && !s.over)
+        for (const h of s.heroes ?? []) {
+          const tw = h.tdSel ? s.td.byId.get(h.tdSel) : null;
+          if (!tw || h.dead || !here(h)) continue;
+          const y = nav.height(tw.x, tw.z),
+            n = s.mode?.td?.build?.size ?? 2;
+          r.ring(tw.x, tw.z, n * 0.75, SELECTED, 0.95, y + 0.09);
+          if (!tw.def.wall && tw.range) {
+            r.ring(tw.x, tw.z, tw.range, SELECTED, 0.75, y + 0.1);
+            r.decal(tw.x, y + 0.09, tw.z, tw.range, tw.range, 0, 1, 0.03, SELECTED, 0.35, true);
+          }
+        }
       // TD: mesto i domet kule koju igrac drzi u ruci (h.tdPick): ispred junaka, a za racunar ispod misa (`cursor`).
       // Uz to krug dometa gradnje oko junaka i mali crveni krug oko Bunara u kom se ne gradi.
       if (s.td && !s.over) {

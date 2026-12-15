@@ -9,6 +9,7 @@ import { shopsOf, compact } from './ui-format.js';
 import { iconHtml } from '../engine/ui/icons.js';
 import { itemCard, recipeTree, ownedCounts, usedIn } from '../engine/ui/items.js';
 import { createTdPanel } from '../engine/ui/td-panel.js';
+import { createTdSel } from '../engine/ui/td-sel.js';
 import { ITEM_LABELS } from '../engine/input/desktop.js';
 
 // predmete (Z X C V B N) obradjuje desktop.js; ovde samo izbor poboljsanja
@@ -30,14 +31,29 @@ const offerCard = (content, it) => ({
   name: it.name ?? itemCard(content, it.id)?.name ?? it.id,
 });
 
-export function createHostPanels({ root, map = null, content = null, send = () => {} }) {
+// toScreen(x, y, z) -> { x, y } u pikselima prozora ili null: panel izabrane kule stoji uz nju
+export function createHostPanels({ root, map = null, content = null, send = () => {}, toScreen = () => null }) {
   const shopEl = el('div', 'hp-shop panel-box'),
     invEl = el('div', 'hp-inv panel-box'),
     choiceEl = el('div', 'hp-choice panel-box');
   shopEl.hidden = invEl.hidden = choiceEl.hidden = true;
   const kule = new Map((content?.modes ?? []).flatMap(m => m.td?.towers ?? []).map(d => [d.id, d]));
   const tdp = createTdPanel({ send, info: id => kule.get(id), lang: getLang, keys: true });
-  root.append(shopEl, invEl, choiceEl, tdp.el);
+  // panel izabrane kule: desno od nje (levo kad nema mesta), uvek ceo na ekranu
+  const placeSel = (sel, box) => {
+    const W = innerWidth,
+      H = innerHeight,
+      p = toScreen(sel.x, 2.2, sel.z),
+      w = box.offsetWidth || 260,
+      h = box.offsetHeight || 200;
+    let x = p ? p.x + 56 : W / 2 - w / 2;
+    if (p && x + w > W - 8) x = p.x - 56 - w;
+    const y = p ? p.y - h / 2 : H / 2 - h / 2;
+    box.style.left = `${Math.round(Math.max(8, Math.min(W - w - 8, x)))}px`;
+    box.style.top = `${Math.round(Math.max(64, Math.min(H - h - 8, y)))}px`;
+  };
+  const tds = createTdSel({ send, lang: getLang, keys: true, place: placeSel });
+  root.append(shopEl, invEl, choiceEl, tdp.el, tds.el);
   let view = null,
     shopOpen = false,
     shopId = undefined, // id kule koja je otvorena klikom ili karticom (undefined = prva u dometu)
@@ -221,6 +237,7 @@ export function createHostPanels({ root, map = null, content = null, send = () =
       if (!v) {
         for (const e of [shopEl, invEl, choiceEl]) setHidden(e, true);
         tdp.update(null);
+        tds.update(null);
         return;
       }
       // prodavnica se zatvara sama kad se junak udalji (ENGINE.md 7.1), osim kad je otvorena klikom radi pregleda.
@@ -232,12 +249,14 @@ export function createHostPanels({ root, map = null, content = null, send = () =
       drawInv();
       drawChoice();
       tdp.update(v.td, v.hero.gold);
+      // panel izabrane kule samo dok traka gradnje nije otvorena
+      tds.update(tdp.open ? null : (v.td?.sel ?? null), v.hero.gold);
     },
     // 'shop' | 'inv' | null (Esc) iz desktop.onPanel
     panel(name) {
       if (name === 'shop') ((shopOpen = !shopOpen), (shopId = undefined));
       else if (name === 'inv') invOpen = !invOpen;
-      else if (name === 'build') tdp.toggle();
+      else if (name === 'build') (tdp.toggle(), tdp.open && tds.close());
       else ((shopOpen = invOpen = false), tdp.toggle(false));
       setClass(invEl, 'open', invOpen);
       if (view) api.update(view);
@@ -276,6 +295,7 @@ export function createHostPanels({ root, map = null, content = null, send = () =
       view = null;
       sel = null;
       tdp.reset();
+      tds.reset();
       for (const e of [shopEl, invEl, choiceEl]) setHidden(e, true);
     },
     // nova mapa (mod igre bira mapu): klik na kulu prodavnice gleda nju
@@ -285,9 +305,13 @@ export function createHostPanels({ root, map = null, content = null, send = () =
     // posle promene jezika (tekstovi su u nizovima koji se porede, pa se sve prepise samo)
     relabel() {
       tdp.relabel();
+      tds.relabel();
       if (view) api.update(view);
     },
-    tdKey: code => tdp.key(code),
+    // traka gradnje prva (brojevi, Q), pa panel izabrane kule (Delete/X prodaja, U unapredjenje, Esc)
+    tdKey: code => tdp.key(code) || tds.key(code),
+    // kamera se pomera: panel ostaje uz kulu (poziva se svaki frejm, nista ne radi kad je zatvoren)
+    placeSel: () => tds.place(),
   };
   return api;
 }

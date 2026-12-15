@@ -51,7 +51,9 @@ const save = (k, v) => {
 // onLobby(a): dugmad lobija { k: 'host', v } | { k: 'bots', d } | { k: 'fill' } | { k: 'autoplay' } | { k: 'start' } |
 //   { k: 'mode', v } (izabran mod igre; pamti se u localStorage 'tda.mode', main.js priprema njegovu mapu)
 // onWatch(a): traka partije { k: 'speed', v } | 'pause' | 'auto' | 'free' | { k: 'follow', id } | 'host' | 'autoMe'
-export function createHud({ content, hostId, map = null, send = null, onLobby = () => {}, onWatch = () => {} }) {
+export function createHud(opts) {
+  const { content, hostId, send = null, onLobby = () => {}, onWatch = () => {} } = opts;
+  let map = opts.map ?? null;
   let bannerUntil = 0,
     bannerText = '',
     stage = '',
@@ -81,7 +83,13 @@ export function createHud({ content, hostId, map = null, send = null, onLobby = 
   let level = Math.min(progress.top(gameMode), Math.max(1, Math.round(+store()?.getItem('tda.level')) || 1));
   const levelName = n => `${n} · ${content.level(n).name}`;
   const flash = new Map(); // id igraca -> do kada kartica treperi (novi nivo)
-  const host = createHostPanels({ root: $('host-panels'), map, content, send: m => send?.(m) });
+  const host = createHostPanels({
+    root: $('host-panels'),
+    map,
+    content,
+    send: m => send?.(m),
+    toScreen: (x, y, z) => opts.toScreen?.(x, y, z) ?? null,
+  });
   const votePanel = createVotePanel({ root: $('host-panels'), send: m => send?.(m) });
   const talentPanel = createTalentPanel({ root: $('host-panels'), send: m => send?.(m) });
   let tree = { h: null, t: null }; // tekst stabla junaka racunara (isti dok traje partija)
@@ -716,6 +724,7 @@ export function createHud({ content, hostId, map = null, send = null, onLobby = 
       return mode === 'game' && !!hostView && host.buildOpen;
     },
     groundClick: p => mode === 'game' && !!hostView && host.groundClick(p),
+    placeSel: () => mode === 'game' && host.placeSel(),
     // da li se predmet na mestu i moze upotrebiti (Z X C V B N)
     canUse: i => !!hostView?.inventory?.[i]?.usable,
   };

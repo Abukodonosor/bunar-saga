@@ -41,6 +41,7 @@ for (const [w, h, view] of [
   for (const [name, q] of [
     ['kule', 's=td&td=svarogova-vatra'],
     ['grane', 's=tdGrana&td=barjak'],
+    ['panel', 's=tdKula'],
   ])
     SHOTS.push({ name: `phone-td-${name}-${w}x${h}`, w, h, q: `${q}&view=${view}` });
 // pre partije: ulaz, cekanje i izbor junaka na nocnoj sceni sa pocetne strane

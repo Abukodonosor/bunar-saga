@@ -93,6 +93,7 @@ const hud = createHud({
   send: m => onMessage(HOST, m),
   onLobby: a => lobbyAction(a),
   onWatch: a => watchAction(a),
+  toScreen: (x, y, z) => worldToScreen(x, y, z),
 });
 
 let r;
@@ -577,6 +578,33 @@ function watchAction(a) {
 }
 
 // ---------------- racunar kao igrac (WASD + mis, klik zakljucava metu)
+// tacka sveta (y = visina iznad tla) -> pikseli prozora, ili null pre prve kamere / iza kamere
+function worldToScreen(x, y, z) {
+  if (!cam?.vp) return null;
+  const v = cam.vp,
+    wy = nav.height(x, z) + y;
+  const w = v[3] * x + v[7] * wy + v[11] * z + v[15];
+  if (w <= 0) return null;
+  const nx = (v[0] * x + v[4] * wy + v[8] * z + v[12]) / w,
+    ny = (v[1] * x + v[5] * wy + v[9] * z + v[13]) / w,
+    c = $('view');
+  return { x: ((nx + 1) / 2) * c.clientWidth, y: ((1 - ny) / 2) * c.clientHeight };
+}
+// TD kula pod kursorom: telo kule na ekranu (do 40 px od sredine, kula je visoka) ili polje tla ispod kursora
+function towerAt(sx, sy, g) {
+  const T = s.td;
+  let best = null,
+    bd = 40 * 40;
+  for (const t of T.towers) {
+    const p = worldToScreen(t.x, 1.4, t.z);
+    const d = p ? (p.x - sx) ** 2 + (p.y - sy) ** 2 : Infinity;
+    if (d < bd) ((bd = d), (best = t));
+  }
+  if (best) return best;
+  const cx = Math.floor(g.x),
+    cz = Math.floor(g.z);
+  return cx >= 0 && cz >= 0 && cx < T.grid.w && cz < T.grid.h ? (T.cell.get(cz * T.grid.w + cx) ?? null) : null;
+}
 // tacka tla ispod piksela prozora
 function groundAt(x, y) {
   const b = $('view').getBoundingClientRect();
@@ -590,20 +618,17 @@ const desktop = createDesktop({
   onKey: code => hud.tdKey(code),
   heroScreen: () => {
     const h = s?.players[HOST];
-    if (!h || !cam.vp) return null;
-    const v = cam.vp,
-      x = h.x,
-      y = nav.height(h.x, h.z) + 1,
-      z = h.z;
-    const w = v[3] * x + v[7] * y + v[11] * z + v[15],
-      nx = (v[0] * x + v[4] * y + v[8] * z + v[12]) / w,
-      ny = (v[1] * x + v[5] * y + v[9] * z + v[13]) / w;
-    const c = $('view');
-    return { x: ((nx + 1) / 2) * c.clientWidth, y: ((1 - ny) / 2) * c.clientHeight };
+    return h ? worldToScreen(h.x, 1, h.z) : null;
   },
   pick: (sx, sy) => {
     const c = $('view'),
       g = pickGround(cam, (sx / c.clientWidth) * 2 - 1, 1 - (sy / c.clientHeight) * 2, nav.height);
+    // TD: klik na kulu ili zid (kad traka gradnje nije otvorena) otvara panel uz nju; klik pored zatvara panel
+    if (g && !hud.buildOpen && s?.td) {
+      const t = towerAt(sx, sy, g);
+      if (t) return (onMessage(HOST, { k: 'tdSel', tower: t.id }), null);
+      if (s.players[HOST]?.tdSel) onMessage(HOST, { k: 'tdSel', tower: null });
+    }
     if (g && hud.groundClick(g)) return null;
     return g ? { tap: { x: g.x, z: g.z } } : null;
   },
@@ -825,6 +850,7 @@ function frame(ms) {
     if (s.over && covered()) pad.show(false); // kraj partije: domacin vidi rezultat i dugme za novu
     if (covered()) return loadFrame();
     director.game(s, dt, aspect);
+    hud.placeSel(); // panel izabrane TD kule prati kulu dok se kamera pomera
     if (!dbg.noTerrain) terrain.draw(cam, t, Math.max(0, s.well.hp / s.well.maxHp));
     if (!dbg.noUnits) {
       // TD: sa otvorenom trakom kula mesto prati misa, inace je ispred junaka
@@ -919,6 +945,8 @@ window.__siege = {
   },
   input: (id, inp) => s && siegeInput(s, id, inp),
   cmd: (id, c) => (s ? siegeCommand(s, id, c) : { ok: false }),
+  // tacka sveta -> pikseli prozora (provera panela TD kule pravim klikom, tools/td-sel-check.cjs)
+  toScreen: (x, y, z) => worldToScreen(x, y, z),
   // premotaj simulaciju (npr. do kasnije faze) bez crtanja; botovi igraju i tokom premotavanja
   advance: seconds => {
     for (let k = 0; s && !s.over && k < seconds * 30; k++) {

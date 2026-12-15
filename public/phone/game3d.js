@@ -183,6 +183,27 @@ export function createGame3D(parent, opts = {}) {
       const foe = best ?? (lastFrame ? nearestFoe(lastFrame.ents, g.x, g.z) : null);
       return foe ? { id: foe.id, x: g.x, z: g.z } : { tap: { x: g.x, z: g.z } };
     },
+    // TD: nasa kula ili zid pod prstom (telo na ekranu do 44 px od sredine, ili tlo do 1,3 polja od sredine);
+    // vraca { x, z } sredinu kule (domacin trazi kulu na tom polju) ili null
+    pickTower(px, py) {
+      if (!cam.inv || !lastFrame) return null;
+      const b = canvas.getBoundingClientRect();
+      const g = pickGround(cam, ((px - b.left) / b.width) * 2 - 1, 1 - ((py - b.top) / b.height) * 2, heightAt);
+      let best = null,
+        bd = 44 * 44;
+      for (const e of lastFrame.ents) {
+        if (e.type !== 'structure' || e.flags & 128) continue;
+        const p = toScreen(e.x, e.z, 1.4);
+        let d = p ? (p.x - px) ** 2 + (p.y - py) ** 2 : Infinity;
+        if (g && Math.hypot(e.x - g.x, e.z - g.z) < 1.3) d = 0;
+        if (d < bd) ((bd = d), (best = e));
+      }
+      return best ? { x: best.x, z: best.z } : null;
+    },
+    // TD: izabrana kula { x, z, range, wall } (krug dometa na tlu) ili null
+    setSel(sel) {
+      sdraw.sel = sel ? { x: sel.x, z: sel.z, range: sel.wall ? 0 : sel.range } : null;
+    },
     // za proveru (tools/phone-b-check.cjs)
     stats() {
       const secs = Math.max(0.001, (st.last - st.first) / 1000);

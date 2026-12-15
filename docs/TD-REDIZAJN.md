@@ -163,8 +163,28 @@ Sam igrač dobija 60% više zlata, jer mu niko ne deli zaradu. Većem timu čudo
 | sagradi        | „Gradi“: ispred junaka                                 | klik: na mestu kursora; zidovi se ređaju redom |
 | prikaži put    | dugme „Put“ u traci                                    | `Q`, i kad je traka zatvorena                  |
 | kula u blizini | popravi, unapredi ili izaberi granu, prodaj            | isto, u traci                                  |
+| izabrana kula  | tap na kulu ili zid: panel uz desni palac              | klik na kulu: panel uz nju; `X`/`Delete`, `U`  |
 
 Krug na tlu je domet: zeleno može, žuto zatvara put, crveno ne može. Dok je traka zatvorena, `1`-`4` su magije.
+
+**Panel kule** (`engine/ui/td-sel.js`, komanda `tdSel`): dok traka gradnje nije otvorena, klik ili tap na izgrađenu
+kulu ili zid otvara mali panel. Pokazuje ime, nivo, život, snagu i šta donosi sledeći nivo (šteta, domet, život), a na
+tlu zlatni okvir i krug dometa.
+
+- **Prodaj +iznos** (70% uloženog): jedan klik. Kula nivoa 4+ traži drugi klik u 2,5 s („Potvrdi: prodaj“); zid
+  nikad.
+- **Unapredi ● cena**. Na prelazu na granu umesto njega stoje dve grane sa imenom, cenom i opisom. Bez zlata ili na
+  najvišem nivou dugme je ugašeno i kaže zašto.
+- **Popravi ● cena** kad je kula oštećena.
+- Zatvara se klikom na prazno tlo, sa ✕ ili `Esc`. Na računaru `X` ili `Delete` prodaje, a `U` unapređuje.
+- Gledati se može bilo koja kula. Domaćin za prodaju i unapređenje proverava domet (4,5 polja od junaka), zlato i
+  vlasništvo (prodaje samo graditelj), i panel to unapred piše: „Priđi bliže“, „Nema zlata“, „Prodaje je samo
+  graditelj“.
+- Na telefonu panel stoji levo od torbe i magija, ispod gornje trake: ne seže u donju polovinu gde su palci, a dugmad
+  zuma su na drugoj strani. Uspravno je preko cele širine ispod trake. U prikazu A (kontroler) nema sveta za tap, pa tu
+  i dalje važi „kula u blizini“ u traci gradnje.
+- Provera: `test/td-select.test.js` (izbor, prodaja 70%, unapređenje i grane, razlozi, domet i vlasništvo, poruke,
+  determinizam, natpisi) i `node tools/td-sel-check.cjs` (pravi klik mišem na 1920x891, `U`, `X`, grana mišem, `Esc`).
 
 ## 7.1 Sledeće (traženo, NIJE urađeno)
 
@@ -183,7 +203,9 @@ vlasništvo), a rezultat mora biti isti za isto seme.
    - Potvrda samo za skupe radnje: kula nivoa 4+ traži kratko dvostruko potvrđivanje, zid nikad.
    - Otvoreno pitanje: domet od 3,5 polja ograničava liniju na 3-4 zida. Predlog je da početak bude u dometu, a linija
      ima do 8 delova u krugu dvostrukog dometa. To odlučuje korisnik.
-2. **Panel zgrade na običan klik/tap** (kad gradnja nije aktivna): mali panel iznad kule ili zida sa imenom, nivoom,
+2. **Panel zgrade na običan klik/tap** (kad gradnja nije aktivna). **Urađeno osnovno** (odeljak 7, „Panel kule“):
+   prodaja, unapređenje i grane, popravka, potvrda za nivo 4+, `X`/`Delete`/`U`/`Esc`. Fali: dugme Info, desni klik
+   kao brza prodaja i „Vrati“ (undo); to ide uz meni iz tačke 1.: mali panel iznad kule ili zida sa imenom, nivoom,
    životom i krugom dometa.
    - Velika dugmad: **Prodaj** (sa iznosom), **Unapredi** (cena i šta daje; na nivou 3 izbor grane A/B), Popravi i
      Info kad treba.

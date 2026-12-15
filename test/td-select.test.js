@@ -161,3 +161,52 @@ test('determinizam: isti izbori, prodaje i unapredjenja daju isto stanje', () =>
   };
   assert.equal(play(), play());
 });
+
+test('panel: natpisi dugmadi, potvrda skupe prodaje, razlozi i sta unapredjenje daje', async () => {
+  const { tdSelModel } = await import('../public/engine/ui/td-sel.js');
+  const s = makeTd({ n: 2, gold: 5000 });
+  const t = tower(s, buildAt(s, 'p1', 'strelara', spots(s)[0]));
+  sel(s, 'p1', { k: 'tdSel', tower: t.id });
+  let m = tdSelModel(view(s), 5000);
+  assert.equal(m.sell.label, `Prodaj +${view(s).sell}`);
+  assert.equal(m.up.label, `Unapredi ● ${view(s).up}`);
+  assert.ok(m.gain.some(x => x.startsWith('šteta +')) && m.gain.some(x => x.startsWith('život +')));
+  assert.equal(tdSelModel(view(s), 5000, { lang: 'en' }).sell.label, `Sell +${view(s).sell}`);
+  // bez zlata: dugme ostaje „Unapredi" sa cenom, ugaseno, uz razlog
+  m = tdSelModel({ ...view(s), upWhy: 'noGold' }, 0);
+  assert.deepEqual([m.up.off, m.up.why], [true, 'Nema zlata']);
+  // daleko i tudja
+  m = tdSelModel({ ...view(s), upWhy: 'far', sellWhy: 'far' }, 5000);
+  assert.deepEqual(
+    [m.up.label, m.sell.label, m.sell.off],
+    ['Priđi bliže (do 4,5 polja)', 'Priđi bliže (do 4,5 polja)', true],
+  );
+  m = tdSelModel({ ...view(s), sell: null, sellWhy: 'owner' }, 5000);
+  assert.deepEqual([m.sell.off, m.sell.label], [true, 'Prodaje je samo graditelj']);
+  // skupa kula: prvi klik naoruza, drugi prodaje
+  m = tdSelModel({ ...view(s), sellConfirm: true }, 5000);
+  assert.equal(m.sell.label, `Prodaj +${view(s).sell}`);
+  m = tdSelModel({ ...view(s), sellConfirm: true }, 5000, { armed: true });
+  assert.ok(m.sell.armed && m.sell.label.startsWith('Potvrdi'));
+  // grane: dva dugmeta sa imenom i cenom, bez obicnog „Unapredi"
+  siegeCommand(s, 'p1', { kind: 'upgrade', tower: t.id });
+  m = tdSelModel(view(s), 5000);
+  assert.equal(m.up, null);
+  assert.deepEqual(
+    m.branches.map(b => b.label),
+    t.def.branches.map((b, i) => `${b.name} ● ${view(s).branches[i].cost}`),
+  );
+  // najvisi nivo i popravka
+  s.players.p1.gold = 1e6;
+  siegeCommand(s, 'p1', { kind: 'upgrade', tower: t.id, branch: 0 });
+  while (t.level < view(s).max) siegeCommand(s, 'p1', { kind: 'upgrade', tower: t.id });
+  t.hp = t.maxHp / 2;
+  m = tdSelModel(view(s), 1e6);
+  assert.deepEqual([m.up.off, m.up.label], [true, 'Najviši nivo']);
+  assert.ok(m.repair && !m.repair.off && m.repair.label.startsWith('Popravi ●'));
+  // zid: bez snage i dometa
+  const w = tower(s, buildAt(s, 'p1', 'zid', spots(s, { gap: 3 })[3]));
+  sel(s, 'p1', { k: 'tdSel', tower: w.id });
+  m = tdSelModel(view(s), 1e6);
+  assert.ok(m.wall && m.power === null);
+});
