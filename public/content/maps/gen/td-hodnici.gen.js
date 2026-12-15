@@ -2,11 +2,10 @@
 // klasicnu TD mapu iz zanra (dugi hodnici sa zidovima izmedju punih blokova, utvrdjena baza sa bunarom dole u
 // sredini, uski prolazi), ali nas raspored i izgled: 8 staza, svaka pripada jednom igracu (boja slota), i svaka
 // ide: uski prolaz od portala -> SOBA igraca u kojoj se put racva oko ostrva u 2-3 grane -> grane se spajaju u
-// uskom grlu -> prolaz do kapije baze -> bunar. Igrac gradi kule (lavirint) samo u svojoj sobi (`build`).
+// uskom grlu -> prolaz do kapije baze -> bunar. Gradi se svuda; sobe nemaju vlasnika (`parts` su samo geometrija).
 // Deterministicki; ponovo se pravi sa:
 //   node public/content/maps/gen/build.mjs td-hodnici && npx prettier --write public/content/maps/td-hodnici.js
 import { encodeTerrain, CODE } from '../../../engine/world/format.js';
-import { PLAYER_COLORS } from '../../../logic/chars.js';
 
 export const W = 168,
   H = 256;
@@ -312,7 +311,6 @@ export default function generate() {
   };
   const lanes = [],
     paths = [],
-    starts = [],
     gates = [],
     towers = [],
     teleports = [];
@@ -446,8 +444,9 @@ export default function generate() {
       points: [merge, ...d.exit, [g.x, g.z], [r1(inX), r1(inZ)], near],
       next: [],
     });
-    // zona gradnje: soba bez ostrva (traka iznad, kolone grana, traka ispod)
-    const build = [
+    // delovi sobe (traka iznad, kolone grana, traka ispod): samo geometrija za editor i testove; NIJE zona gradnje
+    // i ne pripada igracu (gradi se svuda)
+    const parts = [
       [rx, rz, rw, d.iz[0] - rz],
       ...branches.map(b => [b.a, d.iz[0], b.b - b.a + 1, d.iz[1] - d.iz[0] + 1]),
       [rx, d.iz[1] + 1, rw, rz + rh - d.iz[1] - 1],
@@ -456,17 +455,13 @@ export default function generate() {
     lanes.push({
       id,
       order: 0,
-      owner: d.slot,
-      color: PLAYER_COLORS[d.slot],
       spawn,
       barracks: { ...spawn }, // portal (izvor cudovista); schema sadrzaja trazi barracks na svakoj stazi
       path: trunkId,
       gate: g.id,
-      build,
+      parts,
       corridor: [d.room],
     });
-    const b0 = branches[0];
-    starts.push({ slot: d.slot, x: r1((b0.a + b0.b + 1) / 2), z: rz + 3.5 });
     // portal na izlazu cudovista, barjaci sa strane; fenjer na racvanju i na spajanju (taktichka mesta)
     prop('portal', spawn.x, spawn.z, 0, { far: 1 });
     prop('fenjer', fork[0] + 0.5, fork[1] - 2.5, 0);
@@ -607,7 +602,6 @@ export default function generate() {
     shops,
     towers,
     lanes,
-    starts: starts.sort((a, b) => a.slot - b.slot),
     paths,
     teleports,
     props,

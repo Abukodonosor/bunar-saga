@@ -14,6 +14,7 @@ export const EVENT_SFX = {
   build: () => 'build',
   sell: () => 'sell',
   wave: () => 'wave',
+  gate: () => 'wave', // TD: otvara se nov ulaz (isti rog kao talas)
   cleared: () => 'cleared',
   won: () => 'won',
   lost: () => 'lost',

@@ -2635,3 +2635,33 @@ button.sell {
   background: #ffd36b;
   border-radius: 50%;
 }
+
+/* TD: najava sledece kapije ispod gornjeg reda (prikazi A i B) */
+.gate-note {
+  position: absolute;
+  left: 8px;
+  top: 190px; /* ispod mini-mape i dugmadi zuma, iznad leve palice; panel kule je desno */
+  z-index: 4;
+  max-width: 245px; /* do panela kule (koji pocinje desno od mini-mape); dugacak tekst ide u dva reda */
+  padding: 3px 10px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #ffd9a8;
+  background: #2a1a0fe6;
+  border: 1px solid #ff9628;
+  border-radius: 10px;
+  line-height: 1.25;
+  pointer-events: none;
+}
+.gate-note[hidden] {
+  display: none;
+}
+@media (orientation: portrait) {
+  .gate-note {
+    left: 50%;
+    top: 110px;
+    max-width: calc(100% - 24px);
+    transform: translateX(-50%);
+    white-space: nowrap;
+  }
+}

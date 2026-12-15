@@ -611,6 +611,7 @@ export function parseView(d) {
       cs: parsePoints(m.cs, 2).length === 4 ? parsePoints(m.cs, 2) : [], // zamak [x0, z0, x1, z1]
       rm: parseRects(m.rm, 32), // sobe dogadjaja
       ar: parseRects(m.ar, 8), // arene
+      in: parseTriples(m.in, 16, 15), // ulazi cudovista [x, z, strana 0..7 + 8 ako se otvara sledeci]
     },
     target: tg
       ? {

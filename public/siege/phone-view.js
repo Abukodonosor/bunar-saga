@@ -46,6 +46,7 @@ function mapV2(mm, size) {
     cs: mm.castle ? [mm.castle[0], mm.castle[1], mm.castle[2], mm.castle[3]].map(v => up(v, size)) : [],
     rm: (mm.rooms || []).flatMap(r => r.map(v => up(v, size))),
     ar: (mm.arenas || []).flatMap(r => r.map(v => up(v, size))),
+    in: flatQ(mm.ins || [], size, p => p[2]), // ulazi [x, z, strana + 8 ako je sledeci]
   };
 }
 
@@ -186,6 +187,7 @@ export function toPhoneView(v, ctx) {
           spot: v.td.spot,
           strays: v.td.strays ?? 0,
           lit: v.td.lit ?? [],
+          next: v.td.next ? { n: v.td.next.n, t: v.td.next.t, sides: v.td.next.lanes.map(l => l.side) } : null,
           types: v.td.types,
           here: v.td.here
             ? {

@@ -120,13 +120,11 @@ export default {
     {
       id: 'staza-zapad-gore',
       order: 4,
-      owner: 2,
-      color: '#ef5b7b',
       spawn: { x: 30.5, z: 6.5 },
       barracks: { x: 30.5, z: 6.5 },
       path: 'staza-zapad-gore-ulaz',
       gate: 'kapija-zapad-gore',
-      build: [
+      parts: [
         [16, 14, 29, 14],
         [16, 28, 11, 26],
         [34, 28, 11, 26],
@@ -137,13 +135,11 @@ export default {
     {
       id: 'staza-zapad-bok',
       order: 6,
-      owner: 5,
-      color: '#ff9a4a',
       spawn: { x: 11.5, z: 6.5 },
       barracks: { x: 11.5, z: 6.5 },
       path: 'staza-zapad-bok-ulaz',
       gate: 'kapija-zapad-bok',
-      build: [
+      parts: [
         [9, 100, 32, 12],
         [9, 112, 14, 28],
         [31, 112, 10, 28],
@@ -154,13 +150,11 @@ export default {
     {
       id: 'staza-zapad-dno',
       order: 1,
-      owner: 3,
-      color: '#8bd45c',
       spawn: { x: 4.5, z: 6.5 },
       barracks: { x: 4.5, z: 6.5 },
       path: 'staza-zapad-dno-ulaz',
       gate: 'kapija-zapad-dno',
-      build: [
+      parts: [
         [2, 186, 30, 12],
         [2, 198, 10, 31],
         [22, 198, 10, 31],
@@ -171,13 +165,11 @@ export default {
     {
       id: 'staza-sever',
       order: 8,
-      owner: 7,
-      color: '#f5f5f5',
       spawn: { x: 84, z: 6.5 },
       barracks: { x: 84, z: 6.5 },
       path: 'staza-sever-ulaz',
       gate: 'kapija-sever',
-      build: [
+      parts: [
         [70, 14, 28, 14],
         [70, 28, 11, 26],
         [87, 28, 11, 26],
@@ -188,13 +180,11 @@ export default {
     {
       id: 'staza-srce',
       order: 5,
-      owner: 1,
-      color: '#4fc3f7',
       spawn: { x: 106.5, z: 6.5 },
       barracks: { x: 106.5, z: 6.5 },
       path: 'staza-srce-ulaz',
       gate: 'kapija-srce',
-      build: [
+      parts: [
         [66, 94, 36, 12],
         [66, 106, 9, 33],
         [80, 106, 8, 33],
@@ -206,13 +196,11 @@ export default {
     {
       id: 'staza-istok-gore',
       order: 2,
-      owner: 6,
-      color: '#5ee0c8',
       spawn: { x: 137.5, z: 6.5 },
       barracks: { x: 137.5, z: 6.5 },
       path: 'staza-istok-gore-ulaz',
       gate: 'kapija-istok-gore',
-      build: [
+      parts: [
         [123, 14, 29, 14],
         [123, 28, 11, 26],
         [141, 28, 11, 26],
@@ -223,13 +211,11 @@ export default {
     {
       id: 'staza-istok-bok',
       order: 7,
-      owner: 4,
-      color: '#c08cf0',
       spawn: { x: 156.5, z: 6.5 },
       barracks: { x: 156.5, z: 6.5 },
       path: 'staza-istok-bok-ulaz',
       gate: 'kapija-istok-bok',
-      build: [
+      parts: [
         [127, 100, 32, 12],
         [127, 112, 10, 28],
         [145, 112, 14, 28],
@@ -240,13 +226,11 @@ export default {
     {
       id: 'staza-istok-dno',
       order: 3,
-      owner: 0,
-      color: '#f2c14e',
       spawn: { x: 163.5, z: 6.5 },
       barracks: { x: 163.5, z: 6.5 },
       path: 'staza-istok-dno-ulaz',
       gate: 'kapija-istok-dno',
-      build: [
+      parts: [
         [136, 186, 30, 12],
         [136, 198, 10, 31],
         [156, 198, 10, 31],
@@ -485,16 +469,6 @@ export default {
     { model: 'barjak', x: 166.5, z: 9.5, rot: 0, far: 1 },
   ],
   mode: 'td',
-  starts: [
-    { slot: 0, x: 141, z: 189.5 },
-    { slot: 1, x: 70.5, z: 97.5 },
-    { slot: 2, x: 21.5, z: 17.5 },
-    { slot: 3, x: 7, z: 189.5 },
-    { slot: 4, x: 132, z: 103.5 },
-    { slot: 5, x: 16, z: 103.5 },
-    { slot: 6, x: 128.5, z: 17.5 },
-    { slot: 7, x: 75.5, z: 17.5 },
-  ],
   paths: [
     {
       id: 'staza-zapad-gore-ulaz',

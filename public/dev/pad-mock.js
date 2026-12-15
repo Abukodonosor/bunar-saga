@@ -1,6 +1,7 @@
 // Lazni `view` za proveru telefona bez domacina (public/dev/pad.html) i za testove. CISTO.
 // Oblik je onaj koji ocekuje parseView (public/engine/net/protocol.js); integrator mapira viewFor(sim) na njega.
 // mockWorld pravi lazne snimke (prikaz B) oko bunara, da se 3D na telefonu vidi bez domacina.
+import { gateText } from '../logic/sides.js';
 import kule from '../content/td/kule.js';
 import { kip } from '../content/td/sinergije.js';
 import { encodeSnap, createStringTable, FLAG } from '../engine/net/snapshot.js';
@@ -294,6 +295,9 @@ export function mockView(state = 'play') {
     case 'tdGrana':
     case 'tdKula': {
       const defs = [...kule, kip];
+      // ulazi na mini-mapi (sever, istok i jug otvoreni, zapad se otvara sledeci) i najava u traci
+      v.map.in = [128, 6, 0, 250, 128, 2, 128, 250, 4, 6, 128, 6 + 8];
+      v.stage = gateText('sr', 8, [6], 12);
       const here = {
         id: 'td-1',
         name: state === 'td' ? 'Oluja' : 'Strelara',
@@ -311,9 +315,10 @@ export function mockView(state = 'play') {
         gates: [],
         towers: [],
         td: {
-          state: 'wave',
-          t: 0,
+          state: state === 'tdKula' ? 'build' : 'wave',
+          t: state === 'tdKula' ? 12 : 0,
           wave: 7,
+          next: state === 'tdKula' ? { n: 8, t: 12, sides: [6] } : null,
           of: 20,
           size: 2,
           towers: 9,

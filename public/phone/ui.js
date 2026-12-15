@@ -23,6 +23,7 @@ import { HUD_ICONS } from './hud-icons.js';
 import { h, press } from './dom.js';
 import { abilityArc, stickAnchors, inventoryGrid, topBarH } from './layout.js';
 import { createTdSel } from '../engine/ui/td-sel.js';
+import { sideShort, gateText } from '../logic/sides.js';
 import { createTalents } from './talents.js';
 import { createNameTags } from '../engine/ui/name-tags.js';
 import { createDesktop, bindDesktop, CAST_LABELS, ITEM_LABELS } from '../engine/input/desktop.js';
@@ -310,6 +311,8 @@ export function createPhoneUI(root, opts = {}) {
       Object.assign(box.style, { left: `${Math.max(8, Math.round(x))}px`, right: '', top: `${topBarH(w, hh) + 4}px` });
     },
   });
+  // najava sledece kapije (TD): mala traka ispod gornjeg reda ikonica
+  const gateNote = h('div', { class: 'gate-note', hidden: '' });
   function openTd(on = !tdp.open) {
     if (on && panel) openPanel(null);
     if (on) tds.close(); // dok se gradi, panel kule ne smeta
@@ -511,6 +514,7 @@ export function createPhoneUI(root, opts = {}) {
     actsPanel,
     tdp.el,
     tds.el,
+    gateNote,
     talents.panel,
     talents.first,
     voteOv,
@@ -966,6 +970,11 @@ export function createPhoneUI(root, opts = {}) {
     const shut = ext.td?.path?.lanes.find(l => !l.open)?.target?.name ?? null;
     if (shut && shut !== lastShut) showToast(tr('td.shut', { name: shut }), 3500);
     lastShut = shut;
+    // najava sledeceg ulaza pred njegov talas (prikazi A i B), na jeziku telefona
+    const nx = ext.td?.next,
+      soon = nx && nx.n === ext.td.wave + 1 && nx.sides.length > 0;
+    gateNote.hidden = !soon;
+    if (soon) gateNote.textContent = gateText(getLang(), nx.n, nx.sides, nx.t);
     // guzva u koridoru: lutalice izlaze na bok (kratko, kad se pojave)
     const strays = ext.td?.strays ?? 0;
     if (strays > 0 && !lastStrays) showToast(tr('td.strays'), 3000);
@@ -1353,6 +1362,41 @@ export function createPhoneUI(root, opts = {}) {
     rects(m.ar, '#c08cf088', '#c08cf01a', 2); // arene
     rects(m.rm, '#ffffff55', '#ffffff0d', 1); // sobe dogadjaja
     rects(m.cs, '#e6dcc4', '#e6dcc422', 3); // zamak
+    // ulazi cudovista: ljubicast romb sa slovom strane; sledeci je veci, narandzast, sa pulsirajucim prstenom
+    const pulse = (Math.sin(performance.now() / 180) + 1) / 2;
+    each(
+      m.in ?? [],
+      (x, y, i) => {
+        const v = m.in[i + 2],
+          next = v >= 8,
+          k = next ? 1.7 : 1;
+        if (next) {
+          g.beginPath();
+          g.arc(x, y, u * (2 + pulse * 1.3), 0, Math.PI * 2);
+          g.strokeStyle = `rgba(255, 150, 40, ${0.9 - pulse * 0.6})`;
+          g.lineWidth = 2;
+          g.stroke();
+        }
+        shape(x, y, u * 2.2 * k, next ? '#ff9628' : '#b07aff', diamond);
+        const lx = Math.min(
+            r.x0 + r.dw - u * 1.6,
+            Math.max(r.x0 + u * 1.6, x + (x < r.x0 + r.dw / 2 ? 2.4 : -2.4) * u * k),
+          ),
+          ly = Math.min(
+            r.y0 + r.dh - u * 1.4,
+            Math.max(r.y0 + u * 1.4, y + (y < r.y0 + r.dh / 2 ? 2.4 : -2.4) * u * k),
+          );
+        g.font = `bold ${Math.round(u * (mini ? 1.8 : 2.4))}px sans-serif`;
+        g.textAlign = 'center';
+        g.textBaseline = 'middle';
+        g.lineWidth = 3;
+        g.strokeStyle = INK;
+        g.strokeText(sideShort(v & 7, getLang()), lx, ly);
+        g.fillStyle = next ? '#ffb35a' : '#d6c2ff';
+        g.fillText(sideShort(v & 7, getLang()), lx, ly);
+      },
+      3,
+    );
     // kapije: zelena ziva, crvena srusena (kvadrat na zidini)
     all(m.ga, u * 2, '#4ee06a');
     all(m.gb, u * 2, '#ff3b30');

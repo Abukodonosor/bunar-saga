@@ -36,7 +36,7 @@ test('perf TD: 400 cudovista po rutama, 300 tikova; provera gradnje; gradnja ter
 
   const g = createTdGrid(map),
     lane = map.lanes[0],
-    [rx, rz] = lane.build[1];
+    [rx, rz] = lane.parts[1];
   const t2 = performance.now();
   for (let i = 0; i < 50; i++) canBuild(g, rx + (i % 5), rz + Math.floor(i / 5));
   const tCan = (performance.now() - t2) / 50;

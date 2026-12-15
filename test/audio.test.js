@@ -47,6 +47,7 @@ test('efekti: svaki dogadjaj igre ima zvuk, nepoznati se ignorisu', () => {
     { e: 'build', tower: 'frost' },
     { e: 'sell' },
     { e: 'wave', wave: 1 },
+    { e: 'gate' }, // TD: otvara se nov ulaz
     { e: 'cleared' },
     { e: 'won' },
     { e: 'lost' },

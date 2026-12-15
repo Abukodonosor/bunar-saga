@@ -2251,3 +2251,46 @@ kbd {
     animation: none;
   }
 }
+
+/* TD: strelica na ivici ekrana prema ulazu koji se otvara sledeci (hud.js placeGates) */
+.gate-arrow {
+  position: absolute;
+  z-index: 4;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+.gate-arrow[hidden] {
+  display: none;
+}
+.gate-arrow i {
+  position: absolute;
+  left: -17px;
+  top: -17px;
+  width: 34px;
+  height: 34px;
+  background: #ff9628;
+  clip-path: polygon(100% 50%, 0 0, 22% 50%, 0 100%);
+  filter: drop-shadow(0 0 4px #ff962899);
+  animation: gate-pulse 1s ease-in-out infinite;
+}
+.gate-arrow b {
+  position: absolute;
+  left: -20px;
+  top: 19px;
+  width: 40px;
+  font-size: 15px;
+  font-weight: 700;
+  text-align: center;
+  color: #ffb35a;
+  text-shadow: 0 1px 2px #000;
+}
+@keyframes gate-pulse {
+  50% {
+    opacity: 0.55;
+  }
+}
+.hud-top .gate-next,
+#h-obj.gate-next {
+  color: #ffb35a;
+}

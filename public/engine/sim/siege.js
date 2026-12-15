@@ -167,17 +167,18 @@ export function createSiege({
     return { x: c.x + Math.cos(a) * r, z: c.z + Math.sin(a) * r };
   };
   const fallback = content.heroes.find(x => !x.draft) || content.heroes[0];
+  // Pocetak: krug oko Bunara, ili pocetne tacke iz mape (`heroStarts`) redom. Pocetak ne daje nikakvo pravo ni
+  // ogranicenje gradnje: svi grade svuda (engine/world/td.js).
+  const starts = (map.heroStarts ?? []).filter(q => Number.isFinite(q?.x) && Number.isFinite(q?.z));
   players.forEach((p, i) => {
     const def = content.hero(p.heroId) || fallback;
-    const a = (i / n) * Math.PI * 2;
-    const hero = createHero(
-      s,
-      p,
-      def,
-      s.well.x + Math.cos(a) * (s.well.r + 1.2),
-      s.well.z + Math.sin(a) * (s.well.r + 1.2),
-    );
-    // mesto igraca (boja u sobi): TD staza ciji je `owner` ovaj slot pripada ovom junaku
+    const a = (i / n) * Math.PI * 2,
+      st = starts.length ? starts[i % starts.length] : null,
+      again = st ? Math.floor(i / starts.length) : 0; // vise igraca na istoj tacki: malo razmaknuti
+    const hero = st
+      ? createHero(s, p, def, st.x + again * 1.2, st.z + again * 0.6)
+      : createHero(s, p, def, s.well.x + Math.cos(a) * (s.well.r + 1.2), s.well.z + Math.sin(a) * (s.well.r + 1.2));
+    // mesto igraca u sobi (boja kartice); nema veze sa mapom ni gradnjom
     hero.slot = Number.isInteger(p.slot) ? p.slot : i;
     s.heroes.push(hero);
     s.players[p.id] = hero;

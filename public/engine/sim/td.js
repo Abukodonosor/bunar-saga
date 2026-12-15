@@ -5,6 +5,7 @@
 // Sve je deterministicko (redosled, s.rng), kao i ostatak simulacije.
 import { createTdGrid, allRoutes, routeFor, cellWhy } from '../world/td.js';
 import { crowdTick, strayCount } from './td-crowd.js';
+import { sideOf } from '../../logic/sides.js';
 import { MASK_ENEMY } from '../world/nav.js';
 import { emit } from './units.js';
 import { spawnEnemy } from './spawn.js';
@@ -214,6 +215,37 @@ function startWave(s) {
   T.spawnT = 0;
   const boss = units.find(u => u.boss);
   emit(s, { e: 'wave', n: T.wave, of: W.count ?? 1, td: true, boss: boss ? boss.kind : null, lanes: open.length });
+  // ulazi koji se bas sada otvaraju: bljesak i zvuk na kapiji (fx.js)
+  for (const L of open)
+    if (L.from === T.wave)
+      emit(s, {
+        e: 'maze',
+        kind: 'gate',
+        lane: L.lane.id,
+        side: sideAt(s, L),
+        px: r1(L.lane.spawn.x),
+        pz: r1(L.lane.spawn.z),
+      });
+}
+
+const sideAt = (s, L) => sideOf(L.lane.spawn.x, L.lane.spawn.z, s.well?.x ?? s.w / 2, s.well?.z ?? s.h / 2);
+
+// Sledeci ulazi koji se otvaraju: najmanji talas posle tekuceg u kom se otvara bar jedna staza, i sve staze tog
+// talasa (isto pravilo kao spawn: staza salje cudovista od talasa `from`). t = sekundi do otvaranja dok traje gradnja
+// pred tim talasom, inace null (otvara se posle tekuceg talasa). null kad su svi ulazi otvoreni.
+export function nextGates(s) {
+  const T = s.td;
+  if (!T) return null;
+  const later = T.lanes.filter(L => L.from > T.wave);
+  if (!later.length) return null;
+  const n = Math.min(...later.map(L => L.from));
+  return {
+    n,
+    t: T.state === 'build' && n === T.wave + 1 ? r1(realSec(Math.max(0, T.t))) : null,
+    lanes: later
+      .filter(L => L.from === n)
+      .map(L => ({ id: L.lane.id, side: sideAt(s, L), x: L.lane.spawn.x, z: L.lane.spawn.z })),
+  };
 }
 
 // Redni broj cudovista na stazi (bira granu po pravilu mape). Sa zadatom granom: najmanji broj koji vodi u nju, a
@@ -635,6 +667,7 @@ export function tdView(s, h) {
     pick: h.tdPick ?? null,
     spot: spot ? { ...spot } : null,
     strays: strayCount(s), // lutalice van koridora (telefon: kratka poruka kad se pojave)
+    next: nextGates(s), // ulazi koji se otvaraju sledeci (najava, mini-mapa, strelica na ivici ekrana)
     // kontrolne tacke koje upravo svetle (cudoviste ih je proslo u poslednjih 1,2 s): [[x, z], ...]
     lit: [...(T.cpT ?? [])]
       .filter(([, t0]) => (s.t ?? 0) - t0 < 1.2)

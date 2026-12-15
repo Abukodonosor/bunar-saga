@@ -17,10 +17,8 @@ import {
   allSpawnsReach,
 } from '../public/engine/world/td.js';
 import { openLanes } from '../public/engine/world/lanes.js';
-import { PLAYER_COLORS } from '../public/logic/chars.js';
 
 const clone = o => JSON.parse(JSON.stringify(o));
-const inRect = (r, x, z) => x >= r[0] && z >= r[1] && x < r[0] + r[2] && z < r[1] + r[3];
 
 test('td-hodnici je u registru, prolazi validaciju i odgovara generatoru', () => {
   assert.ok(maps.includes(map));
@@ -30,15 +28,14 @@ test('td-hodnici je u registru, prolazi validaciju i odgovara generatoru', () =>
   assert.deepEqual(clone(generate()), clone(map), 'mapa je napravljena poslednjom verzijom generatora');
 });
 
-test('td-hodnici: 8 staza, svaka pripada jednom slotu u boji igraca, start je u njegovoj zoni', () => {
+test('td-hodnici: 8 staza bez vlasnika i bez zona gradnje (gradi se svuda); sobe su samo geometrija', () => {
   assert.equal(map.lanes.length, 8);
-  assert.deepEqual(map.lanes.map(l => l.owner).sort(), [0, 1, 2, 3, 4, 5, 6, 7]);
+  assert.equal(map.starts, undefined, 'nema pocetnih tacaka po slotu');
   for (const l of map.lanes) {
-    assert.equal(l.color, PLAYER_COLORS[l.owner]);
-    const s = map.starts.find(q => q.slot === l.owner);
-    assert.ok(s && l.build.some(r => inRect(r, s.x, s.z)), `start slota ${l.owner}`);
+    assert.equal(l.owner, undefined, `${l.id}: nema vlasnika`);
+    assert.equal(l.build, undefined, `${l.id}: nema zone gradnje`);
     // soba za lavirint: grane su siroke 7-14 polja
-    const widths = l.build.slice(1, -1).map(r => r[2]);
+    const widths = l.parts.slice(1, -1).map(r => r[2]);
     assert.ok(widths.length >= 2 && widths.every(v => v >= 7 && v <= 14), `${l.id}: ${widths}`);
   }
   // raspored kao uzor: tri sobe gore, levo i desno na sredini, dve dole pored baze, baza dole u sredini
@@ -169,11 +166,11 @@ test('gradnja: svuda na prohodnom tlu (zone po igracu se vise ne gledaju), nikad
   assert.equal(canBuild(g, 0, 0).reason, 'terrain');
   assert.equal(canBuild(g, Math.floor(map.well.x), Math.floor(map.well.z) - 8).ok, true, 'i u dvoristu');
   assert.equal(canBuild(g, Math.floor(map.well.x) + 2, Math.floor(map.well.z)).reason, 'well', 'tik uz Bunar ne');
-  const [ox, oz] = other.build[0];
+  const [ox, oz] = other.parts[0];
   assert.equal(canBuild(g, ox, oz).ok, true, 'i u nekadasnjoj tudjoj zoni');
   // zatvori celu levu granu (red preko kolone grane): dozvoljeno, desna grana ostaje
-  const [lx, lz, lw] = lane.build[1],
-    [rx, rz, rw] = lane.build[2];
+  const [lx, lz, lw] = lane.parts[1],
+    [rx, rz, rw] = lane.parts[2];
   for (let x = lx; x < lx + lw; x++) assert.equal(build(g, x, lz + 5).ok, true, `levo ${x}`);
   assert.ok(allSpawnsReach(g));
   for (let x = rx; x < rx + rw - 1; x++) assert.equal(build(g, x, rz + 5).ok, true, `desno ${x}`);
@@ -192,7 +189,7 @@ test('gradnja: nasumicnih 3000 pokusaja po nekadasnjim zonama nikad ne zatvori p
   let s = 12345,
     built = 0;
   const rnd = n => ((s = (Math.imul(s, 1103515245) + 12345) >>> 0), s % n);
-  const rects = map.lanes.flatMap(l => l.build);
+  const rects = map.lanes.flatMap(l => l.parts);
   for (let k = 0; k < 3000; k++) {
     const r = rects[rnd(rects.length)];
     if (build(g, r[0] + rnd(r[2]), r[1] + rnd(r[3])).ok) built++;
@@ -216,7 +213,7 @@ test('td-hodnici: staze su odvojene zidovima (do tudje sobe se ne stize mimo dvo
       assert.equal(reach, o === l, `${l.id} -> ${o.id}`);
     }
   }
-  assert.ok(nav.walkable(map.starts[0].x, map.starts[0].z));
+  assert.ok(nav.walkable(map.well.x, map.well.z - 8));
 });
 
 test('td-hodnici: staze se otvaraju ravnomerno za 2-8 igraca', () => {
@@ -234,7 +231,7 @@ test('td-hodnici: staze se otvaraju ravnomerno za 2-8 igraca', () => {
   }
 });
 
-test('validator TD: hvata los put, petlju, tezine, start van zone, preklopljene zone i dupli slot', () => {
+test('validator TD: hvata los put, petlju, tezine, vlasnika staze, zonu gradnje i losu pocetnu tacku', () => {
   const bad = (fn, re) => {
     const m = clone(map);
     fn(m);
@@ -247,10 +244,11 @@ test('validator TD: hvata los put, petlju, tezine, start van zone, preklopljene 
   bad(m => (m.paths[1].points[1] = [0.5, 0.5]), /neprohodno polje/);
   bad(m => (m.paths.find(p => p.id === 'staza-srce-izlaz').next = ['staza-srce-ulaz']), /petlju|ne pocinje/);
   bad(m => (m.paths.find(p => p.split === 'weights').weights = [1]), /weights/);
-  bad(m => (m.starts[0].x = 1.5), /nije u zoni/);
-  bad(m => m.lanes[1].build.push(m.lanes[0].build[0]), /se preklapaju/);
-  bad(m => (m.lanes[1].owner = m.lanes[0].owner), /vec ima stazu/);
+  bad(m => (m.lanes[1].owner = 2), /nema owner/);
+  bad(m => (m.lanes[0].build = [[0, 0, 3, 3]]), /nema build/);
+  bad(m => (m.starts = [{ slot: 0, x: 80, z: 80 }]), /heroStarts/);
+  bad(m => (m.heroStarts = [{ x: 0.5, z: 0.5 }]), /nije na prohodnom/);
+  bad(m => (m.heroStarts = [{ x: 80, z: 80, slot: 1 }]), /samo \{ x, z \}/);
   bad(m => (m.lanes[0].path = 'nema'), /nema put/);
   bad(m => (m.paths.find(p => p.id === 'staza-srce-ulaz').next = ['staza-srce-izlaz']), /nema racvanje|ne pocinje/);
-  bad(m => (m.lanes[0].build = [[0, 0, 3, 3]]), /nije prohodno/);
 });

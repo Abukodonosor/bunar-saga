@@ -143,6 +143,13 @@ Nema zona, koridora, pojaseva ni mesta po igraču: **svi grade svuda**, a laviri
   polja, pa se on ne može zazidati sasvim uz kamen, a već 3 polja od njegove ivice se gradi. Da li je put zatvoren
   odlučuje lavirint (gore), ne ovaj krug.
 - **Domet gradnje** je 3,5 polja od junaka do sredine kule (`td.build.reach`). Junak šeta svuda, pa gradi gde stigne.
+- **Početak junaka** je nebitan za gradnju. Podrazumevano je krug oko Bunara. Mapa sme da zada `heroStarts`
+  (samo mesta `{ x, z }`, bez vlasnika), pa se igrači raspoređuju po njima redom, a više igrača na istoj tački se
+  malo razmakne.
+  - Nigde ne postoji veza igrač ↔ deo mape: validator odbija `owner` i `build` na stazi i stare `starts` po slotu.
+  - Stara mapa `td-hodnici` ih više nema; njene sobe su samo geometrija (`parts`).
+  - Mini-mapa ne boji ništa bojom igrača, a editor ima alat „početak junaka“ (klik dodaje, klik na tačku briše).
+  - Test: `test/td-starts.test.js` (junaci sa četiri strane grade na istom mestu).
 - Dok je gradnja otvorena, na tlu se vide **plavi krug dometa oko junaka** i **crveni krug zabranjene zone oko Bunara**,
   na velikom ekranu i na telefonu (prikaz B). Razlog piše na dugmetu „Gradi“ u traci.
 - Podaci: `build: { keep: 3.5, spawn: 1 }` u mapi (`engine/world/td.js`, `createTdGrid`, `cellWhy`). Zone po trakama i
@@ -221,6 +228,20 @@ tvoje kod unapređenja i popravke.
 Sam igrač dobija 60% više zlata, jer mu niko ne deli zaradu. Većem timu čudovišta postaju žilavija, ali tek kasnije.
 
 20 talasa, cilj 20-30 minuta, težine 1-10 kao u Hero Siege-u. Želje se glasaju kao i tamo.
+
+**Sledeći ulaz** (`nextGates` u `engine/sim/td.js`, `logic/sides.js`): ulazi koji se otvaraju u najbližem kasnijem
+talasu, isto pravilo kao spawn.
+
+- **Gornja traka velikog ekrana**: pred tim talasom stoji „Talas 3: otvara se SEVERNA kapija za 20 s“, sa
+  odbrojavanjem. Više kapija se nabraja („SEVERNA i JUŽNA kapije“).
+- **Mini-mapa**: sledeći ulaz je veći narandžast romb sa pulsirajućim prstenom; otvoreni su ljubičasti. Uz svaki
+  ulaz je slovo strane (S, SI, I, ...) prema sredini mape.
+- **Svet**: kapija koja se otvara sledeća ima narandžast prsten i svetlo. Dok je van kadra, na ivici ekrana je
+  strelica sa slovom strane (ispod gornjih traka i iznad donjih panela).
+- **Otvaranje**: bljesak na kapiji i rog kao za talas (događaj `gate`).
+- **Telefon (A i B)**: iste oznake na mini-mapi; najava ispod mini-mape na jeziku telefona.
+- **Hero Siege**: sve staze su otvorene od početka, pa nema „sledećeg“. Ulazi su na mini-mapi označeni slovom strane.
+- Test: `test/td-gates.test.js`. Provera u browseru: `node tools/gate-check.cjs`.
 
 ## 7. Komande
 
