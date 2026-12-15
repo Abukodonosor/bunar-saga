@@ -312,6 +312,16 @@ function drawPlan() {
   }
   for (const l of map.landmarks ?? []) dot(l, '#ffffff', '*');
   for (const t of map.towers ?? []) dot(t, '#3d6fd1', 'o', Math.max(3, cell * 0.6));
+  // predstraze (plave, P) i sela: krug sela, otisak svake kuce (ENGINE 7.12)
+  for (const o of map.outposts ?? []) dot(o, '#3a8dff', 'P', Math.max(3, cell * 0.7));
+  for (const v of map.villages ?? []) {
+    pc.strokeStyle = v.calm ? '#5fd06a' : '#ff9628';
+    pc.beginPath();
+    pc.arc(...P(v.x, v.z), v.r * cell, 0, Math.PI * 2);
+    pc.stroke();
+    pc.fillStyle = '#c8a06a';
+    for (const b of v.buildings ?? []) pc.fillRect(...P(b.x - b.w / 2, b.z - b.d / 2), b.w * cell, b.d * cell);
+  }
   function dot(p, c, label, rad = Math.max(4, cell * 0.8)) {
     const [x, y] = P(p.x, p.z);
     pc.fillStyle = c;
