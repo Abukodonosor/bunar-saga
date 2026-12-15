@@ -1,7 +1,18 @@
 # Parry, izmicanje i kombo
 
-Status: prototip (2026-12-15), grana `feat/kombo-parry`. Uključeno samo u Hero Siege (`content/modes/opsada.js`,
-`kombo.on`); Odbrana kulama ga nema.
+Status: prototip (2026-12-15), grana `feat/kombo-parry`. **Podrazumevano isključeno.** Domaćin ga uključuje u lobiju
+velikog ekrana: Podešavanja → „Parry i kombo (eksperimentalno)“ (pamti se u pregledaču, `localStorage` `tda.kombo`) i
+važi za celu partiju. Brojke su u Hero Siege modu (`content/modes/opsada.js`); Odbrana kulama ga nema ni uključenog.
+
+## Prekidač
+
+- Jedno polje pravila partije: `createSiege({ kombo: true })`. Čita se na jednom mestu (`siege.js` → `komboCfg` →
+  `s.kombo`); sve ostalo pita samo `s.kombo` / `h.kombo`.
+- Isključeno je igra kakva je bila: nema dugmeta, brojača, završnog udarca, bonusa magijama, botovi ga ne koriste,
+  nema teškog udarca elitnih, u pogledu nema polja `kombo`. Test `test/kombo-off.test.js` pušta istu partiju sa
+  botovima isključeno i sa modom bez `kombo` podataka i poredi stanje i događaje.
+- Menja se samo u lobiju; telefoni i računari koji su ušli u tuđu igru ga ne biraju, nego ga vide kroz pogled (dugme
+  postoji samo kad partija ima kombo). Provera u pregledaču: `node tools/kombo-lobby-check.cjs`.
 
 ## Problem i cilj
 
@@ -50,9 +61,9 @@ Jedno **kontekstno dugme** (telefon: uz desni palac; računar: **Space**). Šta 
 ## Podaci
 
 Sve brojke su u `content/modes/opsada.js` pod `kombo` (engine ne zna nijednog junaka po imenu):
-`on, window, late, cd, cdOk, max, decayAfter, decayEvery, hitGain, guardGain, powerPerStack, parry { range, stun,
+`window, late, cd, cdOk, max, decayAfter, decayEvery, hitGain, guardGain, powerPerStack, parry { range, stun,
 counter }, dodge { dist, iframes }, heavy { every, t, mult, radius }, roles { uloga: vrsta }, finishers { vrsta:
-[efekti] }`. Mod bez `kombo` (ili `on: false`) = sve isključeno, dugme se ne vidi.
+[efekti] }`. Mod bez `kombo` = nema ga ni kad ga domaćin uključi.
 
 ## Engine
 

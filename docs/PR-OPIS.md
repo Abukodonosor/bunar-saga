@@ -33,7 +33,10 @@ auto-test (`node tools/quick-check.mjs`). Ovaj opis se dopunjuje posle svakog sp
   - Kombo brojač (0-10): osnovni napadi +1, uspeh +3, opada bez borbe. Magije su do 15% jače. Pun brojač daje završni
     udarac po ulozi: udar oko sebe, lanac munje ili aura (lečenje i šteta savezniku).
   - Znak (varnice, krug), zvuk na velikom ekranu, vibracija telefona, traka brojača na kartici igrača. Botovi ga
-    koriste. Sve brojke su u `content/modes/opsada.js` (`kombo.on: false` ga gasi).
+    koriste. Sve brojke su u `content/modes/opsada.js`.
+  - **Podrazumevano isključeno.** Domaćin ga uključuje u lobiju: „Parry i kombo (eksperimentalno)“ pored efekata i
+    moda; pamti se u pregledaču domaćina i važi za celu partiju (menja se samo pre početka). Isključeno je igra ista
+    kao pre: isto stanje i isti događaji u istoj partiji sa botovima, bez polja u pogledu.
 - Ranije na `hero-siege`: naslovna strana, nadimak bez automatskog popunjavanja, pozadina na telefonu.
 - Alat `tools/quick-check.mjs`: botovi ~5 minuta na svakoj mapi iz lobija, sa izveštajem.
 
@@ -50,7 +53,9 @@ auto-test (`node tools/quick-check.mjs`). Ovaj opis se dopunjuje posle svakog sp
   završni po vrsti, teški udarac elitnih, determinizam, protokol, botovi) i raspored dugmeta na 10 veličina ekrana.
   Botovi sa kombom: težina 1 pobeda za 21,5 / 23,0 / 20,8 min (1/4/8 igrača), težina 3 sam 20,9 min.
   `node tools/kombo-shots.cjs`: dugme na 844x390 u prikazima A i B, bez preklapanja, šalje `{ k: 'guard' }`.
-  Brzi auto-test bez grešaka.
+  Brzi auto-test bez grešaka. Prekidač (podrazumevano isključen): `test/kombo-off.test.js` (isključeno = isto stanje i
+  događaji kao bez kombo podataka; uključeno menja partiju) i `node tools/kombo-lobby-check.cjs` (lobi, pamćenje,
+  partija prati izbor). Bot testovi balansa sada idu sa isključenim kombom (kao pre); brojke iznad su sa uključenim.
 
 ### Šta nije provereno
 
@@ -65,7 +70,8 @@ auto-test (`node tools/quick-check.mjs`). Ovaj opis se dopunjuje posle svakog sp
 - Kontrolne tačke se ne vide na mini-mapi telefona.
 - U uspravnom položaju najavu kapije kratko prekriva poruka „Put zatvoren“.
 - Parry/kombo je prototip: solo na težini 3 je osetljiv (sa jačim teškim udarcem elitnih bot je gubio), pa su
-  brojke skromne. Kasni pritisak vraća samo štetu, ne i omamu tog udarca. Nema posebne animacije junaka.
+  brojke skromne. Kasni pritisak vraća samo štetu, ne i omamu tog udarca. Nema posebne animacije junaka. Natpis
+  tastera „Space parry“ u lobiju stoji i kad je kombo isključen (tada `Space` ne radi ništa).
 
 ## English
 
@@ -97,7 +103,10 @@ auto-test (`node tools/quick-check.mjs`). Ovaj opis se dopunjuje posle svakog sp
   - Combo counter (0-10): basic attacks +1, success +3, decays out of combat. Spells up to 15% stronger. A full
     counter gives a finisher by role: area slam, chain lightning or an aura (heal and damage for allies).
   - Sign (sparks, ring), sound on the big screen, phone vibration, counter bar on the player card. Bots use it.
-    All numbers are in `content/modes/opsada.js` (`kombo.on: false` turns it off).
+    All numbers are in `content/modes/opsada.js`.
+  - **Off by default.** The host turns it on in the lobby: "Parry and combo (experimental)" next to effects and
+    mode; remembered in the host browser and applied to the whole match (changeable only before it starts). Off is
+    the game as before: same state and events in the same bot match, no field in the views.
 - Earlier on `hero-siege`: title screen, no auto-filled nickname, phone backdrop.
 - `tools/quick-check.mjs`: bots play ~5 minutes on every lobby map, with a report.
 
@@ -114,7 +123,9 @@ auto-test (`node tools/quick-check.mjs`). Ovaj opis se dopunjuje posle svakog sp
   type, elite heavy strike, determinism, protocol, bots) and the button layout on 10 screen sizes. Bots with combo:
   difficulty 1 wins in 21.5 / 23.0 / 20.8 min (1/4/8 players), difficulty 3 solo 20.9 min.
   `node tools/kombo-shots.cjs`: the button at 844x390 in views A and B, no overlaps, sends `{ k: 'guard' }`.
-  Quick auto-test without errors.
+  Quick auto-test without errors. The flag (off by default): `test/kombo-off.test.js` (off = same state and events as
+  without combo data; on changes the match) and `node tools/kombo-lobby-check.cjs` (lobby, remembered, match follows
+  the choice). Bot balance tests now run with combo off (as before); the numbers above are with it on.
 
 ### Not checked
 
@@ -130,3 +141,4 @@ auto-test (`node tools/quick-check.mjs`). Ovaj opis se dopunjuje posle svakog sp
 - In portrait, the "Path closed" toast briefly covers the gate announcement.
 - Parry/combo is a prototype: solo difficulty 3 is sensitive (a stronger elite heavy strike made the bot lose), so
   the numbers are modest. A late press refunds only the damage, not that strike's stun. No dedicated hero animation.
+  The "Space parry" key hint in the lobby shows even when combo is off (Space then does nothing).

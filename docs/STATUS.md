@@ -56,7 +56,8 @@ git switch test/nova-verzija && make start      # igra na portu 5577 (pre toga, 
 - **Parry, izmicanje i kombo** (grana `feat/kombo-parry`, prototip, `docs/KOMBO.md`): kontekstno dugme uz desni
   palac i **Space** na računaru, samo za najavljene udarce (bosovi, teški udarac elitnih i super-creep-a), prozor
   0,36 s + 0,12 s tolerancije za kašnjenje, kombo brojač (jače magije, završni udarac po ulozi), botovi ga koriste.
-  Isključuje se sa `kombo.on: false` u `content/modes/opsada.js`.
+  **Podrazumevano isključeno**; domaćin ga uključuje u lobiju („Parry i kombo (eksperimentalno)“), pamti se u
+  pregledaču i važi za celu partiju. Isključeno je igra ista kao pre (`test/kombo-off.test.js`).
 - Na `main` još nisu dva ranija commita sa `hero-siege` (nadimak, pozadina telefona); ovde jesu, jer obe grane
   polaze od njih.
 
