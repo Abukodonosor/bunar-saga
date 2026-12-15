@@ -7,7 +7,8 @@ import { createRenderer } from '../render/gl.js';
 import * as sprite from '../render/sprites.js';
 import { createVoxelRenderer } from '../engine/voxel/render.js';
 import { createTerrain } from '../engine/render/terrain.js';
-import { createCamera, updateCamera, pickGround, clampToRect } from '../engine/render/camera.js';
+import { createCamera, updateCamera, pickGround } from '../engine/render/camera.js';
+import { aimAt, boundsFor } from './cam-aim.js';
 import { createClientTable, decodeSnap, createInterp } from '../engine/net/snapshot.js';
 import { createSnapDraw } from './draw-snap.js';
 import { gfxSettings, weakDevice } from './prefs.js';
@@ -36,17 +37,16 @@ export function createGame3D(parent, opts = {}) {
     margin: 1,
     smooth: 6,
   });
-  // Cilj kamere: junak, ali se centar odmakne od ivice mape, da se ni na dalekom pogledu ne gleda u prazno (najvise 2 polja
-  // van igrive oblasti, gde jos ima terena). Junak ipak uvek ostaje u kadru: centar se od njega odmakne najvise 30%
-  // sirine i 18% dubine (gore je traka), i kad stoji uz samu ivicu ili van nje. Kamera do cilja i do sirine ide glatko (updateCamera).
+  // Cilj kamere: junak uvek u kadru, granica je oblast u kojoj stoji (igriva oblast, arena, soba): cam-aim.js
+  // focus: dok je gornja polovina ekrana zauzeta panelom (glasanje, izbor), junak se pokazuje nize
+  let focus = 0;
   function aim(x, z, aspect) {
-    if (!cam.bounds) return { x, z };
     const w = Math.max(VIEW[0], VIEW[1] * aspect) * zoom,
-      c = clampToRect(cam, x, z, w, aspect, cam.bounds, 2),
-      near = (v, at, d) => Math.min(at + d, Math.max(at - d, v));
-    return { x: near(c.x, x, w * 0.3), z: near(c.z, z, (w / aspect) * 0.18) };
+      p = aimAt(cam, x, z, w, aspect, boundsFor(curMap, x, z), 2);
+    return focus ? { x: p.x, z: p.z - (w / aspect) * focus } : p;
   }
   let terrain = null,
+    curMap = null, // podaci mape (oblasti za granicu kamere)
     mapId = null,
     level = opts.gfx ?? 'low',
     gfx = null,
@@ -91,7 +91,10 @@ export function createGame3D(parent, opts = {}) {
         if (md) vox.add(md, p.x, y, p.z, p.rot ?? 0, 'idle', t);
       },
     });
-    cam.bounds = map.play ?? null;
+    // centar kamere ne steze updateCamera (cam.bounds bi ga drzao u igrivoj oblasti i u areni, daleko od junaka);
+    // granicu po oblasti u kojoj je junak racuna aim (cam-aim.js)
+    cam.bounds = null;
+    curMap = map;
     opts.onMap?.(map);
     cam.started = false;
   }
@@ -231,6 +234,10 @@ export function createGame3D(parent, opts = {}) {
         if (d < bd) ((bd = d), (best = e));
       }
       return best ? { x: best.x, z: best.z } : null;
+    },
+    // deo dubine pogleda za koji se junak pokazuje nize (0 = sredina); kamera do toga ide glatko
+    setFocus(f) {
+      focus = f;
     },
     // TD: kontrolne tacke koje svetle (talas prolazi): [[x, z], ...]
     setLit(list) {

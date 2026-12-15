@@ -722,6 +722,10 @@ export function createPhoneUI(root, opts = {}) {
     if (tds.open) tds.close();
     return false;
   }
+  // panel glasanja ili izbora zauzima gornju polovinu prikaza B: kamera tada pokazuje junaka nize (ne ispod panela)
+  function focusBelow() {
+    g3d?.setFocus?.(!voteOv.hidden || !choiceOv.hidden ? 0.2 : 0);
+  }
   function tapWorld(x, y) {
     const p = g3d?.pick(x, y);
     if (!p) return null;
@@ -1026,6 +1030,7 @@ export function createPhoneUI(root, opts = {}) {
     // prvo zelja (krace traje), pa izbor nivoa: dva prozora se nikad ne preklapaju
     const voting = view.vote && (view.vote.mine ?? myVote) === null;
     choiceOv.hidden = !c || choiceSent === key || !!voting || talents.picking || panel === 'tal';
+    focusBelow();
     if (choiceOv.hidden) return;
     choiceTitle.textContent = tr('choice.title', { n: c.level });
     choiceOpts.replaceChildren(
@@ -1247,6 +1252,7 @@ export function createPhoneUI(root, opts = {}) {
       if (v) buzz([20, 30, 20]);
     }
     voteOv.hidden = !v;
+    focusBelow();
     if (!v) return;
     const mine = v.mine ?? myVote,
       done = mine !== null;

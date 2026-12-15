@@ -1,0 +1,60 @@
+# Proba nove verzije (kontrolna lista)
+
+```sh
+git switch test/nova-verzija && make start      # igra: http://localhost:5577 (ako treba prvo: npm ci)
+```
+
+Veliki ekran: `http://localhost:5577/siege/`. Telefon: QR kod ili adresa sa ekrana lobija (ista mreža). Bez
+telefona, ekran telefona se vidi na `http://localhost:5577/dev/pad.html` (stanja: `?s=play&view=B`, `?s=vote`,
+`?s=tdKula`, ...).
+
+Uz svaku stavku upiši **radi / ne radi** i kratku belešku. Stavke označene sa _(još nije u verziji)_ dolaze sa
+sledećim spajanjima; ova lista se dopunjuje.
+
+## Lobi
+
+| Stavka             | Šta treba da se desi                                | Kako brzo        | Radi / ne radi |
+| ------------------ | --------------------------------------------------- | ---------------- | -------------- |
+| Naslovna i nadimak | Pozadina, logo, junaci; nadimak se ne popunjava sam | otvori `/siege/` |                |
+| Soba i telefoni    | Telefon uđe preko QR koda i bira junaka             | lobi             |                |
+| Izbor moda         | „Opsada“ ili „Odbrana kulama“                       | lobi, pa „Igraj“ |                |
+
+## Hero Siege (`dolina-osam`)
+
+| Stavka                                                      | Šta treba da se desi                                              | Kako brzo      | Radi / ne radi |
+| ----------------------------------------------------------- | ----------------------------------------------------------------- | -------------- | -------------- |
+| Glasanje za želju                                           | Panel sa tri želje; na telefonu junak ostaje vidljiv ispod panela | igra sama nudi |                |
+| Izgled mape, sela, predstraže, staze _(još nije u verziji)_ | Bogatija okolina, kule koje čudovišta ruše, staze ne idu pravo    |                |                |
+| Bosovi Baba Roga i Baš Čelik _(još nije u verziji)_         | Faze i čake (kotlovi, kugle, krugovi, lanac), upozorenja          |                |                |
+
+## Odbrana kulama (`td-centar`)
+
+| Stavka                                        | Šta treba da se desi                                                                          | Kako brzo                    | Radi / ne radi |
+| --------------------------------------------- | --------------------------------------------------------------------------------------------- | ---------------------------- | -------------- |
+| Gradnja svuda                                 | Gradi se bilo gde na tlu; crveno polje kaže razlog (predaleko, Bunar, voda, zauzeto, zlato)   | `G`, broj kule, klik         |                |
+| Krugovi                                       | Plavi krug dometa oko junaka, crveni krug oko Bunara dok je gradnja otvorena                  | `G`                          |                |
+| Lavirint                                      | Linija puta (`Q`) se produži zidovima; zatvoren put: crvena linija i čudovišta ruše kulu      | zidovi preko staze           |                |
+| Kontrolne tačke                               | Kameni stubovi koji zasvetle kad talas prođe; čudovišta ne zaobilaze lavirint drugim prstenom | prvi talas                   |                |
+| Lutalice                                      | U gužvi pred lavirintom deo čudovišta izlazi na bok (žuta oznaka, poruka)                     | gust lavirint sa usporenjima |                |
+| Panel kule                                    | Klik na kulu: Prodaj +iznos, Unapredi (grane na nivou 2→3), Popravi; `X`, `U`, `Esc`          | klik na kulu                 |                |
+| Kolona akcija                                 | Levo male ikone T G E F R; G otvara traku; strelica skuplja i pamti                           | igraj na računaru            |                |
+| Sledeća kapija                                | Traka „Talas N: otvara se … kapija za X s“, narandžast romb na mini-mapi, strelica na ivici   | početak partije              |                |
+| Legenda komandi _(još nije u verziji)_        | Tasteri u okvirima, grupe, „?“                                                                |                              |                |
+| Izgled kula po nivoima _(još nije u verziji)_ | Kula se menja sa nivoom i granom                                                              |                              |                |
+
+## Telefon
+
+| Stavka             | Šta treba da se desi                                                         | Kako brzo                | Radi / ne radi |
+| ------------------ | ---------------------------------------------------------------------------- | ------------------------ | -------------- |
+| Zum                | Šire od ranijeg; „−“ do 2,2×, „+“ malo bliže; dva prsta van palica; pamti se | prikaz B (kocka gore)    |                |
+| Kamera             | Junak uvek u kadru: u ćoškovima, uz ivice, u areni                           | hodaj do ivice / u arenu |                |
+| Panel kule (TD)    | Tap na kulu: panel levo od torbe, ne dira palice ni zum                      | prikaz B, TD             |                |
+| Čekić (TD)         | Broj kula i tačka kad ima zlata                                              | gornji red               |                |
+| Najava kapije (TD) | Tekst ispod mini-mape na jeziku telefona                                     | početak TD partije       |                |
+
+## Kasnije u ovoj verziji
+
+| Stavka                                         | Šta treba da se desi                                         | Kako brzo | Radi / ne radi |
+| ---------------------------------------------- | ------------------------------------------------------------ | --------- | -------------- |
+| Parry, izmicanje, kombo _(još nije u verziji)_ | Dugme uz desni palac, prozor ~0,3 s, brojač i završni udarac |           |                |
+| Editor i nove mape _(još nije u verziji)_      | `/editor`, nove TD i Hero Siege mape u lobiju                |           |                |
