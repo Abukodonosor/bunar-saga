@@ -252,3 +252,123 @@ Po tri cele partije (seme 3, 7, 11) za svako polje: broj pobeda i trajanje pobed
 
 **Šta brojke ne govore:** botovi koriste samo prilaze ulaza, a ne i prstene, i ne dogovaraju se. Dobar ljudski lavirint
 može da bude mnogo duži, pa su težine 7-10 ostavljene teške. To treba proveriti igranjem.
+
+## 10. Ekonomija i napredovanje (PREDLOG, čeka potvrdu kroz probu)
+
+Ništa iz ovog odeljka još nije u kodu. Predlog se oslanja na ono što već postoji: kule u `content/td/kule.js` sa
+cenom po nivou i granama, četiri knjige junaka u `content/items/knjiga-*.js` (trajne, svaka sledeća 10% skuplja,
+bez gornje granice) i prodavnice-kule (`content/shops/`). Gde treba odluka korisnika, piše **Odluka**.
+
+### 10.1 Cene po kuli
+
+Svaka kula već ima svoje cene po nivou i grani. Novo je da se to vidi i da skupe kule budu namerno skupe.
+
+- U podacima kule dodaju se `refund` (podrazumevano 0,7 iz `td.build.refund`) i `maxLevel` (podrazumevano 5), pa se
+  oba mogu menjati po kuli. Panel kule (odeljak 7) već pokazuje cenu, povraćaj i najviši nivo.
+- Skupe kule: top (`lubarda`), snajper (nova, ista čudovišta i modeli), prizivač, Rudnik želja i kule-bedemi. Prva
+  cena im je 2-3× veća od Strelare (50), a nivoi 4-5 do oko 1.500 zlata.
+- Pravilo isplativosti: šteta (ili zlato, za Rudnik) po uloženom zlatu skupe kule na nivou 5 bar je jednaka
+  Strelari na nivou 5. Prednost joj je u dometu, zahvatu ili posebnom efektu, ne u boljem odnosu cene i štete. To
+  proverava test (tabela „zlato -> šteta po sekundi“ za sve kule).
+
+### 10.2 Uslovi za gradnju
+
+Uz `heroLevel` (već postoji: „Junak mora biti nivo {n}“) kula dobija `needs`:
+
+| Uslov                      | Primer                          | Razlog u traci gradnje (sa katancem) |
+| -------------------------- | ------------------------------- | ------------------------------------ |
+| `level: n`                 | snajper od nivoa 8              | „Nivo 8“                             |
+| `book: id`                 | top traži Knjigu o topovima     | „Traži: Knjiga o topovima“           |
+| `talent: id`               | prizivač traži Znanje o kulama  | „Traži talenat: Znanje o kulama“     |
+| `books: { id, n }` (nivoi) | nivoi 4-5 traže Knjigu majstora | „Nivo 4+ traži Knjigu majstora“      |
+
+Zaključana kula se vidi u traci gradnje, sivo, sa katancem i razlogom. Domaćin isto proverava pri gradnji i
+unapređenju (razlog `locked`), da telefon ne može da zaobiđe uslov.
+
+### 10.3 Knjige za kule
+
+Nova vrsta predmeta `kind: 'tdBook'` u `content/items/`. Kupuje se u prodavnicama za zlato, a svaka se kupuje
+jednom.
+
+- **Otključava vrstu**: Knjiga o munji (Perunov hrast i munje), Knjiga o topovima (Lubarda, top), Knjiga prizivača.
+- **Otključava nivoe**: Knjiga majstora (nivoi 4-5 za sve kule).
+- **Trajan bonus za jednu vrstu**: npr. Strelčeva knjiga (Strelara −15% cene, +10% štete), Zidarska knjiga (zid +30%
+  života), Knjiga dometa (+10% dometa za jednu kategoriju).
+- Cena: otključavanje 250-400, bonus 200-300, Knjiga majstora 600.
+- **Odluka** (predlog: lično): knjiga važi samo za junaka koji ju je kupio, a zlato je i dalje zajedničko kroz
+  podelu nagrada (odeljak 6). Tako svaki igrač ima svoju ulogu. Druga mogućnost je timska knjiga koja važi za sve,
+  sa 1,5× većom cenom.
+
+### 10.4 Prah (potrošni predmet)
+
+`kind: 'dust'`, ide u torbu (Z X C V B N), najviše 5 u jednom polju. Primenjuje se na kulu u dometu gradnje: tasterom
+predmeta dok je kula izabrana, dugmetom „Primeni prah“ u panelu kule, ili, bez izabrane, na najbližu kulu.
+
+| Prah         | Dejstvo na kulu                        | Traje | Hlađenje |
+| ------------ | -------------------------------------- | ----- | -------- |
+| Prah brzine  | +30% brzine napada                     | 20 s  | 10 s     |
+| Vatreni prah | +25% štete i paljenje mete             | 20 s  | 10 s     |
+| Ledeni prah  | pogodak usporava 20% (u limitu od 75%) | 20 s  | 10 s     |
+| Prah leka    | popravlja 40% života odmah             | —     | 15 s     |
+
+- Isti prah na istoj kuli **ne sabira** jačinu, već produžava trajanje do najviše 40 s. Različiti prahovi rade
+  zajedno.
+- Hlađenje je po junaku i po vrsti praha.
+- Cena 40-80, da bude odluka „prah ili nov zid“.
+
+### 10.5 Knjige junaka (kao „tomes“ iz X Hero Siege-a)
+
+Već postoje četiri knjige: snaga (+15 štete), vitalnost (+120 života, +0,5 obnavljanja), mudrost (+8% jačine
+magija) i brzina (+6% brzine napada, +5% kretanja). Svaka je 10% skuplja od prethodne i nema granicu. Predlog:
+
+- Preimenovati ih po atributu i dodati dve:
+  - **Snaga**: život i otpor.
+  - **Spretnost**: brzina napada i kretanja.
+  - **Inteligencija**: jačina magija i −2% hlađenja.
+  - **Život**: HP i obnavljanje.
+  - **Šteta**: DMG.
+  - **Zaštita**: oklop.
+- Rast cene 10% po kupovini (u rasponu 8-12% koji je tražen), sa **gornjom granicom 30 kupovina po knjizi**. Posle
+  toga knjiga u prodavnici piše „Najviše“.
+- Važi u oba moda (prodavnice su iste). U TD-u se u istoj prodavnici prodaju i knjige za kule (10.3).
+- Talenti moraju ostati jači: test meri da 30 knjiga jedne vrste (oko 33.000 zlata) ne daju više od pune grane
+  talenata za tu stvar.
+
+### 10.6 UI
+
+- Traka gradnje: katanac i razlog na zaključanoj kuli (10.2).
+- Torba: knjige i prah sa ikonom, retkošću i opisom.
+- Panel kule: dugme „Primeni prah“ (izbor praha iz torbe) i aktivni prahovi sa preostalim vremenom.
+
+### 10.7 Balans i testovi
+
+- Botovi kupuju knjigu kad imaju višak zlata posle gradnje, prah koriste na kuli koja je meta ili na najjačoj kuli u
+  bici.
+- Testovi:
+  - uslovi i razlog `locked` (sim i domaćin);
+  - otključavanje knjigom (lično, ne važi za druge);
+  - prah: trajanje, ne sabira jačinu nego produžava, hlađenje, najviše 40 s;
+  - gornja granica i rast cene knjiga junaka;
+  - determinizam;
+  - mrežne poruke (prah na kulu).
+- Balans posle toga ponovo botovima, težine 1-10.
+
+## 11. Više mapa po modu (PREDLOG)
+
+Mape su već podaci (`content/maps/`, generatori u `content/maps/gen/`, editor `/dev/map-editor.html`). Mod danas ima
+jednu mapu (`map:` u `content/modes/*.js`). Predlog:
+
+- Mod dobija `maps: [id, ...]` (prva je podrazumevana). U lobiju se pored težine bira mapa: ime, kratak opis i
+  minijatura (mini-mapa iz istih podataka, kao na ekranu igre). Izbor se pamti (`localStorage 'tda.map.<mod>'`).
+- **Hero Siege**: `dolina-osam` (8 staza, kao X Hero Siege) ostaje.
+- **Odbrana kulama**:
+  - `td-centar` se uvećava za oko 35%, sa 176×176 na oko 204×204 polja. Prilazi su duži, a prsten širi.
+  - Treća mapa, `td-mostovi`, manja i brža (oko 128×128): reka preko sredine i 3-4 mosta. Zid na mostu ga zatvara,
+    pa se lavirint pravi oko mostova.
+- Sve mape koriste ista čudovišta i bosove iz `content/` (nema novih), a talasi zavise od moda, ne od mape.
+- Testovi:
+  - svaka mapa prolazi validaciju i odgovara svom generatoru;
+  - sa svakog ulaza se stiže do Bunara;
+  - botovi mogu i da dobiju i da izgube: Hero Siege za 20-30 minuta, TD kraće (15-25 minuta).
+- **Odluka**: veličina `td-centar` (35% je sredina traženih 30-40%) i da li treća mapa ide odmah ili posle probe
+  prve dve.
