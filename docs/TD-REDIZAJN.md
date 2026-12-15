@@ -58,7 +58,7 @@ pritiska na dugme, kula koja je meta je obeležena, a piše „Put zatvoren: nap
 tekst upozoravaju da bi kula zatvorila put. Za svaku kulu piše koliko polja puta pokriva (na zavojima više) i koliko
 produžava put.
 
-### 2.0 Kontrolne tačke, koridori i lutalice (DIZAJN, u izradi)
+### 2.0 Kontrolne tačke, koridori i lutalice
 
 **Problem:** jedno zajedničko polje puta do Bunara pretraži celu mapu. Jedan zid u lavirintu može da pošalje sva
 čudovišta na sasvim drugi prsten ili zrak, pa ceo izgrađeni lavirint prestane da važi.
@@ -103,7 +103,21 @@ produžava put.
 - **Prikaz puta.** Linija po delovima, sa dužinom po delu i ukupno; zatvoren deo je crven.
 - **Podaci.** Tačke i koridori se računaju iz `paths` u mapi, pa svaka mapa sa putevima ih ima bez dodatnog rada.
   Editor ih crta.
-- **Testovi:**
+- **Urađeno** (`engine/sim/td-route.js`, `engine/sim/td-crowd.js`, `engine/world/td.js`):
+  - polja delova, koridori, histereza i zabrana gradnje oko tačaka;
+  - lutalice u gužvi sa granicom od 15%;
+  - stubovi na svakoj kontrolnoj tački u podacima mape (generator), sjaj kad talas prolazi (veliki ekran i
+    telefon), tačke na mini-mapi velikog ekrana i krugovi u editoru;
+  - linija puta po delovima;
+  - oznaka lutalice (i na telefonu) i isprekidan put lutalice na velikom ekranu.
+
+  Na `td-centar` pod je baš koridor (12 polja), pa se koridor vidi kao staza bez posebnog bojenja.
+
+- **Nije urađeno:**
+  - natpis dužine na svakom delu (zbir po stazi piše u traci);
+  - tačke na mini-mapi telefona;
+  - balans botovima posle ove promene nije ponovo meren.
+- **Testovi** (`test/td-route.test.js`, `test/td-crowd.test.js`, `test/map-td-centar.test.js`):
   - jedan nov zid ne menja put čudovišta koje je već iza njega;
   - lavirint u delu produžava put;
   - kroz drugi prsten se ne zaobilazi direktno ka Bunaru;

@@ -185,6 +185,7 @@ export function toPhoneView(v, ctx) {
           keep: v.td.keep,
           spot: v.td.spot,
           strays: v.td.strays ?? 0,
+          lit: v.td.lit ?? [],
           types: v.td.types,
           here: v.td.here
             ? {

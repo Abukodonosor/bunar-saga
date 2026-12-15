@@ -899,6 +899,7 @@ export function createPhoneUI(root, opts = {}) {
     const sel = tdp.open ? null : (ext.td?.sel ?? null);
     tds.update(sel, view.hero.gold);
     g3d?.setSel?.(sel);
+    g3d?.setLit?.(ext.td?.lit ?? []);
     g3d?.setBuild?.(tdp.open ? ext.td?.spot : null, ext.td?.size, { reach: ext.td?.reach, keep: ext.td?.keep });
     // linije puta kroz lavirint: na zahtev, a zatvorena staza uvek
     g3d?.setPath?.(ext.td?.path?.lanes.filter(l => ext.td.path.on || !l.open) ?? []);

@@ -218,6 +218,22 @@ function star(g, x, y, r) {
   }
 }
 
+// TD: kontrolne tacke mape (krajevi delova puta, bez ulaza u kameni krug uz Bunar), jednom po mapi
+const cpCache = new WeakMap();
+export function checkpointsOf(map) {
+  let list = cpCache.get(map);
+  if (!list) {
+    const w = map.well,
+      seen = new Map();
+    for (const p of map.paths ?? []) {
+      const e = p.points?.at(-1);
+      if (e && !(w && Math.hypot(e[0] - w.x, e[1] - w.z) < 9)) seen.set(`${e[0]},${e[1]}`, e);
+    }
+    cpCache.set(map, (list = [...seen.values()]));
+  }
+  return list;
+}
+
 export function createMinimap({ map, content = null, parent = document.body } = {}) {
   void content; // za kasnije (ikone po vrsti prodavnice); potpis je dogovoren sa main.js
   const cv = document.createElement('canvas');
@@ -318,6 +334,13 @@ export function createMinimap({ map, content = null, parent = document.body } = 
     }
     if (map.castle?.rect) strokeRect(map.castle.rect, '#f2ead6', Math.max(2, u * 0.6));
     drawLaneOwners(g, map, X, Z, u);
+    // TD kontrolne tacke (krajevi delova puta): mali kameni kvadrati; svetle dok talas prolazi
+    if (map.mode === 'td')
+      for (const q of checkpointsOf(map)) {
+        const lit = s?.td?.cpT && (s.t ?? 0) - (s.td.cpT.get(`${q[0]},${q[1]}`) ?? -1e9) < 1.2;
+        g.fillStyle = lit ? '#9fe3ff' : '#d8d0c0';
+        g.fillRect(X(q[0]) - u * 0.9, Z(q[1]) - u * 0.9, u * 1.8, u * 1.8);
+      }
 
     if (!s) return;
     const mk = mapMarkers(s);

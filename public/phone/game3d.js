@@ -200,6 +200,10 @@ export function createGame3D(parent, opts = {}) {
       }
       return best ? { x: best.x, z: best.z } : null;
     },
+    // TD: kontrolne tacke koje svetle (talas prolazi): [[x, z], ...]
+    setLit(list) {
+      sdraw.lit = list;
+    },
     // TD: izabrana kula { x, z, range, wall } (krug dometa na tlu) ili null
     setSel(sel) {
       sdraw.sel = sel ? { x: sel.x, z: sel.z, range: sel.wall ? 0 : sel.range } : null;

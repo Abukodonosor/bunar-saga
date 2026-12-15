@@ -113,6 +113,9 @@ function parseTd(t) {
       ? { x: num(t.keep.x, 0, 9999, 0), z: num(t.keep.z, 0, 9999, 0), r: num(t.keep.r, 0, 20, 0) }
       : null,
     strays: Math.round(num(t.strays, 0, 999, 0)),
+    lit: list(t.lit, 32, q =>
+      Array.isArray(q) && q.length === 2 ? [num(q[0], 0, 9999, 0), num(q[1], 0, 9999, 0)] : null,
+    ),
     // cx, cz, range: gde prikaz B crta mesto i krug dometa
     spot: sp
       ? {

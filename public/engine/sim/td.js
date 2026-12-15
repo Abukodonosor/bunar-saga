@@ -635,6 +635,11 @@ export function tdView(s, h) {
     pick: h.tdPick ?? null,
     spot: spot ? { ...spot } : null,
     strays: strayCount(s), // lutalice van koridora (telefon: kratka poruka kad se pojave)
+    // kontrolne tacke koje upravo svetle (cudoviste ih je proslo u poslednjih 1,2 s): [[x, z], ...]
+    lit: [...(T.cpT ?? [])]
+      .filter(([, t0]) => (s.t ?? 0) - t0 < 1.2)
+      .slice(0, 32)
+      .map(([k]) => k.split(',').map(Number)),
     // krugovi pri otvorenoj gradnji: domet junaka i mali krug oko Bunara u kom se ne gradi
     reach: reach(s),
     keep: T.grid.well ? { x: T.grid.well.x, z: T.grid.well.z, r: T.grid.keep } : null,

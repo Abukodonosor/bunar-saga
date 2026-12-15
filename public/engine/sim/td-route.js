@@ -168,7 +168,8 @@ export function currentSeg(s, e) {
     if (!end || (end[0] - e.x) ** 2 + (end[1] - e.z) ** 2 > ARRIVE * ARRIVE) break;
     st.seg++;
     st.path = null; // novi deo: nov put
-    st.cp = (st.cp ?? 0) + 1; // broj predjenih tacaka (prikaz: tacka zasvetli)
+    // tacka zasvetli dok talas prolazi (veliki ekran, mini-mapa, telefon)
+    (s.td.cpT ??= new Map()).set(`${end[0]},${end[1]}`, s.t ?? 0);
   }
   return st.seg < route.length ? route[st.seg] : null;
 }
