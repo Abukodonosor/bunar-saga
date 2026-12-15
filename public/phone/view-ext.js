@@ -113,6 +113,14 @@ function parseTd(t) {
       ? { x: num(t.keep.x, 0, 9999, 0), z: num(t.keep.z, 0, 9999, 0), r: num(t.keep.r, 0, 20, 0) }
       : null,
     strays: Math.round(num(t.strays, 0, 999, 0)),
+    // sledeci ulaz: talas, sekundi do otvaranja (null = posle tekuceg talasa) i strane sveta 0..7
+    next: isObj(t.next)
+      ? {
+          n: Math.round(num(t.next.n, 1, 999, 1)),
+          t: isNum(t.next.t) ? num(t.next.t, 0, 9999, 0) : null,
+          sides: list(t.next.sides, 8, v => (Number.isInteger(v) && v >= 0 && v < 8 ? { v } : null)).map(x => x.v),
+        }
+      : null,
     lit: list(t.lit, 32, q =>
       Array.isArray(q) && q.length === 2 ? [num(q[0], 0, 9999, 0), num(q[1], 0, 9999, 0)] : null,
     ),

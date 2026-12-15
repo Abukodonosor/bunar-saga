@@ -6,7 +6,7 @@
 import { hex } from '../render/gl.js';
 import { feel, abilityGeom } from './fx.js';
 import { HERO_VFX } from '../content/vfx/index.js';
-import { buildPreview, pathView } from '../engine/sim/td.js';
+import { buildPreview, pathView, nextGates } from '../engine/sim/td.js';
 import { drawPaths } from '../engine/render/td-lines.js';
 
 const HORDE_LOD = 'horde';
@@ -30,6 +30,7 @@ const RED = hex('#e2453c'),
   SELECTED = hex('#ffd36b'), // izabrana TD kula (panel uz nju)
   STRAY = hex('#ffb43a'), // TD lutalica
   CP_LIT = hex('#9fe3ff'), // TD kontrolna tacka kad talas prolazi
+  GATE_NEXT = hex('#ff9628'), // TD ulaz koji se otvara sledeci
   BUILD_WARN = hex('#ffc23a'),
   RUBBLE = hex('#4a4640'),
   CHARGE = hex('#8fe0ff'),
@@ -423,6 +424,17 @@ export function createSiegeDraw(r, vox, content, sprite) {
           (x, z) => nav.height(x, z),
           t,
         );
+      }
+      // TD: ulaz koji se otvara sledeci: narandzast pulsirajuci prsten i svetlo na kapiji (svi sledeci)
+      if (s.td && !s.over) {
+        const nx = nextGates(s);
+        for (const g of nx?.lanes ?? []) {
+          const y = nav.height(g.x, g.z),
+            k = (Math.sin(t * 4) + 1) / 2;
+          r.ring(g.x, g.z, 3 + k * 1.5, GATE_NEXT, 0.9 - k * 0.5, y + 0.12);
+          r.decal(g.x, y + 0.1, g.z, 3, 3, 0, 1, 0.05, GATE_NEXT, 0.3, true);
+          r.glow('pyr', g.x, y + 6 + k * 0.6, g.z, 0.9, 1.1, 0.9, 0, GATE_NEXT, 0.95, Math.PI);
+        }
       }
       // TD: kontrolna tacka svetli kratko kad je cudoviste prodje (s.td.cpT: kljuc tacke -> vreme)
       if (s.td?.cpT)

@@ -222,6 +222,20 @@ Sam igrač dobija 60% više zlata, jer mu niko ne deli zaradu. Većem timu čudo
 
 20 talasa, cilj 20-30 minuta, težine 1-10 kao u Hero Siege-u. Želje se glasaju kao i tamo.
 
+**Sledeći ulaz** (`nextGates` u `engine/sim/td.js`, `logic/sides.js`): ulazi koji se otvaraju u najbližem kasnijem
+talasu, isto pravilo kao spawn.
+
+- **Gornja traka velikog ekrana**: pred tim talasom stoji „Talas 3: otvara se SEVERNA kapija za 20 s“, sa
+  odbrojavanjem. Više kapija se nabraja („SEVERNA i JUŽNA kapije“).
+- **Mini-mapa**: sledeći ulaz je veći narandžast romb sa pulsirajućim prstenom; otvoreni su ljubičasti. Uz svaki
+  ulaz je slovo strane (S, SI, I, ...) prema sredini mape.
+- **Svet**: kapija koja se otvara sledeća ima narandžast prsten i svetlo. Dok je van kadra, na ivici ekrana je
+  strelica sa slovom strane (ispod gornjih traka i iznad donjih panela).
+- **Otvaranje**: bljesak na kapiji i rog kao za talas (događaj `gate`).
+- **Telefon (A i B)**: iste oznake na mini-mapi; najava ispod mini-mape na jeziku telefona.
+- **Hero Siege**: sve staze su otvorene od početka, pa nema „sledećeg“. Ulazi su na mini-mapi označeni slovom strane.
+- Test: `test/td-gates.test.js`. Provera u browseru: `node tools/gate-check.cjs`.
+
 ## 7. Komande
 
 | Radnja         | Telefon                                                | Računar                                        |

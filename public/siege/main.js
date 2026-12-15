@@ -851,6 +851,7 @@ function frame(ms) {
     if (covered()) return loadFrame();
     director.game(s, dt, aspect);
     hud.placeSel(); // panel izabrane TD kule prati kulu dok se kamera pomera
+    hud.placeGates(); // strelica ka sledecem ulazu kad je izvan kadra
     if (!dbg.noTerrain) terrain.draw(cam, t, Math.max(0, s.well.hp / s.well.maxHp));
     if (!dbg.noUnits) {
       // TD: sa otvorenom trakom kula mesto prati misa, inace je ispred junaka

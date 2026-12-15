@@ -3,6 +3,8 @@
 // hladjenjem), natpisi, traka bosa, zavrsni ekran, paneli za igraca na racunaru i traka gledaoca (kamera, brzina,
 // igram/gledam). Donji desni ugao (~25% x 25%) ostaje slobodan za mini-mapu.
 import { tx, getLang, nextLang, onLang } from './lang.js';
+import { gateText, sideShort } from '../logic/sides.js';
+import { nextGates } from '../engine/sim/td.js';
 import { $, el, esc, setText, setHtml, setStyle, setClass, setHidden, replay } from './ui-dom.js';
 import {
   clock,
@@ -58,6 +60,8 @@ export function createHud(opts) {
   let bannerUntil = 0,
     bannerText = '',
     stage = '',
+    gateMarks = [], // TD: ulazi koji se otvaraju sledeci (strelica na ivici ekrana)
+    s0 = null, // poslednje stanje (za smer strelice kad je ulaz iza kamere)
     roomCode = '',
     room = null, // podesavanja sobe za prikaz
     link = '',
@@ -78,6 +82,7 @@ export function createHud(opts) {
     ),
     fx = load('tda.fx', ['low', 'high'], 'high');
   // tezina 1..10 (content/levels); bira se samo otkljucana, po modu
+  const gateArrows = []; // strelice ka ulazima koji se otvaraju sledeci (placeGates)
   const progress = createProgress({ max: content.levels.length, store: store() });
   const HOST_NAME = '#racunar'; // igrac za racunarom nema nadimak
   const badgeOf = p => (p.bot ? 0 : progress.badge(p.id === hostId ? HOST_NAME : p.name));
@@ -682,17 +687,34 @@ export function createHud(opts) {
         const of = s.mode.td?.waves?.count ?? 1,
           every = s.mode.td?.waves?.bossEvery ?? 0,
           next = td.wave + 1;
+        // sledeca kapija: najava sa odbrojavanjem pred njenim talasom („Talas 3: otvara se SEVERNA kapija za 20 s")
+        const gate = nextGates(s),
+          gateMsg = gate
+            ? gateText(
+                getLang(),
+                gate.n,
+                gate.lanes.map(l => l.side),
+                gate.t,
+              )
+            : '';
         stage =
           td.state === 'build'
-            ? tx('td.build', { n: next, s: Math.ceil(realSec(Math.max(0, td.t))) })
+            ? gate && gate.n === next
+              ? gateMsg
+              : tx('td.build', { n: next, s: Math.ceil(realSec(Math.max(0, td.t))) })
             : tx('td.wave', { n: td.wave, of });
         setText($('h-phase'), tx('td.wave', { n: td.wave, of }));
         setText(
           $('h-obj'),
           td.state === 'build'
             ? `${stage}${every && next % every === 0 ? ` · ${tx('td.bossNext')}` : ''}`
-            : tx('obj.td'),
+            : gate && gate.n === next
+              ? gateMsg
+              : tx('obj.td'),
         );
+        setClass($('h-obj'), 'gate-next', !!gate && gate.n === next);
+        gateMarks = gate ? gate.lanes : [];
+        s0 = s;
       }
       const list = [...players.values()].filter(p => s.players[p.id]);
       updateCards(list, s, ms, o);
@@ -742,6 +764,43 @@ export function createHud(opts) {
     },
     groundClick: p => mode === 'game' && !!hostView && host.groundClick(p),
     placeSel: () => mode === 'game' && host.placeSel(),
+    // TD: strelica na ivici ekrana prema ulazu koji se otvara sledeci, dok je izvan kadra (zove se svaki frejm)
+    placeGates() {
+      const list = mode === 'game' ? gateMarks : [];
+      while (gateArrows.length < list.length) {
+        const a = document.createElement('div');
+        a.className = 'gate-arrow';
+        a.innerHTML = '<i></i><b></b>';
+        $('hud').append(a);
+        gateArrows.push(a);
+      }
+      // okvir za strelice: ispod gornjih traka, iznad kartica i torbe, desno od kolone akcija
+      const W = innerWidth,
+        H = innerHeight,
+        M = 44,
+        top = 120,
+        bottom = H - 200,
+        left = 80,
+        right = W - 80;
+      gateArrows.forEach((a, k) => {
+        const g = list[k],
+          p = g ? opts.toScreen?.(g.x, 1, g.z) : null;
+        const inside = p && p.x > M && p.y > M && p.x < W - M && p.y < H - M;
+        a.hidden = !g || inside;
+        if (a.hidden) return;
+        // pravac od sredine okvira ka ulazu (iza kamere: po mapi), pa do ivice okvira
+        const cx = (left + right) / 2,
+          cy = (top + bottom) / 2;
+        let dx = (p?.x ?? cx) - cx,
+          dy = (p?.y ?? 0) - cy;
+        if (!p) [dx, dy] = [g.x - (s0?.well?.x ?? g.x), g.z - (s0?.well?.z ?? g.z)];
+        const k2 = Math.min((right - cx) / Math.max(1e-3, Math.abs(dx)), (bottom - cy) / Math.max(1e-3, Math.abs(dy)));
+        a.style.left = `${Math.round(cx + dx * k2)}px`;
+        a.style.top = `${Math.round(cy + dy * k2)}px`;
+        a.querySelector('i').style.transform = `rotate(${Math.atan2(dy, dx)}rad)`;
+        a.querySelector('b').textContent = sideShort(g.side, getLang());
+      });
+    },
     // da li se predmet na mestu i moze upotrebiti (Z X C V B N)
     canUse: i => !!hostView?.inventory?.[i]?.usable,
   };

@@ -1996,6 +1996,19 @@ export function createFx({ audio, content = null } = {}) {
       case 'maze': {
         // TD: gradnja i unapredjenje (stub svetla i prasina), prodaja (iverje), curenje (udar u bunar)
         audio?.event?.({ ...ev, e: ev.kind === 'upgrade' ? 'build' : ev.kind });
+        // nov ulaz se otvara: bljesak na kapiji
+        if (ev.kind === 'gate' && ev.px !== undefined) {
+          const g = { ...ctxBase, x: ev.px, z: ev.pz, tx: ev.px, tz: ev.pz, at: 'point', color: '#ff9628' };
+          run(
+            [
+              { fx: 'column', r: 2.5, h: 10, dur: 0.9 },
+              { fx: 'shock', r: 6, w: 0.5, dur: 0.8 },
+              { fx: 'light', i: 4, r: 10, dur: 1.2 },
+            ],
+            g,
+          );
+          return;
+        }
         if (ev.x === undefined) return;
         const leak = ev.kind === 'leak',
           ctx = { ...ctxBase, x: ev.x, z: ev.z, tx: ev.x, tz: ev.z, at: 'point', color: leak ? '#ff5a4a' : '#ffd34e' };

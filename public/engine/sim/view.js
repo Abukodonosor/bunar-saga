@@ -7,7 +7,10 @@ import { choiceView } from './upgrades.js';
 import { talentsView, slotMod, isOpen, levelMark } from './talents.js';
 import { campsView } from './camps.js';
 import { defensesView, jobView, minimapDefenses } from './castle.js';
-import { tdView } from './td.js';
+import { tdView, nextGates } from './td.js';
+import { sideOf } from '../../logic/sides.js';
+
+const sideOfMap = (s, p) => sideOf(p.x, p.z, s.well?.x ?? s.w / 2, s.well?.z ?? s.h / 2);
 import { bossesView } from './bosses.js';
 import { realSec } from './tempo.js';
 
@@ -85,9 +88,25 @@ export function mapMarkers(s) {
       color: t.broken ? '#55545a' : (t.owner?.color ?? null),
     })),
     // TD: ulazi cudovista (otvoreni i onaj koji se otvara sledeci), za mini-mapu
-    tdIn: (s.td?.lanes || [])
-      .filter(L => L.from <= s.td.wave + 1)
-      .map(L => ({ x: L.lane.spawn.x, z: L.lane.spawn.z, next: L.from > s.td.wave })),
+    // (svi otvoreni, a od zatvorenih samo oni iz najblizeg talasa; strana sveta za oznaku uz ivicu)
+    tdIn: (() => {
+      const nx = s.td ? nextGates(s) : null;
+      return (s.td?.lanes || [])
+        .filter(L => L.from <= s.td.wave || L.from === nx?.n)
+        .map(L => ({
+          x: L.lane.spawn.x,
+          z: L.lane.spawn.z,
+          next: L.from > s.td.wave,
+          side: sideOfMap(s, L.lane.spawn),
+        }));
+    })(),
+    // opsada: ulazi aktivnih staza (sve su otvorene od pocetka), sa stranom sveta
+    laneIn: s.td
+      ? []
+      : (s.dir?.lanes || [])
+          .map(L => L.lane.spawn ?? L.lane.barracks)
+          .filter(Boolean)
+          .map(p => ({ x: p.x, z: p.z, side: sideOfMap(s, p) })),
   };
 }
 
@@ -245,6 +264,8 @@ export function viewFor(s, pid) {
           castle: c?.rect ? rect(c.rect) : null,
           rooms: (s.map.rooms || []).map(r => rect(r.rect)),
           arenas: (s.map.arenas || []).map(r => rect(r.rect)),
+          // ulazi cudovista [qx, qz, strana 0..7 + 8 ako se otvara sledeci]
+          ins: [...(mk.tdIn ?? []), ...(mk.laneIn ?? [])].map(o => [...q(o.x, o.z), (o.side ?? 0) + (o.next ? 8 : 0)]),
         };
       })(),
       // sve kule-prodavnice [qx, qz, vrsta, daleka 0|1], farme [qx, qz, tier, ziva 0|1], kljucne jedinice
