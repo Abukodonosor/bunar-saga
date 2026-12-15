@@ -75,6 +75,7 @@ const HOST = 'host';
 // prikaz B na telefonu: domacin salje sazete snimke okoline junaka (vidi docs/KONTROLE.md, odeljak 8)
 const snaps = createSnapshotter({ content });
 const phoneMode = new Map();
+const phoneZoom = new Map(); // id -> koliko siroko gleda telefon u prikazu B
 // „Napravi igru" sa pocetne strane: mod, tezina i podesavanja sobe (i posle osvezavanja stranice)
 const setup = takeRoomSetup();
 let roomCfg = setup.room;
@@ -287,6 +288,7 @@ function onMessage(id, raw) {
     snaps.reset(id);
     return;
   }
+  if (m?.k === 'zoom') return void phoneZoom.set(id, m.v);
   const rt = route(m);
   if (!rt) return;
   if (rt.auto !== undefined) return setAuto(id, rt.auto);
@@ -732,7 +734,7 @@ function broadcast(ms) {
   for (const [id, v] of phoneMode) {
     const p = players.get(id);
     if (v !== 'B' || p?.pid === null || p?.pid === undefined) continue;
-    const snap = snaps.forPlayer(s, id, ms);
+    const snap = snaps.forPlayer(s, id, ms, phoneZoom.get(id));
     if (snap) net.to(p.pid, snap);
   }
 }

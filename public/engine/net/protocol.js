@@ -1,6 +1,7 @@
 // Protokol telefon <-> domacin za hero siege (docs/ENGINE.md, odeljak 6; detalji u docs/KONTROLE.md). CISTO.
 // Poruke su SPOLJNI podaci: parser uvek pravi NOV objekat samo sa poznatim poljima (nikad ne vraca ulaz), brojeve
 // ogranicava, stringove skracuje, nizove secka; sve sto ne moze da se popravi je null.
+import { ZOOM_MIN, ZOOM_MAX } from './snapshot.js';
 
 export const STICK_STEP = 0.05; // palica se salje u koracima od 0,05: manje poruka, isti osecaj
 export const QMAX = 255; // mini-mapa: svaka osa kvantizovana na 0..255 (bajt), dovoljno za 96 polja
@@ -241,6 +242,11 @@ export function parsePhoneMsg(d, opts = {}) {
     case 'mode':
       // prikaz telefona: A = kontroler, B = igra na telefonu (domacin mu salje i `snap`, engine/net/snapshot.js)
       return VIEW_MODES.includes(d.v) ? { k: 'mode', v: d.v } : null;
+    case 'zoom': {
+      // prikaz B: koliko siroko telefon gleda (domacin po tome siri snimke)
+      const v = isNum(d.v) ? Math.round(d.v * 10) / 10 : null;
+      return v !== null && v >= ZOOM_MIN && v <= ZOOM_MAX ? { k: 'zoom', v } : null;
+    }
     case 'auto':
       // junak igra sam (domacin ga vodi) dok igrac ne dodirne palicu ili magiju; samo pravi boolean
       return typeof d.v === 'boolean' ? { k: 'auto', v: d.v } : null;

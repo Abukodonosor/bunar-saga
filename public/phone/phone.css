@@ -2568,3 +2568,58 @@ button.sell {
     margin-bottom: 0;
   }
 }
+
+/* ---------- zum prikaza B: pored mini-mape, dalje od palica i magija. Odaljavanje je glavno: "−" je veliko i prvo,
+   "+" manje ispod njega. */
+.zoom-btns {
+  display: none;
+}
+.scr-play.vb .zoom-btns {
+  position: absolute;
+  top: 58px;
+  left: 100px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  z-index: 3;
+}
+.zoom-btn {
+  width: 40px;
+  min-width: 40px;
+  min-height: 40px;
+  padding: 0;
+  font-size: 24px;
+  line-height: 1;
+  border-radius: 50%;
+  background: #18141dcc;
+  opacity: 0.8;
+}
+.zoom-btn.out {
+  width: 56px;
+  min-width: 56px;
+  min-height: 56px;
+  font-size: 38px;
+  font-weight: 700;
+  background: #2a2133e6;
+  border: 2px solid #e8c27a;
+  color: #ffe6b0;
+  opacity: 0.95;
+}
+.zoom-btn:disabled {
+  opacity: 0.35;
+}
+.scr-play.vb.swap .zoom-btns {
+  left: auto;
+  right: 100px;
+}
+@media (orientation: portrait) {
+  .scr-play.vb .zoom-btns {
+    top: 108px;
+    left: 132px;
+  }
+  .scr-play.vb.swap .zoom-btns {
+    left: auto;
+    right: 132px;
+  }
+}

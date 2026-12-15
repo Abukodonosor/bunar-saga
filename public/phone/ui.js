@@ -9,6 +9,7 @@ import { timedSender } from '../engine/input/sender.js';
 import { parseRoomCode } from '../logic/net.js';
 import { NAME_MAX } from '../logic/names.js';
 import { saveNick, nickField } from '../net/nick.js';
+import { createPinch, pinchZone, zoomLimits, clampZoom, stepZoom, viewScale, BASE, WHEEL } from './zoom.js';
 import { logoSvg } from '../lobby/logo.js';
 import { tr, toggleLang, onLang, getLang, setLang, LANGS } from './i18n.js';
 import { statLines, shopBlock, cdFrac, fmtSec, mapRect, qToPx, tapToWorld, nearestIndex } from './logic.js';
@@ -33,6 +34,8 @@ import {
   GFX,
   loadPick,
   savePick,
+  loadZoom,
+  saveZoom,
 } from './prefs.js';
 
 const TAP_MS = 250, // kratak dodir u B (bez pomeranja) = izbor mete u svetu
@@ -68,6 +71,9 @@ export function createPhoneUI(root, opts = {}) {
     gfxLevel = loadGfx(),
     g3d = null, // prikaz B (ucitava se tek kad zatreba)
     g3dLoading = null,
+    tdMap = false, // u Odbrani kulama je podrazumevani pogled dalji (lavirint)
+    zoom = loadZoom(),
+    zoomSent = BASE, // sirina pogleda koju domacin zna (bez poruke racuna sa podrazumevanom)
     lastGapAsk = 0,
     shopTitle = null,
     meta = new Map(); // id predmeta -> { icon, rarity, recipe } (7.11)
@@ -581,8 +587,56 @@ export function createPhoneUI(root, opts = {}) {
     }
   };
 
-  // kratak dodir u B (palica se nije pomerila): izbor mete u 3D svetu
   const taps = new Map();
+
+  // ---------------- zum prikaza B: dugmad + i −, dva prsta van palica, tocak na racunaru (zoom.js)
+  const limits = () => zoomLimits(tdMap);
+  const shownZoom = () => clampZoom(zoom, limits());
+  function setZoom(z, { save = true } = {}) {
+    const lim = limits(),
+      v = clampZoom(z, lim);
+    if (save) saveZoom((zoom = v));
+    const w = viewScale(v, tdMap);
+    g3d?.setZoom(w);
+    // domacin siri snimke po sirini pogleda; salje se na desetinku, ne za svaki pomeraj prsta
+    const q = Math.round(w * 10) / 10;
+    if (q !== zoomSent) send({ k: 'zoom', v: (zoomSent = q) });
+    zoomIn.disabled = v <= lim.min + 0.01;
+    zoomOut.disabled = v >= lim.max - 0.01;
+  }
+  const zoomBtn = (cls, text, key, dir) =>
+    press(h('button', { class: `zoom-btn ${cls}`, text, 'data-tl': key }), () => {
+      setZoom(stepZoom(shownZoom(), dir, limits()));
+      buzz(8);
+    });
+  // odaljavanje je vaznije (veliko dugme, prvo), priblizavanje je sporedno
+  const zoomOut = zoomBtn('out', '−', 'zoom.out', 1),
+    zoomIn = zoomBtn('in', '+', 'zoom.in', -1);
+  scr.play.append(h('div', { class: 'zoom-btns' }, zoomOut, zoomIn));
+  const pinch = createPinch({
+    zone: () => pinchZone(layer.clientWidth, layer.clientHeight, { swap: stickPrefs.swap }),
+    get: shownZoom,
+    set: z => setZoom(z),
+    limits,
+  });
+  // capture: zum vidi prste pre palica, a prst koji pripada zumu palice ne dobijaju
+  const onLayer = (type, f) => layer.addEventListener(type, f, { capture: true });
+  onLayer('pointerdown', e => {
+    if (desk || viewMode !== 'B' || e.target !== layer) return;
+    const r = pinch.down(e.pointerId, e.clientX, e.clientY, e.timeStamp);
+    if (!r) return;
+    e.stopImmediatePropagation();
+    e.preventDefault();
+    if (r.drop === null) return;
+    sticksApi?.drop(r.drop);
+    taps.clear(); // ovo nije bio dodir na metu
+  });
+  onLayer('pointermove', e => pinch.move(e.pointerId, e.clientX, e.clientY) && e.stopImmediatePropagation());
+  for (const t of ['pointerup', 'pointercancel'])
+    onLayer(t, e => pinch.up(e.pointerId) && e.stopImmediatePropagation());
+  if (desk) onLayer('wheel', e => setZoom(stepZoom(shownZoom(), Math.sign(e.deltaY), limits(), WHEEL)));
+
+  // kratak dodir u B (palica se nije pomerila): izbor mete u 3D svetu
   layer.addEventListener('pointerdown', e => {
     if (!desk && viewMode === 'B' && e.target === layer)
       taps.set(e.pointerId, { x: e.clientX, y: e.clientY, t: e.timeStamp });
@@ -631,6 +685,11 @@ export function createPhoneUI(root, opts = {}) {
       .then(mod => {
         g3d = mod.createGame3D(scr.play, {
           gfx: gfxLevel,
+          // granice zuma zavise od mape; zapamceni zum ostaje, a ovde se samo ogranici
+          onMap: map => {
+            tdMap = map.mode === 'td';
+            setZoom(zoom, { save: false });
+          },
           onGap: () => {
             // fale niske tabele (propusten snimak sa tabelom): zamoli domacina da posalje celu, najvise 1/s
             const now = performance.now();
@@ -651,6 +710,7 @@ export function createPhoneUI(root, opts = {}) {
             }),
           );
         };
+        setZoom(zoom, { save: false });
         if (viewMode === 'B' && screen === 'play') g3d.start();
         // snimci koji su stigli dok se 3D ucitavao su propusteni (i tabela niski): zatrazi celu tabelu ponovo
         if (viewMode === 'B') send({ k: 'mode', v: 'B' });
@@ -1367,7 +1427,10 @@ export function createPhoneUI(root, opts = {}) {
     selectItem: i => ((invSel = i), render()),
     resendInput: () => (keyboard ? keyboard.resend(performance.now()) : input.resend()),
     // posle (ponovnog) ulaska: domacin mora znati prikaz (B = salje snimke, celu tabelu niski iznova)
-    resendMode: () => send({ k: 'mode', v: viewMode }),
+    resendMode: () => {
+      send({ k: 'mode', v: viewMode });
+      if (zoomSent !== BASE) send({ k: 'zoom', v: zoomSent });
+    },
     // posle (ponovnog) ulaska: zapamceni junak (domacin ga prihvata samo na ekranu izbora)
     resendPick() {
       const id = loadPick();
@@ -1385,6 +1448,9 @@ export function createPhoneUI(root, opts = {}) {
     },
     get g3d() {
       return g3d;
+    },
+    get zoom() {
+      return shownZoom();
     },
     toggleSettings: on => toggleSettings(on),
     tapWorld: (x, y) => tapWorld(x, y),
