@@ -1,6 +1,6 @@
 // Registar: svaki fajl iz ovog foldera se uvozi ovde i dodaje u niz (vidi docs/ENGINE.md).
 // Strukture i predmeti mape: kasarna zla, ledena kula, Bunar dobrih zelja, prodavnica, portal, fenjer; nivo:
-// drvece, ukrasi tla, kuce, rusevine, tabor, zamak (kapija, kule), kule-prodavnice, most, teleport, orijentiri,
+// drvece, ukrasi tla, kuce, selo i predstraze (selo.js), rusevine, tabor, zamak (kapija, kule), kule-prodavnice, most, teleport, orijentiri,
 // kule TD rezima (td-kule.js).
 import barracks from './barracks.js';
 import icetower from './icetower.js';
@@ -11,6 +11,7 @@ import fenjer from './fenjer.js';
 import * as drvece from './drvece.js';
 import * as dekor from './dekor.js';
 import * as kuce from './kuce.js';
+import * as selo from './selo.js';
 import * as rusevine from './rusevine.js';
 import * as tabor from './tabor.js';
 import * as zamak from './zamak.js';
@@ -31,6 +32,7 @@ export default [
   ...all(drvece),
   ...all(dekor),
   ...all(kuce),
+  ...all(selo),
   ...all(rusevine),
   ...all(tabor),
   ...all(zamak),

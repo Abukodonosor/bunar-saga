@@ -17,7 +17,7 @@ const WALLS = {
 };
 
 // Kuca: kameni temelj, kreč i grede, vrata i dva prozora sa kapcima na +z, krov na dve vode, dimnjak.
-function house(id, name, w, d, wallTop, roofKey, roofHex, extra) {
+export function house(id, name, w, d, wallTop, roofKey, roofHex, extra) {
   return model(
     id,
     {
