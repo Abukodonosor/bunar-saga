@@ -299,13 +299,20 @@ export function mockView(state = 'play') {
 // Lazni svet za prikaz B: moj junak (palica ga pomera), saveznik, horda koja kruzi, boss, kapija, zona, projektil.
 // input({ mx, my }) kao `in` poruka; snap(now) vraca { k: 'snap' } kao domacin (12 Hz bira pozivalac).
 // foes: broj cudovista oko junaka (merenje prikaza B sa velikom hordom: &foes=150)
-export function mockWorld({ heroModel = 'tesla', color = '#5ac8ff', map = 'dolina-osam', foes: nFoes = 40 } = {}) {
+export function mockWorld({
+  heroModel = 'tesla',
+  color = '#5ac8ff',
+  map = 'dolina-osam',
+  foes: nFoes = 40,
+  x = 48,
+  z = 54,
+} = {}) {
   const table = createStringTable();
   let known = 0,
     seq = 0,
     last = null,
     target = null;
-  const me = { id: 1, x: 48, z: 54, face: 0, mx: 0, my: 0, animT: 0 };
+  const me = { id: 1, x, z, face: 0, mx: 0, my: 0, animT: 0 };
   const foes = Array.from({ length: nFoes }, (_, i) => ({
     id: 100 + i,
     model: ['drekavac', 'bauk', 'vukodlak', 'psoglav'][i % 4],

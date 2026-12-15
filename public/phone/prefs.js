@@ -42,6 +42,13 @@ export const saveStickPrefs = (p, store) => write('tda.sticks', JSON.stringify(c
 export const loadView = store => (read('tda.phone.view', store) === 'B' ? 'B' : 'A');
 export const saveView = (v, store) => write('tda.phone.view', v === 'B' ? 'B' : 'A', store);
 
+// zum prikaza B ('tda.zoom'): pamti se po uredjaju; granice zavise od mape, pa ih proverava zoom.js
+export const loadZoom = store => {
+  const v = Number(read('tda.zoom', store) ?? 1);
+  return v > 0 && v < 10 ? v : 1;
+};
+export const saveZoom = (v, store) => write('tda.zoom', String(Math.round(v * 100) / 100), store);
+
 const gfxOk = v => (GFX.includes(v) ? v : 'auto');
 export const loadGfx = store => gfxOk(read('tda.gfx', store));
 export const saveGfx = (v, store) => write('tda.gfx', gfxOk(v), store);

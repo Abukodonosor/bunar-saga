@@ -279,6 +279,17 @@ Ikonica u traci gore (kocka = u 3D, džojped = u kontroler; uspravno samo u ⚙)
 - **Grafika B** (`localStorage 'tda.gfx'`, isti ključ kao veliki ekran): telefon podrazumevano crta **brzo**
   (`low`: rezolucija 1 piksel po CSS pikselu, bez kontura, horda i elitni u LOD-u, bez senki horde); `high` =
   konture, do 1,75 piksela po CSS pikselu, puni modeli. Menja se u podešavanjima bez prekida igre.
+- **Zum B** (`public/phone/zoom.js`, `test/phone-zoom.test.js`, `tools/zoom-check.cjs`): zum stranice ostaje ugašen,
+  zumira se samo kamera igre. Na nekadašnjem pogledu (19 polja u širinu) igrač je bio preblizu, pa je podrazumevani
+  pogled (zum 1) **1,3×** širi u opsadi (~25 polja na 844x390) i **1,6×** u Odbrani kulama (~31 polje, vidi se
+  lavirint). Opseg ide pretežno ka odaljavanju: **0,7 – 2,2** od podrazumevanog (opsada ~18 – 56 polja, kule
+  ~22 – 69). Veliko dugme **−** (odalji, 56 px, zlatni okvir) i manje **+** ispod njega stoje pored mini-mape; korak
+  1,22, uz 1 se zalepi. **Dva prsta** zumiraju samo kad oba slete u slobodan deo ekrana (ispod trake, iznad palčeva,
+  između mini-mape i magija/torbe), skoro istovremeno (350 ms) i dok prvi prst miruje; palac koji vodi palicu nikad
+  ne postaje zum. Na računaru točkić, isti korak kao veliki ekran. Kamera ide glatko i ne gleda više od 2 polja van
+  igrive oblasti. Zum se pamti po uređaju (`localStorage 'tda.zoom'`). Telefon javlja domaćinu širinu pogleda
+  `{ k: 'zoom', v }` (množilac 19 polja, 0,9 – 3,6, na desetinku; bez poruke domaćin računa 1,3), a domaćin po njoj
+  širi snimke (odeljak 8).
 
 ### 7.2 Podešavanja (⚙, bilo kad, igra teče)
 
@@ -426,6 +437,11 @@ Format je u `public/engine/net/snapshot.js` (čisto, `test/snapshot*.test.js`):
   **8 KB** (JSON) i **12 Hz** po telefonu. Izmereno (`phone-b-check`, prava simulacija): sam junak ~90 B, junak sa
   ~20 neprijatelja ~0,8 KB, horda od 250 oko junaka: 7,99 KB (najviše 8,0 KB sa omotom servera), ~220 entiteta po
   snimku. 8 telefona x 12 Hz x 8 KB ~ 770 KB/s po sobi.
+- **Širina po zumu** (`radiusFor`, `budgetFor`): krug je `max(24, 15·v + 7)` polja (podrazumevano 27, najdalje 61) i
+  pokriva sve uglove ekrana na svakom zumu (test na četiri odnosa ekrana); budžet raste sporije od površine, od 8,6 KB
+  (podrazumevano) do najviše 10,8 KB, jer najbliži entiteti idu prvi. Najgore: 8 telefona × 12 Hz × 10,8 KB + pogledi
+  ~1,36 MB/s, ispod opsega sobe (1,5 MB/s). Teren telefon crta sam iz mape, pa daleki pogled nema praznih ivica; u
+  gustoj hordi na najdaljem zumu mogu da izostanu samo najdalji entiteti.
 - Telefon: `decodeSnap` proverava sve (loš broj se ograniči, loša niska postaje prazna); kad fale niske (propušten
   snimak sa tabelom) javlja `{ k: 'mode', v: 'B' }` (najviše 1/s) i domaćin šalje celu tabelu. `createInterp` crta
   **100 ms iza** domaćina: glatko između dva snimka (najkraći put za ugao), nov entitet se pojavi na mestu, nestali

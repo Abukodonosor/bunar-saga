@@ -7,7 +7,7 @@ import { createRenderer } from '../render/gl.js';
 import * as sprite from '../render/sprites.js';
 import { createVoxelRenderer } from '../engine/voxel/render.js';
 import { createTerrain } from '../engine/render/terrain.js';
-import { createCamera, updateCamera, pickGround } from '../engine/render/camera.js';
+import { createCamera, updateCamera, pickGround, clampToRect } from '../engine/render/camera.js';
 import { createClientTable, decodeSnap, createInterp } from '../engine/net/snapshot.js';
 import { createSnapDraw } from './draw-snap.js';
 import { gfxSettings, weakDevice } from './prefs.js';
@@ -26,7 +26,26 @@ export function createGame3D(parent, opts = {}) {
   const sdraw = createSnapDraw(r, vox, content, sprite);
   const table = createClientTable();
   const interp = createInterp({ delay: 100 });
-  const cam = createCamera({ minView: [19, 9], maxView: [19, 9], margin: 1, smooth: 6 });
+  // Jedinica pogleda (sirina i dubina); stvarni pogled je VIEW x zoom, gde zoom dolazi iz zoom.js (viewScale: vec na
+  // podrazumevanom zumu 1,3 ili vise, jer je igrac na 19 polja bio preblizu).
+  const VIEW = [19, 9];
+  let zoom = 1.3;
+  const cam = createCamera({
+    minView: VIEW.map(v => v * zoom),
+    maxView: VIEW.map(v => v * zoom),
+    margin: 1,
+    smooth: 6,
+  });
+  // Cilj kamere: junak, ali se centar odmakne od ivice mape, da se ni na dalekom pogledu ne gleda u prazno (najvise 2 polja
+  // van igrive oblasti, gde jos ima terena). Junak ipak uvek ostaje u kadru: centar se od njega odmakne najvise 30%
+  // sirine i 18% dubine (gore je traka), i kad stoji uz samu ivicu ili van nje. Kamera do cilja i do sirine ide glatko (updateCamera).
+  function aim(x, z, aspect) {
+    if (!cam.bounds) return { x, z };
+    const w = Math.max(VIEW[0], VIEW[1] * aspect) * zoom,
+      c = clampToRect(cam, x, z, w, aspect, cam.bounds, 2),
+      near = (v, at, d) => Math.min(at + d, Math.max(at - d, v));
+    return { x: near(c.x, x, w * 0.3), z: near(c.z, z, (w / aspect) * 0.18) };
+  }
   let terrain = null,
     mapId = null,
     level = opts.gfx ?? 'low',
@@ -73,6 +92,7 @@ export function createGame3D(parent, opts = {}) {
       },
     });
     cam.bounds = map.play ?? null;
+    opts.onMap?.(map);
     cam.started = false;
   }
   const heightAt = (x, z) => terrain?.heightAt(x, z) ?? 0;
@@ -100,7 +120,7 @@ export function createGame3D(parent, opts = {}) {
     if (f) {
       ensureMap(f.map);
       const me = f.ents.find(e => e.id === f.me);
-      if (me) updateCamera(cam, { points: [{ x: me.x, z: me.z }], aspect, dt });
+      if (me) updateCamera(cam, { points: [aim(me.x, me.z, aspect)], aspect, dt });
       else updateCamera(cam, { points: [{ x: cam.cx, z: cam.cz }], aspect, dt });
       terrain?.draw(cam, ms / 1000, 1);
       sdraw.draw(f, heightAt, gfx, ms / 1000);
@@ -151,6 +171,18 @@ export function createGame3D(parent, opts = {}) {
       interp.clear();
       table.match = null;
       table.list = [''];
+    },
+    // sirina pogleda kao mnozilac VIEW (zoom.js, viewScale): kamera se do nje pomera glatko
+    setZoom(z) {
+      zoom = z;
+      cam.minView = cam.maxView = VIEW.map(v => v * z);
+    },
+    get zoom() {
+      return zoom;
+    },
+    // sirina pogleda koja je sada na ekranu (za proveru)
+    get viewW() {
+      return cam.viewW;
     },
     setGfx(l) {
       level = l;

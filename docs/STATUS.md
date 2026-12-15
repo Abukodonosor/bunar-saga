@@ -183,6 +183,8 @@ mini-mapa, kamera koja drži sve junake u kadru.
 
 ## Šta NIJE provereno
 
+- **Zum u prikazu B** (dugmad, dva prsta, pamćenje, širi snimci) proveren je u headless Chrome-u i node testovima, ne na
+  pravom telefonu ni sa pravim domaćinom preko mreže.
 - **Kašnjenje preko interneta**: prikaz B dobija snimke 12 puta u sekundi od domaćina; kako se oseća na sporijoj vezi nije
   probano. Računar u tuđoj igri za sada nema zvuk.
 - **Novi ekrani sa pravim telefonom**: glasanje, torba, mini-mapa i talenti su provereni u headless Chrome-u (dodiri preko
