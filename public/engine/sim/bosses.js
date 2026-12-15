@@ -4,6 +4,8 @@
 // `from` / `until` (indeks faze): radi samo od faze `from` do pre faze `until` (npr. odsecena glava zmaja).
 // Dogadjaji `{ e: 'boss', kind: 'enter' | 'phase' | 'armor' | 'down', ... }` crtaju najavu, natpise i traku zivota.
 import { emit } from './units.js';
+import { spawnEnemy } from './spawn.js';
+import { hintOnce, scaled, inArena } from './boss-mech.js';
 
 // Da li magija bosa radi u tekucoj fazi (e.rage = broj predjenih faza; 0 = pocetna).
 export const abilityOn = (e, ab) => (ab.from ?? 0) <= e.rage && e.rage < (ab.until ?? Infinity);
@@ -24,6 +26,8 @@ export function bossEnter(s, e) {
     x: e.x,
     z: e.z,
   });
+  // kratko objasnjenje glavne cake bosa pri ulasku (veliki ekran i telefon)
+  hintOnce(s, e, 'enter', d.hint);
 }
 
 function due(e, ph) {
@@ -60,6 +64,22 @@ export function tickBossPhases(s, e, dt, cast) {
     e.abilities.forEach((ab, i) => {
       if ((ab.from ?? 0) === e.rage) e.cds[i] = Math.min(e.cds[i], 1.5);
     });
+    // pratioci faze (npr. kotlovi, nova ptica): broj raste sa brojem junaka i tezinom; dok su zivi boss je
+    // neranjiv ako faza ima `immuneWhile`
+    // (samo u areni ili sobi: na stazi, npr. u Odbrani kulama, bos nema pratioce faze ni neranjivost)
+    for (const mn of inArena(e) ? (ph.spawn ?? []) : []) {
+      const n = scaled(mn.count ?? 1, s.heroes.filter(h => !h.dead && h.area === e.area).length, s.difficulty ?? 1);
+      for (let k = 0; k < n; k++) {
+        const a = (k / n) * Math.PI * 2 + 0.4,
+          r = mn.r ?? 6;
+        let x = e.x + Math.cos(a) * r,
+          z = e.z + Math.sin(a) * r;
+        if (!s.nav.walkable(x, z)) ((x = e.x), (z = e.z));
+        spawnEnemy(s, mn.unit, x, z, { area: e.area, aggroR: 0 });
+      }
+    }
+    if (ph.immuneWhile && inArena(e)) e.immuneKey = ph.immuneWhile;
+    hintOnce(s, e, `phase-${e.rage}`, ph.hint);
     const list = ph.cast === undefined ? [] : Array.isArray(ph.cast) ? ph.cast : [ph.cast];
     for (const i of list) {
       const ab = e.abilities[i];
@@ -70,7 +90,8 @@ export function tickBossPhases(s, e, dt, cast) {
 
 // Oklop dok je pratilac ziv (invulnerableWhile): promena se javlja (pulse za efekte, boss za natpise).
 export function tickBossArmor(s, e) {
-  const k = e.def.invulnerableWhile.alive;
+  const k = e.immuneKey ?? e.def.invulnerableWhile?.alive;
+  if (!k) return;
   const was = e.immune;
   e.immune = s.enemies.some(o => !o.dead && o.kind === k && o.area === e.area);
   if (was === e.immune) return;
@@ -117,6 +138,10 @@ export function bossesView(s, max = 4) {
       // TD dvostruki stit: 'shut' = trenutno ga ne udaraju i junak i kula (td-towers.js)
       guard: e.guard ? (s.hooks.guardOpen?.(s, e) ? 'open' : 'shut') : null,
       key: d.invulnerableWhile?.alive || null,
+      // mehanike bosa: najava koja traje (kljuc natpisa i sekunde) i kratko objasnjenje cake
+      alert:
+        e.alert && s.t < e.alert.until ? { text: e.alert.text, t: Math.round((e.alert.until - s.t) * 10) / 10 } : null,
+      hint: e.hint && s.t < e.hint.until ? e.hint.text : '',
     });
     if (out.length >= max) break;
   }

@@ -24,6 +24,7 @@ import { h, press } from './dom.js';
 import { abilityArc, stickAnchors, inventoryGrid, topBarH } from './layout.js';
 import { createTdSel } from '../engine/ui/td-sel.js';
 import { sideShort, gateText } from '../logic/sides.js';
+import { alertText } from '../logic/boss-alerts.js';
 import { createTalents } from './talents.js';
 import { createNameTags } from '../engine/ui/name-tags.js';
 import { createDesktop, bindDesktop, CAST_LABELS, ITEM_LABELS } from '../engine/input/desktop.js';
@@ -239,6 +240,10 @@ export function createPhoneUI(root, opts = {}) {
 
   // traka bosa: ispod gornje trake (u oba prikaza), po jedan red za svakog bosa u oblasti (najvise 4)
   const bossBox = h('div', { class: 'bossb', hidden: '' });
+  // najava mehanike bosa („POMERI SE!") i objasnjenje cake; ne primaju dodire
+  const bossAlert = h('div', { class: 'boss-alert', hidden: '' }),
+    bossHint = h('div', { class: 'boss-hint', hidden: '' });
+  let lastAlert = '';
   const bossRows = [];
   function bossRow(i) {
     if (bossRows[i]) return bossRows[i];
@@ -515,6 +520,8 @@ export function createPhoneUI(root, opts = {}) {
     tdp.el,
     tds.el,
     gateNote,
+    bossAlert,
+    bossHint,
     talents.panel,
     talents.first,
     voteOv,
@@ -1121,6 +1128,15 @@ export function createPhoneUI(root, opts = {}) {
       r.ph.textContent = bo.im ? tr('boss.immune') : bo.pn || tr('boss.phase', { n: bo.ph + 1, of: bo.of });
       setBar(r.b, bo.hp, 1, `${Math.round(bo.hp * 100)}%`);
     });
+    // mehanika bosa: najava (velika, gore u sredini, sa odbrojavanjem) i objasnjenje cake (sitno ispod)
+    const al = list.find(b => b.al),
+      hi = list.find(b => b.hi)?.hi ?? '';
+    bossAlert.hidden = !al;
+    if (al) bossAlert.textContent = `${alertText(al.al, getLang())} ${al.at > 0 ? Math.ceil(al.at) : ''}`.trim();
+    if (al && al.al + al.id !== lastAlert) buzz([60, 40, 60]);
+    lastAlert = al ? al.al + al.id : '';
+    bossHint.hidden = !hi || !!al;
+    bossHint.textContent = hi;
   }
 
   // ikonica, retkost i recept predmeta (7.11); bez podataka: opsta ikonica, obican

@@ -21,11 +21,11 @@ sledećim spajanjima; ova lista se dopunjuje.
 
 ## Hero Siege (`dolina-osam`)
 
-| Stavka                                                      | Šta treba da se desi                                              | Kako brzo      | Radi / ne radi |
-| ----------------------------------------------------------- | ----------------------------------------------------------------- | -------------- | -------------- |
-| Glasanje za želju                                           | Panel sa tri želje; na telefonu junak ostaje vidljiv ispod panela | igra sama nudi |                |
-| Izgled mape, sela, predstraže, staze _(još nije u verziji)_ | Bogatija okolina, kule koje čudovišta ruše, staze ne idu pravo    |                |                |
-| Bosovi Baba Roga i Baš Čelik _(još nije u verziji)_         | Faze i čake (kotlovi, kugle, krugovi, lanac), upozorenja          |                |                |
+| Stavka                                                      | Šta treba da se desi                                                                                                                                                           | Kako brzo                                                                  | Radi / ne radi |
+| ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------- | -------------- |
+| Glasanje za želju                                           | Panel sa tri želje; na telefonu junak ostaje vidljiv ispod panela                                                                                                              | igra sama nudi                                                             |                |
+| Izgled mape, sela, predstraže, staze _(još nije u verziji)_ | Bogatija okolina, kule koje čudovišta ruše, staze ne idu pravo                                                                                                                 |                                                                            |                |
+| Bosovi Baba Roga i Baš Čelik                                | Četiri faze i čake: kotlovi (neranjiva dok kuvaju), raširite se, plave/crvene kugle, svetli krugovi, lanac; „POMERI SE!“ pred jak udarac; prvi smrtonosan udarac junak preživi | `/siege/?boss=babaroga` ili `?boss=bascelik` (arena za 3 s, junak nivo 25) |                |
 
 ## Odbrana kulama (`td-centar`)
 

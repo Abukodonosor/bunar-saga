@@ -28,6 +28,7 @@ export const MOCK_STATES = [
   'td',
   'tdGrana',
   'tdKula',
+  'boss',
 ];
 
 // Pravo stablo Tesle na zadatom nivou sa uzetim cvorovima (isti kod kao u partiji)
@@ -382,6 +383,24 @@ export function mockView(state = 'play') {
         },
       });
     }
+    // boss u areni sa najavom mehanike (plave oci) i objasnjenjem cake
+    case 'boss':
+      return Object.assign(v2(v), {
+        boss: [
+          {
+            id: 90,
+            name: 'Baba Roga',
+            hp: 0.46,
+            ph: 2,
+            of: 4,
+            pn: 'Plave oči',
+            im: false,
+            al: 'orb-blue',
+            at: 3.2,
+            hi: 'Plave oči: uzmi plavu kuglu sa poda, ili stani uz onog ko je ima!',
+          },
+        ],
+      });
     case 'auto':
       return Object.assign(v2(v), { auto: true });
     case 'won':

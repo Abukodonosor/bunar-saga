@@ -8,6 +8,7 @@ import { createHero, tickHero, cast, abilityCd } from './heroes.js';
 import { tickEnemy, tickSummon, tickStructure, tickWell } from './ai.js';
 import { tickProjectiles } from './projectiles.js';
 import { tickZones } from './effects.js';
+import { tickMechs } from './boss-mech.js';
 import { createDirector, tickDirector, onKill } from './director.js';
 import { buy, itemCommand, fail, buildShops } from './shop.js';
 import { rebuild } from './units.js';
@@ -341,6 +342,7 @@ export function step(s) {
   tickWell(s, DT);
   tickProjectiles(s, DT);
   tickZones(s, DT);
+  tickMechs(s, DT); // mehanike bosova: markeri, kugle, sigurni krugovi (boss-mech.js)
   tickDirector(s, DT);
   sweep(s.enemies, 1);
   sweep(s.summons, 0.6);

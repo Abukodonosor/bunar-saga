@@ -662,6 +662,9 @@ export function parseView(d) {
         of,
         pn: safeText(b.pn, LIMITS.name),
         im: b.im === true,
+        al: safeId(b.al) ?? '', // najava mehanike: kljuc natpisa (logic/boss-alerts.js)
+        at: numIn(b.at, 0, 30, 0),
+        hi: safeText(b.hi, LIMITS.msg),
       };
     }),
     stage: safeText(d.stage, LIMITS.name),

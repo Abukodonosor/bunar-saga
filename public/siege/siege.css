@@ -2294,3 +2294,13 @@ kbd {
 #h-obj.gate-next {
   color: #ffb35a;
 }
+
+/* mehanika bosa: velika najava („POMERI SE!") */
+.banner[data-kind='alert'] {
+  font-size: 2.2rem;
+  font-weight: 800;
+  color: #fff3d6;
+  background: #8a1f17e6;
+  border-color: #ffd36b;
+  text-shadow: 0 2px 0 #000;
+}

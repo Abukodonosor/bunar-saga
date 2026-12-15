@@ -3,11 +3,12 @@
 // telefon, pa radi i u testovima balansa i u pregledacu (partija botova za gledaoce, popuna praznih mesta).
 // Sta kupuje dolazi iz plana; botPlan(content) ga izvodi iz oblika predmeta (vrsta, statovi, cena).
 import { siegeInput, siegeCommand, siegeTick, takeEvents, STEP } from './siege.js';
+import { bossTactic } from './boss-mech.js';
 import { realSec } from './tempo.js';
 import { initTalents, autoTalents } from './talents.js';
 import { shopsInReach } from './shop.js';
 import { createHero, giveXp, xpToNext } from './heroes.js';
-import { rebuild } from './units.js';
+import { rebuild, dist2 } from './units.js';
 import {
   tdTypes,
   costFor,
@@ -374,6 +375,13 @@ export function botsThink(s, bots, { fieldBudget = Infinity } = {}) {
       siegeInput(s, b.pid, { mx: 0, my: 0 });
       continue;
     }
+    // mehanika bosa (kugla, siguran krug, lanac, rasirivanje, upozorenje): to ide pre svega ostalog
+    const must = b.tactics === false ? null : bossTactic(s, h);
+    if (must) {
+      const l = Math.hypot(must.x - h.x, must.z - h.z) || 1;
+      siegeInput(s, b.pid, { mx: (must.x - h.x) / l, my: (must.z - h.z) / l });
+      continue;
+    }
     // malo zivota: napitak, pa nazad do bunara
     if (h.hp < h.maxHp * 0.4 && b.plan.potion) {
       const slot = h.inv.findIndex(x => x && x.id === b.plan.potion);
@@ -427,8 +435,14 @@ export function botsThink(s, bots, { fieldBudget = Infinity } = {}) {
       structure = false; // cilj je kasarna ili kula (napad na stazu)
     if (b.mode === 'shop' && s.area === 'main') goal = shopGoal(s, b, h).shop;
     else if (s.area !== 'main') {
-      // arena: bori se sa najblizim (ptica bezi, pa je jurimo i zakljucavamo)
-      const key = foes.find(e => e.behavior === 'flee' || e.def.perch);
+      // arena: bori se sa najblizim; kljucne jedinice prve (ptica bezi, pa je jurimo; kotlovi dok je boss neranjiv)
+      const key =
+        foes.find(e => e.behavior === 'flee' || e.def.perch) ??
+        (foes.some(e => e.boss && e.immune)
+          ? foes
+              .filter(e => e.def.tags?.includes('key'))
+              .reduce((a, e) => (!a || dist2(e, h) < dist2(a, h) ? e : a), null)
+          : null);
       if (key) {
         siegeCommand(s, b.pid, { kind: 'target', id: key.id });
         goal = key;
