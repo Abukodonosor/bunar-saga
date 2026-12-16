@@ -7,5 +7,6 @@ import zmaj from './zmaj.js';
 import bascelik from './bascelik.js';
 import ptica from './ptica.js';
 import alaOluja from './ala-oluja.js';
+import kotao from './kotao.js';
 
-export default [musa, humbaba, babaroga, morana, zmaj, bascelik, ptica, alaOluja];
+export default [musa, humbaba, babaroga, morana, zmaj, bascelik, ptica, alaOluja, kotao];

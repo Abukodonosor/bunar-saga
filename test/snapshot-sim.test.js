@@ -8,7 +8,9 @@ import { createNav } from '../public/engine/world/nav.js';
 import { createSiege, step } from '../public/engine/sim/siege.js';
 import { spawnEnemy } from '../public/engine/sim/spawn.js';
 import { createSnapshotter } from '../public/siege/snapshots.js';
-import { decodeSnap, createClientTable, FLAG, BUDGET } from '../public/engine/net/snapshot.js';
+import { decodeSnap, createClientTable, FLAG, VIEW_DEFAULT, budgetFor } from '../public/engine/net/snapshot.js';
+
+const BUDGET = budgetFor(VIEW_DEFAULT); // podrazumevani pogled telefona
 
 test('snimci iz prave simulacije: junak, neprijatelji u blizini, budzet, oporavak posle rupe', () => {
   const content = createRegistry(contentIndex);

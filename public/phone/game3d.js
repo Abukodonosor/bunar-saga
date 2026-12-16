@@ -8,6 +8,7 @@ import * as sprite from '../render/sprites.js';
 import { createVoxelRenderer } from '../engine/voxel/render.js';
 import { createTerrain } from '../engine/render/terrain.js';
 import { createCamera, updateCamera, pickGround } from '../engine/render/camera.js';
+import { aimAt, boundsFor } from './cam-aim.js';
 import { createClientTable, decodeSnap, createInterp } from '../engine/net/snapshot.js';
 import { createSnapDraw } from './draw-snap.js';
 import { gfxSettings, weakDevice } from './prefs.js';
@@ -26,8 +27,27 @@ export function createGame3D(parent, opts = {}) {
   const sdraw = createSnapDraw(r, vox, content, sprite);
   const table = createClientTable();
   const interp = createInterp({ delay: 100 });
-  const cam = createCamera({ minView: [19, 9], maxView: [19, 9], margin: 1, smooth: 6 });
+  // Jedinica pogleda (sirina i dubina); stvarni pogled je VIEW x zoom, gde zoom dolazi iz zoom.js (viewScale: vec na
+  // podrazumevanom zumu 1,3 ili vise, jer je igrac na 19 polja bio preblizu).
+  const VIEW = [19, 9];
+  let zoom = 1.3;
+  const cam = createCamera({
+    minView: VIEW.map(v => v * zoom),
+    maxView: VIEW.map(v => v * zoom),
+    margin: 1,
+    smooth: 6,
+  });
+  // Cilj kamere: junak uvek u kadru, granica je oblast u kojoj stoji (igriva oblast, arena, soba): cam-aim.js
+  // focus: dok je gornja polovina ekrana zauzeta panelom (glasanje, izbor), junak se pokazuje nize
+  let focus = 0;
+  function aim(x, z, aspect) {
+    const w = Math.max(VIEW[0], VIEW[1] * aspect) * zoom,
+      p = aimAt(cam, x, z, w, aspect, boundsFor(curMap, x, z), 2);
+    return focus ? { x: p.x, z: p.z - (w / aspect) * focus } : p;
+  }
+  let bld = new Map(); // stanja predstraza i kuca sela (setBuildings)
   let terrain = null,
+    curMap = null, // podaci mape (oblasti za granicu kamere)
     mapId = null,
     level = opts.gfx ?? 'low',
     gfx = null,
@@ -67,12 +87,17 @@ export function createGame3D(parent, opts = {}) {
     const noGates = content.modes.some(m => m.map === id && m.castle?.gates === false);
     terrain = createTerrain(r, map, {
       castleStructures: !noGates,
+      buildingState: id => bld.get(id) ?? 0, // predstraze i kuce sela: cela / gori / ruševina (iz pogleda domacina)
       drawProp: (rr, p, y, t) => {
         const md = content.model(p.model);
         if (md) vox.add(md, p.x, y, p.z, p.rot ?? 0, 'idle', t);
       },
     });
-    cam.bounds = map.play ?? null;
+    // centar kamere ne steze updateCamera (cam.bounds bi ga drzao u igrivoj oblasti i u areni, daleko od junaka);
+    // granicu po oblasti u kojoj je junak racuna aim (cam-aim.js)
+    cam.bounds = null;
+    curMap = map;
+    opts.onMap?.(map);
     cam.started = false;
   }
   const heightAt = (x, z) => terrain?.heightAt(x, z) ?? 0;
@@ -100,7 +125,7 @@ export function createGame3D(parent, opts = {}) {
     if (f) {
       ensureMap(f.map);
       const me = f.ents.find(e => e.id === f.me);
-      if (me) updateCamera(cam, { points: [{ x: me.x, z: me.z }], aspect, dt });
+      if (me) updateCamera(cam, { points: [aim(me.x, me.z, aspect)], aspect, dt });
       else updateCamera(cam, { points: [{ x: cam.cx, z: cam.cz }], aspect, dt });
       terrain?.draw(cam, ms / 1000, 1);
       sdraw.draw(f, heightAt, gfx, ms / 1000);
@@ -152,6 +177,18 @@ export function createGame3D(parent, opts = {}) {
       table.match = null;
       table.list = [''];
     },
+    // sirina pogleda kao mnozilac VIEW (zoom.js, viewScale): kamera se do nje pomera glatko
+    setZoom(z) {
+      zoom = z;
+      cam.minView = cam.maxView = VIEW.map(v => v * z);
+    },
+    get zoom() {
+      return zoom;
+    },
+    // sirina pogleda koja je sada na ekranu (za proveru)
+    get viewW() {
+      return cam.viewW;
+    },
     setGfx(l) {
       level = l;
       applyGfx();
@@ -183,6 +220,35 @@ export function createGame3D(parent, opts = {}) {
       const foe = best ?? (lastFrame ? nearestFoe(lastFrame.ents, g.x, g.z) : null);
       return foe ? { id: foe.id, x: g.x, z: g.z } : { tap: { x: g.x, z: g.z } };
     },
+    // TD: nasa kula ili zid pod prstom (telo na ekranu do 44 px od sredine, ili tlo do 1,3 polja od sredine);
+    // vraca { x, z } sredinu kule (domacin trazi kulu na tom polju) ili null
+    pickTower(px, py) {
+      if (!cam.inv || !lastFrame) return null;
+      const b = canvas.getBoundingClientRect();
+      const g = pickGround(cam, ((px - b.left) / b.width) * 2 - 1, 1 - ((py - b.top) / b.height) * 2, heightAt);
+      let best = null,
+        bd = 44 * 44;
+      for (const e of lastFrame.ents) {
+        if (e.type !== 'structure' || e.flags & 128) continue;
+        const p = toScreen(e.x, e.z, 1.4);
+        let d = p ? (p.x - px) ** 2 + (p.y - py) ** 2 : Infinity;
+        if (g && Math.hypot(e.x - g.x, e.z - g.z) < 1.3) d = 0;
+        if (d < bd) ((bd = d), (best = e));
+      }
+      return best ? { x: best.x, z: best.z } : null;
+    },
+    // deo dubine pogleda za koji se junak pokazuje nize (0 = sredina); kamera do toga ide glatko
+    setFocus(f) {
+      focus = f;
+    },
+    // TD: kontrolne tacke koje svetle (talas prolazi): [[x, z], ...]
+    setLit(list) {
+      sdraw.lit = list;
+    },
+    // TD: izabrana kula { x, z, range, wall } (krug dometa na tlu) ili null
+    setSel(sel) {
+      sdraw.sel = sel ? { x: sel.x, z: sel.z, range: sel.wall ? 0 : sel.range } : null;
+    },
     // za proveru (tools/phone-b-check.cjs)
     stats() {
       const secs = Math.max(0.001, (st.last - st.first) / 1000);
@@ -201,6 +267,25 @@ export function createGame3D(parent, opts = {}) {
       };
     },
     entities: () => lastFrame?.ents ?? [],
+    // TD: mesto za kulu ispred junaka { cx, cz, ok, range } (null = traka je zatvorena)
+    // rings: { reach, keep } iz view.td (krug dometa oko junaka, zabranjeni krug oko Bunara)
+    setBuild(spot, size = 2, rings = null) {
+      sdraw.build = spot ? { ...spot, size } : null;
+      sdraw.rings = spot ? rings : null;
+    },
+    setPath(lanes) {
+      sdraw.path = lanes;
+    },
+    // stanja zgrada uz staze [[id, 1 | 2]] iz pogleda (view.bld)
+    setBuildings(list) {
+      bld = new Map(list ?? []);
+    },
+    // tacka tla ispod piksela (klik misem)
+    ground(px, py) {
+      if (!cam.inv) return null;
+      const b = canvas.getBoundingClientRect();
+      return pickGround(cam, ((px - b.left) / b.width) * 2 - 1, 1 - ((py - b.top) / b.height) * 2, heightAt);
+    },
     // moj junak na ekranu (mis nisani u odnosu na njega), ili null
     heroScreen() {
       const me = lastFrame?.ents.find(e => e.id === lastFrame.me);

@@ -535,6 +535,9 @@ export function buildFarChunk(P, qx, qz) {
       x = i % w,
       z = (i - x) / w,
       y = top(i);
+    // tlo pod drvecem i preprekama je u grubom pogledu jedna boja (vidi se samo izmedju krosnji), pa se susedna
+    // polja spajaju u duze trake: manje kocki na velikim sumama
+    if (k === C.T || k === C.X) return shade(shade(t.grassA, 0.82), Math.round(shadow[i] * 4) / 4);
     const p = vnoise(x, z, 6, 2);
     let c;
     if (WATERY.has(k) && k !== C.b) c = mix(t.waterDeep, t.water, k === C.s ? 0.75 : 0.4);
@@ -546,7 +549,6 @@ export function buildFarChunk(P, qx, qz) {
     else if (k === C['#']) c = y >= 2.8 && t.snow ? t.snow : t.cliff;
     else if (k === C.Z) c = t.wall;
     else c = mix(t.grassA, t.grassB, Math.round(p * 3) / 3);
-    if (k === C.T || k === C.X) c = shade(c, 0.82);
     return shade(c, Math.round(shadow[i] * 8) / 8);
   };
   const capY = i => (WATERY.has(kind[i]) ? (kind[i] === C.b ? top(i) + 0.42 : waterY(i) + 0.03) : top(i));
@@ -569,7 +571,12 @@ export function buildFarChunk(P, qx, qz) {
       }
       const c = capColor(i),
         y = capY(i),
-        m = WATERY.has(kind[i]) && kind[i] !== C.b ? MAT.water : cellMat(P, x, z, i, y);
+        m =
+          WATERY.has(kind[i]) && kind[i] !== C.b
+            ? MAT.water
+            : kind[i] === C.T || kind[i] === C.X
+              ? MAT.grass // tlo sume u grubom pogledu: jedna boja i materijal (duze trake)
+              : cellMat(P, x, z, i, y);
       if (
         run >= 0 &&
         (y !== runY || m !== runM || c[0] !== runC[0] || c[1] !== runC[1] || c[2] !== runC[2] || x % 4 === 0)
@@ -591,9 +598,17 @@ export function buildFarChunk(P, qx, qz) {
       M = kind[i] === C['#'] ? MAT.stone : MAT.dirt;
       if (low < y - CAP - 1e-3)
         B(x + 0.5, low, z + 0.5, 1, y - CAP - low, 1, shade(kind[i] === C['#'] ? t.rockDark : t.soilDark, 0.9));
-      if (kind[i] === C.T) {
+      // LOD sume u grubom pogledu: u gustoj sumi krosnja na svakom drugom polju (sahovnica), malo veca, pa se
+      // izdaleka vidi ista suma sa upola manje kocki; usamljeno drvo (bez suseda drveta) se uvek crta
+      const dense = () =>
+        (kind[at(x + 1, z)] === C.T) +
+          (kind[at(x - 1, z)] === C.T) +
+          (kind[at(x, z + 1)] === C.T) +
+          (kind[at(x, z - 1)] === C.T) >=
+        2;
+      if (kind[i] === C.T && ((x + z) % 2 === 0 || !dense())) {
         const r = hash(x, z, 1),
-          s = 0.75 + r * 0.4,
+          s = (0.75 + r * 0.4) * ((x + z) % 2 === 0 && dense() ? 1.3 : 1),
           lf = shade(r < 0.5 ? t.leaf : t.leaf2, 0.9 + hash(x, z, 8) * 0.2);
         M = MAT.grass;
         B(x + 0.5, y + 0.5 * s, z + 0.5, 0.95 * s, 1.5 * s, 0.95 * s, lf, r * 3);
@@ -649,6 +664,11 @@ function wellsOf(P) {
 // opts.castleStructures (podrazumevano true): teren crta kapije ('kapija') i odbrambene kule ('kula-odbrana-1')
 // iz podataka mape; kad simulacija crta kapije i kule kao zgrade (sa zivotom i stanjem), prosledi false.
 // opts.look: stalni izgled scene; bez njega izgled se glatko menja po oblasti u kojoj je kamera.
+// opts.buildingState(id): stanje predstraze / kuce sela iz simulacije (0 cela, 1 gori, 2 ruševina).
+const FLAME_A = [1, 0.55, 0.15],
+  FLAME_B = [1, 0.8, 0.3],
+  SOOT = [0.16, 0.14, 0.13];
+
 export function createTerrain(r, map, opts = {}) {
   const P = prepareTerrain(map);
   const cw = Math.ceil(P.w / CHUNK),
@@ -689,10 +709,35 @@ export function createTerrain(r, map, opts = {}) {
     for (const tw of map.towers ?? [])
       structs.push({ model: 'kula-odbrana-1', x: tw.x, z: tw.z, rot: Math.PI, y: propY(tw.x, tw.z), ph: tw.x });
   }
+  // predstraze i kuce sela (map.outposts, map.villages[].buildings): crtaju se kao veliki props, a opts.buildingState(id)
+  // (0 cela, 1 gori, 2 ruševina) bira model ruševine, vatru i dim; bez nje (lobi, editor) su cele
+  const bstate = opts.buildingState ?? (() => 0);
+  const bldProps = [];
+  for (const b of [...(map.outposts ?? []), ...(map.villages ?? []).flatMap(v => v.buildings ?? [])]) {
+    if (!b.model) continue;
+    const p = {
+      model: b.model,
+      x: b.x,
+      z: b.z,
+      rot: b.rot ?? 0,
+      far: 1,
+      bid: b.id,
+      ph: hash(Math.round(b.x * 10), 7, 3) * 5,
+    };
+    p.y = propY(b.x, b.z);
+    p.ruinP = b.ruin ? { ...p, model: b.ruin } : null;
+    if (b.light) p.light = b.light;
+    if (b.smoke) p.fx = 'dim';
+    bldProps.push(p);
+    const k = chunkOf(p.x, p.z);
+    if (!propsByChunk.has(k)) propsByChunk.set(k, []);
+    propsByChunk.get(k).push(p);
+    farProps.push(p);
+  }
   const wells = wellsOf(P);
-  const fxProps = mapProps.filter(p => p.fx);
+  const fxProps = [...mapProps, ...bldProps].filter(p => p.fx);
   // svetla props-a (baklje, zarovi, vatre, fenjeri, bunar): [r,g,b] 0-1, poluprecnik, treperenje
-  const lightProps = mapProps
+  const lightProps = [...mapProps, ...bldProps]
     .filter(p => p.light)
     .map(p => ({
       x: p.x,
@@ -701,7 +746,20 @@ export function createTerrain(r, map, opts = {}) {
       color: hexColor(p.light.color),
       r: p.light.r,
       flicker: p.light.flicker ?? 0,
+      bid: p.bid,
     }));
+  // svetlo zgrade po stanju: cela = prozori, gori = vatra (jaca, treperi), ruševina = bez svetla
+  const FIRE_LIGHT = hexColor('#ff6a2a');
+  const fireLights = new Map();
+  const litNow = l => {
+    if (!l.bid) return l;
+    const st = bstate(l.bid);
+    if (st === 2) return null;
+    if (st === 0) return l;
+    let f = fireLights.get(l);
+    if (!f) fireLights.set(l, (f = { ...l, color: FIRE_LIGHT, r: l.r * 1.8, flicker: 0.5 }));
+    return f;
+  };
   const buildMs = performance.now() - t0;
 
   function chunkOf(x, z) {
@@ -943,8 +1001,52 @@ export function createTerrain(r, map, opts = {}) {
   // dim nad vatrama (props sa fx: 'dim'), magla nad mocvarom, svici u sumi i mocvari, prasina na trgu
   function drawAtmosphere(t) {
     const [x0, z0, x1, z1] = rect;
+    for (const p of bldProps) {
+      if (p.x < x0 - 3 || p.x > x1 + 3 || p.z < z0 - 3 || p.z > z1 + 5 || bstate(p.bid) !== 1) continue;
+      // zgrada gori: plamenovi i gust crni dim (nekoliko kocki po zgradi, bez novih objekata)
+      for (let q = 0; q < 6; q++) {
+        const u = (t * 0.9 + q / 6 + p.ph) % 1,
+          a = q * 2.4 + p.ph,
+          rr = 0.6 + (q % 3) * 0.35,
+          fx = p.x + Math.cos(a) * rr,
+          fz = p.z + Math.sin(a) * rr,
+          s = 0.34 * (1 - u) + 0.08;
+        r.shape(
+          'box',
+          fx,
+          p.y + 0.2 + u * 1.6,
+          fz,
+          s,
+          s * 1.4,
+          s,
+          u * 3,
+          q % 2 ? FLAME_A : FLAME_B,
+          0.9 * (1 - u),
+          0,
+          0,
+          1,
+        );
+      }
+      for (let q = 0; q < 5; q++) {
+        const u = (t * 0.25 + q / 5 + p.ph) % 1,
+          s = 0.3 + u * 0.9;
+        r.shape(
+          'box',
+          p.x + Math.sin(t * 0.7 + q) * 0.4 * u,
+          p.y + 1.4 + u * 3.6,
+          p.z - u * 0.6,
+          s,
+          s,
+          s,
+          u * 2 + q,
+          SOOT,
+          0.55 * (1 - u),
+        );
+      }
+    }
     for (const p of fxProps) {
       if (p.x < x0 - 2 || p.x > x1 + 2 || p.z < z0 - 2 || p.z > z1 + 4) continue;
+      if (p.bid && bstate(p.bid) !== 0) continue; // dimnjak srusene kuce ne dimi
       for (let q = 0; q < 4; q++) {
         const u = (t * 0.35 + q / 4 + p.ph) % 1,
           s = 0.18 + u * 0.4;
@@ -1038,6 +1140,10 @@ export function createTerrain(r, map, opts = {}) {
     const draw = (p, cap = Infinity) => {
       if (count >= cap) return;
       count++;
+      if (p.bid && bstate(p.bid) !== 0) {
+        if (p.ruinP && opts.drawProp) opts.drawProp(r, p.ruinP, p.y, t + p.ph);
+        return;
+      }
       if (opts.drawProp) opts.drawProp(r, p, p.y, t + p.ph);
       else r.shape('box', p.x, p.y, p.z, 0.4, 0.8, 0.4, p.rot ?? 0, [0.35, 0.55, 0.3]);
     };
@@ -1111,9 +1217,13 @@ export function createTerrain(r, map, opts = {}) {
       const [x0, z0, x1, z1] = rect,
         cx = (x0 + x1) / 2,
         cz = (z0 + z1) / 2,
-        out = all
-          ? [...lightProps]
-          : lightProps.filter(l => l.x > x0 - l.r && l.x < x1 + l.r && l.z > z0 - l.r && l.z < z1 + l.r);
+        out = (
+          all
+            ? lightProps
+            : lightProps.filter(l => l.x > x0 - l.r && l.x < x1 + l.r && l.z > z0 - l.r && l.z < z1 + l.r)
+        )
+          .map(litNow)
+          .filter(Boolean);
       out.sort((a, b) => Math.hypot(a.x - cx, a.z - cz) - Math.hypot(b.x - cx, b.z - cz));
       return out.slice(0, max);
     },

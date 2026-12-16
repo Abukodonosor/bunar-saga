@@ -3,6 +3,9 @@
 // hladjenjem), natpisi, traka bosa, zavrsni ekran, paneli za igraca na racunaru i traka gledaoca (kamera, brzina,
 // igram/gledam). Donji desni ugao (~25% x 25%) ostaje slobodan za mini-mapu.
 import { tx, getLang, nextLang, onLang } from './lang.js';
+import { gateText, sideShort } from '../logic/sides.js';
+import { alertText } from '../logic/boss-alerts.js';
+import { nextGates } from '../engine/sim/td.js';
 import { $, el, esc, setText, setHtml, setStyle, setClass, setHidden, replay } from './ui-dom.js';
 import {
   clock,
@@ -17,12 +20,13 @@ import {
   cycle,
 } from './ui-format.js';
 import { createHostPanels } from './ui-host.js';
+import { createActionCol } from './action-col.js';
 import { createVotePanel } from './vote-panel.js';
 import { createTalentPanel } from './talent-panel.js';
 import { treeView, isOpen } from '../engine/sim/talents.js';
 import { minimapLayout } from './minimap.js';
 import { createProgress } from './progress.js';
-import { loadNick } from '../net/nick.js';
+import { loadNick, nickField } from '../net/nick.js';
 import { xpToNext } from '../engine/sim/heroes.js';
 import { phaseOf } from '../engine/sim/director.js';
 import { viewFor, voteView } from '../engine/sim/view.js';
@@ -51,10 +55,14 @@ const save = (k, v) => {
 // onLobby(a): dugmad lobija { k: 'host', v } | { k: 'bots', d } | { k: 'fill' } | { k: 'autoplay' } | { k: 'start' } |
 //   { k: 'mode', v } (izabran mod igre; pamti se u localStorage 'tda.mode', main.js priprema njegovu mapu)
 // onWatch(a): traka partije { k: 'speed', v } | 'pause' | 'auto' | 'free' | { k: 'follow', id } | 'host' | 'autoMe'
-export function createHud({ content, hostId, map = null, send = null, onLobby = () => {}, onWatch = () => {} }) {
+export function createHud(opts) {
+  const { content, hostId, send = null, onLobby = () => {}, onWatch = () => {} } = opts;
+  let map = opts.map ?? null;
   let bannerUntil = 0,
     bannerText = '',
     stage = '',
+    gateMarks = [], // TD: ulazi koji se otvaraju sledeci (strelica na ivici ekrana)
+    s0 = null, // poslednje stanje (za smer strelice kad je ulaz iza kamere)
     roomCode = '',
     room = null, // podesavanja sobe za prikaz
     link = '',
@@ -73,17 +81,38 @@ export function createHud({ content, hostId, map = null, send = null, onLobby = 
       content.modes.map(m => m.id),
       content.modes[0]?.id ?? 'opsada',
     ),
-    fx = load('tda.fx', ['low', 'high'], 'high');
+    fx = load('tda.fx', ['low', 'high'], 'high'),
+    // parry i kombo (docs/KOMBO.md): pravilo cele partije, bira ga domacin pre pocetka; podrazumevano iskljuceno
+    kombo = load('tda.kombo', ['1', '0'], '0') === '1';
   // tezina 1..10 (content/levels); bira se samo otkljucana, po modu
+  const gateArrows = []; // strelice ka ulazima koji se otvaraju sledeci (placeGates)
   const progress = createProgress({ max: content.levels.length, store: store() });
   const HOST_NAME = '#racunar'; // igrac za racunarom nema nadimak
   const badgeOf = p => (p.bot ? 0 : progress.badge(p.id === hostId ? HOST_NAME : p.name));
   let level = Math.min(progress.top(gameMode), Math.max(1, Math.round(+store()?.getItem('tda.level')) || 1));
   const levelName = n => `${n} · ${content.level(n).name}`;
   const flash = new Map(); // id igraca -> do kada kartica treperi (novi nivo)
-  const host = createHostPanels({ root: $('host-panels'), map, content, send: m => send?.(m) });
+  const host = createHostPanels({
+    root: $('host-panels'),
+    map,
+    content,
+    send: m => send?.(m),
+    toScreen: (x, y, z) => opts.toScreen?.(x, y, z) ?? null,
+  });
   const votePanel = createVotePanel({ root: $('host-panels'), send: m => send?.(m) });
   const talentPanel = createTalentPanel({ root: $('host-panels'), send: m => send?.(m) });
+  // kolona akcija racunara (T G E F R) uz levu ivicu; klik je isto sto i taster
+  const actCol = createActionCol({
+    lang: getLang,
+    onAct: id => (id === 'recall' ? send?.({ k: 'recall' }) : api.panel(id)),
+  });
+  $('host-panels').append(actCol.el);
+  const actOpen = () => ({
+    talents: talentPanel.open,
+    build: host.buildOpen,
+    shop: host.shopOpen,
+    inv: host.invOpen,
+  });
   let tree = { h: null, t: null }; // tekst stabla junaka racunara (isti dok traje partija)
 
   // ---------------- staticki tekstovi (data-t) i podesavanja
@@ -96,6 +125,8 @@ export function createHud({ content, hostId, map = null, send = null, onLobby = 
     setText($('set-mode-v'), tx(`mode.${gameMode}`));
     drawLevels();
     setClass($('set-fx'), 'on', fx === 'high');
+    setText($('set-kombo-v'), kombo ? tx('on') : tx('off'));
+    setClass($('set-kombo'), 'on', kombo);
     if (mode === 'lobby') api.lobby(lastList);
     cardsKey = ''; // kartice se prave ponovo sa novim tekstovima
     endShown = false;
@@ -154,6 +185,13 @@ export function createHud({ content, hostId, map = null, send = null, onLobby = 
     relabel();
     onLobby({ k: 'mode', v: gameMode });
   };
+  // samo u lobiju: partija koja je pocela ostaje sa pravilom sa kojim je pocela
+  const toggleKombo = () => {
+    if (mode !== 'lobby') return;
+    kombo = !kombo;
+    save('tda.kombo', kombo ? '1' : '0');
+    relabel();
+  };
   const toggleFx = () => {
     fx = fx === 'low' ? 'high' : 'low';
     save('tda.fx', fx);
@@ -164,6 +202,7 @@ export function createHud({ content, hostId, map = null, send = null, onLobby = 
     if (!b) return;
     if (b.id === 'set-lang') nextLang();
     if (b.id === 'set-fx') toggleFx();
+    if (b.id === 'set-kombo') toggleKombo();
     if (b.id === 'set-mode') cycleMode();
     if (b.dataset.level) setLevel(+b.dataset.level);
     if (b.id === 'set-all') {
@@ -189,7 +228,7 @@ export function createHud({ content, hostId, map = null, send = null, onLobby = 
   });
   // PIN i nadimak domacina se upisuju u polja; vazi ono sto prodje proveru (4-8 cifara, 2-16 znakova)
   $('room-pin').addEventListener('change', e => onLobby({ k: 'room', v: { pin: e.target.value.trim() || null } }));
-  $('host-nick').value = loadNick();
+  nickField($('host-nick'));
   $('host-nick').addEventListener('change', e => {
     onLobby({ k: 'nick', v: e.target.value });
     e.target.value = loadNick();
@@ -263,6 +302,10 @@ export function createHud({ content, hostId, map = null, send = null, onLobby = 
         hp = el('div', 'bar hp', [hpFill, hpTxt]);
       const xpFill = el('i'),
         xp = el('div', 'bar xp', [xpFill]);
+      // kombo brojac (docs/KOMBO.md): tanka zlatna traka; bljesne na parry, izmicanje i zavrsni udarac
+      const kbFill = el('i'),
+        kb = el('div', 'bar kombo', [kbFill]);
+      kb.hidden = !h.kombo;
       const gold = el('span', 'gold-chip'),
         abils = h.def.abilities.slice(0, 4).map((ab, i) => {
           const mk = el('span', 'mk', abilityMark(ab.name)),
@@ -283,6 +326,7 @@ export function createHud({ content, hostId, map = null, send = null, onLobby = 
           el('div', 'pc-head', [lvl, el('div', 'names', [main, sub]), tal, tf]),
           hp,
           xp,
+          kb,
           el('div', 'pc-foot', [
             gold,
             el(
@@ -300,7 +344,24 @@ export function createHud({ content, hostId, map = null, send = null, onLobby = 
       card.dataset.id = p.id;
       setStyle(card, '--pc', p.color);
       root.append(card);
-      cards.set(p.id, { card, lvl, tf, hpFill, hpTxt, xpFill, gold, tal, abils, dead, autoTag, bot: !!p.bot });
+      cards.set(p.id, {
+        card,
+        lvl,
+        tf,
+        hpFill,
+        hpTxt,
+        xpFill,
+        kb,
+        kbFill,
+        kbOk: h.kombo?.ok ?? 0,
+        kbT: 0,
+        gold,
+        tal,
+        abils,
+        dead,
+        autoTag,
+        bot: !!p.bot,
+      });
     }
   }
   function updateCards(list, s, ms, o) {
@@ -323,10 +384,18 @@ export function createHud({ content, hostId, map = null, send = null, onLobby = 
       setText(c.hpTxt, `${Math.ceil(Math.max(0, h.hp))} / ${Math.ceil(h.maxHp)}`);
       const need = xpToNext(s, h.level);
       setStyle(c.xpFill, 'width', `${need > 0 ? pct(h.xp, need) : 100}%`);
+      const k = h.kombo;
+      if (k) {
+        setStyle(c.kbFill, 'width', `${pct(k.n, s.kombo.max)}%`);
+        setClass(c.kb, 'full', k.n >= s.kombo.max);
+        if (k.ok > c.kbOk) ((c.kbOk = k.ok), (c.kbT = ms + 450));
+        setClass(c.kb, 'hit', c.kbT > ms);
+      }
       setText(c.gold, compact(h.gold));
       const tp = h.tal && !o.auto?.has(p.id) ? h.tal.points : 0;
-      setText(c.tal, tp ? `★ ${tp}${p.id === hostId ? ' · T' : ''}` : '');
-      setHidden(c.tal, !tp);
+      // racunar ima talente u koloni akcija (T), pa ih kartica pokazuje samo za druge igrace
+      setText(c.tal, tp ? `★ ${tp}` : '');
+      setHidden(c.tal, !tp || p.id === hostId);
       setText(c.dead, h.dead ? `✝ ${tx('respawn', { s: Math.ceil(realSec(Math.max(0, h.respawnT))) })}` : '');
       h.def.abilities.slice(0, 4).forEach((ab, i) => {
         const x = c.abils[i],
@@ -362,7 +431,7 @@ export function createHud({ content, hostId, map = null, send = null, onLobby = 
       list
         .map(b => {
           const pips = Array.from({ length: b.of }, (_, i) => `<em class="${i <= b.phase ? 'on' : ''}"></em>`).join('');
-          const sub = b.immune ? tx('boss.immune') : b.phaseName || b.title;
+          const sub = b.immune ? tx('boss.immune') : b.guard === 'shut' ? tx('td.guard') : b.phaseName || b.title;
           return (
             `<div class="boss-row${b.immune ? ' immune' : ''}">` +
             `<b>${esc(b.name)}<span class="pips" title="${esc(tx('boss.phase', { n: b.phase + 1, of: b.of }))}">${pips}</span></b>` +
@@ -465,6 +534,10 @@ export function createHud({ content, hostId, map = null, send = null, onLobby = 
     get difficulty() {
       return level;
     },
+    // parry i kombo za createSiege({ kombo }) (localStorage 'tda.kombo')
+    get kombo() {
+      return kombo;
+    },
     // 'low' | 'high' (isto sto i localStorage 'tda.fx')
     get fx() {
       return fx;
@@ -511,6 +584,7 @@ export function createHud({ content, hostId, map = null, send = null, onLobby = 
       flash.clear();
       cdMax.clear();
       host.reset();
+      actCol.update(null);
       votePanel.update(null);
       talentPanel.toggle(false);
       talentPanel.update(null, null);
@@ -586,9 +660,29 @@ export function createHud({ content, hostId, map = null, send = null, onLobby = 
       if (ev.e === 'maze' && ev.kind === 'cleared')
         banner(tx('td.cleared', { n: ev.n, gold: ev.gold }), ms, 2.5, 'good');
       if (ev.e === 'maze' && ev.kind === 'leak' && ms > bannerUntil) banner(tx('td.leak'), ms, 1.5, 'danger');
+      if (ev.e === 'maze' && ev.kind === 'open' && ev.n > 1) banner(tx('td.open'), ms, 4, 'danger');
+      const towerName = s.td?.byId.get(ev.id)?.def.name ?? '';
+      if (ev.e === 'maze' && ev.kind === 'broken' && ms > bannerUntil)
+        banner(tx('td.broken', { name: towerName }), ms, 1.5, 'danger');
+      if (ev.e === 'maze' && ev.kind === 'closed') banner(tx('td.closed', { name: towerName }), ms, 3.5, 'danger');
+      if (ev.e === 'maze' && ev.kind === 'strays') banner(tx('td.strays'), ms, 3, 'danger');
+      if (ev.e === 'maze' && ev.kind === 'opened' && ms > bannerUntil) banner(tx('td.opened'), ms, 1.5, 'good');
       if (ev.e === 'teleport') banner(ev.to === 'main' ? tx('back') : tx('teleport'), ms, 2.5, 'phase');
+      // zgrade uz staze (ENGINE 7.12): "Selo Brezje gori", "Predstraža u močvari pada", obnova
+      if (ev.e === 'village' && ev.state === 'burning')
+        banner(tx('village.burning', { name: ev.name }), ms, 3, 'danger');
+      if (ev.e === 'village' && ev.state === 'destroyed')
+        banner(tx('village.lost', { name: ev.name }), ms, 3, 'danger');
+      if (ev.e === 'village' && ev.state === 'alive' && ms > bannerUntil)
+        banner(tx('village.saved', { name: ev.name }), ms, 2.5, 'good');
+      if (ev.e === 'outpost' && ev.phase === 'broken') banner(tx('outpost.broken', { name: ev.name }), ms, 3, 'danger');
+      if (ev.e === 'outpost' && ev.phase === 'rebuilt' && ms > bannerUntil)
+        banner(tx('outpost.rebuilt', { name: ev.name }), ms, 2.5, 'good');
       // bosovi: najava, faza, oklop (ptica), pad sa nagradom
       if (ev.e === 'boss') {
+        // mehanika bosa: velika najava (sta uraditi) i objasnjenje cake pri prvoj upotrebi
+        if (ev.kind === 'alert') banner(alertText(ev.text, getLang()), ms, Math.max(1.5, ev.t ?? 2), 'alert');
+        else if (ev.kind === 'hint' && ms > bannerUntil) banner(ev.text, ms, 4, 'phase');
         if (ev.kind === 'enter') bossIntro(ev, ms);
         else if (ev.kind === 'phase' && ev.name)
           banner(`${content.unit(ev.boss)?.name ?? ''}: ${ev.name}`, ms, 3, 'danger');
@@ -652,17 +746,34 @@ export function createHud({ content, hostId, map = null, send = null, onLobby = 
         const of = s.mode.td?.waves?.count ?? 1,
           every = s.mode.td?.waves?.bossEvery ?? 0,
           next = td.wave + 1;
+        // sledeca kapija: najava sa odbrojavanjem pred njenim talasom („Talas 3: otvara se SEVERNA kapija za 20 s")
+        const gate = nextGates(s),
+          gateMsg = gate
+            ? gateText(
+                getLang(),
+                gate.n,
+                gate.lanes.map(l => l.side),
+                gate.t,
+              )
+            : '';
         stage =
           td.state === 'build'
-            ? tx('td.build', { n: next, s: Math.ceil(realSec(Math.max(0, td.t))) })
+            ? gate && gate.n === next
+              ? gateMsg
+              : tx('td.build', { n: next, s: Math.ceil(realSec(Math.max(0, td.t))) })
             : tx('td.wave', { n: td.wave, of });
         setText($('h-phase'), tx('td.wave', { n: td.wave, of }));
         setText(
           $('h-obj'),
           td.state === 'build'
             ? `${stage}${every && next % every === 0 ? ` · ${tx('td.bossNext')}` : ''}`
-            : tx('obj.td'),
+            : gate && gate.n === next
+              ? gateMsg
+              : tx('obj.td'),
         );
+        setClass($('h-obj'), 'gate-next', !!gate && gate.n === next);
+        gateMarks = gate ? gate.lanes : [];
+        s0 = s;
       }
       const list = [...players.values()].filter(p => s.players[p.id]);
       updateCards(list, s, ms, o);
@@ -680,7 +791,7 @@ export function createHud({ content, hostId, map = null, send = null, onLobby = 
       const me = s.players[hostId] && players.has(hostId) && o.hostActive !== false;
       const who = pid => players.get(pid)?.name || s.players[pid]?.name || '';
       votePanel.update(s.over ? null : voteView(s, me ? hostId : null), !!me, who);
-      if (!me) (host.update(null), talentPanel.update(null, null));
+      if (!me) (host.update(null), talentPanel.update(null, null), actCol.update(null));
       else if (ms - hostViewAt > 100) {
         hostViewAt = ms;
         hostView = viewFor(s, hostId);
@@ -688,6 +799,7 @@ export function createHud({ content, hostId, map = null, send = null, onLobby = 
         const h = s.players[hostId];
         if (tree.h !== h) tree = { h, t: treeView(h) };
         talentPanel.update(tree.t, s.over ? null : hostView.talents);
+        actCol.update(s.over ? null : hostView, actOpen());
       }
       if (s.over && !endShown) ((endShown = true), showEnd(s, list));
     },
@@ -699,7 +811,55 @@ export function createHud({ content, hostId, map = null, send = null, onLobby = 
       host.panel(name);
     },
     // klik na tlo { x, z } (posle pickGround): true = otvorena prodavnica, klik ne zakljucava metu
+    // TD: otvorena traka kula uzima brojeve (izbor kule) pre magija; vrsta u ruci za krug na tlu
+    // 7 8 9 prvo pripadaju otvorenom izboru (zelja, prva magija, poboljsanje)
+    tdKey: code =>
+      mode === 'game' &&
+      !!hostView &&
+      !(/^Digit[789]$/.test(code) && (hostView.vote || hostView.choice || hostView.talents?.first)) &&
+      host.tdKey(code),
+    get buildOpen() {
+      return mode === 'game' && !!hostView && host.buildOpen;
+    },
     groundClick: p => mode === 'game' && !!hostView && host.groundClick(p),
+    placeSel: () => mode === 'game' && host.placeSel(),
+    // TD: strelica na ivici ekrana prema ulazu koji se otvara sledeci, dok je izvan kadra (zove se svaki frejm)
+    placeGates() {
+      const list = mode === 'game' ? gateMarks : [];
+      while (gateArrows.length < list.length) {
+        const a = document.createElement('div');
+        a.className = 'gate-arrow';
+        a.innerHTML = '<i></i><b></b>';
+        $('hud').append(a);
+        gateArrows.push(a);
+      }
+      // okvir za strelice: ispod gornjih traka, iznad kartica i torbe, desno od kolone akcija
+      const W = innerWidth,
+        H = innerHeight,
+        M = 44,
+        top = 120,
+        bottom = H - 200,
+        left = 80,
+        right = W - 80;
+      gateArrows.forEach((a, k) => {
+        const g = list[k],
+          p = g ? opts.toScreen?.(g.x, 1, g.z) : null;
+        const inside = p && p.x > M && p.y > M && p.x < W - M && p.y < H - M;
+        a.hidden = !g || inside;
+        if (a.hidden) return;
+        // pravac od sredine okvira ka ulazu (iza kamere: po mapi), pa do ivice okvira
+        const cx = (left + right) / 2,
+          cy = (top + bottom) / 2;
+        let dx = (p?.x ?? cx) - cx,
+          dy = (p?.y ?? 0) - cy;
+        if (!p) [dx, dy] = [g.x - (s0?.well?.x ?? g.x), g.z - (s0?.well?.z ?? g.z)];
+        const k2 = Math.min((right - cx) / Math.max(1e-3, Math.abs(dx)), (bottom - cy) / Math.max(1e-3, Math.abs(dy)));
+        a.style.left = `${Math.round(cx + dx * k2)}px`;
+        a.style.top = `${Math.round(cy + dy * k2)}px`;
+        a.querySelector('i').style.transform = `rotate(${Math.atan2(dy, dx)}rad)`;
+        a.querySelector('b').textContent = sideShort(g.side, getLang());
+      });
+    },
     // da li se predmet na mestu i moze upotrebiti (Z X C V B N)
     canUse: i => !!hostView?.inventory?.[i]?.usable,
   };

@@ -4,6 +4,8 @@
 // Cisti delovi (boje terena, raspored, toplota, okvir kamere) se testiraju u node-u; DOM je samo u createMinimap.
 import { pickGround, groundRect } from '../engine/render/camera.js';
 import { mapMarkers } from '../engine/sim/view.js';
+import { sideShort } from '../logic/sides.js';
+import { getLang } from './lang.js';
 
 // trava po temi (iste nijanse kao render/themes.js, ali kao tekst: tamo su vec pretvorene u brojeve)
 const THEME_GRASS = {
@@ -49,36 +51,14 @@ function themeLookup(map) {
   };
 }
 
-// Zone igraca (CISTO): staze koje imaju vlasnika i boju (TD mapa: `lanes[].owner/color/build`). Opste, ne zavisi
-// od id-a mape: mapa bez vlasnika vraca [].
-export function laneZones(map) {
-  return (map.lanes || [])
-    .filter(l => Number.isInteger(l.owner) && /^#[0-9a-f]{6}$/i.test(l.color || '') && Array.isArray(l.build))
-    .map(l => ({
-      id: l.id,
-      owner: l.owner,
-      color: l.color,
-      rects: l.build.filter(r => Array.isArray(r) && r.length === 4),
-    }));
-}
-const ZONE_MIX = 0.5; // koliko boja igraca pokriva pod njegove zone
-
-// RGBA piksel po polju (CISTO): { w, h, data }. Visina blago posvetljava (brda i zidine se vide). Pod zone igraca
-// (laneZones) je obojen bojom vlasnika, pa se na prvi pogled vidi cija je koja soba.
+// RGBA piksel po polju (CISTO): { w, h, data }. Visina blago posvetljava (brda i zidine se vide). Nema zona po
+// igracu: gradi se svuda, pa se pod nicim ne boji bojom igraca.
 export function terrainPixels(map) {
   const [w, h] = map.size;
   const rows = map.terrain?.ground || [],
     hts = map.terrain?.height || [];
   const theme = themeLookup(map);
   const data = new Uint8ClampedArray(w * h * 4);
-  const zoneOf = new Int16Array(w * h).fill(-1),
-    zones = laneZones(map),
-    zoneRgb = zones.map(zn => rgb(zn.color));
-  zones.forEach((zn, k) => {
-    for (const [rx, rz, rw, rh] of zn.rects)
-      for (let z = Math.max(0, rz); z < Math.min(h, rz + rh); z++)
-        for (let x = Math.max(0, rx); x < Math.min(w, rx + rw); x++) zoneOf[z * w + x] = k;
-  });
   for (let z = 0; z < h; z++) {
     const row = rows[z] || '',
       hr = hts[z] || '';
@@ -89,8 +69,6 @@ export function terrainPixels(map) {
       if (g === '') continue; // praznina ostaje providna
       const grass = rgb(THEME_GRASS[theme(x + 0.5, z + 0.5)] || DEFAULT_GRASS);
       let c = g === null ? grass : g === 'tree' ? shade(grass, 0.62) : rgb(g);
-      const zk = zoneOf[z * w + x];
-      if (zk >= 0) c = c.map((v, q) => Math.round(v * (1 - ZONE_MIX) + zoneRgb[zk][q] * ZONE_MIX));
       const lv = +hr[x] || 0;
       c = shade(c, 0.9 + lv * 0.06);
       data[i] = c[0];
@@ -148,64 +126,6 @@ export function viewPolygon(cam) {
   ];
 }
 
-// Putevi TD staza (racvanje i spajanje) u boji vlasnika, portali i pocetne tacke igraca (X u boji slota).
-// Crta se samo ako mapa ima `paths` / `starts` (opste, bez id-a mape).
-function drawLaneOwners(g, map, X, Z, u) {
-  const color = new Map(laneZones(map).map(zn => [zn.id, zn.color]));
-  if (!color.size) return;
-  g.lineWidth = Math.max(1.5, u * 0.35);
-  g.lineJoin = 'round';
-  for (const p of map.paths || []) {
-    const pts = (p.points || []).filter(q => Array.isArray(q));
-    if (pts.length < 2) continue;
-    g.beginPath();
-    pts.forEach(([x, z], i) => (i ? g.lineTo(X(x), Z(z)) : g.moveTo(X(x), Z(z))));
-    g.strokeStyle = (color.get(p.lane) || '#ffffff') + 'd0';
-    g.stroke();
-  }
-  for (const l of map.lanes || []) {
-    if (!color.has(l.id) || !l.spawn) continue;
-    // portal: tamni romb sa okvirom u boji vlasnika
-    const r = u * 0.9,
-      x = X(l.spawn.x),
-      y = Z(l.spawn.z);
-    g.beginPath();
-    g.moveTo(x, y - r);
-    g.lineTo(x + r, y);
-    g.lineTo(x, y + r);
-    g.lineTo(x - r, y);
-    g.closePath();
-    g.fillStyle = '#2a1238';
-    g.fill();
-    g.strokeStyle = color.get(l.id);
-    g.lineWidth = 2;
-    g.stroke();
-  }
-  for (const s of map.starts || []) {
-    const lane = (map.lanes || []).find(l => l.owner === s.slot);
-    const c = lane && color.get(lane.id);
-    if (!c) continue;
-    const r = u * 0.9,
-      x = X(s.x),
-      y = Z(s.z);
-    for (const [lw, st] of [
-      [Math.max(4, u * 0.9), '#0b0e1c'],
-      [Math.max(2, u * 0.5), c],
-    ]) {
-      g.beginPath();
-      g.moveTo(x - r, y - r);
-      g.lineTo(x + r, y + r);
-      g.moveTo(x + r, y - r);
-      g.lineTo(x - r, y + r);
-      g.lineWidth = lw;
-      g.strokeStyle = st;
-      g.lineCap = 'round';
-      g.stroke();
-    }
-  }
-  g.lineCap = 'butt';
-}
-
 // Tacke iz podatka koji moze biti {x, z} ili [x, z].
 const pt = p => (Array.isArray(p) ? { x: p[0], z: p[1] } : p);
 
@@ -216,6 +136,22 @@ function star(g, x, y, r) {
       k = i % 2 ? r * 0.45 : r;
     g[i ? 'lineTo' : 'moveTo'](x + Math.cos(a) * k, y + Math.sin(a) * k);
   }
+}
+
+// TD: kontrolne tacke mape (krajevi delova puta, bez ulaza u kameni krug uz Bunar), jednom po mapi
+const cpCache = new WeakMap();
+export function checkpointsOf(map) {
+  let list = cpCache.get(map);
+  if (!list) {
+    const w = map.well,
+      seen = new Map();
+    for (const p of map.paths ?? []) {
+      const e = p.points?.at(-1);
+      if (e && !(w && Math.hypot(e[0] - w.x, e[1] - w.z) < 9)) seen.set(`${e[0]},${e[1]}`, e);
+    }
+    cpCache.set(map, (list = [...seen.values()]));
+  }
+  return list;
 }
 
 export function createMinimap({ map, content = null, parent = document.body } = {}) {
@@ -312,12 +248,26 @@ export function createMinimap({ map, content = null, parent = document.body } = 
       g.stroke();
     }
     for (const l of map.lanes || []) {
+      // staza v4: put kao tanka linija (krivine i racve se vide i na maloj mapi)
+      if (Array.isArray(l.path) && l.path.length > 1) {
+        g.beginPath();
+        l.path.forEach(([x, z], k) => (k ? g.lineTo(X(x), Z(z)) : g.moveTo(X(x), Z(z))));
+        g.strokeStyle = '#d8c09a55';
+        g.lineWidth = Math.max(1.5, u * 0.7);
+        g.stroke();
+      }
       const c = l.corridor;
       if (Array.isArray(c) && c.length === 4 && c.every(Number.isFinite)) strokeRect(c, '#00000040', 1);
       else if (c?.rect) strokeRect(c.rect, '#00000040', 1);
     }
     if (map.castle?.rect) strokeRect(map.castle.rect, '#f2ead6', Math.max(2, u * 0.6));
-    drawLaneOwners(g, map, X, Z, u);
+    // TD kontrolne tacke (krajevi delova puta): mali kameni kvadrati; svetle dok talas prolazi
+    if (map.mode === 'td')
+      for (const q of checkpointsOf(map)) {
+        const lit = s?.td?.cpT && (s.t ?? 0) - (s.td.cpT.get(`${q[0]},${q[1]}`) ?? -1e9) < 1.2;
+        g.fillStyle = lit ? '#9fe3ff' : '#d8d0c0';
+        g.fillRect(X(q[0]) - u * 0.9, Z(q[1]) - u * 0.9, u * 1.8, u * 1.8);
+      }
 
     if (!s) return;
     const mk = mapMarkers(s);
@@ -375,8 +325,61 @@ export function createMinimap({ map, content = null, parent = document.body } = 
           g.fillRect(X(t.x) - u * 0.75 + k * u * 0.6, Z(t.z) - u * 1.5, u * 0.4, u * 0.4);
         }
     }
+    // predstraze uz staze: plavi kvadrat (srusena crvena); sela: kucica zelena (zivo) / narandzasta (gori) / siva
+    for (const o of mk.outposts ?? []) box(o.x, o.z, u * 1.2, o.state === 'alive' ? '#3a8dff' : '#e2453c');
+    const VCOL = { alive: '#5fd06a', burning: '#ff9628', dead: '#6d6a70' };
+    const hut = (x, y) => (
+      g.moveTo(x - u, y + u * 0.8),
+      g.lineTo(x - u, y - u * 0.1),
+      g.lineTo(x, y - u * 1.1),
+      g.lineTo(x + u, y - u * 0.1),
+      g.lineTo(x + u, y + u * 0.8)
+    );
+    for (const v of mk.villages ?? []) path(v.x, v.z, VCOL[v.state] ?? VCOL.alive, hut, 1.5);
     // kule igraca (TD rezim): kvadrat u boji vlasnika, veci sa nivoom
     for (const t of mk.td ?? []) box(t.x, t.z, u * (0.8 + 0.2 * t.level), t.color || '#d8c070');
+    // ulazi cudovista: otvoren = ljubicast romb sa slovom strane; sledeci = veci narandzast romb sa pulsirajucim
+    // prstenom i oznakom strane uz ivicu mini-mape (svi sledeci su oznaceni, ne samo jedan)
+    const lang = getLang(),
+      pulse = (Math.sin(performance.now() / 180) + 1) / 2;
+    const label = (x, y, text, fill) => {
+      g.font = `bold ${Math.round(u * 2.2)}px sans-serif`;
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.lineWidth = 3;
+      g.strokeStyle = '#0b0e1c';
+      g.strokeText(text, x, y);
+      g.fillStyle = fill;
+      g.fillText(text, x, y);
+    };
+    for (const p of [...(mk.tdIn ?? []), ...(mk.laneIn ?? [])]) {
+      const x = X(p.x),
+        y = Z(p.z),
+        k = p.next ? 1.8 : 1;
+      if (p.next) {
+        g.beginPath();
+        g.arc(x, y, u * (2.2 + pulse * 1.4), 0, Math.PI * 2);
+        g.strokeStyle = `rgba(255, 150, 40, ${0.9 - pulse * 0.6})`;
+        g.lineWidth = 2.5;
+        g.stroke();
+      }
+      g.beginPath();
+      g.moveTo(x, y - u * 1.2 * k);
+      g.lineTo(x + u * 1.2 * k, y);
+      g.lineTo(x, y + u * 1.2 * k);
+      g.lineTo(x - u * 1.2 * k, y);
+      g.closePath();
+      g.fillStyle = p.next ? '#ff9628' : '#b07aff';
+      g.fill();
+      g.lineWidth = 2;
+      g.strokeStyle = '#0b0e1c';
+      g.stroke();
+      if (p.side === undefined) continue;
+      // slovo strane: uz ivicu mini-mape, prema sredini od romba
+      const lx = Math.min(W - u * 1.6, Math.max(u * 1.6, x + (x < W / 2 ? u * 2.6 : -u * 2.6) * k)),
+        ly = Math.min(H - u * 1.4, Math.max(u * 1.4, y + (y < H / 2 ? u * 2.6 : -u * 2.6) * k));
+      label(lx, ly, sideShort(p.side, lang), p.next ? '#ffb35a' : '#d6c2ff');
+    }
     for (const gt of mk.gates) {
       const alive = gt.state === 'alive';
       const len = Math.max(u * 1.6, X(gt.w)),

@@ -204,7 +204,7 @@ test('summon: prizvani saveznik napada i nestaje kad istekne; cudoviste priziva 
   const tank = place(s2.players.p1, 32, 18);
   tank.hp = tank.maxHp = 1e9; // prezivi dok Baba Roga ne prizove
   const before = s2.enemies.length;
-  run(s2, 7);
+  run(s2, 10); // metla (sa zadrzavanjem) moze da pomeri prvo prizivanje preko 7 s
   assert.ok(s2.enemies.some(x => x.kind === 'drekavac') && s2.enemies.length > before, 'Baba Roga prizvala drekavce');
   assert.ok(baba);
 });

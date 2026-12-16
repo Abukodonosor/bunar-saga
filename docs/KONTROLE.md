@@ -13,22 +13,23 @@ palca i jedna traka gore (život, iskustvo, zlato + red malih ikonica, ≥ 36 px
 ![A položeno](img/phone-simple-a-landscape.png) ![A uspravno](img/phone-simple-a-portrait.png)
 ![B](img/phone-simple-b.png) (pre: `img/phone-simple-before-*.png`)
 
-| Šta                | Kako                                                                                                                                                                        |
-| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Hodanje            | **leva palica**: palac spusti bilo gde na levoj polovini ekrana, tu je centar palice; vuci u smeru hoda                                                                     |
-| Nišan              | **desna palica**: palac na desnoj polovini (levo od luka magija); junak puca u tom smeru dok držiš                                                                          |
-| Automatski napad   | pusti desnu palicu: junak sam bira najbližeg neprijatelja (ili zaključanu metu)                                                                                             |
-| Magije             | 4 velika kruga u luku u donjem desnom uglu (ultimate u samom uglu); ako desna palica nišani, magija ide u taj smer                                                          |
-| Ikonice gore       | redom: **AUTO**, **Kući**, alat (samo kad ima šta da se popravi ili gradi),                                                                                                 |
-|                    | **Prodavnica** (bleda; zlatna i trepće kad je kula u dometu), **Mapa** (traka = bunar), prikaz A/B, ⚙                                                                       |
-| Zaključavanje mete | ikonica **Mapa** → dodir na mapu: domaćin zaključa najbližeg neprijatelja; u B i kratak dodir na neprijatelja u 3D                                                          |
-| Meta               | mala kartica ispod trake, samo dok je meta zaključana; crveno ✕ je otključa                                                                                                 |
-| Torba (6 mesta)    | uvek na ekranu, tik iznad magija (položeno 2×3, uspravno jedan red): dodir na napitak = popij, dodir na drugi predmet ili duže držanje napitka = kartica (opis, **Prodaj**) |
-| Mini-mapa          | uvek u uglu, providna; dodir je uveća (tu se bira meta)                                                                                                                     |
-| Radnja             | ikonica **Prodavnica**: nikad se ne otvara sama; daleko od kule kaže „zatvorena”                                                                                            |
-| Želja tima, izbor  | i dalje iskaču sami (traže odgovor): 3 želje sa odbrojavanjem; 3 kartice poboljšanja na novom nivou                                                                         |
-| Smrt               | natpis „Pao si! Ustaješ za N s"; torba i radnja i dalje rade                                                                                                                |
-| Jezik, prikaz      | u ⚙ (jezik, A/B, palice, grafika); uspravno se A/B menja samo tu (B traži položeno)                                                                                         |
+| Šta                | Kako                                                                                                                                                                              |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Hodanje            | **leva palica**: palac spusti bilo gde na levoj polovini ekrana, tu je centar palice; vuci u smeru hoda                                                                           |
+| Nišan              | **desna palica**: palac na desnoj polovini (levo od luka magija); junak puca u tom smeru dok držiš                                                                                |
+| Automatski napad   | pusti desnu palicu: junak sam bira najbližeg neprijatelja (ili zaključanu metu)                                                                                                   |
+| Magije             | 4 velika kruga u luku u donjem desnom uglu (ultimate u samom uglu); ako desna palica nišani, magija ide u taj smer                                                                |
+| Parry / izmicanje  | okruglo **kontekstno dugme** uz desni palac (levo od torbe): melee pare, ostali izmiču, pun brojač = završni udarac; crveno kad najavljen udarac pada na junaka (`docs/KOMBO.md`) |
+| Ikonice gore       | redom: **AUTO**, **Kući**, alat (samo kad ima šta da se popravi ili gradi),                                                                                                       |
+|                    | **Prodavnica** (bleda; zlatna i trepće kad je kula u dometu), **Mapa** (traka = bunar), prikaz A/B, ⚙                                                                             |
+| Zaključavanje mete | ikonica **Mapa** → dodir na mapu: domaćin zaključa najbližeg neprijatelja; u B i kratak dodir na neprijatelja u 3D                                                                |
+| Meta               | mala kartica ispod trake, samo dok je meta zaključana; crveno ✕ je otključa                                                                                                       |
+| Torba (6 mesta)    | uvek na ekranu, tik iznad magija (položeno 2×3, uspravno jedan red): dodir na napitak = popij, dodir na drugi predmet ili duže držanje napitka = kartica (opis, **Prodaj**)       |
+| Mini-mapa          | uvek u uglu, providna; dodir je uveća (tu se bira meta)                                                                                                                           |
+| Radnja             | ikonica **Prodavnica**: nikad se ne otvara sama; daleko od kule kaže „zatvorena”                                                                                                  |
+| Želja tima, izbor  | i dalje iskaču sami (traže odgovor): 3 želje sa odbrojavanjem; 3 kartice poboljšanja na novom nivou                                                                               |
+| Smrt               | natpis „Pao si! Ustaješ za N s"; torba i radnja i dalje rade                                                                                                                      |
+| Jezik, prikaz      | u ⚙ (jezik, A/B, palice, grafika); uspravno se A/B menja samo tu (B traži položeno)                                                                                               |
 
 Paneli (torba, radnja, mapa, alat) počinju ispod trake, pa ista ikonica i zatvara panel. Mesta magija i centri
 nepokretnih palica dolaze iz istog čistog modula (`public/phone/layout.js`: `abilityArc`, `stickAnchors`,
@@ -53,22 +54,38 @@ M) važe u oba konteksta i ne preklapaju se ni sa jednim od njih (test: `test/in
 
 ### 2.1 Igrač (računar igra)
 
-| Taster                      | Radnja                                                                   |
-| --------------------------- | ------------------------------------------------------------------------ |
-| W A S D / strelice          | hodanje (dijagonala iste brzine kao prava linija)                        |
-| desni taster miša (držanje) | nišan ka mišu; pušten = automatski napad (`aimMode: 'always'`: miš uvek) |
-| levi klik na neprijatelja   | zaključava metu (klik na kulu prodavnice otvara baš nju)                 |
-| **1 2 3 4**                 | magije (**4 = ultimate**), uvek u smeru miša                             |
-| **Z X C V B N**             | upotrebi predmet sa mesta 1-6 u torbi (slovo piše na mestu)              |
-| **R**                       | povratak do bunara (kanalisanje)                                         |
-| **E** (ili Tab)             | prodavnica                                                               |
-| **F** (ili I)               | torba sa prodajom                                                        |
-| **T**                       | talenti (prva magija: 7 8 9, pa Enter)                                   |
-| **G** (ili H)               | TD: panel gradnje (vrste kula, kula u blizini: unapredi / prodaj)        |
-| klik na tlo (panel gradnje) | TD: gradi izabranu kulu na tom mestu (2x2, do 3,5 polja od junaka)       |
-| 7 / 8 / 9                   | izbor poboljšanja na nivou                                               |
-| F2                          | **Auto**: bot vodi mog junaka dok ne pritisnem bilo koji taster igre     |
-| Esc                         | otključaj metu i zatvori panel                                           |
+**Kolona akcija** (`public/siege/action-col.js`): uska kolona uz levu ivicu ekrana, ikonice jedna ispod druge.
+
+- **T** talenti, **G** gradnja (samo u Odbrani kulama), **E** prodavnica, **F** torba, **R** povratak. Klik je isto
+  što i taster.
+- Ikone su male (38 px) i poluprovidne dok miruju, a pune na hover. Slovo tastera je sitno u uglu, a brojači su mali:
+  neiskorišćeni poeni, kule `9/16`, torba `2/6`, sekunde povratka.
+- Kad nešto traži pažnju (poeni za talent, dovoljno zlata za kulu, ima šta da se kupi u blizini), ikona kratko
+  zasija, a posle ostaje samo mala zlatna tačka.
+- Strelica ispod skuplja kolonu i to se pamti (`localStorage 'tda.actcol'`).
+- Ne preklapa karticu junaka, mini-mapu, traku gradnje (ona se otvara desno od kolone) ni panel kule. Talenti
+  računara su tu, a ne na kartici.
+- Telefon nema ovu kolonu: njegove ikonice su već u gornjem redu, a uz levu ivicu su mini-mapa, dugmad zuma i leva
+  palica. U TD-u čekić u tom redu pokazuje broj kula i malu tačku kad ima zlata za neku kulu.
+
+| Taster                      | Radnja                                                                                   |
+| --------------------------- | ---------------------------------------------------------------------------------------- |
+| W A S D / strelice          | hodanje (dijagonala iste brzine kao prava linija)                                        |
+| desni taster miša (držanje) | nišan ka mišu; pušten = automatski napad (`aimMode: 'always'`: miš uvek)                 |
+| levi klik na neprijatelja   | zaključava metu (klik na kulu prodavnice otvara baš nju)                                 |
+| **1 2 3 4**                 | magije (**4 = ultimate**), uvek u smeru miša                                             |
+| **Z X C V B N**             | upotrebi predmet sa mesta 1-6 u torbi (slovo piše na mestu)                              |
+| **R**                       | povratak do bunara (kanalisanje)                                                         |
+| **Space**                   | kontekstno dugme: parry / izmicanje / završni udarac (`docs/KOMBO.md`)                   |
+| **E** (ili Tab)             | prodavnica                                                                               |
+| **F** (ili I)               | torba sa prodajom                                                                        |
+| **T**                       | talenti (prva magija: 7 8 9, pa Enter)                                                   |
+| **G** (ili H)               | TD: panel gradnje (vrste kula, kula u blizini: unapredi / prodaj)                        |
+| klik na tlo (panel gradnje) | TD: gradi izabranu kulu na tom mestu (2x2, do 3,5 polja od junaka)                       |
+| klik na kulu ili zid        | TD (traka zatvorena): panel uz kulu; `X`/`Delete` prodaje, `U` unapređuje, `Esc` zatvara |
+| 7 / 8 / 9                   | izbor poboljšanja na nivou                                                               |
+| F2                          | **Auto**: bot vodi mog junaka dok ne pritisnem bilo koji taster igre                     |
+| Esc                         | otključaj metu i zatvori panel                                                           |
 
 Ista mapa važi i za računar koji je ušao u tuđu igru (`/phone/` sa tastaturom, odeljak 12). Kad računar samo gleda,
 brojevi 1-8 i dalje prate junake.
@@ -109,7 +126,7 @@ Natpis u traci partije (desno gore) uvek kaže ko je računar („GLEDALAC" / �
 | O         | igram ↔ samo gledam                                                                   |
 | WASD      | duh računara (kad igra) bira junaka stajanjem pored njega                             |
 | L / G / F | jezik / težina / efekti                                                               |
-| Y         | mod igre: „Hero Siege" ↔ „Odbrana kulama" (TD, mapa `td-hodnici`); pamti se           |
+| Y         | mod igre: „Hero Siege" ↔ „Odbrana kulama" (TD, mapa `td-centar`); pamti se            |
 | M         | zvuk                                                                                  |
 
 ### 2.5 Botovi, Auto i ulazak usred partije
@@ -129,17 +146,19 @@ Natpis u traci partije (desno gore) uvek kaže ko je računar („GLEDALAC" / �
 
 ### 2.6 TD rezim („Odbrana kulama")
 
-- **Računar:** **H** otvara panel gradnje. Vrste kula su pločice (zlatna = izabrana, siva = nema zlata); dugme
-  „Gradi ispred" gradi izabranu kulu na mestu ispred junaka (ili piše zašto ne može: van sobe, predaleko, tuđa soba,
-  zauzeto, zatvorilo bi put, čudovište na mestu, nema zlata). Dok je panel otvoren, **levi klik na tlo** gradi
-  izabranu kulu na tom mestu (kula je 2x2, sredina pod mišem). Kula u dometu: „Unapredi" i „Prodaj" (samo svoju).
-  Esc ili H zatvara panel. Na tlu ispred svakog junaka je kvadrat: zelen = može, crven = ne može.
-- **Telefon (oba prikaza):** čekić (alat) se pojavi kad je junak u svojoj sobi. Nudi **„Gradi: ime ● cena"** za
-  svaku vrstu (mesto ispred junaka; junak se okrene palicom), **„Unapredi ime (nivo) ● cena"** i **„Prodaj ime
-  +zlato"** za kulu u blizini, ili sivo obaveštenje zašto se ovde ne gradi. Talas i odbrojavanje gradnje su u
-  natpisu faze (`stage`).
+Traka za gradnju je ista na oba uređaja (`engine/ui/td-panel.js`): broj kula i zidova, dugme za put, kategorije (Lavirint,
+Napad, Magija, Podrška), kule sa cenom, opis izabrane (domet, koliko polja puta pokriva, koliko ga produžava), pa kula u
+blizini. Krug na tlu: zelen = može, žut = zatvorio bi put, crven = ne može (na dugmetu piše zašto).
+
+- **Računar:** **H** ili **G** otvara traku. Dok je otvorena, **7 8 9 0** biraju kategoriju, a **1-6** kulu umesto magija;
+  **levi klik na tlo** gradi pod mišem. Dok traje talas, traka se zatvori čim sagradiš kulu (ne i zid), da 1-4 opet budu
+  magije. **Q** uvek uključuje i isključuje prikaz puta. Esc ili H zatvara. Ako je otvoren izbor želje, prve magije ili
+  poboljšanja, 7 8 9 pripadaju njemu.
+- **Telefon (oba prikaza):** čekić otvara traku gore; palice i magije ostaju slobodne. „Gradi“ gradi ispred junaka, „Put“
+  crta put u prikazu B. Na položenom telefonu se vrste sklone dok biraš granu.
 - Poruke: `{ k: 'build', type, cx?, cz? }` (polje samo uz granice mape; bez njega ispred junaka),
-  `{ k: 'upgrade', tower: 'td-N' }`, `{ k: 'sell', tower: 'td-N' }`. Botovi (Auto) grade i unapređuju sami.
+  `{ k: 'upgrade', tower: 'td-N', branch?: 0|1 }` (grana obavezno na prelazu na nivo 3), `{ k: 'repair', tower }`,
+  `{ k: 'sell', tower }`, `{ k: 'tdPick', type | null }` (vrsta u ruci) i `{ k: 'tdPath', v }` (prikaz puta) ne gase Auto.
 
 ## 3. Samo telefon (plan, za integratora)
 
@@ -169,6 +188,7 @@ Sve što stigne sa telefona prolazi `parsePhoneMsg(d, { bounds: { w, h } })`: vr
 | `hello`   | `name` (očišćeno, do 12 znakova; može prazno)                                                                             |
 | `buy`     | + opciono `shop` (id kule-prodavnice); bez njega domaćin bira kulu u dometu koja ima predmet — **gameplay v2**            |
 | `recall`  | bez polja: povratak do bunara (kanalisanje; na kamenoj ploči odmah)                                                       |
+| `guard`   | bez polja: kontekstno dugme (parry, izmicanje ili završni udarac; domaćin bira, `docs/KOMBO.md`)                          |
 | `choose`  | `option` (indeks 0..3 ili id poboljšanja) — izbor poboljšanja na nivou                                                    |
 | `repair`  | tačno jedno: `gate` ili `tower` (id) — popravka / podizanje srušene kapije ili kule                                       |
 | `upgrade` | `tower` (id) — unapređenje naše kule (zamak: nivo 1-3; TD: kula igrača `td-N`)                                            |
@@ -279,6 +299,17 @@ Ikonica u traci gore (kocka = u 3D, džojped = u kontroler; uspravno samo u ⚙)
 - **Grafika B** (`localStorage 'tda.gfx'`, isti ključ kao veliki ekran): telefon podrazumevano crta **brzo**
   (`low`: rezolucija 1 piksel po CSS pikselu, bez kontura, horda i elitni u LOD-u, bez senki horde); `high` =
   konture, do 1,75 piksela po CSS pikselu, puni modeli. Menja se u podešavanjima bez prekida igre.
+- **Zum B** (`public/phone/zoom.js`, `test/phone-zoom.test.js`, `tools/zoom-check.cjs`): zum stranice ostaje ugašen,
+  zumira se samo kamera igre. Na nekadašnjem pogledu (19 polja u širinu) igrač je bio preblizu, pa je podrazumevani
+  pogled (zum 1) **1,3×** širi u opsadi (~25 polja na 844x390) i **1,6×** u Odbrani kulama (~31 polje, vidi se
+  lavirint). Opseg ide pretežno ka odaljavanju: **0,7 – 2,2** od podrazumevanog (opsada ~18 – 56 polja, kule
+  ~22 – 69). Veliko dugme **−** (odalji, 56 px, zlatni okvir) i manje **+** ispod njega stoje pored mini-mape; korak
+  1,22, uz 1 se zalepi. **Dva prsta** zumiraju samo kad oba slete u slobodan deo ekrana (ispod trake, iznad palčeva,
+  između mini-mape i magija/torbe), skoro istovremeno (350 ms) i dok prvi prst miruje; palac koji vodi palicu nikad
+  ne postaje zum. Na računaru točkić, isti korak kao veliki ekran. Kamera ide glatko i ne gleda više od 2 polja van
+  igrive oblasti. Zum se pamti po uređaju (`localStorage 'tda.zoom'`). Telefon javlja domaćinu širinu pogleda
+  `{ k: 'zoom', v }` (množilac 19 polja, 0,9 – 3,6, na desetinku; bez poruke domaćin računa 1,3), a domaćin po njoj
+  širi snimke (odeljak 8).
 
 ### 7.2 Podešavanja (⚙, bilo kad, igra teče)
 
@@ -426,6 +457,11 @@ Format je u `public/engine/net/snapshot.js` (čisto, `test/snapshot*.test.js`):
   **8 KB** (JSON) i **12 Hz** po telefonu. Izmereno (`phone-b-check`, prava simulacija): sam junak ~90 B, junak sa
   ~20 neprijatelja ~0,8 KB, horda od 250 oko junaka: 7,99 KB (najviše 8,0 KB sa omotom servera), ~220 entiteta po
   snimku. 8 telefona x 12 Hz x 8 KB ~ 770 KB/s po sobi.
+- **Širina po zumu** (`radiusFor`, `budgetFor`): krug je `max(24, 15·v + 7)` polja (podrazumevano 27, najdalje 61) i
+  pokriva sve uglove ekrana na svakom zumu (test na četiri odnosa ekrana); budžet raste sporije od površine, od 8,6 KB
+  (podrazumevano) do najviše 10,8 KB, jer najbliži entiteti idu prvi. Najgore: 8 telefona × 12 Hz × 10,8 KB + pogledi
+  ~1,36 MB/s, ispod opsega sobe (1,5 MB/s). Teren telefon crta sam iz mape, pa daleki pogled nema praznih ivica; u
+  gustoj hordi na najdaljem zumu mogu da izostanu samo najdalji entiteti.
 - Telefon: `decodeSnap` proverava sve (loš broj se ograniči, loša niska postaje prazna); kad fale niske (propušten
   snimak sa tabelom) javlja `{ k: 'mode', v: 'B' }` (najviše 1/s) i domaćin šalje celu tabelu. `createInterp` crta
   **100 ms iza** domaćina: glatko između dva snimka (najkraći put za ugao), nov entitet se pojavi na mestu, nestali

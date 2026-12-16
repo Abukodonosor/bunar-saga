@@ -3,6 +3,148 @@
 Stanje na dan 2026-12-12. Kod je na GitHub-u (`origin/main`); na server još nije postavljen.
 Stara 2D TD igra je u istoriji repoa (commit `0a8f34e`).
 
+## Za probu: grana `test/nova-verzija` (2026-12-15)
+
+Lokalna integraciona grana za jedan PR (`test/nova-verzija` → `main`): `origin/main` + `feat/phone-zoom` +
+`exp/td-heroj-i-kule` + `fix/phone-camera` + `fix/boss-oneshot` (bosovi, `docs/BOSOVI.md`) + `feat/kombo-parry` (parry i kombo, podrazumevano isključeno, `docs/KOMBO.md`) + `feat/hs-mapa` (Hero Siege mapa v4). Grane se spajaju ovde čim su zelene i prođu brzi auto-test. Opis PR-a:
+`docs/PR-OPIS.md`. Ručna proba: `docs/PROBA.md`. Nije na GitHub-u.
+
+**Brzi auto-test** (`node tools/quick-check.mjs`, 5 min simulacije):
+
+| Mapa        | Igrača | Greške | Zaglavljeni              | Bunar | Ubistava | Korak (prosek / najgori) | Prvi talas / događaj / boss |
+| ----------- | ------ | ------ | ------------------------ | ----- | -------- | ------------------------ | --------------------------- |
+| dolina-osam | 1      | nema   | 0                        | 100%  | 188      | 0,11 / 4 ms              | 8 s / 96 s / posle 5 min    |
+| dolina-osam | 4      | nema   | 0                        | 100%  | 398      | 0,3 / 8,5 ms             | 8 s / 96 s / posle 5 min    |
+| td-centar   | 1      | nema   | 0 (junak-bot čeka)       | 100%  | 118      | 0,03 / 2,6 ms            | 44 s / 160 s / 223 s        |
+| td-centar   | 4      | nema   | 0 (junaci-botovi čekaju) | 82%   | 338      | 0,11 / 7,3 ms            | 44 s / 160 s / 225 s        |
+
+Obe mape prolaze validaciju. „Junaci čekaju“ u TD-u su botovi koji stoje uz stazu duže od 20 s, a ne zaglavljivanje.
+`td-hodnici` sada nije izbor u lobiju.
+
+**Posle spajanja bosova** (brzi auto-test isti, bez grešaka i zaglavljenih; TD sa 4 igrača Bunar 100%). Celih
+partija opsade botovima: težina 1 pobeda za 24,7 / 23,6 / 20,6 min (1 / 4 / 8 igrača), težina 3 za 26,2 / 22,2 min
+(1 / 4). TD: 19,9 min sam, 23,8 min sa 4. Proba bosa: `/siege/?boss=babaroga` ili `?boss=bascelik`.
+
+**Posle spajanja parry/kombo**: `make check` 725 testova (724 prošlo, 1 preskočen), 9/9 merenja brzine. Brzi
+auto-test bez grešaka i zaglavljenih, Bunar 100% na obe mape. Najgori korak je u tom merenju bio 25-45 ms, a i
+prosek je bio 2-3 puta veći nego ranije, jer je mašina bila opterećena paralelnim radom.
+
+**Posle spajanja Hero Siege mape v4** (sve grane zajedno): `make check` 738 testova (737 prošlo, 1 preskočen),
+9/9 merenja brzine. Brzi auto-test bez grešaka i zaglavljenih, Bunar 100% na obe mape. Najgori korak je opet
+2,3-4 ms (prosek 0,03-0,25 ms), pa su ranijih 25-45 ms bili od opterećenja mašine.
+
+Cele partije botovima:
+
+| Mod    | Težina | 1 igrač         | 4 igrača        | 8 igrača        |
+| ------ | ------ | --------------- | --------------- | --------------- |
+| Opsada | 1      | pobeda 21,3 min | pobeda 23,6 min | pobeda 22,6 min |
+| Opsada | 3      | pobeda 23,5 min | pobeda 26,2 min | —               |
+| TD     | 1      | pobeda 19,9 min | pobeda 23,8 min | —               |
+
+```sh
+git switch test/nova-verzija && make start      # igra na portu 5577 (pre toga, ako treba: npm ci)
+```
+
+**Šta je novo**
+
+- **Zum na telefonu (prikaz B):**
+  - Podrazumevani pogled je širi: 1,3× u Hero Siege-u, 1,6× u Odbrani kulama.
+  - Odaljava se do 2,2× tog pogleda; približava se samo malo više nego ranije.
+  - Veliko dugme **−** i manje **+** stoje pored mini-mape.
+  - Zumira i pinch sa dva prsta van palica, a na računaru točkić. Zum se pamti po uređaju.
+  - Domaćin šalje šire snimke.
+- **Odbrana kulama (TD redizajn):**
+  - Zajednička mapa `td-centar`, Bunar u sredini, do 8 ulaza.
+  - Junak gradi kule i zidove **bilo gde** na prohodnom tlu, do 3,5 polja od sebe. Ne gradi se samo u malom krugu oko
+    Bunara i na samom ulazu.
+  - Lavirint preko cele mape: zatvoren put znači da čudovišta ruše kulu.
+  - 15 vrsta kula, 5 nivoa, grane, jeftin zid, usporavanja i prikaz puta (Q / „Put“).
+  - Crveno polje kaže razlog. Krug dometa oko junaka i crveni krug oko Bunara vide se dok je gradnja otvorena.
+  - **Panel kule na klik/tap** (traka gradnje zatvorena): ime, nivo, život, šta donosi sledeći nivo i krug dometa na
+    tlu. Dugmad: **Prodaj +iznos** (70%, jedan klik; nivo 4+ traži drugi klik), **Unapredi ● cena** ili dve grane,
+    i **Popravi** kad je oštećena. Na računaru `X`/`Delete` prodaje, `U` unapređuje, `Esc` ili klik pored zatvara.
+    Na telefonu panel stoji levo od torbe i magija.
+  - **Put po kontrolnim tačkama**: čudovišta prolaze krajeve delova puta redom (kameni stubovi koji zasvetle kad
+    talas prođe) i traže put samo kroz koridor dela. Jedan zid više ne šalje sve na drugi prsten. Svako drži svoj put
+    dok ga zid ne preseče ili dok novi nije bar 18% kraći. Oko tačaka se ne gradi.
+  - **Lutalice**: samo kad je u koridoru gužva, najviše 15% čudovišta izlazi na bok (žuta oznaka, poruka „Gužva:
+    lutalice izlaze na bok“). Bosovi nikad.
+  - **Kolona akcija na računaru** (levo): T talenti, G gradnja (samo TD), E prodavnica, F torba, R povratak. Male,
+    poluprovidne, mala tačka kad nešto traži pažnju, skuplja se strelicom. Na telefonu čekić pokazuje broj kula.
+  - Detalji su u `docs/TD-REDIZAJN.md`. Predlog za ekonomiju (knjige za kule, prah, knjige junaka sa granicom) i
+    više mapa je u odeljcima 10 i 11 i **čeka odluku posle probe**.
+- **Parry, izmicanje i kombo** (grana `feat/kombo-parry`, prototip, `docs/KOMBO.md`): kontekstno dugme uz desni
+  palac i **Space** na računaru, samo za najavljene udarce (bosovi, teški udarac elitnih i super-creep-a), prozor
+  0,36 s + 0,12 s tolerancije za kašnjenje, kombo brojač (jače magije, završni udarac po ulozi), botovi ga koriste.
+  **Podrazumevano isključeno**; domaćin ga uključuje u lobiju („Parry i kombo (eksperimentalno)“), pamti se u
+  pregledaču i važi za celu partiju. Isključeno je igra ista kao pre (`test/kombo-off.test.js`).
+- **Hero Siege mapa v4 (`feat/hs-mapa`)**: `dolina-osam` sa krivudavim stazama, dve račve, rekom i mostovima,
+  4 kapije zamka (staze se spajaju po dve tek pred kapijom), 8 sela i 22 naše predstraže. Predstraže gađaju hordu,
+  čudovišta ruše predstraže i kuće pored svoje staze, srušeno gori pa ostaje pepeo, poruke „Selo … gori“ i
+  „Predstraža … pada“. Živo selo daje zlato svakog talasa i jača predstraže; spaljeno to gubi, ništa ne oduzima.
+  Junak podiže zlatom (čekić / G), ili tim plati posle 3 talasa. Mini-mapa sa ikonama, editor sa otiscima. Detalji:
+  `docs/MAPA.md` (odeljci 1–3a) i `docs/ENGINE.md` 7.12; slike `docs/img/hs-map-before-*.png` i `hs-map-after-*.png`.
+- Na `main` još nisu dva ranija commita sa `hero-siege` (nadimak, pozadina telefona); ovde jesu, jer obe grane
+  polaze od njih.
+
+**Provereno**
+
+- Hero Siege mapa v4, balans botovima (`node tools/bot-balance.mjs --mode=opsada --levels=1,3,5 --players=1,4,8`,
+  seme 7), trajanje partije u minutima (pre → posle):
+
+  | Težina | 1 igrač                        | 4 igrača    | 8 igrača    |
+  | ------ | ------------------------------ | ----------- | ----------- |
+  | 1      | 22,8 → 22,8                    | 22,0 → 22,4 | 20,7 → 22,3 |
+  | 3      | 24,8 → 23,9 (bunar 64%)        | 22,3 → 23,7 | 30,3 → 24,1 |
+  | 5      | poraz 28,6 → poraz 27,5 (isto) | 30,1 → 23,9 | 28,4 → 26,9 |
+
+- Hero Siege mapa v4: `make check` 710 testova (709 prošlo, 1 preskočen), 9/9 merenja brzine; brzi auto-test za
+  `dolina-osam` bez grešaka i bez zaglavljenih (1 igrač: 232 ubistva, 4 igrača: 422), najgori korak 3,4 ms. Grubi
+  sloj cele mape je 58 372 kocke (stara mapa 63 431).
+- `make check` na ovoj grani: 697 testova (696 prošlo, 1 preskočen), 9/9 merenja brzine, lint i format čisti.
+- U headless Chrome-u, bez servera:
+  - `node tools/zoom-check.cjs`: zum, dva prsta, palice, pamćenje.
+  - `node tools/td-check.cjs`: traka, lavirint, zatvoren put, grane, partija botova.
+  - `node tools/td-sel-check.cjs`: pravi klik mišem na kulu (1920x891), `U`, `X`, grana mišem, klik pored, `Esc`.
+  - `node tools/hud-col-check.cjs`: kolona akcija bez preklapanja, G otvara traku, skupljanje se pamti.
+- Balans TD posle puta po kontrolnim tačkama (seme 7):
+  - težina 1: pobeda sam (19,6 min) i sa 4 igrača (22,5 min);
+  - težina 5: sam gubi na talasu 17, a 4 igrača dobijaju (29,1 min).
+  - `node tools/phone-shots.cjs --only=phone-td`.
+- Balans TD botovima: težine 1-3 se dobijaju, 5 uglavnom, 7-10 uglavnom gube.
+- Parry/kombo: `test/kombo.test.js`, raspored dugmeta (10 ekrana), `node tools/kombo-shots.cjs` (844x390, A i B),
+  botovi sa kombom pobeđuju na težini 1 (1/4/8) i 3 (1 i 4 igrača).
+
+**Nije provereno**
+
+- Nova Hero Siege mapa: izgled je viđen samo na slikama iz headless Chrome-a (softverski renderer); stanja zgrada na
+  telefonu (prikaz B) i dugme „Podigni ponovo“ su provereni node testovima, ne na pravom telefonu.
+- Pravi telefoni i prava soba (telefon - server - domaćin preko mreže), ni za zum ni za TD.
+- Igranje ljudi u TD-u. Botovi grade samo uz prilaze ulaza.
+- Domet gradnje je smanjen sa 5 na 3,5 polja; balans botova posle toga nije ponovo meren.
+- Tap na kulu na telefonu: provereni su model panela, komanda i slika iz dev stranice; pravi tap na kulu u igri sa
+  telefona nije (lažni svet dev stranice nema naše kule).
+
+**Poznato da ne radi ili fali**
+
+- Kad je TD traka otvorena na telefonu, pokriva dugmad zuma (zatvori traku pa zumiraj).
+- Meni za brzu gradnju i rušenje (linija zidova, „Ruši“, „Vrati“), desni klik kao brza prodaja, dugme Info i kule
+  na nosačima još nisu urađeni; plan je u `docs/TD-REDIZAJN.md`, odeljak 7.1.
+- Knjige za kule, prah, granica za knjige junaka i izbor mape u lobiju još nisu urađeni (samo predlog).
+- U prikazu A (kontroler) nema tapa na kulu; tamo važi „kula u blizini“ u traci gradnje.
+- Na težinama 7-10 TD je za botove pretežak.
+- TD: najgori korak simulacije sa 4 igrača je oko 28 ms (prosek 0,3 ms), kad se posle rušenja preračunaju putevi
+  mnogih čudovišta odjednom; u igri to može da bude kratko zastajanje.
+- Kontrolne tačke se ne vide na mini-mapi telefona, a dužina pojedinačnog dela puta se ne ispisuje.
+- Kamera telefona u arenama i sobama je popravljena (junak je bio uz ivicu, ispod trake); ćoškovi i ivice su
+  pokriveni testom (`test/phone-camera.test.js`).
+- Voxel modeli kula po nivoima i granama (traženo) još nisu urađeni.
+- Parry/kombo: nije probano na pravom telefonu ni sa ljudima; u uspravnom položaju dugme stoji na sredini ekrana;
+  kasni pritisak vraća samo štetu (ne i omamu); nema posebne animacije junaka.
+- Hero Siege mapa v4: zgrade ne postaju providne kad je junak iza njih; zato visoke zgrade (zvonik, vetrenjača,
+  krčma) stoje samo u selima, najmanje 6 polja od sredine puta. Predstraže ne pokazuju animaciju pucanja na velikom
+  ekranu (crta ih teren u mirovanju).
+
 ## Kako probati
 
 ```sh
@@ -61,11 +203,13 @@ sadržaju i opisima magija ostaju u „sekundama igre“; odbrojavanja, hlađenj
   - 16 soba sa događajima, farme, arena bosova;
   - faze: staze → ledene kule → finalni talas → bosovi;
   - staze po broju igrača: sam igrač 1, inače jedna staza na dva junaka (jedan brani, drugi napada), najviše 8.
-- **Odbrana kulama (TD)** na mapi `td-hodnici` (168×256):
-  - 20 talasa, boss svaki 5.; čudovišta idu svojim rutama koje se račvaju i spajaju;
-  - junaci grade 5 vrsta kula (3 nivoa, prodaja vraća 70%) u zoni svoje staze;
-  - kule prave lavirint, a gradnja nikad ne zatvara sve puteve do bunara;
-  - telefon: čekić nudi gradnju, unapređenje i prodaju; računar: H otvara gradnju, klik na tlo gradi.
+- **Odbrana kulama (TD)** na mapi `td-centar` (176×176), eksperiment na grani `exp/td-heroj-i-kule`
+  ([TD-REDIZAJN.md](TD-REDIZAJN.md)):
+  - Bunar i svi junaci su u sredini, čudovišta sa do 8 ulaza idu najkraćim putem kroz lavirint koji tim gradi bilo gde;
+  - put sme da se zatvori: tada ruše najslabiju kulu na putu i prolaze kroz ruševinu, koja može da se obnovi;
+  - 15 vrsta kula (jeftin zid, pet usporavanja, napad, magija, podrška) i Junakov kip, 5 nivoa, dve grane;
+  - junak prolazi kroz kule, kule su jače uz njega, a bosovi imaju štit koji traži i junaka i kulu;
+  - telefon: čekić otvara traku, dugme „Put“; računar: H i brojevi, Q prikazuje put.
 - **20 junaka** sa po 4 magije (V = ultimate), pasivama, rangovima, transformacijama i kombinacijama statusa.
 - **42 predmeta** sa retkošću, ikonama i 10 recepata.
 
@@ -183,6 +327,8 @@ mini-mapa, kamera koja drži sve junake u kadru.
 
 ## Šta NIJE provereno
 
+- **Zum u prikazu B** (dugmad, dva prsta, pamćenje, širi snimci) proveren je u headless Chrome-u i node testovima, ne na
+  pravom telefonu ni sa pravim domaćinom preko mreže.
 - **Kašnjenje preko interneta**: prikaz B dobija snimke 12 puta u sekundi od domaćina; kako se oseća na sporijoj vezi nije
   probano. Računar u tuđoj igri za sada nema zvuk.
 - **Novi ekrani sa pravim telefonom**: glasanje, torba, mini-mapa i talenti su provereni u headless Chrome-u (dodiri preko

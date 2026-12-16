@@ -7,9 +7,13 @@ import { choiceView } from './upgrades.js';
 import { talentsView, slotMod, isOpen, levelMark } from './talents.js';
 import { campsView } from './camps.js';
 import { defensesView, jobView, minimapDefenses } from './castle.js';
-import { tdView } from './td.js';
+import { tdView, nextGates } from './td.js';
+import { sideOf } from '../../logic/sides.js';
+
+const sideOfMap = (s, p) => sideOf(p.x, p.z, s.well?.x ?? s.w / 2, s.well?.z ?? s.h / 2);
 import { bossesView } from './bosses.js';
 import { realSec } from './tempo.js';
+import { komboView } from './kombo.js';
 
 export const MINIMAP = 64; // mini-mapa je mreza 64x64 (kvantizovano, da poruka bude mala)
 
@@ -60,6 +64,14 @@ export function mapMarkers(s) {
     return { id: t.id, x: t.x, z: t.z, state: stateOf(st) ?? 'alive', level: st?.level ?? t.level ?? 1 };
   });
   const shops = map.shops?.length ? map.shops.map(o => ({ x: o.x, z: o.z, kind: o.kind })) : map.shop ? [map.shop] : [];
+  // predstraze i sela (buildings.js): iz simulacije, a pre partije (lobi, editor) iz mape, cele
+  const VST = { alive: 'alive', burning: 'burning', destroyed: 'dead' };
+  const outposts = s.outposts?.length
+    ? s.outposts.map(o => ({ id: o.id, x: o.x, z: o.z, state: o.broken ? 'dead' : 'alive' }))
+    : (map.outposts || []).map(o => ({ id: o.id, x: o.x, z: o.z, state: 'alive' }));
+  const villages = s.villages?.length
+    ? s.villages.map(v => ({ id: v.id, x: v.x, z: v.z, state: VST[v.state] ?? 'alive' }))
+    : (map.villages || []).map(v => ({ id: v.id, x: v.x, z: v.z, state: 'alive' }));
   return {
     heroes: (s.heroes || []).map(h => ({
       id: h.id,
@@ -75,10 +87,37 @@ export function mapMarkers(s) {
     ice: enemyBase('iceTower', 'tower'),
     gates,
     towers,
+    outposts,
+    villages,
     shops,
     well: s.well ? { x: s.well.x, z: s.well.z, hp: s.well.hp / (s.well.maxHp || 1) } : null,
     // kule igraca (TD rezim): polozaj, nivo i boja vlasnika
-    td: (s.td?.towers || []).map(t => ({ x: t.x, z: t.z, level: t.level, color: t.owner?.color ?? null })),
+    td: (s.td?.towers || []).map(t => ({
+      x: t.x,
+      z: t.z,
+      level: t.level,
+      color: t.broken ? '#55545a' : (t.owner?.color ?? null),
+    })),
+    // TD: ulazi cudovista (otvoreni i onaj koji se otvara sledeci), za mini-mapu
+    // (svi otvoreni, a od zatvorenih samo oni iz najblizeg talasa; strana sveta za oznaku uz ivicu)
+    tdIn: (() => {
+      const nx = s.td ? nextGates(s) : null;
+      return (s.td?.lanes || [])
+        .filter(L => L.from <= s.td.wave || L.from === nx?.n)
+        .map(L => ({
+          x: L.lane.spawn.x,
+          z: L.lane.spawn.z,
+          next: L.from > s.td.wave,
+          side: sideOfMap(s, L.lane.spawn),
+        }));
+    })(),
+    // opsada: ulazi aktivnih staza (sve su otvorene od pocetka), sa stranom sveta
+    laneIn: s.td
+      ? []
+      : (s.dir?.lanes || [])
+          .map(L => L.lane.spawn ?? L.lane.barracks)
+          .filter(Boolean)
+          .map(p => ({ x: p.x, z: p.z, side: sideOfMap(s, p) })),
   };
 }
 
@@ -100,6 +139,12 @@ function offerView(s, h, id) {
     o.canAfford = o.canAfford && o.ready;
   }
   return o;
+}
+
+// kombo za pogled: vremena u pravim sekundama
+function komboFor(s, h) {
+  const k = komboView(s, h);
+  return k && { ...k, cd: secs(k.cd), cdMax: secs(k.cdMax) };
 }
 
 export function viewFor(s, pid) {
@@ -173,6 +218,8 @@ export function viewFor(s, pid) {
         ult: slot === 3,
       })),
       statuses: h.statuses.map(st => ({ id: st.id, t: secs(st.t) })),
+      // parry/izmicanje/kombo (kombo.js); iskljuceno = polja nema, pogled je isti kao bez ove mogucnosti
+      ...(s.kombo ? { kombo: komboFor(s, h) } : {}),
     },
     inventory: h.inv.map((it, slot) => {
       if (!it) return null;
@@ -202,6 +249,10 @@ export function viewFor(s, pid) {
     choice: choiceView(s, h),
     talents: talentsView(h),
     ...defensesView(s, h),
+    // predstraze i kuce sela koje nisu cele [id, 1 gori | 2 ruševina] (telefon menja model u ruševinu)
+    bld: [...(s.outposts || []), ...(s.houses || [])]
+      .filter(d => d.state !== 'alive')
+      .map(d => [d.id, d.state === 'burning' ? 1 : 2]),
     job: jobView(s, h),
     // TD rezim: talas, gradnja ispred junaka, vrste kula, kula u blizini (null u opsadi)
     td: s.td ? tdView(s, h) : null,
@@ -232,10 +283,15 @@ export function viewFor(s, pid) {
           ruins: [...at(mk.barracks, b => b.state === 'dead'), ...at(mk.ice, b => b.state === 'dead')],
           towers: mk.towers.map(t => [...q(t.x, t.z), t.state === 'alive' ? t.level : 0]),
           gates: mk.gates.map(g => [...q(g.x, g.z), g.state === 'alive' ? 1 : 0]),
+          // predstraze [qx, qz, ziva 1/0], sela [qx, qz, 0 zivo / 1 gori / 2 spaljeno]
+          outposts: mk.outposts.map(o => [...q(o.x, o.z), o.state === 'alive' ? 1 : 0]),
+          villages: mk.villages.map(v => [...q(v.x, v.z), v.state === 'burning' ? 1 : v.state === 'dead' ? 2 : 0]),
           shops: mk.shops.map(o => q(o.x, o.z)),
           castle: c?.rect ? rect(c.rect) : null,
           rooms: (s.map.rooms || []).map(r => rect(r.rect)),
           arenas: (s.map.arenas || []).map(r => rect(r.rect)),
+          // ulazi cudovista [qx, qz, strana 0..7 + 8 ako se otvara sledeci]
+          ins: [...(mk.tdIn ?? []), ...(mk.laneIn ?? [])].map(o => [...q(o.x, o.z), (o.side ?? 0) + (o.next ? 8 : 0)]),
         };
       })(),
       // sve kule-prodavnice [qx, qz, vrsta, daleka 0|1], farme [qx, qz, tier, ziva 0|1], kljucne jedinice

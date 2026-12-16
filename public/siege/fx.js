@@ -4,6 +4,7 @@
 // Vreme je vreme simulacije (s.t): pauza zamrzne efekte. Budzeti (cestice, svetla, brojevi, iskre po frejmu) su
 // fiksni, bez rasta i bez alokacije po frejmu u vrucim petljama, pa 300+ cudovista ostaje glatko.
 // Manje efekata: localStorage 'tda.fx' = 'low' (ili taster F): bez bljeska i drmanja, manje cestica.
+import { MECH_LOOK } from '../logic/boss-alerts.js';
 import { createParticles, emit, updateParticles, drawParticles } from '../render/particles.js';
 import { hex, MAX_LIGHTS } from '../render/gl.js';
 import { GLYPH_RECTS, GLYPH_W, GLYPH_H } from '../render/sprites.js';
@@ -1213,7 +1214,8 @@ export function createFx({ audio, content = null } = {}) {
         drawTelegraph(r, z, tg);
         continue;
       }
-      let look = index.zone.get(z.kind);
+      // markeri mehanika bosa (rasirivanje, lanac, kugle, sigurni krugovi) imaju svoj izgled
+      let look = MECH_LOOK[z.kind] ?? index.zone.get(z.kind);
       if (!look) index.zone.set(z.kind, (look = zoneDefault('physical')));
       let st = zoneState.get(z);
       if (!st) zoneState.set(z, (st = { acc: 0, next: 0.1, seed: (rnd() * 1000) | 0 }));
@@ -1911,6 +1913,34 @@ export function createFx({ audio, content = null } = {}) {
           run([{ fx: 'shock', at: 'self', r: ev.r ?? 4, w: 0.2, dur: 0.5 }], ctx);
         }
         return;
+      // kontekstno dugme (docs/KOMBO.md): uspesan parry (zlatne varnice), izmicanje (plavi trag), zavrsni udarac
+      case 'guard':
+      case 'finisher': {
+        if (ev.e === 'guard' && !ev.ok) return;
+        const color =
+          ev.e === 'finisher'
+            ? ({ area: '#ffb03a', chain: '#bfe9ff', aura: '#9dff8a' }[ev.kind] ?? '#ffd34e')
+            : ev.mode === 'parry'
+              ? '#ffd34e'
+              : '#7fd8ff';
+        const ctx = { ...ctxBase, x: ev.x, z: ev.z, tx: ev.x, tz: ev.z, at: 'caster', id: ev.id, color };
+        run(
+          ev.e === 'finisher'
+            ? [
+                { fx: 'shock', at: 'self', r: 3.2, w: 0.35, dur: 0.5, dust: true },
+                { fx: 'burst', n: 14, mesh: 'star', speed: 5, up: 4, size: 0.18, life: 0.6, gravity: 6, add: true },
+                { fx: 'light', i: 3, r: 7, dur: 0.5 },
+                { fx: 'shake', amp: 0.25, dur: 0.25 },
+              ]
+            : [
+                { fx: 'shock', at: 'self', r: 1.6, w: 0.25, dur: 0.3 },
+                { fx: 'burst', n: 10, mesh: 'star', speed: 4, up: 3, size: 0.15, life: 0.45, gravity: 6, add: true },
+              ],
+          ctx,
+        );
+        audioCompat(ev);
+        return;
+      }
       case 'combo': {
         const ctx = {
           ...ctxBase,
@@ -1996,6 +2026,19 @@ export function createFx({ audio, content = null } = {}) {
       case 'maze': {
         // TD: gradnja i unapredjenje (stub svetla i prasina), prodaja (iverje), curenje (udar u bunar)
         audio?.event?.({ ...ev, e: ev.kind === 'upgrade' ? 'build' : ev.kind });
+        // nov ulaz se otvara: bljesak na kapiji
+        if (ev.kind === 'gate' && ev.px !== undefined) {
+          const g = { ...ctxBase, x: ev.px, z: ev.pz, tx: ev.px, tz: ev.pz, at: 'point', color: '#ff9628' };
+          run(
+            [
+              { fx: 'column', r: 2.5, h: 10, dur: 0.9 },
+              { fx: 'shock', r: 6, w: 0.5, dur: 0.8 },
+              { fx: 'light', i: 4, r: 10, dur: 1.2 },
+            ],
+            g,
+          );
+          return;
+        }
         if (ev.x === undefined) return;
         const leak = ev.kind === 'leak',
           ctx = { ...ctxBase, x: ev.x, z: ev.z, tx: ev.x, tz: ev.z, at: 'point', color: leak ? '#ff5a4a' : '#ffd34e' };

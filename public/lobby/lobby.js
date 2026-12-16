@@ -8,7 +8,7 @@ import { mountTitle } from './title.js';
 import { getLang, setLang, onLang, LANGS } from '../logic/i18n.js';
 import { parseRoomCode } from '../logic/net.js';
 import { cleanRoomName, cleanPin, NAME_MAX, ROOM_NAME_MAX } from '../logic/names.js';
-import { loadNick, saveNick } from '../net/nick.js';
+import { loadNick, saveNick, nickField } from '../net/nick.js';
 import { putNewGame, parseRooms } from '../net/room-setup.js';
 import { createProgress } from '../siege/progress.js';
 import modes from '../content/modes/index.js';
@@ -33,8 +33,7 @@ let view = { '#svet': 'world', '#nova': 'create', '#kod': 'code' }[location.hash
   err = '';
 const form = { name: '', mode: modes[0].id, level: 1, public: true, pin: '', max: 8 };
 
-const nickIn = h('input', { id: 'nick', maxlength: String(NAME_MAX), autocomplete: 'off', spellcheck: 'false' });
-nickIn.value = nick;
+const nickIn = nickField(h('input', { id: 'nick', maxlength: String(NAME_MAX), spellcheck: 'false' }));
 nickIn.addEventListener('change', () => ((nick = saveNick(nickIn.value)), (nickIn.value = nick || nickIn.value)));
 
 // bez nadimka se nikud ne ulazi

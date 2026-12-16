@@ -32,7 +32,7 @@ function towerStats(s, L) {
   return lv[Math.min(lv.length, Math.max(1, L)) - 1] || {};
 }
 
-function base(s, extra) {
+export function defenseBase(s, extra) {
   return {
     uid: s.nextId++,
     side: 0,
@@ -59,7 +59,7 @@ export function initCastle(s) {
   // mod sme da iskljuci kapije i kule zamka (TD rezim: odbrana su kule igraca), mapa ostaje ista
   for (const g of C.gates === false ? [] : s.map.castle?.gates || []) {
     const hp = (C.gate?.hp ?? 5000) * hpM;
-    const d = base(s, {
+    const d = defenseBase(s, {
       id: g.id,
       kind: 'gate',
       model: C.gate?.model || 'gate',
@@ -77,7 +77,7 @@ export function initCastle(s) {
   }
   for (const t of C.towers === false ? [] : s.map.towers || []) {
     const st = towerStats(s, 1);
-    const d = base(s, { id: t.id, kind: 'tower', wall: t.wall ?? null, x: t.x, z: t.z, r: 0.9, level: 1 });
+    const d = defenseBase(s, { id: t.id, kind: 'tower', wall: t.wall ?? null, x: t.x, z: t.z, r: 0.9, level: 1 });
     setLevel(s, d, 1, true);
     d.hp = d.maxHp;
     d.armor = st.armor ?? 0;
@@ -99,11 +99,12 @@ function setLevel(s, d, L, fresh = false) {
   d.model = `${cfg(s).tower?.model || 'tower'}-${L}`;
 }
 
+// kula zamka, predstraza ili kuca sela (sve dolaze kao { tower: id }; buildings.js)
 const findDef = (s, cmd) =>
   cmd.gate !== undefined
     ? s.gates.find(g => g.id === cmd.gate)
     : cmd.tower !== undefined
-      ? s.towers.find(t => t.id === cmd.tower)
+      ? s.defenses.find(t => t.id === cmd.tower && t.kind !== 'gate')
       : null;
 
 const near = (s, h, d) => (h.x - d.x) ** 2 + (h.z - d.z) ** 2 <= (reachR(s) + (d.r || 0)) ** 2;
@@ -114,6 +115,8 @@ function enemiesNear(s, d, r) {
 
 // Sta bi popravka sada kostala (null = nista da se popravi), za dugme na telefonu.
 export function repairCost(s, d) {
+  // predstraze i kuce sela imaju svoje cene (mode.buildings), kapije i kule zamka zajednicke (mode.castle)
+  if (d.costs) return d.broken ? cost(s, d.costs.rebuild) : d.hp >= d.maxHp - 0.5 ? null : cost(s, d.costs.repair);
   if (d.broken) return cost(s, cfg(s).rebuild?.cost ?? 250);
   if (d.hp >= d.maxHp - 0.5) return null;
   return cost(s, cfg(s).repair?.cost ?? 120);
@@ -134,6 +137,7 @@ export function repair(s, h, cmd) {
   if (s.area !== 'main') return fail('inArena');
   if (!near(s, h, d)) return fail('farFromDefense');
   if (d.repairBy) return fail('busy');
+  if (d.state === 'burning') return fail('burning'); // srusena zgrada sela se podize tek kad se ugasi
   const c = repairCost(s, d);
   if (c === null) return fail('fullHp');
   const R = d.broken ? cfg(s).rebuild || {} : cfg(s).repair || {};
@@ -218,22 +222,46 @@ export function hitDefense(s, d, amount, src) {
     d.dead = true;
     if (d.kind === 'gate') unblock(s, d);
     for (const h of s.heroes) if (h.job && h.job.def === d && !h.job.rebuild) stopJob(s, h, false);
-    emit(s, { e: d.kind, id: d.id, phase: 'broken', x: d.x, z: d.z });
+    emit(s, { e: d.kind, id: d.id, phase: 'broken', x: d.x, z: d.z, ...(d.name ? { name: d.name } : {}) });
   }
   return amt;
 }
 
 function attackDefense(s, e, d) {
+  e.btHit = s.t; // cudoviste koje bije zgradu nije zaglavljeno (buildings.js seekBuilding)
   e.atkT = e.atkCd / (1 + buffSum(e, 'atkSpeed'));
   e.face = Math.atan2(d.z - e.z, d.x - e.x);
   setAnim(e, 'attack', Math.min(0.5, e.atkT));
   hitDefense(s, d, e.dmg * (1 + buffSum(e, 'dmg')) * (e.boss ? (s.well.bossMult ?? 1) : 1), e);
 }
 
+// Mreza odbrane (zgrade stoje): celija CELL x CELL drzi zgrade cija ivica + GRID_R dodiruje celiju, pa
+// cudoviste pita samo svoju celiju umesto svih zgrada (kapije, kule, predstraze, kuce sela) svakog koraka.
+const CELL = 8,
+  GRID_R = 10;
+function defGrid(s) {
+  const g = s.defGrid;
+  if (g && g.n === s.defenses.length) return g;
+  const cells = new Map();
+  for (const d of s.defenses) {
+    const R = GRID_R + (d.r || 0);
+    for (let cz = Math.floor((d.z - R) / CELL); cz <= Math.floor((d.z + R) / CELL); cz++)
+      for (let cx = Math.floor((d.x - R) / CELL); cx <= Math.floor((d.x + R) / CELL); cx++) {
+        const k = cz * 4096 + cx;
+        if (!cells.has(k)) cells.set(k, []);
+        cells.get(k).push(d);
+      }
+  }
+  return (s.defGrid = { n: s.defenses.length, cells });
+}
+const NONE = [];
+
 function nearestDefense(s, e, r) {
   let best = null,
     bd = Infinity;
-  for (const d of s.defenses) {
+  const list =
+    r <= GRID_R ? (defGrid(s).cells.get(Math.floor(e.z / CELL) * 4096 + Math.floor(e.x / CELL)) ?? NONE) : s.defenses;
+  for (const d of list) {
     if (d.broken) continue;
     const rr = r + d.r,
       d2 = (d.x - e.x) ** 2 + (d.z - e.z) ** 2;
@@ -274,7 +302,7 @@ export function tickCastle(s, dt) {
   }
   if (s.area !== 'main') return;
   const T = cfg(s).tower || {};
-  for (const d of s.towers) {
+  for (const d of s.shooters ?? s.towers) {
     if (d.broken) continue;
     if ((d.atkT -= dt) > 0) continue;
     const t = nearest(s.hash[1], d.x, d.z, d.range, o => o.type === 'enemy');
@@ -289,6 +317,7 @@ export function defensesView(s, h) {
   const one = d => ({
     id: d.id,
     kind: d.kind,
+    name: d.name ?? d.village?.name ?? '',
     hp: Math.round((d.hp / d.maxHp) * 100) / 100,
     broken: d.broken,
     level: d.level ?? 0,
@@ -297,7 +326,11 @@ export function defensesView(s, h) {
     repairCost: repairCost(s, d),
     upgradeCost: upgradeCost(s, d),
   });
-  return { gates: s.gates.map(one), towers: s.towers.map(one) };
+  // predstraze i kuce sela samo kad je junak blizu (telefon ih prikazuje kao dugme, spisak je kratak)
+  const nearBy = (s.outposts?.length || s.houses?.length ? [...s.outposts, ...s.houses] : []).filter(
+    d => !h.dead && s.area === 'main' && near(s, h, d),
+  );
+  return { gates: s.gates.map(one), towers: [...s.towers.map(one), ...nearBy.map(one)] };
 }
 
 export function jobView(s, h) {

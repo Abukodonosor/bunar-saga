@@ -19,7 +19,78 @@ const hpOf = o => {
 
 const TD_STATES = ['build', 'wave', 'done'];
 const level = v => Math.round(num(v, 1, 9, 1));
-// TD rezim (docs/KONTROLE.md 5): talas, mesto ispred junaka, vrste kula (najvise 8), kula u blizini
+// Put cudovista kroz lavirint: duzina, produzenje, zatvorene staze sa metom i linije [x, z, x, z, ...] za crtanje
+function parsePath(p) {
+  if (!isObj(p)) return null;
+  const n = v => Math.round(num(v, 0, 9999, 0));
+  return {
+    on: p.on === true,
+    len: n(p.len),
+    grow: n(p.grow),
+    closed: n(p.closed),
+    lanes: list(p.lanes, 64, L => {
+      if (!isObj(L)) return null;
+      const t = isObj(L.target) ? L.target : null;
+      return {
+        open: L.open === true,
+        target: t ? { name: safeText(t.name, LIMITS.name), x: num(t.x, 0, 999, 0), z: num(t.z, 0, 999, 0) } : null,
+        line: Array.isArray(L.line) ? L.line.slice(0, 400).map(v => num(v, 0, 999, 0)) : [],
+      };
+    }),
+  };
+}
+
+// kula u blizini ili izabrana: ime, nivo, cene
+function parseTower(hr) {
+  if (!isObj(hr) || !safeId(hr.id)) return null;
+  return {
+    id: safeId(hr.id),
+    name: safeText(hr.name, LIMITS.name),
+    level: level(hr.level),
+    max: level(hr.max),
+    up: cost(hr.up),
+    sell: cost(hr.sell),
+    repair: cost(hr.repair),
+    broken: hr.broken === true,
+    power: Math.round(num(hr.power, 0, 999, 100)),
+    branches: Array.isArray(hr.branches)
+      ? list(hr.branches, 2, b =>
+          isObj(b) ? { name: safeText(b.name, LIMITS.name), desc: safeText(b.desc), cost: cost(b.cost) ?? 0 } : null,
+        )
+      : null,
+  };
+}
+
+// izabrana kula (klik): panel uz nju sa prodajom, unapredjenjem i popravkom
+const WHYS = ['broken', 'maxLevel', 'far', 'noGold', 'owner'];
+function parseSel(x) {
+  const b = parseTower(x);
+  if (!b) return null;
+  const g = isObj(x.gain) ? x.gain : null;
+  return {
+    ...b,
+    hp: Math.round(num(x.hp, 0, 1e6, 0)),
+    maxHp: Math.round(num(x.maxHp, 1, 1e6, 1)),
+    range: num(x.range, 0, 30, 0),
+    x: num(x.x, 0, 9999, 0),
+    z: num(x.z, 0, 9999, 0),
+    wall: x.wall === true,
+    near: x.near === true,
+    reach: num(x.reach, 0, 20, 4.5),
+    upWhy: WHYS.includes(x.upWhy) ? x.upWhy : null,
+    sellWhy: WHYS.includes(x.sellWhy) ? x.sellWhy : null,
+    sellConfirm: x.sellConfirm === true,
+    gain: g
+      ? {
+          dmg: Math.round(num(g.dmg, -1e5, 1e5, 0)),
+          range: num(g.range, -30, 30, 0),
+          hp: Math.round(num(g.hp, -1e6, 1e6, 0)),
+        }
+      : null,
+  };
+}
+
+// TD rezim (docs/KONTROLE.md 5): talas, mesto ispred junaka, vrste kula, kula u blizini
 function parseTd(t) {
   if (!isObj(t)) return null;
   const sp = isObj(t.spot) ? t.spot : null,
@@ -30,24 +101,57 @@ function parseTd(t) {
     wave: Math.round(num(t.wave, 0, 999, 0)),
     of: Math.round(num(t.of, 1, 999, 1)),
     boss: t.boss === true,
-    spot: sp ? { ok: sp.ok === true, reason: safeId(sp.reason) } : null,
-    types: list(t.types, 8, x => {
+    size: Math.round(num(t.size, 1, 4, 2)),
+    towers: Math.round(num(t.towers, 0, 999, 0)),
+    cap: isNum(t.cap) ? Math.round(num(t.cap, 1, 999, 1)) : null,
+    walls: Math.round(num(t.walls, 0, 999, 0)),
+    wallCap: isNum(t.wallCap) ? Math.round(num(t.wallCap, 1, 999, 1)) : null,
+    path: parsePath(t.path),
+    // krugovi pri otvorenoj gradnji: domet junaka i mali krug oko Bunara u kom se ne gradi
+    reach: num(t.reach, 1, 10, 3.5),
+    keep: isObj(t.keep)
+      ? { x: num(t.keep.x, 0, 9999, 0), z: num(t.keep.z, 0, 9999, 0), r: num(t.keep.r, 0, 20, 0) }
+      : null,
+    strays: Math.round(num(t.strays, 0, 999, 0)),
+    // sledeci ulaz: talas, sekundi do otvaranja (null = posle tekuceg talasa) i strane sveta 0..7
+    next: isObj(t.next)
+      ? {
+          n: Math.round(num(t.next.n, 1, 999, 1)),
+          t: isNum(t.next.t) ? num(t.next.t, 0, 9999, 0) : null,
+          sides: list(t.next.sides, 8, v => (Number.isInteger(v) && v >= 0 && v < 8 ? { v } : null)).map(x => x.v),
+        }
+      : null,
+    lit: list(t.lit, 32, q =>
+      Array.isArray(q) && q.length === 2 ? [num(q[0], 0, 9999, 0), num(q[1], 0, 9999, 0)] : null,
+    ),
+    // cx, cz, range: gde prikaz B crta mesto i krug dometa
+    spot: sp
+      ? {
+          ok: sp.ok === true,
+          reason: safeId(sp.reason),
+          cx: Math.round(num(sp.cx, 0, 9999, 0)),
+          cz: Math.round(num(sp.cz, 0, 9999, 0)),
+          range: num(sp.range, 0, 30, 0),
+          cover: Math.round(num(sp.cover, 0, 999, 0)),
+          grow: Math.round(num(sp.grow, 0, 999, 0)),
+          closes: sp.closes === true,
+        }
+      : null,
+    types: list(t.types, 16, x => {
       const id = isObj(x) ? safeId(x.id) : null;
       return id
-        ? { id, name: safeText(x.name, LIMITS.name) || id, cost: cost(x.cost) ?? 0, can: x.can === true }
+        ? {
+            id,
+            name: safeText(x.name, LIMITS.name) || id,
+            cat: safeId(x.cat) ?? 'napad',
+            cost: cost(x.cost) ?? 0,
+            can: x.can === true,
+            why: safeId(x.why),
+          }
         : null;
     }),
-    here:
-      hr && safeId(hr.id)
-        ? {
-            id: safeId(hr.id),
-            name: safeText(hr.name, LIMITS.name),
-            level: level(hr.level),
-            max: level(hr.max),
-            up: cost(hr.up),
-            sell: cost(hr.sell),
-          }
-        : null,
+    here: parseTower(hr),
+    sel: parseSel(t.sel),
   };
 }
 
@@ -98,6 +202,10 @@ export function parseViewExt(d) {
       };
     }),
     td: parseTd(v.td),
+    // predstraze i kuce sela koje nisu cele: [[id, 1 gori | 2 ruševina]]
+    bld: list(v.bld, 96, p =>
+      Array.isArray(p) && safeId(p[0]) && (p[1] === 1 || p[1] === 2) ? [safeId(p[0]), p[1]] : null,
+    ),
     towers: list(v.towers, 16, t => {
       const id = isObj(t) ? (safeId(t.id) ?? (Number.isInteger(t.id) ? t.id : null)) : null;
       if (id === null) return null;
@@ -108,6 +216,8 @@ export function parseViewExt(d) {
         hp,
         maxHp,
         level: Math.round(num(t.lvl ?? t.level, 1, 99, 1)),
+        kind: t.kind === 'outpost' || t.kind === 'house' ? t.kind : 'tower', // predstraza / kuca sela / kula zamka
+        broken: t.broken === true,
         near: t.near === true,
         upgradeCost: cost(t.upgrade ?? t.upgradeCost),
         repairCost: cost(t.repair ?? t.repairCost),
@@ -157,36 +267,10 @@ export function shopInReach(ext, selId = null) {
   return near.find(s => s.id === selId) ?? near[0] ?? null;
 }
 
-// Razlozi zbog kojih se ispred junaka ne gradi, a vredi ih reci (van zone i daleko: alat se samo ne prikazuje).
-const TD_WHY = ['occupied', 'owner', 'blocks', 'mob'];
-
-// Dugmad za ono sto je blizu junaka (kapija, kula zamka; TD: gradnja, unapredjenje i prodaja kule):
-// [{ key, params, msg, off? }] (msg null = samo obavestenje). gold = zlato junaka.
+// Dugmad za ono sto je blizu junaka (kapija, kula zamka): [{ key, params, msg, off? }]. gold = zlato junaka.
+// TD ima svoju traku (engine/ui/td-panel.js).
 export function contextActions(ext, gold = Infinity) {
   const out = [];
-  const td = ext.td;
-  if (td) {
-    const t = td.here;
-    if (t && t.up !== null)
-      out.push({
-        key: 'act.tdUp',
-        params: { name: t.name, lvl: t.level + 1, cost: t.up },
-        msg: { k: 'upgrade', tower: t.id },
-        off: gold < t.up,
-      });
-    if (t && t.sell !== null)
-      out.push({ key: 'act.tdSell', params: { name: t.name, gold: t.sell }, msg: { k: 'sell', tower: t.id } });
-    if (td.spot?.ok)
-      for (const ty of td.types)
-        out.push({
-          key: 'act.tdBuild',
-          params: { name: ty.name, cost: ty.cost },
-          msg: { k: 'build', type: ty.id },
-          off: gold < ty.cost,
-        });
-    else if (td.spot && TD_WHY.includes(td.spot.reason))
-      out.push({ key: `td.why.${td.spot.reason}`, params: {}, msg: null, off: true });
-  }
   for (const g of ext.gates)
     if (g.near && g.hp < g.maxHp)
       out.push({
@@ -199,8 +283,9 @@ export function contextActions(ext, gold = Infinity) {
     if (!t.near) continue;
     if (t.hp < t.maxHp && t.repairCost !== null)
       out.push({
-        key: 'act.repairTower',
-        params: { cost: t.repairCost },
+        // predstraza ili kuca sela: popravi / podigni sa imenom; kula zamka kao ranije
+        key: t.kind === 'tower' || !t.kind ? 'act.repairTower' : t.broken ? 'act.rebuild' : 'act.repairBuilding',
+        params: { cost: t.repairCost, name: t.name || '' },
         msg: { k: 'repair', tower: t.id },
         off: gold < t.repairCost,
       });
@@ -212,5 +297,5 @@ export function contextActions(ext, gold = Infinity) {
         off: gold < t.upgradeCost,
       });
   }
-  return out.slice(0, td ? 10 : 4);
+  return out.slice(0, 4);
 }

@@ -264,6 +264,10 @@ export function bindSticks(layer, { onInput, radius, dead, mode, swap, aim, size
       apply();
     },
     relayout: resize,
+    // prst vise ne vodi palicu (postao je deo zuma sa dva prsta)
+    drop: id => {
+      if (sticks.up(id)) changed();
+    },
     destroy() {
       for (const [n, f] of evs) layer.removeEventListener(n, f);
       removeEventListener('resize', resize);

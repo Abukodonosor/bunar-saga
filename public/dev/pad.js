@@ -1,6 +1,7 @@
 // Dev stranica telefona: isti UI kao /phone/, ali bez domacina - lazni view (pad-mock.js) i send koji samo belezi.
-// Adresa: /dev/pad.html?s=play|pick|picked|shop|full|vote|dead|won|empty|tower|choice|join  &panel=inv|shop  &item=0..5
+// Adresa: /dev/pad.html?s=play|pick|picked|shop|full|vote|dead|won|empty|tower|choice|join|wait|td|tdGrana  &panel=inv|shop  &item=0..5
 //   &bare=1  &hero=id (junak na pozornici izbora)  &abil=p|0..3 (otvoren opis magije)  &lang=sr|en
+//   &map=td (mapa Odbrane kulama: dalji zum)
 //   &view=A|B (B = 3D iz laznih snimaka, palica pomera junaka)  &set=1 (otvori podesavanja)
 import { createPhoneUI } from '../phone/ui.js';
 import { mockView, mockWorld, MOCK_STATES } from './pad-mock.js';
@@ -14,7 +15,10 @@ const q = new URLSearchParams(location.search);
 if (q.get('lang')) setLang(q.getAll('lang').at(-1)); // poslednji pobedjuje (test dodaje svoj)
 const sent = (window.__sent = []);
 const log = document.getElementById('log');
-const world = mockWorld({ foes: Math.min(400, Math.max(0, +q.get('foes') || 40)) });
+const world = mockWorld({
+  foes: Math.min(400, Math.max(0, +q.get('foes') || 40)),
+  ...(q.get('map') === 'td' ? { map: 'td-hodnici', x: 16, z: 126 } : {}),
+});
 const ui = createPhoneUI(document.getElementById('app'), {
   desk: q.get('desk') === '1',
   viewMode: q.get('view') === 'B' ? 'B' : q.get('view') === 'A' ? 'A' : undefined,
@@ -42,12 +46,13 @@ setInterval(() => {
 
 function go(state) {
   if (state === 'join') ui.showJoin();
+  else if (state === 'wait') ui.showWait('wait.connecting');
   else ui.setView(mockView(state));
   for (const b of document.querySelectorAll('#dev button')) b.classList.toggle('sel', b.dataset.s === state);
 }
 
 const dev = document.getElementById('dev');
-for (const s of ['join', ...MOCK_STATES]) {
+for (const s of ['join', 'wait', ...MOCK_STATES]) {
   const b = document.createElement('button');
   b.textContent = s;
   b.dataset.s = s;
@@ -70,6 +75,7 @@ if (q.get('bare')) dev.hidden = log.hidden = true;
 go(q.get('s') ?? 'play');
 if (q.get('view') === 'B') ui.setMode('B', { tell: false });
 if (q.get('panel')) ui.openPanel(q.get('panel'));
+if (q.get('td')) ui.openTowers(q.get('td'));
 if (q.get('node')) ui.selectTalent(Number(q.get('node')));
 if (q.get('item')) ui.selectItem(Number(q.get('item')));
 if (q.get('set')) ui.toggleSettings(true);

@@ -6,6 +6,8 @@ import { fireProjectile } from './projectiles.js';
 import { cast } from './heroes.js';
 import { blockByWalls } from './walls.js';
 import { abilityOn, tickBossPhases, tickBossArmor } from './bosses.js';
+import { heavyStrike } from './kombo.js';
+import { seekBuilding } from './buildings.js';
 
 const inReach = (a, b, range) => {
   const r = range + (a.r || 0) + (b.r || 0);
@@ -42,6 +44,7 @@ function step(s, u, dx, dz, dt) {
 }
 
 function hitTarget(s, u, t) {
+  if (u.type === 'enemy' && heavyStrike(s, u, t)) return; // kombo: najavljen tezak udarac elitnih
   const amt = u.dmg * (1 + buffSum(u, 'dmg'));
   u.atkT = u.atkCd / (1 + buffSum(u, 'atkSpeed'));
   u.face = Math.atan2(t.z - u.z, t.x - u.x);
@@ -102,8 +105,13 @@ export function tickEnemy(s, e, dt) {
   if (e.dead) return;
   if (e.atkT > 0) e.atkT -= dt;
   const d = e.def;
-  if (d.invulnerableWhile) tickBossArmor(s, e);
-  if (e.boss || d.phases) tickBossPhases(s, e, dt, cast); // faze po zivotu ili vremenu (bosovi, retko i druga)
+  if (d.invulnerableWhile || e.immuneKey) tickBossArmor(s, e);
+  if (e.boss || d.phases) tickBossPhases(s, e, dt, cast);
+  // nepokretan pratilac (totem, kotao): ne hoda i ne napada, samo stoji dok ga ne razbiju
+  if (d.behavior === 'still') {
+    if (e.animLock <= 0) setAnim(e, 'idle');
+    return;
+  } // faze po zivotu ili vremenu (bosovi, retko i druga)
   if (e.dead) return;
   if (e.stun) {
     if (e.animLock <= 0) setAnim(e, 'idle');
@@ -150,8 +158,13 @@ export function tickEnemy(s, e, dt) {
         dz = t.z - e.z;
       }
     } else if (s.area === 'main' && s.well) {
-      const w = s.well;
-      if (inReach(e, w, e.range)) {
+      const w = s.well,
+        b = s.outposts?.length || s.houses?.length ? seekBuilding(s, e) : null;
+      if (b) {
+        // zgrada uz stazu (predstraza, kuca sela): prilazi; udarac zadaje castle.afterEnemyMove kad je u dometu
+        dx = b.x - e.x;
+        dz = b.z - e.z;
+      } else if (inReach(e, w, e.range)) {
         if (e.atkT <= 0) hitWell(s, e);
       } else if (e.fly && !e.td) {
         dx = w.x - e.x;
@@ -161,7 +174,8 @@ export function tickEnemy(s, e, dt) {
         const v = (e.td && s.hooks.steer?.(s, e)) || s.nav.dirToWell(s.field, e.x, e.z);
         dx = v.x;
         dz = v.z;
-        if (dx === 0 && dz === 0) {
+        // stop: stoji i rusi kulu koja zatvara put (td-path.js)
+        if (!v.stop && dx === 0 && dz === 0) {
           dx = w.x - e.x;
           dz = w.z - e.z;
         }
@@ -225,8 +239,10 @@ export function tickSummon(s, m, dt) {
       if (inReach(m, t, m.range)) {
         if (m.atkT <= 0) hitTarget(s, m, t);
       } else moved = step(s, m, t.x - m.x, t.z - m.z, dt);
-    } else if (m.owner && !m.owner.dead && m.speed > 0 && dist2(m, m.owner) > 9)
-      moved = step(s, m, m.owner.x - m.x, m.owner.z - m.z, dt);
+    } else {
+      const lead = m.home || m.owner; // prizvani TD kule cuvaju kulu, ostali prate junaka
+      if (lead && !lead.dead && m.speed > 0 && dist2(m, lead) > 9) moved = step(s, m, lead.x - m.x, lead.z - m.z, dt);
+    }
   }
   if (m.animLock <= 0) setAnim(m, moved ? 'walk' : 'idle');
 }

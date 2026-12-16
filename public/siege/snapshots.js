@@ -1,7 +1,7 @@
 // Snimci za telefone u prikazu B (docs/ENGINE.md 7.8, docs/KONTROLE.md): okolina junaka igraca iz stanja simulacije,
 // najvise `hz` puta u sekundi po telefonu, ograniceno na `budget` bajtova (najblizi prvi). CISTO: testira se u node-u.
 // main.js samo zove forPlayer(s, id, now) za telefone koji su javili { k: 'mode', v: 'B' } i salje poruku.
-import { encodeSnap, createStringTable, FLAG, BUDGET, RADIUS, HZ } from '../engine/net/snapshot.js';
+import { encodeSnap, createStringTable, FLAG, HZ, VIEW_DEFAULT, radiusFor, budgetFor } from '../engine/net/snapshot.js';
 
 const STRUCT_MODEL = { barracks: 'barracks', iceTower: 'icetower' }; // isto kao draw.js
 
@@ -12,7 +12,7 @@ export function tgModel(tg) {
   return 'tg-c';
 }
 
-export function createSnapshotter({ content = null, radius = RADIUS, budget = BUDGET, hz = HZ } = {}) {
+export function createSnapshotter({ content = null, hz = HZ } = {}) {
   const matches = new WeakMap(); // stanje simulacije -> { m, table }
   const per = new Map(); // id igraca -> { m, known, last, seq }
   let nextMatch = 1;
@@ -33,7 +33,7 @@ export function createSnapshotter({ content = null, radius = RADIUS, budget = BU
   };
 
   // svi entiteti u oblasti tima sa kljucem vaznosti (manji = vazniji)
-  function gather(s, me) {
+  function gather(s, me, radius) {
     const out = [],
       area = s.area ?? 'main',
       R2 = radius * radius;
@@ -82,6 +82,7 @@ export function createSnapshotter({ content = null, radius = RADIUS, budget = BU
           (u.elite ? FLAG.elite : 0) |
           (u.fly ? FLAG.fly : 0) |
           (tg ? FLAG.target : 0) |
+          (u.td?.stray ? FLAG.stray : 0) |
           (u.side === 1 ? FLAG.foe : 0),
         ex: Math.round((u.r ?? 0.4) * 100),
       });
@@ -121,8 +122,8 @@ export function createSnapshotter({ content = null, radius = RADIUS, budget = BU
         face: 0,
         anim: t.anim ?? 'idle',
         animT: t.animT ?? 0,
-        hp: 1,
-        flags: 0,
+        hp: Math.max(0, t.hp / t.maxHp),
+        flags: t.broken ? FLAG.dead : 0,
         ex: Math.round((t.r ?? 1) * 100),
       });
     }
@@ -171,7 +172,8 @@ export function createSnapshotter({ content = null, radius = RADIUS, budget = BU
 
   return {
     // poruka { k: 'snap', ... } za igraca `id` ili null (nije vreme, nema junaka)
-    forPlayer(s, id, now) {
+    // zoom: koliko siroko telefon gleda (poruka { k: 'zoom' }); dalje = veci krug i budzet
+    forPlayer(s, id, now, zoom = VIEW_DEFAULT) {
       const me = s?.players?.[id];
       if (!me) return null;
       const M = matchOf(s);
@@ -186,10 +188,10 @@ export function createSnapshotter({ content = null, radius = RADIUS, budget = BU
         seq: p.seq,
         me: me.id,
         map: s.map?.id ?? '',
-        ents: gather(s, me),
+        ents: gather(s, me, radiusFor(zoom)),
         table: M.table,
         known: p.known,
-        budget,
+        budget: budgetFor(zoom),
       });
       p.known = known;
       stats.sent++;

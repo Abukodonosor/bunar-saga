@@ -8,6 +8,8 @@ import { createHero, tickHero, cast, abilityCd } from './heroes.js';
 import { tickEnemy, tickSummon, tickStructure, tickWell } from './ai.js';
 import { tickProjectiles } from './projectiles.js';
 import { tickZones } from './effects.js';
+import { tickMechs } from './boss-mech.js';
+import { komboCfg, guardCommand, komboPower, tickKombo, teleSkip, teleTaken, teleDone } from './kombo.js';
 import { createDirector, tickDirector, onKill } from './director.js';
 import { buy, itemCommand, fail, buildShops } from './shop.js';
 import { rebuild } from './units.js';
@@ -17,7 +19,21 @@ import { initUpgrades, tickUpgrades, choose } from './upgrades.js';
 import { initCamps, tickCamps, afterCampMove } from './camps.js';
 import { tickPerch } from './perch.js';
 import { initCastle, tickCastle, afterEnemyMove, tickJob, repair, upgradeTower } from './castle.js';
-import { buildTower, sellTower, upgradeTd, isTdTower, tickTdTowers, tdLeak } from './td.js';
+import { initBuildings, tickBuildings } from './buildings.js';
+import {
+  buildTower,
+  sellTower,
+  upgradeTd,
+  repairTd,
+  pickTower,
+  showPath,
+  selectTower,
+  siegeStep,
+  isTdTower,
+  tickTdTowers,
+  chargeTowers,
+  tdLeak,
+} from './td.js';
 
 export const DT = 1 / 30; // korak u sekundama igre
 export const STEP = DT / TEMPO; // koliko pravog vremena traje jedan korak (siegeTick(s, STEP) = tacno jedan korak)
@@ -65,6 +81,7 @@ export function createSiege({
   modifiers = [],
   seed = 1,
   talents = true, // false = magije i preobrazaj po nivoima, kao da mod nema stablo (testovi pojedinih magija)
+  kombo = false, // parry, izmicanje i kombo (docs/KOMBO.md): pravilo partije, bira ga domacin u lobiju; podrazumevano ne
 } = {}) {
   if (!content || !nav) throw new Error('createSiege: nedostaje content ili nav');
   if (typeof map === 'string') map = content.map(map);
@@ -114,12 +131,16 @@ export function createSiege({
     lastWish: null, // izabrana zelja, za prikaz posle glasanja
     mods,
     bossScale: 1 + (ps.bossHp || 0) * (n - 1),
-    rules: { statuses: Object.fromEntries((mode.statuses || []).map(x => [x.id, x])) },
+    // slowCap: mod u kom se razlicita usporenja sabiraju, do te granice (TD); bez nje vazi najjace
+    rules: { statuses: Object.fromEntries((mode.statuses || []).map(x => [x.id, x])), slowCap: mode.slowCap ?? null },
     combos: [],
     noRespawn: false,
     talents,
     hooks: { onKill },
+    kombo: komboCfg(mode, kombo === true), // jedino mesto gde se cita prekidac; null = iskljuceno (kombo.js)
+    tele: null, // najavljen udarac koji upravo pada (effects.js)
   };
+  if (s.kombo) Object.assign(s.hooks, { teleSkip, teleTaken, teleDone });
   // kombinacije: iz moda + one koje junaci donose sa sobom (novi junak ne trazi izmenu moda)
   const combos = [...(mode.combos || [])];
   for (const p of players) for (const c of content.hero(p.heroId)?.combos || []) combos.push(c);
@@ -153,17 +174,18 @@ export function createSiege({
     return { x: c.x + Math.cos(a) * r, z: c.z + Math.sin(a) * r };
   };
   const fallback = content.heroes.find(x => !x.draft) || content.heroes[0];
+  // Pocetak: krug oko Bunara, ili pocetne tacke iz mape (`heroStarts`) redom. Pocetak ne daje nikakvo pravo ni
+  // ogranicenje gradnje: svi grade svuda (engine/world/td.js).
+  const starts = (map.heroStarts ?? []).filter(q => Number.isFinite(q?.x) && Number.isFinite(q?.z));
   players.forEach((p, i) => {
     const def = content.hero(p.heroId) || fallback;
-    const a = (i / n) * Math.PI * 2;
-    const hero = createHero(
-      s,
-      p,
-      def,
-      s.well.x + Math.cos(a) * (s.well.r + 1.2),
-      s.well.z + Math.sin(a) * (s.well.r + 1.2),
-    );
-    // mesto igraca (boja u sobi): TD staza ciji je `owner` ovaj slot pripada ovom junaku
+    const a = (i / n) * Math.PI * 2,
+      st = starts.length ? starts[i % starts.length] : null,
+      again = st ? Math.floor(i / starts.length) : 0; // vise igraca na istoj tacki: malo razmaknuti
+    const hero = st
+      ? createHero(s, p, def, st.x + again * 1.2, st.z + again * 0.6)
+      : createHero(s, p, def, s.well.x + Math.cos(a) * (s.well.r + 1.2), s.well.z + Math.sin(a) * (s.well.r + 1.2));
+    // mesto igraca u sobi (boja kartice); nema veze sa mapom ni gradnjom
     hero.slot = Number.isInteger(p.slot) ? p.slot : i;
     s.heroes.push(hero);
     s.players[p.id] = hero;
@@ -173,6 +195,7 @@ export function createSiege({
   for (const h of s.heroes) initTalents(s, h);
   initCastle(s);
   createDirector(s);
+  initBuildings(s); // posle reditelja: selo daje efekat samo na otvorenoj stazi
   initCamps(s, seed);
   rebuild(s);
   return s;
@@ -216,14 +239,16 @@ export function siegeCommand(s, pid, cmd) {
       if (h.silence) return fail('silenced');
       if (h.cds[slot] > 0) return fail('cooldown');
       // poboljsanje mesta magije (upgrades.js): jaca magija za ovo bacanje, krace hladjenje
+      // kombo: brojac jaca magiju (kombo.js)
       const up = slotMod(h, slot),
         pw = h.power;
-      h.power = pw * up.power;
+      h.power = pw * up.power * komboPower(s, h);
       const r = cast(s, h, ab, h.input);
       h.power = pw;
       if (!r.ok) return r;
       h.cds[slot] = abilityCd(h, ab) * up.cd;
       cancelRecall(s, h);
+      if (s.td) chargeTowers(s, h, ab); // TD: magija puni kule iste prirode
       return { ok: true };
     }
     case 'target': {
@@ -243,6 +268,12 @@ export function siegeCommand(s, pid, cmd) {
       h.target = e.id;
       return { ok: true, id: e.id };
     }
+    case 'guard': {
+      // kontekstno dugme: parry, izmicanje ili zavrsni udarac (kombo.js)
+      const r = guardCommand(s, h);
+      if (r.ok) cancelRecall(s, h);
+      return r;
+    }
     case 'buy':
       return buy(s, h, cmd.item, cmd.shop);
     case 'recall':
@@ -252,12 +283,18 @@ export function siegeCommand(s, pid, cmd) {
     case 'talent':
       return take(s, h, cmd.node);
     case 'repair':
-      return repair(s, h, cmd);
+      return isTdTower(s, cmd.tower) ? repairTd(s, h, cmd.tower) : repair(s, h, cmd);
     case 'upgrade':
       // kula igraca (TD) ili kula zamka
-      return isTdTower(s, cmd.tower) ? upgradeTd(s, h, cmd.tower) : upgradeTower(s, h, cmd);
+      return isTdTower(s, cmd.tower) ? upgradeTd(s, h, cmd.tower, cmd.branch) : upgradeTower(s, h, cmd);
     case 'build':
       return buildTower(s, h, cmd);
+    case 'pick':
+      return pickTower(s, h, cmd.type);
+    case 'path':
+      return showPath(s, h, cmd.on);
+    case 'select':
+      return selectTower(s, h, cmd);
     case 'sell':
       return sellTower(s, h, cmd.tower);
     case 'item':
@@ -291,6 +328,7 @@ export function step(s) {
   rebuild(s);
   for (const h of s.heroes) {
     tickHero(s, h, DT);
+    tickKombo(s, h, DT);
     tickRecall(s, h, DT);
     tickJob(s, h, DT);
     tickUpgrades(s, h, DT);
@@ -310,14 +348,17 @@ export function step(s) {
     tickEnemy(s, e, DT);
     if (e.camp) afterCampMove(s, e, px, pz, DT);
     else if (s.area === 'main') afterEnemyMove(s, e, px, pz);
+    if (e.td && s.area === 'main') siegeStep(s, e, px, pz, DT);
   }
   tickCastle(s, DT);
+  tickBuildings(s, DT);
   tickTdTowers(s, DT);
   tickCamps(s, DT);
   if (s.area === 'main') for (const st of s.structures) tickStructure(s, st, DT);
   tickWell(s, DT);
   tickProjectiles(s, DT);
   tickZones(s, DT);
+  tickMechs(s, DT); // mehanike bosova: markeri, kugle, sigurni krugovi (boss-mech.js)
   tickDirector(s, DT);
   sweep(s.enemies, 1);
   sweep(s.summons, 0.6);

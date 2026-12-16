@@ -73,6 +73,7 @@ export function refreshFlags(s, u) {
     root = false,
     silence = false,
     slow = 0,
+    free = 1, // TD: koliko brzine ostaje kad se razlicita usporenja nadovezuju
     miss = 0,
     vuln = 0,
     armor = 0;
@@ -81,7 +82,7 @@ export function refreshFlags(s, u) {
     if (d.stun) stun = true;
     if (d.root) root = true;
     if (d.silence) silence = true;
-    if (d.slow) slow = Math.max(slow, st.v || d.slow);
+    if (d.slow) ((slow = Math.max(slow, st.v || d.slow)), (free *= 1 - (st.v || d.slow)));
     if (d.miss) miss = Math.max(miss, d.miss);
     if (d.vuln) vuln += d.vuln;
     if (d.armor) armor += d.armor;
@@ -89,7 +90,9 @@ export function refreshFlags(s, u) {
   u.stun = stun;
   u.root = root;
   u.silence = silence;
-  u.slow = Math.min(0.9, slow);
+  const cap = u.side === 1 ? s.rules.slowCap : null;
+  // bos se usporava do nesto vise od pola granice, da ostane opasan
+  u.slow = cap ? Math.min(u.boss ? cap * 0.6 : cap, 1 - free) : Math.min(0.9, slow);
   u.miss = miss;
   u.vuln = vuln;
   u.armorMod = armor;
@@ -143,8 +146,19 @@ export function damage(s, src, u, amount, opts = {}) {
     if (!opts.dot) emit(s, { e: 'hit', id: u.id, x: u.x, z: u.z, n: 0, immune: true });
     return 0;
   }
-  let amt = amount * (1 + (u.vuln || 0)) * armorMult((u.armor || 0) + (u.armorMod || 0));
-  if (u.side === 0) amt *= s.mods.dmgTaken || 1;
+  // pure: tacna steta (kazna mehanike bosa je deo maksimalnog zivota), bez oklopa i modifikatora tezine
+  let amt = opts.pure ? amount : amount * (1 + (u.vuln || 0)) * armorMult((u.armor || 0) + (u.armorMod || 0));
+  if (!opts.pure && u.guard && s.hooks.guard) amt *= s.hooks.guard(s, src, u); // dvostruki stit TD bosova (td-towers.js)
+  if (!opts.pure && u.side === 0) amt *= s.mods.dmgTaken || 1;
+  // lekcija: prvi smrtonosni udarac jedne mehanike/magije bosa junak prezivi sa 1 zivota (uci caku)
+  if (opts.lesson && u.type === 'hero' && amt >= u.hp + (u.shield || 0)) {
+    u.learned ??= new Set();
+    if (!u.learned.has(opts.lesson)) {
+      u.learned.add(opts.lesson);
+      amt = Math.max(0, u.hp - 1 + (u.shield || 0));
+      emit(s, { e: 'boss', kind: 'lesson', id: u.id, key: opts.lesson, x: u.x, z: u.z });
+    }
+  }
   if (u.shield > 0) {
     const a = Math.min(u.shield, amt);
     u.shield -= a;
@@ -152,6 +166,7 @@ export function damage(s, src, u, amount, opts = {}) {
   }
   amt = Math.min(amt, u.hp);
   u.hp -= amt;
+  if (s.tele && u.type === 'hero' && s.hooks.teleTaken) s.hooks.teleTaken(s, s.tele, u, amt); // kombo.js
   const c = creditOf(src);
   if (c && c.type === 'hero') {
     c.dmgDone += amt;

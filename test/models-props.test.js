@@ -71,6 +71,24 @@ const SPEC = {
   most: [1.5, BUILDING],
   'teleport-kamen': [0.7, 4000],
   well: [1.4, BUILDING],
+  // selo i predstraze (selo.js): krcma je najveca zgrada sela, pa ima budzet orijentira
+  kolibica: [2.1, BUILDING],
+  staja: [2.9, BUILDING],
+  kovacnica: [2.6, BUILDING],
+  krcma: [3.4, LANDMARK],
+  zvonik: [5.0, BUILDING],
+  predstraza: [3.4, BUILDING],
+  'predstraza-rusevina': [1.2, 2500],
+  'rusevina-mala': [1.0, 2500],
+  'rusevina-velika': [1.2, 4000],
+  tezga: [1.6, 1500],
+  bunarce: [1.8, 1200],
+  kola: [1.3, 1500],
+  bure: [0.8, DECOR],
+  sanduci: [1.0, DECOR],
+  'baklja-stub': [1.7, DECOR],
+  zastava: [2.4, DECOR],
+  vodopad: [2.6, 2500],
 };
 
 test('props nivoa: svi su u registru, imaju ime, grupu i idle', () => {

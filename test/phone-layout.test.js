@@ -2,7 +2,7 @@
 // jednoj velicini ekrana (uspravno i polozeno), ni za leve ruke, ni sa najvecom palicom.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { abilityArc, stickAnchors, inventoryGrid, topBarH } from '../public/phone/layout.js';
+import { abilityArc, stickAnchors, inventoryGrid, topBarH, komboBtn, zoomBox } from '../public/phone/layout.js';
 import { radiusFor } from '../public/engine/input/sticks.js';
 import { STICK_SIZES } from '../public/phone/prefs.js';
 
@@ -89,4 +89,36 @@ test('torba: 6 mesta tik iznad magija, dovoljno velika, ne dira magije, obe pali
             }
         }
       }
+});
+
+test('kontekstno dugme (kombo): uz desni palac, ne dira magije, torbu, palice, traku ni dugmad zuma', () => {
+  const near = (b, q) => {
+    const nx = Math.max(q.x, Math.min(b.x, q.x + q.w)),
+      ny = Math.max(q.y, Math.min(b.y, q.y + q.h));
+    return Math.hypot(b.x - nx, b.y - ny) < b.r;
+  };
+  for (const [w, h] of SCREENS)
+    for (const swap of [false, true])
+      for (const big of [false, true]) {
+        const tag = `${w}x${h} swap=${swap} big=${big}`;
+        const b = komboBtn(w, h, { swap, big }),
+          arc = abilityArc(w, h, { swap, big }),
+          bag = inventoryGrid(w, h, { swap, big });
+        assert.ok(b.r >= 25, `${tag} dovoljno veliko za palac (${b.r})`);
+        assert.ok(b.x - b.r >= 0 && b.x + b.r <= w && b.y + b.r <= h, `${tag} na ekranu`);
+        assert.ok(b.y - b.r > topBarH(w, h), `${tag} ispod trake`);
+        assert.ok(swap ? b.x <= w / 2 : b.x >= w / 2, `${tag} na strani desnog palca`);
+        for (const m of arc.btns) assert.ok(dist([b.x, b.y], [m.x, m.y]) >= b.r + m.r, `${tag} preko magije`);
+        for (const q of bag.slots) assert.ok(!near(b, { x: q.x, y: q.y, w: q.s, h: q.s }), `${tag} preko torbe`);
+        assert.ok(!near(b, zoomBox(w, h, { swap })), `${tag} preko dugmadi zuma`);
+        for (const size of Object.values(STICK_SIZES)) {
+          const R = Math.round(radiusFor(w, h) * size);
+          const a = stickAnchors(w, h, R, { swap, big });
+          for (const p of [a.left, a.right]) assert.ok(dist([b.x, b.y], p) >= b.r + R, `${tag} R${R} preko palice`);
+        }
+      }
+  // polozeno 844x390: blizu luka magija (desni palac), ne na sredini ekrana
+  const b = komboBtn(844, 390),
+    ult = abilityArc(844, 390).btns[3];
+  assert.ok(dist([b.x, b.y], [ult.x, ult.y]) < 200, JSON.stringify(b));
 });

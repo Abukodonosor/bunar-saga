@@ -1,26 +1,31 @@
-// Generator mape "Dolina osam staza", raspored v3 (docs/MAPA.md): izduzena mapa po uzoru na zanr hero siege, nasa
-// sira verzija sa 8 staza. Odozgo nadole: arena bosova, tabor sa 8 kasarni, 8 gornjih hodnika, centralni trg
-// (rusevine), 8 donjih hodnika, zamak sa bunarom u dvoristu, mreza soba za dogadjaje. Deterministicki; ponovo se
-// pravi sa:
-//   node public/content/maps/gen/build.mjs && npx prettier --write public/content/maps/dolina-osam.js
+// Generator mape "Dolina osam staza", raspored v4 (docs/MAPA.md): izduzena hero siege mapa sa 8 staza koje ne idu
+// pravo na bunar. Odozgo nadole: arena bosova, tabor sa 8 kasarni, mocvara i planina, reka sa mostovima, suma /
+// ruševine / brda, zgariste pred zamkom, zamak sa 4 kapije (2 na severu, zapadna i istocna), mreza soba.
+// Staze krivudaju (zajednicki talas doline + svoje krivine), racvaju se oko jezera, brda i ruševina, razlicite su
+// duzine i spajaju se tek pred kapijom (po dve staze na kapiju). Izmedju staza je uvek pojas prepreke (drvece,
+// stene, voda), pa cudovista ne prelaze na tudju stazu; junaci prelaze kroz zamak i teleportima.
+// Uz staze: nase predstraze (2-4 po stazi), sela sa kucama koje se ruse (BUILDING_KINDS), baklje, ograde, barjaci.
+// Deterministicki; ponovo se pravi sa:
+//   node public/content/maps/gen/build.mjs dolina-osam && npx prettier --write public/content/maps/dolina-osam.js
 // Nije u registru: igra ucitava samo gotov podatak.
 import { encodeTerrain, CODE } from '../../../engine/world/format.js';
+import { BUILDING_KINDS, DECOR_KINDS } from '../../modes/zgrade.js';
 
 export const W = 232,
   H = 370;
 const PLAY = [0, 60, 232, 264]; // z 60..323
 const Z_TABOR = 61,
   Z_UP = 92,
-  Z_PLAZA = 150,
-  Z_LOW = 196,
-  Z_CASTLE = 256,
   Z_PLAY_END = 324;
-const CASTLE = [8, 256, 216, 64];
-const WELL = { x: 116, z: 290 };
+const CASTLE = [52, 266, 128, 54]; // x 52..179, z 266..319
+const WELL = { x: 116, z: 294 };
 const ARENA = [56, 4, 120, 54];
-const LANE_X = i => 32 + 24 * i; // sredina hodnika (izmedju polja cx-1 i cx)
-// Redosled otvaranja: svaki pocetni niz sto ravnomernije rasporedjen (2: 3. i 6. staza, 4: + krajnje...)
-const ORDER_SEQ = [2, 5, 0, 7, 3, 4, 1, 6];
+const LANE_X = i => 32 + 24 * i; // sredina izlaza iz dvorista kasarne
+const ORDER_SEQ = [2, 5, 0, 7, 3, 4, 1, 6]; // redosled otvaranja: 3. i 6. staza prve, pa krajnje...
+const M = 5; // pola sirine prohodnog pojasa staze (put 3 + trava 2)
+const RING = 2.5; // pojas prepreke oko svake staze: odvaja staze jednu od druge
+const THIN = 0.85; // deo drveca u dubini (daleko od puta) koji postaje tlo sume: budzet grubog sloja
+const Z_BODY = [88, 246]; // telo staze (krivine i racve); posle toga rep do kapije
 
 function hash(a, b, s = 0) {
   let n = Math.imul(a + 1 + s * 31, 374761393) ^ Math.imul(b + 7, 668265263);
@@ -45,10 +50,14 @@ function noise(x, z, scale, seed) {
   return f(x / scale, z / scale, seed) * 0.7 + f((x * 2.3) / scale, (z * 2.3) / scale, seed + 9) * 0.3;
 }
 const r1 = v => Math.round(v * 10) / 10;
+const r3 = v => Math.round(v * 1000) / 1000;
+const smooth = t => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
+const bump = (z, a, b) => (z <= a || z >= b ? 0 : Math.sin(((z - a) / (b - a)) * Math.PI) ** 2);
 
 // Svetla props-a (ENGINE.md 7.11): render ih skuplja i osvetljava noc. flicker = koliko treperi (vatra).
 const LIGHTS = {
   baklja: { color: '#ff9a3c', r: 5, flicker: 0.35 },
+  'baklja-stub': { color: '#ff9a3c', r: 5, flicker: 0.35 },
   zar: { color: '#ff7a2a', r: 6, flicker: 0.3 },
   lomaca: { color: '#ff8a3a', r: 7, flicker: 0.4 },
   fenjer: { color: '#ffd27a', r: 5, flicker: 0.1 },
@@ -59,10 +68,16 @@ const LIGHTS = {
   'kula-knjige': { color: '#c9a0ff', r: 4, flicker: 0.05 },
   kuca: { color: '#ffb35a', r: 3, flicker: 0.1 },
   'kuca-mala': { color: '#ffb35a', r: 3, flicker: 0.1 },
+  krcma: { color: '#ffb35a', r: 4, flicker: 0.1 },
+  kovacnica: { color: '#ff7a2a', r: 4, flicker: 0.3 },
+  zvonik: { color: '#ffd27a', r: 3, flicker: 0.05 },
+  predstraza: { color: '#ffb35a', r: 4, flicker: 0.2 },
 };
 
-// Oblasti: drvece po temi (trees = unutra, edgeTrees = uz prohodna polja, nize da ne zaklanjaju) i sitni ukrasi
-// [model, znakovi tla, gustina]; teren ih bira po polju (deterministicki), pa mapa ne nosi hiljade props-a.
+const SMOKE = new Set(['krcma', 'kovacnica']); // gust dim iz dimnjaka (ostale kuce imaju svoj mali dim u modelu)
+
+// Oblasti (ne preklapaju se, pokrivaju svako prohodno polje): drvece po temi (edgeTrees = nize, uz puteve) i sitni
+// ukrasi [model, znakovi tla, gustina]; teren ih bira po polju (deterministicki).
 const REGIONS = [
   {
     id: 'tabor',
@@ -78,7 +93,7 @@ const REGIONS = [
   {
     id: 'mocvara',
     theme: 'mocvara',
-    rect: [0, 92, 116, 58],
+    rect: [0, 92, 116, 66],
     trees: ['vrba', 'suvo-drvo', 'vrba', 'bor-mali'],
     edgeTrees: ['suvo-drvo', 'bor-mali'],
     decor: [
@@ -91,7 +106,7 @@ const REGIONS = [
   {
     id: 'planina',
     theme: 'planina',
-    rect: [116, 92, 116, 58],
+    rect: [116, 92, 116, 66],
     trees: ['jela', 'jela-mala', 'bor'],
     edgeTrees: ['jela-mala'],
     decor: [
@@ -101,21 +116,22 @@ const REGIONS = [
     ],
   },
   {
-    id: 'rusevine',
-    theme: 'rusevine',
-    rect: [0, 150, 232, 46],
-    trees: ['hrast', 'breza', 'hrast-mali'],
-    edgeTrees: ['hrast-mali', 'breza'],
+    id: 'reka',
+    theme: 'reka',
+    rect: [0, 158, 232, 26],
+    trees: ['vrba', 'breza', 'hrast-mali'],
+    edgeTrees: ['vrba', 'hrast-mali'],
     decor: [
-      ['kamen-mahovina', '.', 0.025],
-      ['cvece', '.', 0.04],
-      ['paprat', '.', 0.03],
+      ['trska', 's', 0.2],
+      ['lokvanj', '~', 0.05],
+      ['kamen-mahovina', '.', 0.03],
+      ['paprat', '.', 0.04],
     ],
   },
   {
     id: 'suma',
     theme: 'suma',
-    rect: [0, 196, 116, 60],
+    rect: [0, 184, 92, 52],
     trees: ['hrast', 'bor', 'breza', 'hrast', 'bor-mali', 'hrast-mali'],
     edgeTrees: ['hrast-mali', 'bor-mali', 'breza'],
     decor: [
@@ -126,31 +142,221 @@ const REGIONS = [
     ],
   },
   {
-    id: 'polje',
+    id: 'rusevine',
+    theme: 'rusevine',
+    rect: [92, 184, 48, 52],
+    trees: ['hrast', 'breza', 'hrast-mali'],
+    edgeTrees: ['hrast-mali', 'breza'],
+    decor: [
+      ['kamen-mahovina', '.', 0.03],
+      ['cvece', '.', 0.03],
+      ['paprat', '.', 0.03],
+    ],
+  },
+  {
+    id: 'brda',
     theme: 'polje',
-    rect: [116, 196, 116, 60],
+    rect: [140, 184, 92, 52],
     trees: ['vocka', 'hrast', 'breza'],
     edgeTrees: ['vocka', 'hrast-mali'],
     decor: [
-      ['cvece', '.', 0.06],
+      ['cvece', '.', 0.05],
       ['grm', '.', 0.015],
       ['stog', 'f', 0.004],
     ],
   },
   {
+    id: 'zgariste',
+    theme: 'zgariste',
+    rect: [0, 236, 232, 30],
+    trees: ['suvo-drvo', 'hrast-mali', 'suvo-drvo'],
+    edgeTrees: ['suvo-drvo'],
+    decor: [
+      ['kosti', '.', 0.01],
+      ['kamen', '.', 0.03],
+      ['panj', '.', 0.02],
+    ],
+  },
+  {
+    id: 'zapad',
+    theme: 'suma',
+    rect: [0, 266, 52, 58],
+    trees: ['hrast', 'bor', 'breza', 'hrast-mali'],
+    edgeTrees: ['hrast-mali', 'breza'],
+    decor: [
+      ['paprat', '.', 0.05],
+      ['pecurke', '.', 0.03],
+    ],
+  },
+  {
     id: 'zamak',
     theme: 'dvor',
-    rect: [0, 256, 232, 68],
+    rect: [52, 266, 128, 58],
     trees: ['vocka', 'hrast', 'breza'],
     edgeTrees: ['vocka', 'hrast-mali'],
     decor: [['cvece', '.', 0.035]],
   },
+  {
+    id: 'istok',
+    theme: 'polje',
+    rect: [180, 266, 52, 58],
+    trees: ['vocka', 'hrast', 'breza'],
+    edgeTrees: ['vocka', 'hrast-mali'],
+    decor: [
+      ['cvece', '.', 0.04],
+      ['grm', '.', 0.02],
+    ],
+  },
 ];
+
+// Staze: tela (z 88..246) su x(z) = pocetak -> kraj (glatko) + zajednicki talas doline + svoje krivine; racva
+// (fork) je ostrvo izmedju dve grane (+-off). Rep vodi do kapije. Kapije: [id, x, z, rot, ime strane].
+const GATES = [
+  { id: 'kapija-zapad', x: 53, z: 292, rot: -Math.PI / 2, side: 'zapad' },
+  { id: 'kapija-sever-z', x: 80, z: 267, rot: Math.PI, side: 'severozapad' },
+  { id: 'kapija-sever-i', x: 152, z: 267, rot: Math.PI, side: 'severoistok' },
+  { id: 'kapija-istok', x: 179, z: 292, rot: Math.PI / 2, side: 'istok' },
+];
+const wiggle = (a, f) => z => a * bump(z, 150, 240) * Math.sin((z - 150) * f);
+const LANES = [
+  {
+    end: 18,
+    gate: 0,
+    wig: wiggle(4, 0.16),
+    tail: [
+      [16, 262],
+      [22, 278],
+      [34, 290],
+      [46, 292],
+    ],
+  },
+  {
+    end: 40,
+    gate: 0,
+    wig: wiggle(4, 0.16),
+    tail: [
+      [42, 260],
+      [40, 276],
+      [42, 288],
+      [46, 292],
+    ],
+  },
+  {
+    end: 78,
+    gate: 1,
+    fork: [188, 238, 10, 'selo'],
+    tail: [
+      [79, 256],
+      [80, 262],
+    ],
+  },
+  {
+    end: 100,
+    gate: 1,
+    wig: z => 4 * bump(z, 182, 244),
+    tail: [
+      [92, 256],
+      [82, 262],
+    ],
+  },
+  {
+    end: 132,
+    gate: 2,
+    wig: z => -3 * bump(z, 180, 242),
+    tail: [
+      [140, 256],
+      [150, 262],
+    ],
+  },
+  {
+    end: 154,
+    gate: 2,
+    fork: [186, 236, 9, 'brdo'],
+    tail: [
+      [154, 256],
+      [152, 262],
+    ],
+  },
+  {
+    end: 192,
+    gate: 3,
+    wig: z => 10 * bump(z, 176, 248),
+    tail: [
+      [190, 260],
+      [192, 276],
+      [190, 288],
+      [186, 292],
+    ],
+  },
+  {
+    end: 214,
+    gate: 3,
+    wig: z => wiggle(3, 0.12)(z) + 4 * bump(z, 176, 246),
+    tail: [
+      [216, 262],
+      [210, 278],
+      [198, 290],
+      [186, 292],
+    ],
+  },
+];
+const valleyX = (i, z) => {
+  const L = LANES[i],
+    top = LANE_X(i),
+    u = smooth((z - Z_BODY[0]) / (Z_BODY[1] - Z_BODY[0])),
+    ramp = smooth((z - 88) / 16) * smooth((246 - z) / 18),
+    // gore (mocvara, planina) velike zajednicke krivine (serpentine), uz reku i dole mirnije
+    amp = 3 + 10 * smooth((z - 94) / 12) * smooth((182 - z) / 12) + 3.5 * bump(z, 178, 252),
+    x = top + (L.end - top) * u + ramp * amp * Math.sin((z - 88) * 0.115) + (L.wig ? L.wig(z) : 0);
+  return Math.min(223, Math.max(9, x));
+};
+
+// Polilinija staze (gusta, korak ~1): grana k (-1, 0, +1) oko racve; rep do kapije ide pravim delovima.
+function lanePath(i, k = 0) {
+  const L = LANES[i],
+    g = GATES[L.gate],
+    pts = [];
+  for (let z = Z_BODY[0]; z <= Z_BODY[1]; z++) {
+    let x = valleyX(i, z);
+    if (L.fork && k) x += k * L.fork[2] * bump(z, L.fork[0], L.fork[1]);
+    pts.push([x, z]);
+  }
+  for (const p of [...L.tail, [g.x, g.z]]) {
+    const [x0, z0] = pts[pts.length - 1],
+      n = Math.ceil(Math.hypot(p[0] - x0, p[1] - z0));
+    for (let s = 1; s <= n; s++) pts.push([x0 + ((p[0] - x0) * s) / n, z0 + ((p[1] - z0) * s) / n]);
+  }
+  return pts;
+}
+const pathLen = pts => pts.reduce((a, p, j) => (j ? a + Math.hypot(p[0] - pts[j - 1][0], p[1] - pts[j - 1][1]) : 0), 0);
+// tacka na delu `f` (0..1) duzine i jedinicna normala (levo od smera kretanja: iduci na jug, +1 je zapad)
+function along(pts, f) {
+  const total = pathLen(pts);
+  let acc = 0;
+  for (let j = 1; j < pts.length; j++) {
+    const [x0, z0] = pts[j - 1],
+      [x1, z1] = pts[j],
+      l = Math.hypot(x1 - x0, z1 - z0);
+    if (acc + l >= f * total || j === pts.length - 1) {
+      const t = l ? (f * total - acc) / l : 0;
+      return {
+        x: x0 + (x1 - x0) * t,
+        z: z0 + (z1 - z0) * t,
+        nx: -(z1 - z0) / l,
+        nz: (x1 - x0) / l,
+        dx: (x1 - x0) / l,
+        dz: (z1 - z0) / l,
+      };
+    }
+    acc += l;
+  }
+  return null;
+}
 
 export default function generate() {
   const kind = new Array(W * H).fill('_'),
     level = new Uint8Array(W * H),
-    lock = new Uint8Array(W * H); // 1 = staza/trg/zid: kasniji koraci ga ne diraju
+    lock = new Uint8Array(W * H); // 1 = staza/zid/zgrada: kasniji koraci ga ne diraju
   const props = [];
   const at = (x, z) => z * W + x;
   const ok = (x, z) => x >= 0 && z >= 0 && x < W && z < H;
@@ -172,9 +378,8 @@ export default function generate() {
       z: r1(z),
       rot: r1(rot),
       ...extra,
-      ...(LIGHTS[model] ? { light: LIGHTS[model] } : {}),
+      ...(LIGHTS[model] && !extra.light ? { light: LIGHTS[model] } : {}),
     });
-  // Pravougaonik polja kao prepreka ispod props-a (X) ili druge vrste.
   const block = (x0, z0, w, h, k = 'X', l) => {
     for (let z = z0; z < z0 + h; z++)
       for (let x = x0; x < x0 + w; x++) carve(x, z, k, l ?? (level[at(x, z)] || 1), true);
@@ -186,96 +391,126 @@ export default function generate() {
         if (d <= r && ok(x, z)) fn(x, z, d);
       }
   };
-  const regionOf = (x, z) =>
-    z < Z_UP
-      ? 'tabor'
-      : z < Z_PLAZA
-        ? x < 116
-          ? 'mocvara'
-          : 'planina'
-        : z < Z_LOW
-          ? 'rusevine'
-          : z < Z_CASTLE
-            ? x < 116
-              ? 'suma'
-              : 'polje'
-            : 'zamak';
+  const regionOf = (x, z) => {
+    for (const r of REGIONS) {
+      const [rx, rz, rw, rh] = r.rect;
+      if (x >= rx && z >= rz && x < rx + rw && z < rz + rh) return r.id;
+    }
+    return null;
+  };
+  const inCastle = (x, z) => x >= CASTLE[0] && z >= CASTLE[1] && x < CASTLE[0] + CASTLE[2] && z < CASTLE[1] + CASTLE[3];
 
-  // 1) filer po oblasti: gust "zid" prirode izmedju hodnika (voda, drvece, stene, njive)
-  for (let z = PLAY[1]; z < Z_PLAY_END; z++)
+  // 1) staze kao polilinije; udaljenost svakog polja do svake staze (do 24 polja), za put, travu i pojas prepreke
+  const paths = LANES.map((L, i) => (L.fork ? [lanePath(i, -1), lanePath(i, 1)] : [lanePath(i)]));
+  const FAR = 36;
+  const dist = paths.map(() => new Float32Array(W * H).fill(FAR));
+  // tacna udaljenost do duzi (kvadrati, koren samo za bolje), u okviru +-FAR oko svake duzi
+  paths.forEach((ps, i) => {
+    const D = dist[i];
+    for (const pts of ps)
+      for (let j = 1; j < pts.length; j++) {
+        const [x0, z0] = pts[j - 1],
+          [x1, z1] = pts[j],
+          ex = x1 - x0,
+          ez = z1 - z0,
+          ll = ex * ex + ez * ez || 1e-9;
+        const bx0 = Math.max(0, Math.floor(Math.min(x0, x1) - FAR)),
+          bx1 = Math.min(W - 1, Math.ceil(Math.max(x0, x1) + FAR)),
+          bz0 = Math.max(0, Math.floor(Math.min(z0, z1) - FAR)),
+          bz1 = Math.min(H - 1, Math.ceil(Math.max(z0, z1) + FAR));
+        for (let z = bz0; z <= bz1; z++)
+          for (let x = bx0; x <= bx1; x++) {
+            const px = x + 0.5 - x0,
+              pz = z + 0.5 - z0,
+              t = Math.max(0, Math.min(1, (px * ex + pz * ez) / ll)),
+              dx = px - t * ex,
+              dz = pz - t * ez,
+              d2 = dx * dx + dz * dz,
+              q = z * W + x,
+              cur = D[q];
+            if (d2 < cur * cur) D[q] = Math.sqrt(d2);
+          }
+      }
+  });
+  const dmin = new Float32Array(W * H).fill(FAR),
+    owner = new Int8Array(W * H).fill(-1);
+  for (let q = 0; q < W * H; q++)
+    for (let i = 0; i < 8; i++) if (dist[i][q] < dmin[q]) ((dmin[q] = dist[i][q]), (owner[q] = i));
+  // udaljenost do najblize staze osim `i` (sela i farme jedne staze ne smeju prici drugoj)
+  const dOther = (q, i) => {
+    let m = FAR;
+    for (let j = 0; j < 8; j++) if (j !== i && dist[j][q] < m) m = dist[j][q];
+    return m;
+  };
+  // polje sme da bude prohodno za stazu i (proplanak) samo daleko od drugih staza i sa njene strane granice
+  // (Voronoi sa pojasom 3): dva proplanka razlicitih staza se tako nikad ne dodirnu
+  const mine = (q, i) => {
+    const o = dOther(q, i);
+    return o > M + RING + 0.5 && dist[i][q] < o - 3;
+  };
+  const laneLevel = (x, z) => (x >= 116 && z >= Z_UP && z < 158 ? 2 : 1);
+  const riverZ = x => 168 + 4 * Math.sin(x * 0.045) + 1.5 * Math.sin(x * 0.13);
+
+  // 2) filer po oblasti (dubina, iza pojasa prepreke): drvece, stene, voda, ruševine; nista prohodno, pa se kroz
+  //    njega ne prelazi sa staze na stazu. Prohodna polja prave samo staze i proplanci (sela, farme) ispod.
+  for (let z = Z_UP; z < Z_PLAY_END; z++)
     for (let x = 0; x < W; x++) {
       const r = regionOf(x, z),
         n = noise(x, z, 8, 1),
-        m = noise(x, z, 5, 2),
-        k = hash(x, z, 3);
-      if (r === 'mocvara') {
-        if (n < 0.42) set(x, z, '~', 0);
-        else if (n < 0.5) set(x, z, 's', 0);
-        else set(x, z, k < 0.5 ? 'T' : '.', m > 0.78 ? 2 : 1);
-      } else if (r === 'planina') {
-        const l = Math.min(4, 2 + Math.floor(n * 3.4));
-        if (m > 0.6 && l <= 3) set(x, z, k < 0.45 ? 'T' : '.', l);
-        else set(x, z, '#', l);
-      } else if (r === 'suma') {
-        const l = 1 + (n > 0.58 ? 1 : 0) + (n > 0.74 ? 1 : 0);
-        set(x, z, m > 0.7 && k < 0.75 ? '.' : k < 0.88 ? 'T' : '.', l);
-      } else if (r === 'polje') {
-        // njive u parcelama, izmedju njih zivice; ponegde livada
-        const px = Math.floor((x + 3) / 9),
-          pz = Math.floor((z + 2) / 7),
-          edge = (x + 3) % 9 === 0 || (z + 2) % 7 === 0,
-          field = hash(px, pz, 8) < 0.6;
-        set(x, z, edge ? (k < 0.55 ? 'T' : '.') : field ? 'f' : n > 0.72 && k < 0.4 ? 'T' : '.', 1);
-      } else if (r === 'rusevine') set(x, z, n > 0.7 && k < 0.6 ? 'T' : '.', 1);
-      else if (r === 'tabor') set(x, z, '#', 2);
-      else set(x, z, k < 0.75 ? 'T' : '.', 1); // oko zamka: sumarak
+        m = noise(x, z, 5, 2);
+      if (r === 'mocvara') set(x, z, n < 0.45 ? '~' : 'T', n < 0.45 ? 0 : 1);
+      else if (r === 'planina') {
+        const l = Math.min(4, 3 + Math.floor(n * 2.2));
+        set(x, z, m > 0.62 && l <= 3 ? 'T' : '#', m > 0.62 && l <= 3 ? 2 : l);
+      } else if (r === 'reka') set(x, z, 'T', 1);
+      else if (r === 'suma') set(x, z, 'T', 1 + (n > 0.66 ? 1 : 0));
+      else if (r === 'rusevine') set(x, z, m > 0.55 ? 'R' : 'T', 1 + (n > 0.6 ? 1 : 0));
+      else if (r === 'brda') {
+        const l = 1 + Math.floor(n * 2.6);
+        set(x, z, l >= 3 && m > 0.72 ? '#' : 'T', Math.min(l, 2));
+      } else if (r === 'zgariste') set(x, z, m > 0.68 ? 'R' : 'T', 1);
+      else if (r === 'zapad' || r === 'istok') set(x, z, 'T', 1);
+      else set(x, z, 'T', 1);
     }
-
-  // 2) reka kroz planinu (kanjon preko gornjih hodnika 5-8), sa plicakom i liticama uz obalu
-  for (let x = 116; x < W; x++) {
-    const zc = 121 + Math.sin(x * 0.09) * 3 + Math.sin(x * 0.23) * 1.2;
-    for (let z = Math.floor(zc - 7); z <= zc + 7; z++) {
+  // reka preko cele sirine (izmedju staza je voda, staze je prelaze mostom)
+  for (let x = 0; x < W; x++) {
+    const zc = riverZ(x);
+    for (let z = Math.floor(zc - 4); z <= zc + 4; z++) {
       const d = Math.abs(z + 0.5 - zc);
-      if (d < 2.3) set(x, z, '~', 0);
-      else if (d < 3.2) set(x, z, 's', 0);
-      else if (d < 5.5 && get(x, z) !== '~') set(x, z, '#', 3 + (hash(x, z, 5) < 0.4 ? 1 : 0));
+      if (d < 2.6) set(x, z, '~', 0);
+      else if (d < 3.6 && hash(x, z, 7) < 0.6) set(x, z, 'T', 1);
     }
   }
-
-  // 3) hodnici: put sa ivicom od kaldrme i niski zidovi; preko reke most (b), voda ispod zidova
-  const lanes = [];
-  for (let i = 0; i < 8; i++) {
-    const cx = LANE_X(i);
-    for (const [z0, z1] of [
-      [Z_UP, Z_PLAZA],
-      [Z_LOW, Z_CASTLE],
-    ])
-      for (let z = z0; z < z1; z++)
-        for (let x = cx - 5; x <= cx + 4; x++) {
-          // u mocvari je hodnik nasip (suvo), preko reke u planini most
-          const wet = regionOf(x, z) !== 'mocvara' && (get(x, z) === '~' || get(x, z) === 's');
-          if (x === cx - 5 || x === cx + 4) carve(x, z, wet ? '~' : 'Z', wet ? 0 : 1, true);
-          else carve(x, z, wet ? 'b' : x === cx - 4 || x === cx + 3 ? 'c' : ',', 1, true);
-        }
-    // baklje na zidovima hodnika (svakih 12 polja, naizmenicno levo/desno)
-    for (const [z0, z1] of [
-      [Z_UP, Z_PLAZA],
-      [Z_LOW, Z_CASTLE],
-    ])
-      for (let z = z0 + 6; z < z1 - 3; z += 12) {
-        const x = (z / 12) % 2 < 1 ? cx - 5 : cx + 4;
-        if (get(x, z) === 'Z') prop('baklja', x + 0.5, z + 0.5, 0);
+  // vodopad: potok sa planine (litica izmedju 6. i 7. staze) pada u reku
+  const FALL = { x: 164.5, z: 146 };
+  for (let z = 132; z < 166; z++)
+    for (let x = 161; x < 168; x++) {
+      const q = at(x, z);
+      if (dmin[q] <= M + RING) continue;
+      const cx = 164 + Math.sin(z * 0.3) * 0.6,
+        d = Math.abs(x + 0.5 - cx);
+      if (d < 1.6) set(x, z, '~', z < FALL.z ? 3 : 0);
+      else set(x, z, '#', z < FALL.z ? 4 : 2);
+    }
+  // ostrva racvi: jezero, brdo sa osmatracnicom, ruševina
+  LANES.forEach((L, i) => {
+    if (!L.fork) return;
+    const [z0, z1, off, what] = L.fork;
+    for (let z = z0; z <= z1; z++) {
+      const cx = valleyX(i, z),
+        half = off * bump(z, z0, z1);
+      for (let x = Math.floor(cx - half); x <= cx + half; x++) {
+        const q = at(x, z);
+        if (dmin[q] <= M) continue;
+        if (what === 'selo') set(x, z, z > z1 - 14 && dmin[q] > M + 1.2 ? '~' : 'T', z > z1 - 14 ? 0 : 1);
+        else if (what === 'brdo') set(x, z, dmin[q] > M + 2 ? '#' : 'T', dmin[q] > M + 2 ? 3 : 2);
+        else set(x, z, dmin[q] > M + 1.5 ? 'R' : 'T', 2);
       }
-  }
-  // mostovi preko reke (jedan prop po hodniku, duz z)
-  for (let i = 4; i < 8; i++) {
-    const cx = LANE_X(i);
-    const zs = [];
-    for (let z = Z_UP; z < Z_PLAZA; z++) if (get(cx, z) === 'b') zs.push(z);
-    if (zs.length) prop('most', cx, (zs[0] + zs[zs.length - 1] + 1) / 2, 0, { far: 1, dy: -0.83 }); // dy: paluba modela je 0,83 iznad korena
-  }
+    }
+  });
 
-  // 4) tabor: 8 dvorista kasarni u nizu, palisade i satori izmedju njih
+  // 3) tabor: 8 dvorista kasarni u nizu, palisade i satori izmedju njih (isto kao v3)
+  const lanes = [];
   for (let x = 0; x < W; x++) for (let z = PLAY[1]; z < Z_TABOR + 1; z++) carve(x, z, '#', 2, true);
   for (let i = 0; i < 8; i++) {
     const cx = LANE_X(i);
@@ -285,7 +520,6 @@ export default function generate() {
         const road = x >= cx - 3 && x < cx + 3 && z >= 74;
         carve(x, z, d < 5.5 ? '=' : road ? ',' : '.', 1, true);
       }
-    // palisade sa strane dvorista, prepreka sa satorima izmedju dva dvorista
     for (let z = Z_TABOR + 1; z < Z_UP; z++) {
       carve(cx - 9, z, 'Z', 1, true);
       carve(cx + 8, z, 'Z', 1, true);
@@ -303,99 +537,44 @@ export default function generate() {
       prop('sator', cx + 12, 82, Math.PI + hash(i, 2) * 0.6 - 0.3, { far: 1 });
       prop('kosti', cx + 10.5, 88.5, hash(i, 3) * 6);
     }
-    const order = ORDER_SEQ.indexOf(i) + 1;
-    lanes.push({
-      id: `staza-${i + 1}`,
-      order,
-      spawn: { x: cx, z: 84 },
-      barracks: { x: cx, z: 69.5 },
-      iceTower: { x: cx + 5, z: 79.5 },
-      gate: `kapija-${i + 1}`,
-      corridor: [
-        [cx - 4, Z_UP, 8, Z_PLAZA - Z_UP],
-        [cx - 4, Z_LOW, 8, Z_CASTLE - Z_LOW],
-      ],
-    });
   }
-  // levo i desno od tabora: stene
   for (let z = Z_TABOR + 1; z < Z_UP; z++)
     for (let x = 0; x < W; x++)
       if (x < LANE_X(0) - 9 || x > LANE_X(7) + 8) carve(x, z, '#', 2 + (hash(x, z) < 0.3), true);
 
-  // 5) centralni trg (rusevine): 8 pravih puteva od gornjeg do donjeg hodnika, trava izmedju (skuplja za flow
-  // field, pa cudovista ne prelaze na susednu stazu), kameni trg u sredini sa kipom i retkom prodavnicom
-  for (let z = Z_PLAZA; z < Z_LOW; z++)
-    for (let x = 0; x < W; x++) {
-      const edge = x < 2 || x >= W - 2;
-      if (edge) carve(x, z, '#', 2, true);
-    }
-  for (let i = 0; i < 8; i++) {
-    const cx = LANE_X(i);
-    for (let z = Z_PLAZA; z < Z_LOW; z++)
-      for (let x = cx - 3; x < cx + 3; x++) carve(x, z, x === cx - 3 || x === cx + 2 ? 'c' : ',', 1, true);
-  }
-  const PZ = 173; // sredina trga
-  disc(116, PZ, 9.5, (x, z) => carve(x, z, '=', 1, true));
-  for (let z = Z_PLAZA; z < Z_LOW; z++)
-    for (let x = 107; x < 125; x++) if (get(x, z) !== '=' && !lock[at(x, z)]) carve(x, z, '.', 1, true);
-  block(115, 162, 3, 3, 'X'); // kip
-  prop('kip', 116.5, 163.5, 0, { far: 1 });
-  block(114, 178, 4, 4, 'S'); // retka prodavnica
-  prop('kula-retko', 116, 180, 0, { far: 1 });
-  for (const [x, z] of [
-    [109.5, 167.5],
-    [122.5, 167.5],
-    [109.5, 182.5],
-    [122.5, 182.5],
-  ])
-    prop('fenjer', x, z, 0);
-  // rusevine po trgu: lukovi, stubovi, zidovi (na X poljima izmedju puteva, uz ivice trga)
-  for (let i = 0; i < 7; i++) {
-    const mx = LANE_X(i) + 12; // sredina trake izmedju dva puta
-    if (mx > 100 && mx < 132) continue; // sredina je trg
-    const top = hash(i, 9) < 0.5;
-    if (top) {
-      block(mx - 3, Z_PLAZA + 1, 5, 1);
-      prop('luk', mx - 0.5, Z_PLAZA + 1.5, 0, { far: 1 });
-    } else {
-      block(mx - 2, Z_LOW - 3, 3, 1);
-      prop('zid-rusevina', mx - 0.5, Z_LOW - 2.5, 0);
-    }
-    for (const [dx, dz, m] of [
-      [-3, 9, 'stub'],
-      [3, 13, 'stub-srusen'],
-      [-2, 31, 'stub-srusen'],
-      [3, 27, 'stub'],
-    ]) {
-      const x = mx + dx,
-        z = Z_PLAZA + dz;
-      block(x, z, 1, 1);
-      prop(m, x + 0.5, z + 0.5, hash(x, z) * 6);
-    }
-    block(mx - 1, Z_PLAZA + 20, 3, 1);
-    prop('zid-rusevina', mx + 0.5, Z_PLAZA + 20.5, 0);
-  }
-
-  // 6) zamak: zidine (2 polja), kapije prema hodnicima, dvoriste sa kamenim trgom oko bunara i 4 kule-prodavnice
+  // 4) zamak: zidine (2 polja), 4 kapije, dvoriste sa kamenim trgom oko bunara i 4 kule-prodavnice
   const [kx, kz, kw, kh] = CASTLE;
   for (let z = kz; z < kz + kh; z++)
     for (let x = kx; x < kx + kw; x++) {
       const wall = z < kz + 2 || z >= kz + kh - 2 || x < kx + 2 || x >= kx + kw - 2;
       carve(x, z, wall ? 'Z' : '.', 1, true);
     }
+  for (let z = kz + kh; z < Z_PLAY_END; z++) for (let x = kx; x < kx + kw; x++) carve(x, z, 'T', 1, true);
   const gates = [],
     towers = [];
-  for (let i = 0; i < 8; i++) {
-    const cx = LANE_X(i);
-    for (let z = kz; z < kz + 2; z++) for (let x = cx - 3; x < cx + 3; x++) carve(x, z, 'k', 1, true);
-    gates.push({ id: `kapija-${i + 1}`, x: cx, z: kz + 1, w: 6, rot: r1(Math.PI), lane: `staza-${i + 1}` });
-    for (const [side, dx] of [
-      ['l', -4],
-      ['d', 4],
+  GATES.forEach((g, gi) => {
+    const fz = Math.round(Math.cos(g.rot));
+    // otvor 6 polja preko zida
+    for (let a = -3; a < 3; a++)
+      for (let d = 0; d < 2; d++) {
+        const x = fz ? g.x + a : g.x - 1 + d,
+          z = fz ? g.z - 1 + d : g.z + a;
+        carve(Math.floor(x), Math.floor(z), 'k', 1, true);
+      }
+    const served = LANES.map((L, i) => (L.gate === gi ? `staza-${i + 1}` : null)).filter(Boolean);
+    gates.push({ id: g.id, x: g.x, z: g.z, w: 6, rot: r3(g.rot), lane: served[0], lanes: served });
+    for (const [side, s] of [
+      ['l', -1],
+      ['d', 1],
     ])
-      towers.push({ id: `odbrana-${i + 1}-${side}`, x: cx + dx, z: kz + 1, kind: 'odbrana', wall: `kapija-${i + 1}` });
-  }
-  // ugaone kule zamka (ukras, ne pucaju) na 3x3 zida
+      towers.push({
+        id: `odbrana-${g.side}-${side}`,
+        x: fz ? g.x + s * 4 : g.x,
+        z: fz ? g.z : g.z + s * 4.5,
+        kind: 'odbrana',
+        wall: g.id,
+      });
+  });
   for (const [x, z] of [
     [kx, kz],
     [kx + kw - 3, kz],
@@ -405,7 +584,6 @@ export default function generate() {
     block(x, z, 3, 3, 'Z');
     prop('kula-zamak', x + 1.5, z + 1.5, z > kz ? Math.PI : 0, { far: 1 });
   }
-  // putevi od kapija ka trgu oko bunara (kaldrma), pa cudovista idu putem, ne kroz travu
   const road = (x0, z0, x1, z1, wdt = 1.6) => {
     const len = Math.hypot(x1 - x0, z1 - z0);
     for (let s = 0; s <= len; s += 0.3) {
@@ -416,193 +594,499 @@ export default function generate() {
       });
     }
   };
-  for (let i = 0; i < 8; i++) {
-    const cx = LANE_X(i);
-    road(cx, kz + 2, cx, kz + 7);
-    road(cx, kz + 7, WELL.x + (cx - WELL.x) * 0.4, WELL.z - 11);
+  for (const g of GATES) {
+    const fx = Math.round(Math.sin(g.rot)),
+      fz = Math.round(Math.cos(g.rot)),
+      ix = g.x - fx * 6,
+      iz = g.z - fz * 6; // 6 polja unutra
+    road(g.x - fx * 2, g.z - fz * 2, ix, iz);
+    road(ix, iz, WELL.x + (ix - WELL.x) * 0.35, WELL.z + (iz - WELL.z) * 0.35);
   }
   disc(WELL.x, WELL.z, 12.5, (x, z, d) => carve(x, z, d > 11.5 ? 'c' : '=', 1, true));
   for (let z = WELL.z - 2; z < WELL.z + 2; z++) for (let x = WELL.x - 2; x < WELL.x + 2; x++) carve(x, z, 'W', 1, true);
   prop('well', WELL.x, WELL.z, 0, { far: 1 });
-  const SHOP_KINDS = [
+  const shops = [];
+  for (const [k, dx, dz] of [
     ['oruzje', -18.5, -8.5],
     ['oklop', 18.5, -8.5],
     ['knjige', -18.5, 8.5],
     ['napici', 18.5, 8.5],
-  ];
-  const shops = [];
-  for (const [k, dx, dz] of SHOP_KINDS) {
+  ]) {
     const x = WELL.x + dx,
       z = WELL.z + dz;
     disc(x, z, 3.4, (cx, cz) => carve(cx, cz, '=', 1, true));
     road(x - Math.sign(dx) * 2, z, WELL.x + Math.sign(dx) * 11, WELL.z + Math.sign(dz) * 3, 1.2);
     block(Math.floor(x - 1.5), Math.floor(z - 1.5), 3, 3, 'S');
-    prop(`kula-${k}`, x, z, dz < 0 ? 0 : 0, { far: 1 });
+    prop(`kula-${k}`, x, z, 0, { far: 1 });
     shops.push({ id: `prodavnica-${k}`, kind: k, x, z, r: 3.5 });
   }
-  shops.push({ id: 'prodavnica-retko', kind: 'retko', x: 116, z: 180, r: 4 });
   for (let a = 0; a < 8; a++) {
     const ang = ((a + 0.5) / 8) * Math.PI * 2;
     prop('fenjer', WELL.x + Math.cos(ang) * 6.5, WELL.z + Math.sin(ang) * 6.5, 0);
   }
-  // juzni deo dvorista: kuce uz juzni zid, bastice i vocke; sever ostaje prazan za borbu kod kapija
-  for (const hx of [16, 30, 44, 160, 174, 188, 202]) {
+  // juzni deo dvorista: kuce uz juzni zid i bastice (sever ostaje prazan za borbu kod kapija)
+  for (const hx of [60, 72, 152, 164]) {
     block(hx, kz + kh - 8, 4, 3, 'B');
-    prop(hash(hx, 1) < 0.5 ? 'kuca' : 'kuca-mala', hx + 2, kz + kh - 6.5, 0, { far: 1 });
+    prop(hash(hx, 1) < 0.5 ? 'kuca' : 'kuca-mala', hx + 2, kz + kh - 6.5, 0, { far: 1, fx: 'dim' });
     for (let x = hx - 1; x < hx + 5; x++) carve(x, kz + kh - 4, 'f', 1, true);
   }
-  // vocnjaci i bastice u juznim uglovima dvorista (ograde, stogovi), cvetne leje uz trg
-  for (const [ox, oz] of [
-    [34, 298],
-    [66, 306],
-    [166, 306],
-    [198, 298],
-  ]) {
-    disc(ox, oz, 5, (x, z) => {
-      if (!lock[at(x, z)] && (x + z) % 3 === 0 && hash(x, z, 51) < 0.7) carve(x, z, 'T', 1, true);
-    });
-    prop('stog', ox + 6.5, oz - 3.5, hash(ox, oz) * 3);
-  }
   for (const [gx, gz] of [
-    [80, 304],
-    [146, 304],
+    [86, 308],
+    [138, 308],
   ]) {
-    for (let z = gz; z < gz + 5; z++) for (let x = gx; x < gx + 8; x++) carve(x, z, 'f', 1, true);
-    for (let x = gx; x < gx + 8; x++) (prop('ograda', x + 0.5, gz - 0.4, 0), prop('ograda', x + 0.5, gz + 5.4, 0));
+    for (let z = gz; z < gz + 4; z++) for (let x = gx; x < gx + 8; x++) carve(x, z, 'f', 1, true);
+    for (let x = gx; x < gx + 8; x++) (prop('ograda', x + 0.5, gz - 0.4, 0), prop('ograda', x + 0.5, gz + 4.4, 0));
   }
-  // baklje na juznom zidu (zid je nizi prema kameri, baklje ga oznacavaju)
   for (let x = kx + 10; x < kx + kw - 8; x += 14) prop('baklja', x + 0.5, kz + kh - 1.5, 0);
 
-  // 7) bocne staze do farmi (levo i desno od hodnika): sa krila trga gore u mocvaru/planinu, dole u sumu/polje
-  const farms = [],
-    teleports = [];
-  const trail = pts => {
-    for (let k = 0; k + 1 < pts.length; k++) {
-      const [x0, z0] = pts[k],
-        [x1, z1] = pts[k + 1],
-        len = Math.hypot(x1 - x0, z1 - z0);
-      for (let s = 0; s <= len; s += 0.3) {
-        const px = x0 + ((x1 - x0) * s) / len,
-          pz = z0 + ((z1 - z0) * s) / len;
-        disc(px, pz, 1.7, (x, z) => {
-          if (x > 1 && x < W - 2) carve(x, z, ',', 1, true);
-        });
-        disc(px, pz, 3, (x, z) => {
-          if (x > 1 && x < W - 2 && !lock[at(x, z)]) carve(x, z, '.', 1);
-        });
+  // 5) staze: put (kaldrma uz ivicu), trava do M, pa pojas prepreke; preko reke most. Nivo: planina 2, inace 1.
+  for (let z = Z_UP; z < Z_PLAY_END; z++)
+    for (let x = 1; x < W - 1; x++) {
+      const q = at(x, z);
+      if (lock[q]) continue;
+      const d = dmin[q];
+      if (d > M + RING) continue;
+      if (d > M) {
+        // pojas prepreke: drvo ili stena po oblasti (voda ostaje voda)
+        if (kind[q] !== '~' && kind[q] !== '#' && kind[q] !== 'R') set(x, z, 'T', Math.max(level[q], 1));
+        continue;
       }
+      // reka: put preko nje je most, trava uz most ostaje voda; u mocvari je staza nasip (bara uz nju je plicak)
+      const wet = kind[q] === '~',
+        river = wet && Math.abs(z + 0.5 - riverZ(x)) < 2.7;
+      const lv = laneLevel(x, z);
+      if (d <= 2.2) carve(x, z, river ? 'b' : ',', lv);
+      else if (d <= 3.0) carve(x, z, river ? 'b' : 'c', lv);
+      else if (!river) carve(x, z, wet ? 's' : '.', wet ? 0 : lv);
     }
-  };
-  const camp = (id, x, z, tier, theme) => {
-    disc(x, z, 7, (cx, cz, d) => {
-      if (cx > 1 && cx < W - 2 && !(lock[at(cx, cz)] && get(cx, cz) !== ',')) carve(cx, cz, d < 3 ? ',' : '.', 1, true);
-    });
-    farms.push({ id, x, z, r: 6, tier });
-    block(Math.floor(x) - 1, Math.floor(z) - 1, 1, 1);
-    prop('lomaca', Math.floor(x) - 0.5, Math.floor(z) - 0.5, 0, { fx: 'dim' });
-    const side = x < W / 2 ? -1 : 1;
-    block(Math.floor(x + side * 4) - 1, Math.floor(z) - 4, 2, 2);
-    prop(theme === 'mocvara' ? 'koliba' : 'sator', Math.floor(x + side * 4), Math.floor(z) - 3, side > 0 ? 0.4 : -0.4, {
-      far: 1,
-    });
-    prop('kosti', x + 2.5, z + 2.5, 1.2);
-  };
-  const pad = (id, x, z) => {
-    for (let cz = Math.floor(z) - 1; cz <= Math.floor(z) + 1; cz++)
-      for (let cx = Math.floor(x) - 1; cx <= Math.floor(x) + 1; cx++) carve(cx, cz, '=', 1, true);
-    teleports.push({ id, x: Math.floor(x) + 0.5, z: Math.floor(z) + 0.5 });
-    prop('teleport-kamen', Math.floor(x) + 0.5, Math.floor(z) + 0.5, 0, { far: 1 });
-  };
-  for (const side of [-1, 1]) {
-    const sx = side < 0 ? 13 : W - 13,
-      s = side < 0 ? 'z' : 'i';
-    trail([
-      [sx, 172],
-      [sx + side * 2, 160],
-      [sx - side * 3, 140],
-      [sx + side * 2, 122],
-      [sx, 112],
-    ]);
-    trail([
-      [sx, 172],
-      [sx - side * 2, 190],
-      [sx + side * 3, 208],
-      [sx - side * 2, 222],
-      [sx, 230],
-    ]);
-    camp(`farma-${s}-gore`, sx, 110, 3, side < 0 ? 'mocvara' : 'planina');
-    camp(`farma-${s}-trg`, sx, 172, 2, 'rusevine');
-    camp(`farma-${s}-dole`, sx, 232, 1, side < 0 ? 'suma' : 'polje');
-    pad(`teleport-${s}-gore`, sx, 117);
-    pad(`teleport-${s}-trg`, sx, 180);
-    pad(`teleport-${s}-dole`, sx, 239);
-  }
-  pad('teleport-trg', 116, 189);
-  for (let i = 0; i < 8; i++) pad(`teleport-staza-${i + 1}`, LANE_X(i), 226);
 
-  // 8) orijentiri u trakama izmedju hodnika (clearing + prop), jedan po oblasti
-  const landmarks = [
-    { id: 'kip-junaka', kind: 'kip', x: 116.5, z: 163.5, name: 'Kip junaka' },
-    { id: 'retka-kula', kind: 'prodavnica', x: 116, z: 180, name: 'Retka prodavnica' },
-  ];
-  const landmark = (id, model, name, x, z, fw, fh, l = 1) => {
-    disc(x, z, Math.max(fw, fh) / 2 + 2.5, (cx, cz) => carve(cx, cz, '.', l));
+  // 6) mostovi (jedan prop po prelazu reke), baklje uz put
+  const meta = paths.map(ps => ps[0]);
+  meta.forEach(pts => {
+    let run = [];
+    const flush = () => {
+      if (run.length > 2) {
+        const a = run[0],
+          b = run[run.length - 1];
+        prop('most', (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, Math.atan2(b[0] - a[0], b[1] - a[1]), { far: 1, dy: -0.83 });
+      }
+      run = [];
+    };
+    for (const p of pts) {
+      if (get(Math.floor(p[0]), Math.floor(p[1])) === 'b') run.push(p);
+      else flush();
+    }
+    flush();
+    // baklje na stubu uz put, naizmenicno levo/desno (svakih ~16 polja)
+    for (let f = 0.04, k = 0; f < 0.97; f += 16 / pathLen(pts), k++) {
+      const p = along(pts, f),
+        s = k % 2 ? 1 : -1,
+        x = p.x + p.nx * s * 4.2,
+        z = p.z + p.nz * s * 4.2;
+      if (get(Math.floor(x), Math.floor(z)) === '.' && !inCastle(x, z)) prop('baklja-stub', x, z, 0);
+    }
+  });
+
+  // 6b) orijentiri i ukrasi u dubini (iza pojasa prepreke, ne prohodni): kip, osmatracnice, stari hrast,
+  //    vodopad, ruševine tvrdjave pred zamkom, spaljene kuce na zgaristu, koliba u mocvari
+  const landmarks = [];
+  const deep = (x, z) => dmin[at(Math.floor(x), Math.floor(z))] > M + RING + 0.5;
+  const landmark = (id, model, name, x, z, fw, fh, l) => {
+    disc(x, z, Math.max(fw, fh) / 2 + 2, (cx, cz) => {
+      if (deep(cx, cz) && !lock[at(cx, cz)]) set(cx, cz, 'R', l ?? level[at(cx, cz)]);
+    });
     block(Math.floor(x - fw / 2), Math.floor(z - fh / 2), fw, fh, 'X', l);
     prop(model, x, z, 0, { far: 1 });
     landmarks.push({ id, kind: model, x, z, name });
   };
-  landmark('stari-hrast', 'stari-hrast', 'Stari hrast', 68, 226, 5, 5);
-  landmark('vetrenjaca', 'vetrenjaca', 'Vetrenjača', 164.5, 220.5, 3, 3);
-  landmark('osmatracnica', 'osmatracnica', 'Osmatračnica', 188.5, 104.5, 3, 3, 3);
-  landmark('koliba-vestice', 'koliba', 'Koliba u močvari', 68.5, 134.5, 3, 3);
+  landmark('kip-junaka', 'kip', 'Kip junaka', 116.5, 250.5, 3, 3);
+  landmark('osmatracnica', 'osmatracnica', 'Osmatračnica', valleyX(5, 210) + 0.5, 210.5, 3, 3, 3);
+  landmark('osmatracnica-planina', 'osmatracnica', 'Stara stražara', 188.5, 104.5, 3, 3, 3);
+  landmark('stari-hrast', 'stari-hrast', 'Stari hrast', 62, 214, 5, 5);
+  landmark('koliba-vestice', 'koliba', 'Koliba u močvari', 92.5, 136.5, 3, 3);
+  landmarks.push({ id: 'vodopad', kind: 'vodopad', x: FALL.x, z: FALL.z, name: 'Vodopad' });
+  prop('vodopad', FALL.x, FALL.z, 0, { far: 1 });
+  // 7) proplanci uz stazu (sela, farme, prodavnica): prohodno samo daleko od drugih staza (pojas ostaje)
+  const clearing = (i, cx, cz, r, k = '.') =>
+    disc(cx, cz, r, (x, z) => {
+      const q = at(x, z);
+      if (lock[q] || x < 2 || x > W - 3 || inCastle(x, z)) return;
+      if (!mine(q, i)) return;
+      carve(x, z, k, laneLevel(x, z));
+    });
+  const trail = (i, x0, z0, x1, z1) => {
+    const len = Math.hypot(x1 - x0, z1 - z0);
+    for (let s = 0; s <= len; s += 0.4) clearing(i, x0 + ((x1 - x0) * s) / len, z0 + ((z1 - z0) * s) / len, 1.4, ',');
+  };
+  // tacka pored staze i: deo duzine f, sa strane `side` (+1 desno od smera), na udaljenosti off
+  const beside = (i, f, side, off) => {
+    const p = along(meta[i], f);
+    return { x: p.x + p.nx * side * off, z: p.z + p.nz * side * off, p };
+  };
 
-  // 9) kuce i ograde u polju (traka izmedju hodnika), rusevine u mocvari
-  for (let i = 4; i < 8; i++) {
-    const mx = LANE_X(i) + 12;
-    if (mx > W - 6) continue;
-    for (const [dz, rot] of [
-      [204, 0],
-      [244, Math.PI],
-    ]) {
-      if (Math.abs(mx - 164.5) < 6 && Math.abs(dz - 220) < 10) continue;
-      for (let z = dz - 3; z < dz + 5; z++) for (let x = mx - 5; x < mx + 5; x++) carve(x, z, '.', 1);
-      block(mx - 2, dz, 4, 3, 'B');
-      prop(hash(mx, dz) < 0.5 ? 'kuca' : 'kuca-mala', mx, dz + 1.5, rot, { far: 1 });
-      for (let x = mx - 4; x < mx + 4; x++) prop('ograda', x + 0.5, dz + 4.5, 0);
+  // 7a) predstraze: 2-4 po stazi (duze staze vise), na proplanku uz put, otisak 2x2 (zatvara polja)
+  const OUTPOSTS = [
+    [0.22, 0.5, 0.78],
+    [0.3, 0.7],
+    [0.2, 0.46, 0.66, 0.86],
+    [0.35, 0.8],
+    [0.4, 0.78],
+    [0.2, 0.42, 0.62, 0.86],
+    [0.32, 0.78],
+    [0.25, 0.55, 0.82],
+  ];
+  const OUTPOST_NAMES = {
+    mocvara: 'u močvari',
+    planina: 'na planini',
+    reka: 'kod reke',
+    suma: 'u šumi',
+    rusevine: 'kod ruševina',
+    brda: 'na brdima',
+    zgariste: 'na zgarištu',
+    zapad: 'na zapadu',
+    istok: 'na istoku',
+  };
+  const outposts = [];
+  OUTPOSTS.forEach((fs, i) => {
+    fs.forEach((f, n) => {
+      // strana sa vise mesta (dalje od druge staze)
+      let best = null;
+      for (const side of [1, -1]) {
+        const c = beside(i, f, side, 6.2),
+          q = at(Math.floor(c.x), Math.floor(c.z)),
+          room = dOther(q, i);
+        if (!best || room > best.room) best = { ...c, side, room };
+      }
+      const x = Math.round(best.x),
+        z = Math.round(best.z);
+      clearing(i, x, z, 2.8);
+      block(Math.floor(x) - 1, Math.floor(z) - 1, 2, 2, 'X');
+      const region = regionOf(Math.floor(x), Math.floor(z)),
+        base = `${OUTPOST_NAMES[region] ?? 'uz stazu'} (${i + 1}. staza)`,
+        same = outposts.filter(o => o.lane === `staza-${i + 1}` && o.name.startsWith(base)).length;
+      outposts.push({
+        id: `predstraza-${i + 1}-${n + 1}`,
+        kind: 'predstraza',
+        lane: `staza-${i + 1}`,
+        name: same ? `${base.slice(0, -1)}, ${['', 'II', 'III', 'IV'][same]})` : base, // "u močvari (3. staza, II)"
+        model: BUILDING_KINDS.predstraza.model,
+        ruin: BUILDING_KINDS.predstraza.ruin,
+        light: LIGHTS.predstraza,
+        x,
+        z,
+        rot: r1(Math.atan2(best.p.x - x, best.p.z - z)),
+      });
+      prop('zastava', x + best.p.dx * 2.2, z + best.p.dz * 2.2, 0);
+    });
+  });
+
+  // 7b) sela: proplanak uz stazu (prednja sela blizu puta, mirna dalje, stazicom), kuce na krugu oko sredine
+  // Selo: { lane, f, side, off } = pored staze (deo duzine, strana, udaljenost od puta), { zc, dx } = od sredine
+  // doline staze na visini zc (racva: dx 0 je ostrvo izmedju grana) ili { at: [x, z] }. calm = dalje od puta,
+  // stazicom (cudovista ga ne vide sa puta, pa retko gori).
+  const VILLAGES = [
+    {
+      id: 'vrbica',
+      name: 'Vrbica',
+      lane: 0,
+      f: 0.17,
+      side: 1,
+      off: 15,
+      calm: true,
+      r: 7.5,
+      houses: ['koliba', 'koliba', 'kuca-mala', 'koliba'],
+      decor: ['stog', 'lomaca', 'bure'],
+    },
+    {
+      id: 'seliste',
+      name: 'Selište',
+      lane: 0,
+      at: [24, 306],
+      calm: true,
+      r: 7.5,
+      houses: ['kuca', 'kuca-mala', 'staja', 'koliba'],
+      decor: ['stog', 'kola', 'sanduci'],
+    },
+    {
+      id: 'brezje',
+      name: 'Brezje',
+      lane: 2,
+      zc: 210,
+      dx: 0,
+      r: 10,
+      houses: ['krcma', 'kuca', 'koliba', 'koliba'],
+      decor: ['bunarce', 'tezga', 'stog', 'kola'],
+    },
+    {
+      id: 'dubrava',
+      name: 'Dubrava',
+      lane: 2,
+      f: 0.88,
+      side: 1,
+      off: 11,
+      r: 7.5,
+      houses: ['krcma', 'kuca', 'kovacnica', 'kuca-mala'],
+      decor: ['tezga', 'bure', 'sanduci', 'kola'],
+    },
+    {
+      id: 'lipovac',
+      name: 'Lipovac',
+      lane: 4,
+      f: 0.84,
+      side: 1,
+      off: 11,
+      r: 7,
+      houses: ['kuca', 'kovacnica', 'kuca-mala', 'koliba'],
+      decor: ['bunarce', 'stog'],
+    },
+    {
+      id: 'zabrdje',
+      name: 'Zabrđe',
+      lane: 5,
+      zc: 211,
+      dx: 22,
+      calm: true,
+      r: 8.5,
+      houses: ['vetrenjaca', 'kuca', 'zvonik', 'kuca-mala'],
+      decor: ['stog', 'stog', 'kola', 'bunarce'],
+    },
+    {
+      id: 'rakita',
+      name: 'Rakita',
+      lane: 5,
+      f: 0.9,
+      side: -1,
+      off: 11,
+      r: 7,
+      houses: ['kuca', 'kovacnica', 'kuca-mala', 'koliba'],
+      decor: ['tezga', 'bure', 'sanduci'],
+    },
+    {
+      id: 'jasenovo',
+      name: 'Jasenovo',
+      lane: 7,
+      at: [208, 306],
+      calm: true,
+      r: 7.5,
+      houses: ['kuca', 'krcma', 'kuca-mala', 'staja'],
+      decor: ['stog', 'kola', 'bure'],
+    },
+  ];
+  const villages = [];
+  for (const v of VILLAGES) {
+    let c;
+    if (v.zc !== undefined) {
+      const vx = valleyX(v.lane, v.zc),
+        F = LANES[v.lane].fork,
+        half = F ? F[2] * bump(v.zc, F[0], F[1]) : 0;
+      c = { x: vx + v.dx, z: v.zc, p: { x: vx + (v.dx ? Math.sign(v.dx) * half : -half), z: v.zc } };
+    } else if (v.at) {
+      // zadata sredina; stazica do najblize tacke puta
+      const p = meta[v.lane].reduce((b, q) =>
+        Math.hypot(q[0] - v.at[0], q[1] - v.at[1]) < Math.hypot(b[0] - v.at[0], b[1] - v.at[1]) ? q : b,
+      );
+      c = { x: v.at[0], z: v.at[1], p: { x: p[0], z: p[1] } };
+    } else c = beside(v.lane, v.f, v.side, v.off);
+    const cx = Math.floor(c.x) + 0.5,
+      cz = Math.floor(c.z) + 0.5;
+    const owned = (x, z) => mine(at(x, z), v.lane);
+    if (v.calm) trail(v.lane, c.p.x, c.p.z, cx, cz);
+    clearing(v.lane, cx, cz, v.r);
+    const buildings = [];
+    // kuce: prvo mesto (od sredine ka ivici) gde ceo otisak i jedno polje oko njega su slobodna trava sela i
+    // daleko od puta; ulaz gleda ka sredini sela
+    const a0 = Math.atan2(c.p.z - cz, c.p.x - cx);
+    v.houses.forEach((hk, n) => {
+      const K = BUILDING_KINDS[hk],
+        [w, d] = K.size;
+      const cand = [];
+      for (let hz = Math.floor(cz - v.r); hz <= cz + v.r; hz++)
+        for (let hx = Math.floor(cx - v.r); hx <= cx + v.r; hx++) {
+          const bx = hx + w / 2,
+            bz = hz + d / 2,
+            ang = Math.atan2(bz - cz, bx - cx),
+            spread = Math.abs(
+              ((ang - a0 - (n + 0.5) * ((Math.PI * 2) / v.houses.length) + Math.PI * 5) % (Math.PI * 2)) - Math.PI,
+            );
+          cand.push({ hx, hz, k: Math.abs(Math.hypot(bx - cx, bz - cz) - v.r * 0.55) + (Math.PI - spread) * 1.5 });
+        }
+      cand.sort((p, q) => p.k - q.k);
+      for (const { hx, hz } of cand) {
+        let fits = true;
+        for (let z = hz - 1; z <= hz + d && fits; z++)
+          for (let x = hx - 1; x <= hx + w && fits; x++) {
+            const q = at(x, z);
+            if (kind[q] !== '.' || !owned(x, z) || dmin[q] <= M + 0.5) fits = false;
+          }
+        if (!fits) continue;
+        if (K.blocks) block(hx, hz, w, d, 'B');
+        const bx = hx + w / 2,
+          bz = hz + d / 2,
+          rot = r1(Math.atan2(cx - bx, cz - bz));
+        buildings.push({
+          id: `${v.id}-${n + 1}`,
+          kind: hk,
+          model: K.model,
+          ruin: K.ruin,
+          x: bx,
+          z: bz,
+          rot,
+          w,
+          d,
+          ...(LIGHTS[K.model] ? { light: LIGHTS[K.model] } : {}),
+          ...(SMOKE.has(K.model) ? { smoke: 1 } : {}),
+        });
+        break;
+      }
+    });
+    // sitnice: na slobodna polja proplanka (bez otiska), ograda na ivici
+    v.decor.forEach((m, n) => {
+      const ang = a0 + (n / v.decor.length) * Math.PI * 2 + 0.6,
+        x = cx + Math.cos(ang) * 2.4,
+        z = cz + Math.sin(ang) * 2.4;
+      const fx = Math.floor(x),
+        fz = Math.floor(z);
+      if (get(fx, fz) !== '.' || dmin[at(fx, fz)] <= M + 0.5) return;
+      if (DECOR_KINDS[m]?.blocks) block(fx, fz, 1, 1, 'X');
+      prop(m, fx + 0.5, fz + 0.5, hash(n, v.lane) * 6, m === 'lomaca' ? { fx: 'dim' } : {});
+    });
+    for (let a = 0; a < 24; a++) {
+      const ang = (a / 24) * Math.PI * 2,
+        x = cx + Math.cos(ang) * (v.r - 0.6),
+        z = cz + Math.sin(ang) * (v.r - 0.6);
+      if (Math.abs(((ang - a0 + Math.PI * 3) % (Math.PI * 2)) - Math.PI) < 0.8) continue; // ulaz sa staze
+      if (get(Math.floor(x), Math.floor(z)) === '.' && hash(a, v.lane, 5) < 0.75)
+        prop('ograda', x, z, r1(ang + Math.PI / 2));
     }
-  }
-  for (let i = 0; i < 4; i++) {
-    const mx = LANE_X(i) + 12;
-    if (mx > 100) continue;
-    const z = 100 + Math.floor(hash(i, 4) * 10);
-    if (Math.abs(mx - 68.5) < 4) continue;
-    for (let q = 0; q < 3; q++) {
-      const x = mx - 3 + q * 2,
-        zz = z + (q % 2) * 2;
-      carve(x, zz, 'X', 1, true);
-      prop(q === 1 ? 'stub' : 'stub-srusen', x + 0.5, zz + 0.5, hash(x, zz) * 6);
-    }
-  }
-  // stene u planini kao formacije (trupci i kamenje u sumi idu kroz decor oblasti)
-  for (let i = 0; i < 4; i++) {
-    const mx = LANE_X(i) + 12,
-      z = 238 + Math.floor(hash(i, 6) * 10);
-    if (mx > 100) continue;
-    carve(mx, z, 'X', level[at(mx, z)] || 1, true);
-    carve(mx + 1, z, 'X', level[at(mx, z)] || 1, true);
-    prop('trupac', mx + 1, z + 0.5, 0);
+    prop('fenjer', cx + 0.5, cz - 0.5, 0);
+    villages.push({
+      id: v.id,
+      name: v.name,
+      lane: `staza-${v.lane + 1}`,
+      calm: !!v.calm,
+      x: cx,
+      z: cz,
+      r: v.r,
+      buildings,
+    });
   }
 
-  // 10) obod play dela: uvek prepreka
+  // 7c) farme (logori) uz spoljne staze, sa stazicom; teleport ploce uz svaku farmu i na sredini svake staze
+  const farms = [],
+    teleports = [];
+  const pad = (id, x, z) => {
+    for (let cz = Math.floor(z) - 1; cz <= Math.floor(z) + 1; cz++)
+      for (let cx = Math.floor(x) - 1; cx <= Math.floor(x) + 1; cx++)
+        if ('.,cs='.includes(get(cx, cz))) carve(cx, cz, '=', level[at(cx, cz)] || 1, true); // zgrade ostaju
+    teleports.push({ id, x: Math.floor(x) + 0.5, z: Math.floor(z) + 0.5 });
+    prop('teleport-kamen', Math.floor(x) + 0.5, Math.floor(z) + 0.5, 0, { far: 1 });
+  };
+  const FARMS = [
+    ['farma-z-gore', 0, 0.36, 1, 14, 3, 'mocvara'],
+    ['farma-z-trg', 0, 0.6, 1, 13, 2, 'suma'],
+    ['farma-z-dole', 0, 0.78, 1, 12, 1, 'suma'],
+    ['farma-i-gore', 7, 0.2, -1, 12, 3, 'planina'],
+    ['farma-i-trg', 7, 0.5, -1, 11, 2, 'polje'],
+    ['farma-i-dole', 7, 0.78, 1, 13, 1, 'polje'],
+  ];
+  for (const [id, i, f, side, off, tier, theme] of FARMS) {
+    const c = beside(i, f, side, off),
+      x = Math.min(W - 9, Math.max(8, c.x)),
+      z = c.z;
+    trail(i, c.p.x, c.p.z, x, z);
+    clearing(i, x, z, 6.5);
+    disc(x, z, 2.5, (cx, cz) => {
+      if (get(cx, cz) === '.') carve(cx, cz, ',', level[at(cx, cz)] || 1, true);
+    });
+    farms.push({ id, x: r1(x), z: r1(z), r: 6, tier });
+    block(Math.floor(x) - 1, Math.floor(z) - 1, 1, 1);
+    prop('lomaca', Math.floor(x) - 0.5, Math.floor(z) - 0.5, 0, { fx: 'dim' });
+    const s2 = x < W / 2 ? -1 : 1;
+    if (get(Math.floor(x + s2 * 4) - 1, Math.floor(z) - 4) === '.') {
+      block(Math.floor(x + s2 * 4) - 1, Math.floor(z) - 4, 2, 2);
+      prop(theme === 'mocvara' ? 'koliba' : 'sator', Math.floor(x + s2 * 4), Math.floor(z) - 3, s2 > 0 ? 0.4 : -0.4, {
+        far: 1,
+      });
+    }
+    prop('kosti', x + 2.5, z + 2.5, 1.2);
+    // ploca na stazici izmedju puta i logora (prvo slobodno mesto, ne na predstrazi)
+    const t = [0.55, 0.45, 0.65, 0.35, 0.75].find(k =>
+      '.,cs='.includes(get(Math.floor(c.p.x + (x - c.p.x) * k), Math.floor(c.p.z + (z - c.p.z) * k))),
+    );
+    pad(`teleport-${id.slice(6)}`, c.p.x + (x - c.p.x) * (t ?? 0.55), c.p.z + (z - c.p.z) * (t ?? 0.55));
+  }
+  for (let i = 0; i < 8; i++) {
+    const p = along(meta[i], 0.58);
+    pad(`teleport-staza-${i + 1}`, p.x, p.z);
+  }
+
+  // 7d) retka prodavnica: proplanak uz 3. stazu (zapadna strana), daleko od bunara
+  {
+    const c = beside(1, 0.6, -1, 11.5),
+      x = Math.floor(c.x) + 0.5,
+      z = Math.floor(c.z) + 0.5;
+    trail(1, c.p.x, c.p.z, x, z);
+    clearing(1, x, z, 5.5, '=');
+    block(Math.floor(x) - 2, Math.floor(z) - 2, 4, 4, 'S');
+    prop('kula-retko', Math.floor(x), Math.floor(z), 0, { far: 1 });
+    shops.push({ id: 'prodavnica-retko', kind: 'retko', x: Math.floor(x), z: Math.floor(z), r: 4 });
+    prop('fenjer', x - 3.5, z + 3, 0);
+    prop('fenjer', x + 3.5, z + 3, 0);
+  }
+
+  // 8) ruševine pred zamkom: lukovi, stubovi i zidovi na R polju izmedju 4. i 5. staze; spaljene kuce na zgaristu
+  for (let k = 0; k < 60; k++) {
+    const x = 6 + Math.floor(hash(k, 1, 77) * (W - 12)),
+      z = 190 + Math.floor(hash(k, 2, 77) * 72);
+    if (!deep(x, z) || lock[at(x, z)] || inCastle(x, z)) continue;
+    const r = regionOf(x, z);
+    const m =
+      r === 'rusevine'
+        ? ['stub', 'stub-srusen', 'zid-rusevina', 'luk'][k % 4]
+        : r === 'zgariste'
+          ? ['rusevina-velika', 'rusevina-mala', 'stub-srusen'][k % 3]
+          : null;
+    if (!m) continue;
+    block(x, z, 1, 1, 'X');
+    prop(m, x + 0.5, z + 0.5, hash(x, z) * 6, m.startsWith('rusevina') ? { far: 1 } : {});
+  }
+
+  // 8b) dubina sume: proredi drvece daleko od puta (tlo sume, X), pa grubi sloj (pogled na celu mapu) ima
+  //     isto kocki kao stara mapa; uz puteve i u pojasu prepreke sume ostaje gusta
+  for (let z = Z_UP; z < Z_PLAY_END; z++)
+    for (let x = 0; x < W; x++) {
+      const q = at(x, z);
+      if (kind[q] === 'T' && !lock[q] && dmin[q] > M + RING + 2 && hash(x, z, 99) < THIN) set(x, z, 'X');
+    }
+
+  // 9) obod play dela: uvek prepreka
   for (let x = 0; x < W; x++)
     for (const z of [PLAY[1], Z_PLAY_END - 1]) if (!lock[at(x, z)]) set(x, z, z < 100 ? '#' : 'T', 2);
   for (let z = PLAY[1]; z < Z_PLAY_END; z++)
     for (const x of [0, W - 1]) {
       const r = regionOf(x, z);
-      set(x, z, r === 'planina' || r === 'tabor' || r === 'rusevine' ? '#' : 'T', 2);
+      set(x, z, r === 'planina' || r === 'tabor' ? '#' : 'T', 2);
     }
 
-  // 11) velika arena bosova (gore, samo teleportom): pravougaona, 4 masivna stuba, zarovi u uglovima
+  // staze za podatak: spawn, kasarna, kapija, put (prorediti za mini-mapu i editor)
+  for (let i = 0; i < 8; i++) {
+    const cx = LANE_X(i),
+      g = GATES[LANES[i].gate];
+    const pts = meta[i].filter((p, j) => j % 6 === 0 || j === meta[i].length - 1).map(p => [r1(p[0]), r1(p[1])]);
+    lanes.push({
+      id: `staza-${i + 1}`,
+      order: ORDER_SEQ.indexOf(i) + 1,
+      spawn: { x: cx, z: 84 },
+      barracks: { x: cx, z: 69.5 },
+      iceTower: { x: cx + 5, z: 79.5 },
+      gate: g.id,
+      length: Math.round(pathLen(meta[i])),
+      path: [[cx, 84], ...pts],
+      ...(LANES[i].fork ? { fork: { from: LANES[i].fork[0], to: LANES[i].fork[1], around: LANES[i].fork[3] } } : {}),
+    });
+  }
+
+  // 10) velika arena bosova (gore, samo teleportom): pravougaona, 4 masivna stuba, zarovi u uglovima
   const [ax, az, aw, ah] = ARENA;
   for (let z = az; z < az + ah; z++)
     for (let x = ax; x < ax + aw; x++) {
@@ -633,7 +1117,6 @@ export default function generate() {
     prop('zar', x + 0.5, z + 0.5, 0);
   }
   for (let x = ax + 12; x < ax + aw - 10; x += 16) prop('barjak', x + 0.5, az + 2.5, 0, { far: 1 });
-  // podijum za bosa (nivo vise, stepenik), rusevine uz zidove, kamenje po podu
   disc(ax + aw / 2, az + 16, 7.5, (x, z, d) => set(x, z, d > 6.6 ? 'c' : '=', 2));
   for (let k = 0; k < 14; k++) {
     const side = k % 2,
@@ -659,7 +1142,7 @@ export default function generate() {
     },
   ];
 
-  // 12) mreza soba ispod zamka (dogadjaji: farma, prezivljavanje, retki predmet, dvoboj), samo teleportom
+  // 11) mreza soba ispod zamka (dogadjaji: farma, prezivljavanje, retki predmet, dvoboj), samo teleportom
   const ROOM_KINDS = ['farma', 'prezivljavanje', 'retko', 'dvoboj'];
   const ROOM_FLORA = {
     farma: {
@@ -727,17 +1210,18 @@ export default function generate() {
   return {
     id: 'dolina-osam',
     name: 'Dolina osam staza',
-    layout: 'siege-v3',
+    layout: 'siege-v4',
     size: [W, H],
     play: PLAY,
     regions,
     well: WELL,
     shop: { x: legacyShop.x, z: legacyShop.z, r: legacyShop.r },
     castle: { rect: CASTLE, gates },
-    plaza: { rect: [0, Z_PLAZA, W, Z_LOW - Z_PLAZA], x: 116, z: PZ },
     shops,
     towers,
     lanes,
+    outposts,
+    villages,
     teleports,
     farms,
     landmarks,

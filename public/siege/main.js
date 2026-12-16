@@ -9,6 +9,8 @@ import { createRegistry } from '../engine/content/registry.js';
 import { createNav } from '../engine/world/nav.js';
 import { createSiege, siegeInput, siegeCommand, siegeTick, takeEvents, viewFor, step } from '../engine/sim/siege.js';
 import { spawnEnemy } from '../engine/sim/spawn.js';
+import { jumpToBoss } from '../engine/sim/director.js';
+import { giveXp, xpToNext } from '../engine/sim/heroes.js';
 import { parsePhoneMsg, newerSeq } from '../engine/net/protocol.js';
 import {
   createDesktop,
@@ -24,6 +26,7 @@ import { createRenderer } from '../render/gl.js';
 import * as sprite from '../render/sprites.js';
 import { createVoxelRenderer } from '../engine/voxel/render.js';
 import { createTerrain } from '../engine/render/terrain.js';
+import { buildingStateOf } from '../engine/sim/buildings.js';
 import { pickGround } from '../engine/render/camera.js';
 import { hostRoom } from '../net/rooms.js';
 import { fetchJoinUrl } from '../net/qrlink.js';
@@ -44,7 +47,8 @@ import { createFx } from './fx.js';
 import { createHud } from './hud.js';
 import { createLobbyScene } from './lobby-scene.js';
 import { pickView, abilityIcon } from './pick-view.js';
-import { treeView, levelMark } from '../engine/sim/talents.js';
+import { treeView, levelMark, autoTalents } from '../engine/sim/talents.js';
+import { tickUpgrades } from '../engine/sim/upgrades.js';
 import { createSoundButtons } from './sound-buttons.js';
 import { createNameTags } from '../engine/ui/name-tags.js';
 import { createTicker } from '../engine/ui/ticker.js';
@@ -75,6 +79,7 @@ const HOST = 'host';
 // prikaz B na telefonu: domacin salje sazete snimke okoline junaka (vidi docs/KONTROLE.md, odeljak 8)
 const snaps = createSnapshotter({ content });
 const phoneMode = new Map();
+const phoneZoom = new Map(); // id -> koliko siroko gleda telefon u prikazu B
 // „Napravi igru" sa pocetne strane: mod, tezina i podesavanja sobe (i posle osvezavanja stranice)
 const setup = takeRoomSetup();
 let roomCfg = setup.room;
@@ -93,6 +98,7 @@ const hud = createHud({
   send: m => onMessage(HOST, m),
   onLobby: a => lobbyAction(a),
   onWatch: a => watchAction(a),
+  toScreen: (x, y, z) => worldToScreen(x, y, z),
 });
 
 let r;
@@ -116,6 +122,14 @@ const drawProp = (rr, p, y, t) => {
   const md = content.model(p.model);
   if (md) vox.add(md, p.x, y, p.z, p.rot ?? 0, 'idle', t);
 };
+// stanje predstraza i kuca sela iz tekuce partije (teren bira model ruševine, vatru i dim); van partije sve je celo
+let bsFor = null,
+  bsFn = null;
+const bstate = id => {
+  if (!s) return 0;
+  if (bsFor !== s) ((bsFor = s), (bsFn = buildingStateOf(s)));
+  return bsFn(id);
+};
 const worlds = new Map(); // id mape -> { map, nav, terrain, director, cam, minimap }
 function worldFor(id) {
   let w = worlds.get(id);
@@ -124,7 +138,7 @@ function worldFor(id) {
   // mod bez kapija zamka (TD): teren ih ne crta (inace bi stajale zatvorene na putu cudovista)
   const noGates = content.modes.some(md => (md.map ?? LOBBY_MAP) === id && md.castle?.gates === false);
   w = { map: m, nav: id === LOBBY_MAP ? lobbyNav : createNav(m) };
-  w.terrain = createTerrain(r, m, { drawProp, castleStructures: !noGates });
+  w.terrain = createTerrain(r, m, { drawProp, castleStructures: !noGates, buildingState: bstate });
   w.director = createDirector({ map: m });
   w.cam = w.director.cam;
   w.minimap = createMinimap({ map: m, content });
@@ -287,6 +301,7 @@ function onMessage(id, raw) {
     snaps.reset(id);
     return;
   }
+  if (m?.k === 'zoom') return void phoneZoom.set(id, m.v);
   const rt = route(m);
   if (!rt) return;
   if (rt.auto !== undefined) return setAuto(id, rt.auto);
@@ -479,6 +494,7 @@ function startGame({ autoPlay = false } = {}) {
     map,
     mode: modeId,
     difficulty: hud.difficulty,
+    kombo: hud.kombo, // parry i kombo: izbor domacina iz lobija vazi za celu partiju (telefoni ga vide kroz pogled)
     // slot = mesto boje u sobi (TD: staza cija je boja ista pripada ovom igracu)
     players: list.map(p => ({ id: p.id, heroId: p.hero, color: p.color, slot: slotOf(p.color) })),
     seed: Math.floor(Math.random() * 1e9),
@@ -497,6 +513,19 @@ function startGame({ autoPlay = false } = {}) {
   hud.show('game');
   audio.music(musicThemeFor(s));
   for (const id of players.keys()) sendView(id, true);
+  // proba bosa: /siege/?boss=babaroga (ili bascelik, humbaba...): odmah arena, junaci nivo 25 i 3000 zlata
+  const want = new URLSearchParams(location.search).get('boss');
+  if (want && jumpToBoss(s, want))
+    for (const h of s.heroes) {
+      for (let k = 0; k < 200 && h.level < 25; k++) giveXp(s, h, xpToNext(s, h.level) + 1);
+      autoTalents(s, h); // poeni talenata potroseni (inace prozor prve magije prekriva borbu)
+      // ponude poboljsanja za predjene nivoe: odmah prva opcija (inace prozor izbora prekriva borbu)
+      tickUpgrades(s, h, 0);
+      const pid = Object.keys(s.players).find(k => s.players[k] === h);
+      for (let k = 0; k < 40 && h.choices?.length; k++) siegeCommand(s, pid, { kind: 'choose', option: 0 });
+      h.hp = h.maxHp;
+      h.gold += 3000;
+    }
 }
 function backToLobby() {
   mode = 'lobby';
@@ -577,27 +606,57 @@ function watchAction(a) {
 }
 
 // ---------------- racunar kao igrac (WASD + mis, klik zakljucava metu)
+// tacka sveta (y = visina iznad tla) -> pikseli prozora, ili null pre prve kamere / iza kamere
+function worldToScreen(x, y, z) {
+  if (!cam?.vp) return null;
+  const v = cam.vp,
+    wy = nav.height(x, z) + y;
+  const w = v[3] * x + v[7] * wy + v[11] * z + v[15];
+  if (w <= 0) return null;
+  const nx = (v[0] * x + v[4] * wy + v[8] * z + v[12]) / w,
+    ny = (v[1] * x + v[5] * wy + v[9] * z + v[13]) / w,
+    c = $('view');
+  return { x: ((nx + 1) / 2) * c.clientWidth, y: ((1 - ny) / 2) * c.clientHeight };
+}
+// TD kula pod kursorom: telo kule na ekranu (do 40 px od sredine, kula je visoka) ili polje tla ispod kursora
+function towerAt(sx, sy, g) {
+  const T = s.td;
+  let best = null,
+    bd = 40 * 40;
+  for (const t of T.towers) {
+    const p = worldToScreen(t.x, 1.4, t.z);
+    const d = p ? (p.x - sx) ** 2 + (p.y - sy) ** 2 : Infinity;
+    if (d < bd) ((bd = d), (best = t));
+  }
+  if (best) return best;
+  const cx = Math.floor(g.x),
+    cz = Math.floor(g.z);
+  return cx >= 0 && cz >= 0 && cx < T.grid.w && cz < T.grid.h ? (T.cell.get(cz * T.grid.w + cx) ?? null) : null;
+}
+// tacka tla ispod piksela prozora
+function groundAt(x, y) {
+  const b = $('view').getBoundingClientRect();
+  return pickGround(cam, ((x - b.left) / b.width) * 2 - 1, 1 - ((y - b.top) / b.height) * 2, nav.height);
+}
 const desktop = createDesktop({
   send: m => onMessage(HOST, m),
   active: hostActive,
   canUse: i => hud.canUse(i),
   onPanel: p => hud.panel(p),
+  onKey: code => hud.tdKey(code),
   heroScreen: () => {
     const h = s?.players[HOST];
-    if (!h || !cam.vp) return null;
-    const v = cam.vp,
-      x = h.x,
-      y = nav.height(h.x, h.z) + 1,
-      z = h.z;
-    const w = v[3] * x + v[7] * y + v[11] * z + v[15],
-      nx = (v[0] * x + v[4] * y + v[8] * z + v[12]) / w,
-      ny = (v[1] * x + v[5] * y + v[9] * z + v[13]) / w;
-    const c = $('view');
-    return { x: ((nx + 1) / 2) * c.clientWidth, y: ((1 - ny) / 2) * c.clientHeight };
+    return h ? worldToScreen(h.x, 1, h.z) : null;
   },
   pick: (sx, sy) => {
     const c = $('view'),
       g = pickGround(cam, (sx / c.clientWidth) * 2 - 1, 1 - (sy / c.clientHeight) * 2, nav.height);
+    // TD: klik na kulu ili zid (kad traka gradnje nije otvorena) otvara panel uz nju; klik pored zatvara panel
+    if (g && !hud.buildOpen && s?.td) {
+      const t = towerAt(sx, sy, g);
+      if (t) return (onMessage(HOST, { k: 'tdSel', tower: t.id }), null);
+      if (s.players[HOST]?.tdSel) onMessage(HOST, { k: 'tdSel', tower: null });
+    }
     if (g && hud.groundClick(g)) return null;
     return g ? { tap: { x: g.x, z: g.z } } : null;
   },
@@ -732,7 +791,7 @@ function broadcast(ms) {
   for (const [id, v] of phoneMode) {
     const p = players.get(id);
     if (v !== 'B' || p?.pid === null || p?.pid === undefined) continue;
-    const snap = snaps.forPlayer(s, id, ms);
+    const snap = snaps.forPlayer(s, id, ms, phoneZoom.get(id));
     if (snap) net.to(p.pid, snap);
   }
 }
@@ -819,8 +878,14 @@ function frame(ms) {
     if (s.over && covered()) pad.show(false); // kraj partije: domacin vidi rezultat i dugme za novu
     if (covered()) return loadFrame();
     director.game(s, dt, aspect);
+    hud.placeSel(); // panel izabrane TD kule prati kulu dok se kamera pomera
+    hud.placeGates(); // strelica ka sledecem ulazu kad je izvan kadra
     if (!dbg.noTerrain) terrain.draw(cam, t, Math.max(0, s.well.hp / s.well.maxHp));
-    if (!dbg.noUnits) sdraw.draw(s, s.t, nav);
+    if (!dbg.noUnits) {
+      // TD: sa otvorenom trakom kula mesto prati misa, inace je ispred junaka
+      const g = hud.buildOpen && mouse ? groundAt(mouse.x, mouse.y) : null;
+      sdraw.draw(s, s.t, nav, g ? { hero: s.players[HOST], x: g.x, z: g.z } : null);
+    }
     fx.draw(r, s);
     const sh = fx.takeShake();
     if (sh) director.shake(sh.amp, sh.dur);
@@ -909,6 +974,8 @@ window.__siege = {
   },
   input: (id, inp) => s && siegeInput(s, id, inp),
   cmd: (id, c) => (s ? siegeCommand(s, id, c) : { ok: false }),
+  // tacka sveta -> pikseli prozora (provera panela TD kule pravim klikom, tools/td-sel-check.cjs)
+  toScreen: (x, y, z) => worldToScreen(x, y, z),
   // premotaj simulaciju (npr. do kasnije faze) bez crtanja; botovi igraju i tokom premotavanja
   advance: seconds => {
     for (let k = 0; s && !s.over && k < seconds * 30; k++) {

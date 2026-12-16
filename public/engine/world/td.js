@@ -3,13 +3,17 @@
 //
 // Podaci mape:
 //   lanes[]: { id, owner (slot 0-7), color, spawn, path (id prvog dela puta), build: [[x, z, w, h], ...] }
+//     (owner, build i starts su ostatak stare mape sa zonama po igracu: gradnja ih vise NE gleda, vidi createTdGrid)
 //   paths[]: { id, lane, points: [[x, z], ...], next: [id, ...], split?: 'even' | 'weights', weights?: [...] }
 //     - prvi deo staze pocinje kod spawn-a; deo bez `next` (ili prazan niz) zavrsava kod bunara
 //     - `next` sa vise id-eva je racvanje; grane se kasnije spajaju tako sto vise delova ima isti `next`
 //   starts[]: { slot, x, z } pocetna tacka igraca, u zoni njegove staze
+//   build: { keep, spawn } poluprecnik malog kruga oko bunara i oko samih ulaza u kom se ne gradi (bez `build`:
+//     KEEP i GATE). Mapa sa `build` nema owner/starts.
 import { decodeTerrain, WALK, MAX_STEP } from './format.js';
 
 const isNum = v => typeof v === 'number' && Number.isFinite(v);
+const isObj = v => !!v && typeof v === 'object' && !Array.isArray(v);
 const isRect = r => Array.isArray(r) && r.length === 4 && r.every(Number.isInteger) && r[2] > 0 && r[3] > 0;
 const list = v => (Array.isArray(v) ? v : []);
 const PHI = 0.6180339887498949;
@@ -141,7 +145,6 @@ export function tdErrors(map, walkAt, where = `mapa '${map.id}'`) {
     }
   }
   // svaka staza: prvi deo pocinje kod spawn-a, graf bez petlji, svaka ruta stize do bunara
-  const owners = new Set();
   for (const l of lanes) {
     const first = byId.get(l.path);
     if (!first) {
@@ -161,78 +164,83 @@ export function tdErrors(map, walkAt, where = `mapa '${map.id}'`) {
     }
     if (map.mode === 'td' && routes.length < 2) err.push(`${where}: staza '${l.id}' nema racvanje (TD staza se grana)`);
   }
-  // vlasnici i zone gradnje
-  for (const l of lanes) {
-    if (l.owner === undefined) continue;
-    if (!Number.isInteger(l.owner) || l.owner < 0 || l.owner > 7)
-      err.push(`${where}: staza '${l.id}': owner mora biti slot 0-7`);
-    else if (owners.has(l.owner)) err.push(`${where}: slot ${l.owner} vec ima stazu`);
-    owners.add(l.owner);
-    if (l.color !== undefined && !/^#[0-9a-f]{6}$/i.test(l.color))
-      err.push(`${where}: staza '${l.id}': color mora biti #rrggbb`);
-    for (const r of list(l.build)) {
-      if (!isRect(r)) {
-        err.push(`${where}: staza '${l.id}': los build ${JSON.stringify(r)}`);
-        continue;
-      }
-      let bad = null;
-      for (let z = r[1]; z < r[1] + r[3] && !bad; z++)
-        for (let x = r[0]; x < r[0] + r[2]; x++) if (!walkAt(x + 0.5, z + 0.5)) ((bad = [x, z]), (x = Infinity));
-      if (bad) err.push(`${where}: staza '${l.id}': polje gradnje (${bad[0]}, ${bad[1]}) nije prohodno`);
-    }
+  if (map.build) {
+    const { keep, spawn } = map.build;
+    if (!(isNum(keep) && isNum(spawn) && keep >= 3 && spawn >= 0))
+      err.push(`${where}: build mora biti { keep, spawn }`);
   }
-  const rects = lanes.flatMap(l =>
-    list(l.build)
-      .filter(isRect)
-      .map(r => [l, r]),
-  );
-  for (let i = 0; i < rects.length; i++)
-    for (let j = i + 1; j < rects.length; j++) {
-      const [la, a] = rects[i],
-        [lb, b] = rects[j];
-      if (la !== lb && a[0] < b[0] + b[2] && b[0] < a[0] + a[2] && a[1] < b[1] + b[3] && b[1] < a[1] + a[3])
-        err.push(`${where}: zone gradnje staza '${la.id}' i '${lb.id}' se preklapaju`);
-    }
-  const slots = new Set();
-  for (const s of list(map.starts)) {
-    if (!Number.isInteger(s.slot) || !isNum(s.x) || !isNum(s.z)) {
-      err.push(`${where}: losa pocetna tacka ${JSON.stringify(s)}`);
-      continue;
-    }
-    if (slots.has(s.slot)) err.push(`${where}: slot ${s.slot} ima dve pocetne tacke`);
-    slots.add(s.slot);
-    const lane = lanes.find(l => l.owner === s.slot);
-    if (!lane) err.push(`${where}: pocetna tacka slota ${s.slot} nema svoju stazu`);
-    else if (!list(lane.build).some(r => isRect(r) && inRect(r, s.x, s.z)))
-      err.push(`${where}: pocetna tacka slota ${s.slot} nije u zoni staze '${lane.id}'`);
-    else if (!walkAt(s.x, s.z)) err.push(`${where}: pocetna tacka slota ${s.slot} nije na prohodnom polju`);
+  // Nijedna staza ni deo mape ne pripada igracu i nema zona gradnje po stazi: gradi se svuda (createTdGrid).
+  for (const l of lanes) {
+    if (l.owner !== undefined) err.push(`${where}: staza '${l.id}' nema owner (gradi se svuda, bez vlasnika)`);
+    if (l.build !== undefined) err.push(`${where}: staza '${l.id}' nema build (nema zona gradnje po stazi)`);
+  }
+  if (map.starts !== undefined) err.push(`${where}: nema starts po slotu; pocetne tacke junaka su heroStarts`);
+  // pocetne tacke junaka (opciono): samo mesta, bez vlasnika; igraci se rasporedjuju po njima redom
+  for (const p of list(map.heroStarts)) {
+    if (!isObj(p) || !isNum(p.x) || !isNum(p.z) || Object.keys(p).some(k => k !== 'x' && k !== 'z'))
+      err.push(`${where}: losa pocetna tacka ${JSON.stringify(p)} (samo { x, z })`);
+    else if (!walkAt(p.x, p.z)) err.push(`${where}: pocetna tacka (${p.x}, ${p.z}) nije na prohodnom polju`);
   }
   return err;
 }
-const inRect = (r, x, z) => x >= r[0] && z >= r[1] && x < r[0] + r[2] && z < r[1] + r[3];
 
-// ---- gradnja: mreza polja (prohodno, cija zona, zauzeto) i provera da put ostaje otvoren
+// ---- gradnja: mreza polja (prohodno, sme li se graditi, zauzeto) i provera da put ostaje otvoren
 
-// { w, h, walk, level, zone (slot + 1 po polju, 0 = ne gradi se), blocked, well: [cx, cz], spawns: [indeksi] }
+// Gradi se BILO GDE na prohodnom tlu: nema zona po igracu, koridora ni pojaseva. Ne gradi se samo u malom krugu oko
+// Bunara (da se ne zazida potpuno, uz njega uvek ostaje prolaz) i na samom ulazu cudovista.
+export const KEEP = 3.5; // Bunar je 4 x 4 polja: oko njega ostaje prsten od ~1,5 polja
+export const GATE = 1; // samo polje ulaza
+export const CHECKPOINT = 2; // oko kontrolne tacke (kraj dela puta) se ne gradi: tacka se ne moze zazidati
+const NEAR_WELL = 9; // krajevi delova ovoliko blizu Bunara nisu kontrolne tacke za gradnju
+
+// { w, h, walk, level, zone (1 = gradi se, 0 = ne), why (zasto ne: 0, NO_TERRAIN, NO_WELL, NO_GATE), blocked,
+//   well: { x, z }, keep, spawns: [indeksi] }
+export const NO_TERRAIN = 1,
+  NO_WELL = 2,
+  NO_GATE = 3,
+  NO_CHECKPOINT = 4;
+const WHY = [null, 'terrain', 'well', 'gate', 'checkpoint'];
 export function createTdGrid(map) {
   const { w, h, kind, level } = decodeTerrain(map);
   const n = w * h,
     walk = new Uint8Array(n),
     zone = new Uint8Array(n),
+    why = new Uint8Array(n),
     blocked = new Uint8Array(n);
-  for (let i = 0; i < n; i++) walk[i] = WALK[kind[i]];
-  for (const l of list(map.lanes))
-    for (const r of list(l.build))
-      if (isRect(r))
-        for (let z = Math.max(0, r[1]); z < Math.min(h, r[1] + r[3]); z++)
-          for (let x = Math.max(0, r[0]); x < Math.min(w, r[0] + r[2]); x++)
-            if (walk[z * w + x]) zone[z * w + x] = (Number.isInteger(l.owner) ? l.owner : 7) + 1;
+  const keep = isNum(map.build?.keep) ? map.build.keep : KEEP,
+    gate = isNum(map.build?.spawn) ? map.build.spawn : GATE,
+    well = map.well,
+    gates = list(map.lanes)
+      .filter(l => l.spawn)
+      .map(l => l.spawn),
+    // kontrolne tacke: krajevi delova puta (racvanja, spajanja). Krajevi uz sam Bunar (ulaz u kameni krug) ne
+    // sire zabranu gradnje: tu vec vazi mali krug oko Bunara.
+    points = [
+      ...new Map(
+        list(map.paths)
+          .map(p => list(p.points).at(-1))
+          .filter(q => q && !(well && (q[0] - well.x) ** 2 + (q[1] - well.z) ** 2 < NEAR_WELL ** 2))
+          .map(q => [`${q[0]},${q[1]}`, q]),
+      ).values(),
+    ];
+  for (let i = 0; i < n; i++) {
+    walk[i] = WALK[kind[i]];
+    const x = (i % w) + 0.5,
+      z = Math.floor(i / w) + 0.5;
+    if (!walk[i]) why[i] = NO_TERRAIN;
+    else if (well && (x - well.x) ** 2 + (z - well.z) ** 2 < keep * keep) why[i] = NO_WELL;
+    else if (gates.some(p => (x - p.x) ** 2 + (z - p.z) ** 2 < gate * gate)) why[i] = NO_GATE;
+    else if (points.some(q => (x - q[0]) ** 2 + (z - q[1]) ** 2 < CHECKPOINT * CHECKPOINT)) why[i] = NO_CHECKPOINT;
+    else zone[i] = 1;
+  }
   const cellOf = p => Math.floor(p.z) * w + Math.floor(p.x);
-  const spawns = list(map.lanes)
-    .filter(l => l.spawn)
-    .map(l => cellOf(l.spawn));
-  return { w, h, walk, level, zone, blocked, well: map.well, spawns };
+  const spawns = gates.map(cellOf);
+  return { w, h, walk, level, zone, why, blocked, well, keep, spawns, points };
 }
+
+// Zasto se na polje i ne gradi: null (sme), 'terrain' (voda, litica, zid mape), 'well' (krug oko Bunara), 'gate',
+// 'checkpoint' (krug oko kontrolne tacke).
+export const cellWhy = (g, i) => WHY[g.why[i]] ?? null;
 
 // BFS od bunara (4 pravca, stepenik <= 1) preko prohodnih, nezauzetih polja; `extra` = polje (ili niz polja) koje
 // se proverava kao da je vec zauzeto. Vraca Uint8Array posecenih polja.
@@ -271,16 +279,15 @@ function reachFromWell(g, extraIn = -1) {
   return seen;
 }
 
-// Moze li prepreka (kula) na polje (cx, cz)? Kao grid.canPlace sa main grane, ali nad TD mapom: samo u zoni
-// gradnje (i samo u svojoj, ako je dat `owner`), ne na zauzetom polju ni ispod cudovista (`occupied` = indeksi
-// polja), i posle gradnje svaki spawn i svako cudoviste i dalje stize do bunara bar jednom granom.
-// Vraca { ok: true } ili { ok: false, reason: 'bounds' | 'zone' | 'owner' | 'occupied' | 'mob' | 'blocks' }.
-export function canBuild(g, cx, cz, { owner, occupied = [] } = {}) {
+// Moze li prepreka (kula) na polje (cx, cz)? Bilo gde gde se gradi (zone), ne na zauzetom polju ni ispod cudovista
+// (`occupied` = indeksi polja), i posle gradnje svaki spawn i svako cudoviste i dalje stize do bunara bar jednom
+// granom (provera za editor mapa; u igri put sme da se zatvori, engine/sim/td.js).
+// Vraca { ok: true } ili { ok: false, reason: 'bounds' | 'terrain' | 'well' | 'gate' | 'occupied' | 'mob' | 'blocks' }.
+export function canBuild(g, cx, cz, { occupied = [] } = {}) {
   if (!Number.isInteger(cx) || !Number.isInteger(cz) || cx < 0 || cz < 0 || cx >= g.w || cz >= g.h)
     return { ok: false, reason: 'bounds' };
   const i = cz * g.w + cx;
-  if (!g.zone[i]) return { ok: false, reason: 'zone' };
-  if (owner !== undefined && g.zone[i] !== owner + 1) return { ok: false, reason: 'owner' };
+  if (!g.zone[i]) return { ok: false, reason: cellWhy(g, i) };
   if (g.blocked[i]) return { ok: false, reason: 'occupied' };
   if (occupied.includes(i)) return { ok: false, reason: 'mob' };
   const seen = reachFromWell(g, i);
@@ -309,9 +316,9 @@ export function allSpawnsReach(g) {
 
 // ---- kule vece od jednog polja i putanje cudovista kroz lavirint
 
-// Kao canBuild, ali za vise polja odjednom (kula 2x2): sva polja u zoni (i svojoj), slobodna, bez cudovista, i
+// Kao canBuild, ali za vise polja odjednom (kula 2x2): sva polja gde se gradi, slobodna, bez cudovista, i
 // posle gradnje SVIH svaki spawn i svako cudoviste i dalje stize do bunara. cells: [[cx, cz], ...].
-export function canBuildCells(g, cells, { owner, occupied = [] } = {}) {
+export function canBuildCells(g, cells, { occupied = [] } = {}) {
   const idx = [];
   for (const c of cells) {
     const [cx, cz] = c;
@@ -320,8 +327,7 @@ export function canBuildCells(g, cells, { owner, occupied = [] } = {}) {
     idx.push(cz * g.w + cx);
   }
   if (!idx.length) return { ok: false, reason: 'bounds' };
-  for (const i of idx) if (!g.zone[i]) return { ok: false, reason: 'zone' };
-  if (owner !== undefined) for (const i of idx) if (g.zone[i] !== owner + 1) return { ok: false, reason: 'owner' };
+  for (const i of idx) if (!g.zone[i]) return { ok: false, reason: cellWhy(g, i) };
   for (const i of idx) if (g.blocked[i]) return { ok: false, reason: 'occupied' };
   for (const i of idx) if (occupied.includes(i)) return { ok: false, reason: 'mob' };
   const seen = reachFromWell(g, idx);

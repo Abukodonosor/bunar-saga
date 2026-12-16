@@ -1,6 +1,7 @@
 // Racunar: WASD/strelice hodanje, mis nisani (u odnosu na junaka na ekranu), levi klik zakljucava metu, 1 2 3 4 magije
 // (4 = ultimate), Z X C V B N predmeti iz torbe (mesta 1-6), R povratak, E ili Tab prodavnica, F ili I torba,
-// T talenti, G ili H gradnja (TD: klik na tlo gradi izabranu), Esc otkljucava metu. Pravi ISTE poruke kao telefon, pa
+// T talenti, G ili H gradnja (TD: klik na tlo gradi izabranu), Space kontekstno dugme (parry, izmicanje, zavrsni udarac;
+// docs/KOMBO.md), Esc otkljucava metu. Pravi ISTE poruke kao telefon, pa
 // istu mapu koristi i racunar koji je domacin i racunar koji je usao u tudju igru. Gledalac ima svoju: createWatch.
 // createDesktop i createWatch su CISTA jezgra (vreme i koordinate spolja); bindDesktop je tanka DOM veza.
 // Tabela svih tastera: docs/KONTROLE.md, odeljak 2.
@@ -20,7 +21,8 @@ const MOVE = {
 const CAST = { Digit1: 0, Digit2: 1, Digit3: 2, Digit4: 3 };
 const ITEM = { KeyZ: 0, KeyX: 1, KeyC: 2, KeyV: 3, KeyB: 4, KeyN: 5 }; // donji red: mesta torbe redom
 const PANEL = { KeyE: 'shop', Tab: 'shop', KeyF: 'inv', KeyI: 'inv', KeyG: 'build', KeyH: 'build', KeyT: 'talents' };
-export const KEYS = Object.freeze({ MOVE, CAST, ITEM, PANEL, RECALL: 'KeyR', UNLOCK: 'Escape' });
+export const KEYS = Object.freeze({ MOVE, CAST, ITEM, PANEL, RECALL: 'KeyR', GUARD: 'Space', UNLOCK: 'Escape' });
+export const GUARD_LABEL = 'Space';
 // Oznake za HUD (magija i mesto u torbi -> sta pise na tasteru)
 export const CAST_LABELS = Object.freeze(['1', '2', '3', '4']);
 export const ITEM_LABELS = Object.freeze(['Z', 'X', 'C', 'V', 'B', 'N']);
@@ -51,6 +53,7 @@ export const WATCH = Object.freeze({ MOVE, ZOOM, SLOT, NEXT: 'Tab', AUTO: 'Space
 //  canUse(i)            - da li predmet na mestu i moze da se upotrebi (iz view-a); inace se nista ne salje
 //  active()             - false = racunar sada ne igra (gledalac): tasteri i mis se ne obradjuju
 //  onPanel(name)        - 'inv' | 'shop' | 'build' | null (Esc): otvori/zatvori panel
+//  onKey(code)          - prvi vidi taster (otvorena traka kula: brojevi biraju kulu); true = potrosen
 //  aimMode              - 'hold' (desni taster drzi nisan; inace auto napad) | 'always' (mis uvek nisani)
 //  aimDead              - px oko junaka gde mis ne nisani
 export function createDesktop(opts) {
@@ -101,7 +104,12 @@ export function createDesktop(opts) {
       const repeat = held.has(code);
       held.add(code);
       if (MOVE[code]) return { handled: true, due: push(now) };
-      if (repeat) return { handled: code in CAST || code in PANEL || code in ITEM || code === KEYS.RECALL, due: null };
+      if (!repeat && opts.onKey?.(code)) return { handled: true, due: null };
+      if (repeat)
+        return {
+          handled: code in CAST || code in PANEL || code in ITEM || code === KEYS.RECALL || code === KEYS.GUARD,
+          due: null,
+        };
       if (code in CAST) {
         const msg = { k: 'cast', slot: CAST[code] };
         const aim = mouseAim(); // magija ide ka misu i kad se ne drzi nisan
@@ -120,6 +128,10 @@ export function createDesktop(opts) {
       }
       if (code === KEYS.RECALL) {
         send({ k: 'recall' });
+        return { handled: true, due: null };
+      }
+      if (code === KEYS.GUARD) {
+        send({ k: 'guard' });
         return { handled: true, due: null };
       }
       if (code === 'Escape') {

@@ -13,6 +13,8 @@ import {
   FLAG,
   STRIDE,
   BUDGET,
+  VIEW_DEFAULT,
+  budgetFor,
 } from '../public/engine/net/snapshot.js';
 import { createSnapshotter } from '../public/siege/snapshots.js';
 
@@ -100,7 +102,7 @@ test('snimak: los ulaz ne prolazi, brojevi se ogranicavaju', () => {
   assert.equal(ct.list[1], '', 'losa niska postaje prazna');
   const big = decodeSnap({ k: 'snap', m: 1, t: 0, e: [1, 1, 0, -50, 1e12, 999, 0, -4, 1e9, 1e9, 0] }, ct);
   const e = big.frame.ents[0];
-  assert.ok(e.x === 0 && e.z > 0 && e.hp === 1 && e.flags === 255 && e.animT === 0);
+  assert.ok(e.x === 0 && e.z > 0 && e.hp === 1 && e.flags === 511 && e.animT === 0); // 9 bita (i lutalica)
 });
 
 test('ugao: kvantizacija i najkraci put interpolacije', () => {
@@ -208,7 +210,7 @@ test('snapshotter: ja prvi, zakljucana meta i daleko, budzet, kapija, najvise 12
   const s = fakeState();
   const m = sn.forPlayer(s, 'p0', 1000);
   assert.equal(m.k, 'snap');
-  assert.ok(JSON.stringify(m).length <= BUDGET);
+  assert.ok(JSON.stringify(m).length <= budgetFor(VIEW_DEFAULT));
   assert.equal(sn.forPlayer(s, 'p0', 1040), null, 'premalo vremena: nema snimka');
   assert.ok(sn.forPlayer(s, 'p0', 1084), 'posle 1/12 s ide sledeci');
   const { frame: f } = decodeSnap(m, createClientTable());
@@ -229,6 +231,6 @@ test('snapshotter: ja prvi, zakljucana meta i daleko, budzet, kapija, najvise 12
   assert.equal(m2.sd, undefined);
   sn.reset('p0');
   assert.equal(sn.forPlayer(s, 'p0', 3000).s0, 0);
-  assert.ok(sn.stats().max <= BUDGET);
+  assert.ok(sn.stats().max <= budgetFor(VIEW_DEFAULT));
   assert.equal(createSnapshotter().forPlayer(s, 'nema', 0), null);
 });

@@ -7,6 +7,7 @@
     <link rel="icon" href="data:," />
     <link rel="stylesheet" href="siege.css" />
     <link rel="stylesheet" href="/engine/ui/name-tags.css" />
+    <link rel="stylesheet" href="/engine/ui/td-panel.css" />
   </head>
   <body>
     <canvas id="view"></canvas>
@@ -37,7 +38,7 @@
       <div class="card play">
         <div class="host-mode">
           <h3 data-t="computer"></h3>
-          <input id="host-nick" maxlength="16" autocomplete="nickname" spellcheck="false" data-ph="nickPh" />
+          <input id="host-nick" maxlength="16" autocomplete="off" spellcheck="false" data-ph="nickPh" />
           <div class="seg">
             <button id="host-play" class="btn big" data-lobby="host" data-v="1">
               <span data-t="hostPlayBtn"></span><small data-t="hostPlayKeys"></small>
@@ -74,6 +75,7 @@
             <button id="set-lang" class="btn"><span data-t="language"></span> <b id="set-lang-v"></b></button>
             <button id="set-fx" class="btn"><span data-t="effects"></span> <b id="set-fx-v"></b></button>
             <button id="set-mode" class="btn"><span data-t="gameMode"></span> <b id="set-mode-v"></b></button>
+            <button id="set-kombo" class="btn"><span data-t="komboSet"></span> <b id="set-kombo-v"></b></button>
           </div>
           <div class="set-row diff">
             <span><span data-t="difficulty"></span> <b id="level-v"></b></span>

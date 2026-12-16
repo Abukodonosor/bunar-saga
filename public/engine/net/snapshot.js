@@ -17,6 +17,16 @@ export const ANG = 256;
 export const BUDGET = 8000; // bajtova po snimku (JSON), najblizi entiteti prvi
 export const RADIUS = 24; // polja oko junaka (telefon vidi ~20 polja u sirinu)
 export const HZ = 12;
+// Sirina pogleda telefona u prikazu B, kao mnozilac nekadasnjeg pogleda od 19 polja (phone/zoom.js je racuna iz zuma i
+// mape). Dalji pogled trazi sire snimke. Budzet raste sporije od povrsine, jer najblizi entiteti idu prvi; osam telefona
+// na najdaljem pogledu i dalje staje u propusni opseg sobe (server.cjs, ROOM_BW).
+export const ZOOM_MIN = 0.9;
+export const ZOOM_MAX = 3.6;
+export const VIEW_DEFAULT = 1.3; // telefon koji jos nije javio zum gleda ovoliko (podrazumevani pogled opsade)
+const zoomOf = z =>
+  typeof z === 'number' && Number.isFinite(z) ? Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, z)) : VIEW_DEFAULT;
+export const radiusFor = z => Math.max(RADIUS, Math.round(15 * zoomOf(z) + 7));
+export const budgetFor = z => Math.round(BUDGET * Math.min(1.35, Math.max(1, 0.75 + 0.25 * zoomOf(z))));
 export const MAX_ENTS = 600;
 export const MAX_STRINGS = 512;
 
@@ -31,6 +41,7 @@ export const FLAG = Object.freeze({
   target: 32, // moja zakljucana meta
   me: 64,
   foe: 128, // strana neprijatelja
+  stray: 256, // TD: lutalica van koridora (oznaka iznad glave)
 });
 
 const TAU = Math.PI * 2;
@@ -80,7 +91,7 @@ function entInts(e, table) {
     table.id(e.anim ?? 'idle'),
     clampInt((e.animT ?? 0) * 100, 0, 65535),
     clampInt((e.hp ?? 1) * 100, 0, 100),
-    clampInt(e.flags ?? 0, 0, 255),
+    clampInt(e.flags ?? 0, 0, 511),
     ex,
   ];
 }
@@ -160,7 +171,7 @@ export function decodeSnap(d, table) {
     const model = str(a[o + 2]),
       anim = str(a[o + 6]);
     if (model === null || anim === null) missing = true;
-    const flags = clampInt(a[o + 9], 0, 255);
+    const flags = clampInt(a[o + 9], 0, 511);
     const ex = clampInt(a[o + 10], 0, 65535);
     ents.push({
       id: a[o],

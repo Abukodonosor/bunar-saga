@@ -1,12 +1,12 @@
-// Kule TD rezima (mod 'td', content/modes/td-kule.js): pet vrsta x tri nivoa, 2x2 polja (24 voxela od 1/12).
+// Kule TD rezima (mod 'td', content/td/kule.js), prvih pet vrsta (ostale: td-kule-2.js) x tri modela, 2x2 polja (24 voxela od 1/12).
 // Dark fantasy slovenski stil kao kule zamka: tamno drvo i kamen, gvozdje, malo zlata; svaki nivo je visi i
 // bogatiji. Deo 'top' je ono sto puca (luk, kristal, plamen, krosnja sa munjama, poluga kamenometa) i trza se u
 // animaciji 'attack'; id modela je `td-<vrsta>-<nivo>`.
 import { model } from '../../../engine/voxel/builder.js';
 import { fam, cyc, stoneBox, planks, line, noise } from './kit.js';
 
-const meta = name => ({ name, group: 'props' });
-const PAL = {
+export const meta = name => ({ name, group: 'props' });
+export const PAL = {
   ...fam('stone', '#6c707a', 0.75, 1.15),
   ...fam('wood', '#4a3626', 0.72, 1.25),
   ...fam('iron', '#3b3f47', 0.72, 1.35),
@@ -20,15 +20,15 @@ const PAL = {
   glowEmber: '#ff6a1a',
   glowBolt: '#bfe9ff',
 };
-const ROMAN = ['', 'I', 'II', 'III'];
+export const ROMAN = ['', 'I', 'II', 'III'];
 
 // zajednicko: kamena ploca (temelj) i nivo kao zlatne trake (vidi se sa daljine koliko je kula jaka)
-function plinth(b, L) {
+export function plinth(b, L) {
   stoneBox(b, 1, 0, 1, 22, 1, 22, 'stone', 4, 2);
   for (let i = 0; i < L; i++) b.box(10 - 2 * i + 2 * (L - 1), 2, 22, 11 - 2 * i + 2 * (L - 1), 2, 22, 'goldL');
 }
 
-function anims(m, idleKeys, recoil) {
+export function anims(m, idleKeys, recoil) {
   m.anim('idle', { dur: 3, keys: idleKeys });
   m.anim('attack', { dur: 0.5, loop: false, hit: 0.25, keys: { top: recoil } });
 }

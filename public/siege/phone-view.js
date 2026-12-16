@@ -8,6 +8,7 @@ const POTION = it => it && it.usable && it.kind === 'consumable';
 // kapija ili kula zamka -> dugmad „Popravi" / „Unapredi" (null cena = dugme se ne prikazuje)
 const defense = d => ({
   id: d.id,
+  ...(d.kind === 'outpost' || d.kind === 'house' ? { kind: d.kind, name: d.name } : {}),
   hp: d.hp,
   broken: d.broken,
   lvl: d.level,
@@ -43,9 +44,12 @@ function mapV2(mm, size) {
       size,
     ),
     sh: flatQ(mm.shops || [], size),
+    op: flatQ(mm.outposts || [], size, p => p[2]), // predstraze [x, z, ziva]
+    vl: flatQ(mm.villages || [], size, p => p[2]), // sela [x, z, 0 zivo / 1 gori / 2 spaljeno]
     cs: mm.castle ? [mm.castle[0], mm.castle[1], mm.castle[2], mm.castle[3]].map(v => up(v, size)) : [],
     rm: (mm.rooms || []).flatMap(r => r.map(v => up(v, size))),
     ar: (mm.arenas || []).flatMap(r => r.map(v => up(v, size))),
+    in: flatQ(mm.ins || [], size, p => p[2]), // ulazi [x, z, strana + 8 ako je sledeci]
   };
 }
 
@@ -140,6 +144,7 @@ export function toPhoneView(v, ctx) {
     })),
     quick: v.quick ?? [],
     recall: v.recall ?? null,
+    ...(h.kombo ? { kombo: h.kombo } : {}), // kontekstno dugme (parry, izmicanje, zavrsni); iskljuceno = nema polja
     choice: v.choice
       ? {
           lvl: v.choice.level,
@@ -166,6 +171,7 @@ export function toPhoneView(v, ctx) {
     ...(ctx.tree ? { tree: ctx.tree } : {}),
     gates: (v.gates || []).map(defense),
     towers: (v.towers || []).map(defense),
+    bld: v.bld || [],
     job: v.job ? { id: v.job.id, left: v.job.t } : null,
     // TD rezim: talas, gradnja ispred junaka, vrste kula, kula u blizini (telefon cita kroz parseViewExt)
     td: v.td
@@ -175,7 +181,18 @@ export function toPhoneView(v, ctx) {
           wave: v.td.wave,
           of: v.td.of,
           boss: v.td.boss,
-          spot: v.td.spot ? { ok: v.td.spot.ok, reason: v.td.spot.reason } : null,
+          size: v.td.size,
+          towers: v.td.towers,
+          cap: v.td.cap,
+          walls: v.td.walls,
+          wallCap: v.td.wallCap,
+          path: v.td.path,
+          reach: v.td.reach,
+          keep: v.td.keep,
+          spot: v.td.spot,
+          strays: v.td.strays ?? 0,
+          lit: v.td.lit ?? [],
+          next: v.td.next ? { n: v.td.next.n, t: v.td.next.t, sides: v.td.next.lanes.map(l => l.side) } : null,
           types: v.td.types,
           here: v.td.here
             ? {
@@ -185,8 +202,14 @@ export function toPhoneView(v, ctx) {
                 max: v.td.here.max,
                 up: v.td.here.up,
                 sell: v.td.here.sell,
+                repair: v.td.here.repair,
+                broken: v.td.here.broken,
+                power: v.td.here.power,
+                branches: v.td.here.branches,
               }
             : null,
+          // izabrana kula (klik): panel uz nju; ceo oblik je mali, pa ide kakav jeste (parseViewExt ga proverava)
+          sel: v.td.sel ?? null,
         }
       : null,
     map: {
@@ -233,6 +256,9 @@ export function toPhoneView(v, ctx) {
       of: b.of,
       pn: b.phaseName,
       im: b.immune,
+      al: b.alert?.text ?? '', // najava mehanike (kljuc natpisa)
+      at: b.alert?.t ?? 0, // sekunde do udara
+      hi: b.hint ?? '', // objasnjenje cake
     })),
     stage: ctx.stageText ?? '',
     msg: ctx.msgText ?? '',

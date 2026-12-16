@@ -216,7 +216,11 @@ test('racunar: magije, meta klikom, napitak, paneli, Esc', () => {
   d.keyDown('Escape', 100);
   assert.deepEqual(out.at(-1), { k: 'target', id: null });
   assert.deepEqual(panels, ['shop', 'inv', null]);
-  assert.equal(d.keyDown('Space', 110).handled, false, 'Space igrac ne koristi');
+  assert.equal(d.keyDown('Space', 110).handled, true, 'Space = kontekstno dugme (parry, izmicanje, zavrsni)');
+  assert.deepEqual(out.at(-1), { k: 'guard' });
+  assert.equal(d.keyDown('Space', 111).handled, true, 'drzan Space ne salje ponovo');
+  assert.deepEqual(out.at(-1), { k: 'guard' });
+  assert.equal(out.filter(m => m.k === 'guard').length, 1);
   assert.ok(
     out.every(m => parsePhoneMsg(m, { bounds: { w: 96, h: 96 } }) !== null),
     'sve kao telefon',

@@ -132,9 +132,6 @@ h3 {
   box-shadow: 0 6px 0 var(--ink);
   text-align: center;
 }
-.card .logo {
-  font-size: 24px;
-}
 input.nick {
   width: 100%;
   min-height: 46px;
@@ -2403,23 +2400,23 @@ button.sell {
     gap: 4px 12px;
     padding: 8px 14px;
   }
-  .card.join .logo,
   .card.join .err {
+    order: 1;
     grid-column: 1 / -1;
     margin: 0;
     text-align: center;
   }
   .card.join input.nick {
-    grid-area: 3 / 1;
-  }
-  .card.join > label:nth-of-type(1) {
     grid-area: 2 / 1;
   }
+  .card.join > label:nth-of-type(1) {
+    grid-area: 1 / 1;
+  }
   .card.join > label:nth-of-type(2) {
-    grid-area: 2 / 2;
+    grid-area: 1 / 2;
   }
   .card.join > input.code {
-    grid-area: 3 / 2;
+    grid-area: 2 / 2;
   }
   .card.join .pin-row {
     grid-column: 1 / -1;
@@ -2465,6 +2462,7 @@ button.sell {
 
 /* ---------- racunar u tudjoj igri (tastatura i mis): isti prikaz B, sa oznakama tastera */
 .desk .abil kbd,
+.desk .kombo kbd,
 .desk .bag-slot kbd {
   position: absolute;
   left: 50%;
@@ -2501,4 +2499,291 @@ button.sell {
 .desk .scr-play .ov.vote:not(.done) {
   top: auto;
   bottom: 10px;
+}
+
+/* =====================================================================================================
+   pozadina pre partije: ista nocna scena (Bunar, zamak, mesec) kao na pocetnoj, iste slike (lobby/img), preko nje
+   tamni sloj da tekst ostane citljiv. Samo staticna slika: telefon nista ne crta.
+   ===================================================================================================== */
+.scr-join,
+.scr-wait,
+.scr-pick {
+  --scena: url(/lobby/img/naslovna-tel.webp);
+  background:
+    linear-gradient(#0d0b1040, #0d0b1080 45%, #0d0b10cc),
+    var(--scena) 50% 0 / cover no-repeat,
+    var(--bg);
+}
+/* izbor junaka ima sitan tekst po celom ekranu: tamniji sloj */
+.scr-pick {
+  background:
+    linear-gradient(#0d0b1099, #0d0b10c0),
+    var(--scena) 50% 0 / cover no-repeat,
+    var(--bg);
+}
+@media (orientation: landscape) {
+  .scr-join,
+  .scr-wait,
+  .scr-pick {
+    --scena: url(/lobby/img/naslovna.webp);
+    background-position:
+      0 0,
+      50% 40%,
+      0 0;
+  }
+}
+.scr-join {
+  justify-content: flex-start; /* margine auto: kad iskoci tastatura, vrh ostaje dostupan klizanjem */
+}
+.title {
+  flex: none;
+  width: min(86%, 420px);
+  margin: 4px 0 auto;
+  filter: drop-shadow(0 4px 4px #000c);
+}
+.title svg {
+  display: block;
+  width: 100%;
+}
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.card.join {
+  flex: none;
+  margin: 8px 0 clamp(4px, 5vh, 48px);
+  background: #18141de8;
+}
+.scr-wait .card {
+  background: #18141dd9;
+}
+@media (orientation: landscape) {
+  .card.join {
+    margin: auto 0;
+  }
+  .title {
+    width: min(46%, 340px);
+    margin-bottom: 0;
+  }
+}
+
+/* ---------- zum prikaza B: pored mini-mape, dalje od palica i magija. Odaljavanje je glavno: "−" je veliko i prvo,
+   "+" manje ispod njega. */
+.zoom-btns {
+  display: none;
+}
+.scr-play.vb .zoom-btns {
+  position: absolute;
+  top: 58px;
+  left: 100px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  z-index: 3;
+}
+.zoom-btn {
+  width: 40px;
+  min-width: 40px;
+  min-height: 40px;
+  padding: 0;
+  font-size: 24px;
+  line-height: 1;
+  border-radius: 50%;
+  background: #18141dcc;
+  opacity: 0.8;
+}
+.zoom-btn.out {
+  width: 56px;
+  min-width: 56px;
+  min-height: 56px;
+  font-size: 38px;
+  font-weight: 700;
+  background: #2a2133e6;
+  border: 2px solid #e8c27a;
+  color: #ffe6b0;
+  opacity: 0.95;
+}
+.zoom-btn:disabled {
+  opacity: 0.35;
+}
+.scr-play.vb.swap .zoom-btns {
+  left: auto;
+  right: 100px;
+}
+@media (orientation: portrait) {
+  .scr-play.vb .zoom-btns {
+    top: 108px;
+    left: 132px;
+  }
+  .scr-play.vb.swap .zoom-btns {
+    left: auto;
+    right: 132px;
+  }
+}
+
+/* TD: cekic (gradnja) sa malom tackom kad ima zlata za neku kulu; bez treperenja */
+.ico.attn::after {
+  content: '';
+  position: absolute;
+  right: 3px;
+  top: 3px;
+  width: 7px;
+  height: 7px;
+  background: #ffd36b;
+  border-radius: 50%;
+}
+
+/* TD: najava sledece kapije ispod gornjeg reda (prikazi A i B) */
+.gate-note {
+  position: absolute;
+  left: 8px;
+  top: 190px; /* ispod mini-mape i dugmadi zuma, iznad leve palice; panel kule je desno */
+  z-index: 4;
+  max-width: 245px; /* do panela kule (koji pocinje desno od mini-mape); dugacak tekst ide u dva reda */
+  padding: 3px 10px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #ffd9a8;
+  background: #2a1a0fe6;
+  border: 1px solid #ff9628;
+  border-radius: 10px;
+  line-height: 1.25;
+  pointer-events: none;
+}
+.gate-note[hidden] {
+  display: none;
+}
+@media (orientation: portrait) {
+  .gate-note {
+    left: 50%;
+    top: 110px;
+    max-width: calc(100% - 24px);
+    transform: translateX(-50%);
+    white-space: nowrap;
+  }
+}
+
+/* mehanika bosa: najava velika gore u sredini (ispod trake), objasnjenje sitno; ne primaju dodire */
+.boss-alert {
+  position: absolute;
+  left: 50%;
+  top: 100px; /* ispod trake bosa, iznad junaka (sredina ekrana) */
+  z-index: 9;
+  transform: translateX(-50%);
+  padding: 4px 14px;
+  font-size: 22px;
+  font-weight: 800;
+  color: #fff3d6;
+  background: #8a1f17e6;
+  border: 2px solid #ffd36b;
+  border-radius: 10px;
+  white-space: nowrap;
+  pointer-events: none;
+  text-shadow: 0 2px 0 #000;
+}
+.boss-hint {
+  position: absolute;
+  left: 50%;
+  top: 102px;
+  z-index: 8;
+  transform: translateX(-50%);
+  max-width: 60%;
+  padding: 3px 10px;
+  font-size: 13px;
+  color: #ffe6b0;
+  background: #14111ad9;
+  border: 1px solid #7a5a32;
+  border-radius: 8px;
+  text-align: center;
+  pointer-events: none;
+}
+.boss-alert[hidden],
+.boss-hint[hidden] {
+  display: none;
+}
+@media (orientation: portrait) {
+  .boss-alert {
+    top: 112px;
+    font-size: 18px;
+  }
+  .boss-hint {
+    top: 114px;
+    max-width: 90%;
+  }
+}
+
+/* kontekstno dugme (docs/KOMBO.md): parry / izmicanje / zavrsni uz desni palac. Prsten (--k) = kombo brojac,
+   sweep (--p) = hladjenje; crveno trepce kad najavljen udarac pada na junaka, zeleno na uspeh, zlatno kad je pun */
+.kombo {
+  position: absolute;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  border-radius: 50%;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #3b3446;
+  border: 2px solid #e8c27a;
+  pointer-events: auto;
+}
+.kombo::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: conic-gradient(#ffd34e calc(var(--k, 0) * 360deg), #ffffff22 0);
+  mask: radial-gradient(circle, transparent 62%, #000 64%);
+  pointer-events: none;
+}
+.kombo .kname {
+  position: relative;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+  text-align: center;
+  text-shadow:
+    1px 1px 0 var(--ink),
+    -1px -1px 0 var(--ink);
+}
+.kombo .kn {
+  position: absolute;
+  top: 3px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 10px;
+  font-style: normal;
+  color: #ffd34e;
+  text-shadow: 1px 1px 0 var(--ink);
+}
+.kombo[data-mode='dodge'] {
+  background: #24506a;
+}
+.kombo[data-mode='fin'],
+.kombo.full {
+  border-color: #ffd34e;
+  box-shadow: 0 0 10px #ffd34e;
+}
+.kombo[data-mode='fin'] {
+  background: #7a4a12;
+}
+.kombo.threat {
+  border-color: #ff4a2a;
+  box-shadow: 0 0 12px #ff4a2a;
+  animation: pulse 0.5s steps(2) infinite;
+}
+.kombo.ok {
+  border-color: #7dff8a;
+  box-shadow: 0 0 16px #7dff8a;
+}
+.kombo.cooling .kname {
+  opacity: 0.5;
+}
+.scr-play.is-dead .kombo {
+  visibility: hidden;
 }

@@ -8,7 +8,12 @@ import { bindSticks } from '../engine/input/sticks.js';
 import { timedSender } from '../engine/input/sender.js';
 import { parseRoomCode } from '../logic/net.js';
 import { NAME_MAX } from '../logic/names.js';
-import { loadNick, saveNick } from '../net/nick.js';
+import { saveNick, nickField } from '../net/nick.js';
+import { createPinch, pinchZone, zoomLimits, clampZoom, stepZoom, viewScale, BASE, WHEEL } from './zoom.js';
+import { logoSvg } from '../lobby/logo.js';
+import { createTdPanel } from '../engine/ui/td-panel.js';
+import kule from '../content/td/kule.js';
+import { kip } from '../content/td/sinergije.js';
 import { tr, toggleLang, onLang, getLang, setLang, LANGS } from './i18n.js';
 import { statLines, shopBlock, cdFrac, fmtSec, mapRect, qToPx, tapToWorld, nearestIndex } from './logic.js';
 import { parseViewExt, shopInReach, contextActions, itemMeta, recipeParts } from './view-ext.js';
@@ -16,10 +21,13 @@ import { iconEl, glyphEl } from './icons.js';
 import { createPickScreen } from './pick-screen.js';
 import { HUD_ICONS } from './hud-icons.js';
 import { h, press } from './dom.js';
-import { abilityArc, stickAnchors, inventoryGrid } from './layout.js';
+import { abilityArc, stickAnchors, inventoryGrid, topBarH, komboBtn } from './layout.js';
+import { createTdSel } from '../engine/ui/td-sel.js';
+import { sideShort, gateText } from '../logic/sides.js';
+import { alertText } from '../logic/boss-alerts.js';
 import { createTalents } from './talents.js';
 import { createNameTags } from '../engine/ui/name-tags.js';
-import { createDesktop, bindDesktop, CAST_LABELS, ITEM_LABELS } from '../engine/input/desktop.js';
+import { createDesktop, bindDesktop, CAST_LABELS, ITEM_LABELS, GUARD_LABEL } from '../engine/input/desktop.js';
 import { createDouble } from '../engine/ui/double.js';
 import {
   loadStickPrefs,
@@ -32,6 +40,8 @@ import {
   GFX,
   loadPick,
   savePick,
+  loadZoom,
+  saveZoom,
 } from './prefs.js';
 
 const TAP_MS = 250, // kratak dodir u B (bez pomeranja) = izbor mete u svetu
@@ -60,6 +70,7 @@ export function createPhoneUI(root, opts = {}) {
     wasDead = false,
     toastTimer = null,
     ext = parseViewExt(null), // dopune v2 (prodavnice-kule, brzi napici, povratak, izbor, kapije, kule)
+    lastShut = null, // kula koju cudovista ruse (poruka samo kad se promeni)
     shopSel = null, // id kule cija je prodavnica otvorena
     choiceSent = null, // izbor poslat za ovaj nivo (popup se skriva dok domacin ne javi novi)
     viewMode = desk ? 'B' : (opts.viewMode ?? loadView()), // 'A' | 'B'
@@ -67,7 +78,11 @@ export function createPhoneUI(root, opts = {}) {
     gfxLevel = loadGfx(),
     g3d = null, // prikaz B (ucitava se tek kad zatreba)
     g3dLoading = null,
+    tdMap = false, // u Odbrani kulama je podrazumevani pogled dalji (lavirint)
+    zoom = loadZoom(),
+    zoomSent = BASE, // sirina pogleda koju domacin zna (bez poruke racuna sa podrazumevanom)
     lastGapAsk = 0,
+    lastStrays = 0, // TD: broj lutalica u proslom pogledu
     shopTitle = null,
     meta = new Map(); // id predmeta -> { icon, rarity, recipe } (7.11)
 
@@ -89,13 +104,7 @@ export function createPhoneUI(root, opts = {}) {
     inputmode: 'text',
   });
   const joinErr = h('p', { class: 'err' });
-  const nickIn = h('input', {
-    class: 'nick',
-    maxlength: String(NAME_MAX),
-    autocomplete: 'nickname',
-    spellcheck: 'false',
-  });
-  nickIn.value = loadNick();
+  const nickIn = nickField(h('input', { class: 'nick', maxlength: String(NAME_MAX), spellcheck: 'false' }));
   const pinIn = h('input', { class: 'code pin', maxlength: '8', inputmode: 'numeric', autocomplete: 'off' });
   const pinRow = h('div', { class: 'pin-row', hidden: '' }, h('label', { 'data-t': 'join.pin' }), pinIn);
   pinIn.addEventListener('input', () => (pinIn.value = pinIn.value.replace(/\D/g, '')));
@@ -109,11 +118,14 @@ export function createPhoneUI(root, opts = {}) {
     opts.onPin?.(pinIn.value);
   };
   for (const e of [codeIn, nickIn, pinIn]) e.addEventListener('keydown', ev => ev.key === 'Enter' && doJoin());
+  // isti nacrtan naslov kao na pocetnoj; tekst je za citace ekrana
+  const logo = h('h1', { class: 'title' }, h('span', { class: 'sr', 'data-t': 'join.title' }));
+  logo.insertAdjacentHTML('beforeend', logoSvg(['BUNAR SAGA'], 'pl'));
   scr.join.append(
+    logo,
     h(
       'div',
       { class: 'card join' },
-      h('h1', { class: 'logo', 'data-t': 'join.title' }),
       h('label', { 'data-t': 'join.nick' }),
       nickIn,
       h('label', { 'data-t': 'join.code' }),
@@ -186,7 +198,8 @@ export function createPhoneUI(root, opts = {}) {
   });
   const mapBtn = ico('map-btn', 'map', 'hud.mapBtn', () => openPanel('map'));
   mapBtn.append(h('b', { class: 'meter' }, h('i')));
-  const toolsBtn = ico('tools-btn', 'tools', 'hud.tools', () => openPanel('acts'));
+  // cekic: u TD modu traka za gradnju kula, inace popravke kapija i kula zamka
+  const toolsBtn = ico('tools-btn', 'tools', 'hud.tools', () => (ext.td ? openTd() : openPanel('acts')));
   // jedno dugme menja prikaz A <-> B (domacin saznaje preko { k: 'mode' })
   const modeBtn = ico('mode-btn', null, 'set.view', () => setMode(viewMode === 'B' ? 'A' : 'B'));
   const modeGlyphs = { A: glyphEl(HUD_ICONS.cube, 24), B: glyphEl(HUD_ICONS.pad, 24) };
@@ -227,6 +240,10 @@ export function createPhoneUI(root, opts = {}) {
 
   // traka bosa: ispod gornje trake (u oba prikaza), po jedan red za svakog bosa u oblasti (najvise 4)
   const bossBox = h('div', { class: 'bossb', hidden: '' });
+  // najava mehanike bosa („POMERI SE!") i objasnjenje cake; ne primaju dodire
+  const bossAlert = h('div', { class: 'boss-alert', hidden: '' }),
+    bossHint = h('div', { class: 'boss-hint', hidden: '' });
+  let lastAlert = '';
   const bossRows = [];
   function bossRow(i) {
     if (bossRows[i]) return bossRows[i];
@@ -269,6 +286,44 @@ export function createPhoneUI(root, opts = {}) {
   const miniCv = h('canvas');
   const miniBox = press(h('button', { class: 'mini', 'data-tl': 'hud.mapBtn' }, miniCv), () => openPanel('map'));
   // stvari u blizini (kapija, kula zamka): mali spisak ispod ikonice alata
+  const tdInfo = new Map([...kule, kip].map(d => [d.id, d]));
+  const tdp = createTdPanel({
+    send: m => (send(m), buzz(15)),
+    info: id => tdInfo.get(id),
+    lang: getLang,
+    keys: desk,
+    onClose: () => toolsBtn.classList.remove('on'),
+  });
+  // panel izabrane kule (tap na kulu u B ili klik na racunaru): uz desni palac, levo od magija i torbe, ispod trake
+  // gore; ne seze u donju polovinu gde su palci, a dugmad zuma su na drugoj strani (kod mini-mape)
+  const tds = createTdSel({
+    send: m => (send(m), buzz(15)),
+    lang: getLang,
+    keys: desk,
+    place: (sel, box) => {
+      const w = root.clientWidth || innerWidth,
+        hh = root.clientHeight || innerHeight,
+        swap = stickPrefs.swap;
+      box.classList.toggle('touch', !desk);
+      if (hh > w) {
+        Object.assign(box.style, { left: '12px', right: '12px', width: 'auto', top: `${topBarH(w, hh) + 70}px` });
+        return;
+      }
+      const arc = abilityArc(w, hh, { swap }),
+        bag = inventoryGrid(w, hh, { swap }),
+        bw = box.offsetWidth || 380;
+      const x = swap ? Math.max(arc.right, bag.right) + 8 : Math.min(arc.left, bag.left) - 8 - bw;
+      Object.assign(box.style, { left: `${Math.max(8, Math.round(x))}px`, right: '', top: `${topBarH(w, hh) + 4}px` });
+    },
+  });
+  // najava sledece kapije (TD): mala traka ispod gornjeg reda ikonica
+  const gateNote = h('div', { class: 'gate-note', hidden: '' });
+  function openTd(on = !tdp.open) {
+    if (on && panel) openPanel(null);
+    if (on) tds.close(); // dok se gradi, panel kule ne smeta
+    tdp.toggle(on);
+    toolsBtn.classList.toggle('on', tdp.open);
+  }
   const acts = h('div', { class: 'acts' });
   const actsPanel = h('div', { class: 'panel actsp', hidden: '' }, acts);
 
@@ -300,6 +355,42 @@ export function createPhoneUI(root, opts = {}) {
     return { b, name, cd, lvl, star };
   });
   const abil = h('div', { class: 'abils' }, ...abilBtns.map(a => a.b));
+  // kontekstno dugme (docs/KOMBO.md): parry / izmicanje / zavrsni; domacin bira sta radi, telefon samo salje
+  // { k: 'guard' }. Prsten = kombo brojac, crveno = najavljen udarac pada na junaka, zeleno = uspeh.
+  const komboName = h('span', { class: 'kname' }),
+    komboN = h('em', { class: 'kn' });
+  const komboB = h('button', { class: 'kombo', hidden: '' }, h('i', { class: 'sweep' }), komboName, komboN);
+  if (desk) komboB.append(h('kbd', { text: GUARD_LABEL }));
+  let komboOk = null,
+    komboFlash = null;
+  press(komboB, () => {
+    send({ k: 'guard' });
+    buzz(15);
+    komboB.classList.add('flash');
+    setTimeout(() => komboB.classList.remove('flash'), 150);
+  });
+  function renderKombo() {
+    const k = view.kombo;
+    komboB.hidden = !k;
+    if (!k) return void (komboOk = null);
+    const f = k.cdMax > 0 ? Math.min(1, k.cd / k.cdMax) : 0;
+    komboB.style.setProperty('--p', f);
+    komboB.style.setProperty('--k', k.n / k.max);
+    komboB.classList.toggle('cooling', f > 0);
+    komboB.classList.toggle('threat', k.threat && k.mode !== 'fin');
+    komboB.classList.toggle('full', k.n >= k.max);
+    komboB.dataset.mode = k.mode;
+    komboName.textContent = tr(`kombo.${k.mode}`);
+    komboN.textContent = k.n ? String(k.n) : '';
+    // uspeh (parry, izmicanje) ili zavrsni: brojac uspeha je porastao od proslog pogleda
+    if (komboOk !== null && k.ok > komboOk) {
+      buzz(k.last === 'fin' ? [40, 30, 80] : [30, 20, 60]);
+      komboB.classList.add('ok');
+      clearTimeout(komboFlash);
+      komboFlash = setTimeout(() => komboB.classList.remove('ok'), 450);
+    }
+    komboOk = k.ok;
+  }
   // torba: 6 mesta tik iznad magija. Kratak dodir na napitak = popij; ostalo (ili duze drzanje napitka) otvara malu
   // karticu sa opisom i prodajom. Dugmad stoje, menja im se samo sadrzaj (pogled stize 10x/s).
   const HOLD_MS = 450;
@@ -371,9 +462,16 @@ export function createPhoneUI(root, opts = {}) {
     inventoryGrid(w, hgt, { swap: stickPrefs.swap, big: viewMode === 'A' }).slots.forEach((p, i) => {
       bagBtns[i].b.style.cssText = `left:${p.x}px;top:${p.y}px;width:${p.s}px;height:${p.s}px`;
     });
+    const kb = komboBtn(w, hgt, { swap: stickPrefs.swap, big: viewMode === 'A' });
+    Object.assign(komboB.style, {
+      left: `${kb.x - kb.r}px`,
+      top: `${kb.y - kb.r}px`,
+      width: `${2 * kb.r}px`,
+      height: `${2 * kb.r}px`,
+    });
   }
 
-  const hud = h('div', { class: 'hud' }, top, miniBox, bossBox, tgBox, bag, abil);
+  const hud = h('div', { class: 'hud' }, top, miniBox, bossBox, tgBox, bag, abil, komboB);
 
   // kartica predmeta iz torbe (mesta su na ekranu, iznad magija)
   const invCard = h('div', { class: 'item-card' });
@@ -462,6 +560,11 @@ export function createPhoneUI(root, opts = {}) {
     shopPanel,
     mapPanel,
     actsPanel,
+    tdp.el,
+    tds.el,
+    gateNote,
+    bossAlert,
+    bossHint,
     talents.panel,
     talents.first,
     voteOv,
@@ -503,7 +606,17 @@ export function createPhoneUI(root, opts = {}) {
         send,
         active: () => screen === 'play',
         heroScreen: () => g3d?.heroScreen() ?? null,
-        pick: (x, y) => (tapWorld(x, y), null), // metu salje tapWorld (neprijatelj ili najblizi tacki)
+        // otvorena traka kula: klik na tlo gradi; inace metu salje tapWorld (neprijatelj ili najblizi tacki)
+        pick: (x, y) => {
+          const g = tdp.open ? g3d?.ground(x, y) : null;
+          if (g && tdp.groundClick(g)) return null;
+          if (!tapTower(x, y)) tapWorld(x, y);
+          return null;
+        },
+        // 7 8 9 prvo pripadaju otvorenom izboru (zelja, prva magija, poboljsanje)
+        onKey: code =>
+          !(/^Digit[789]$/.test(code) && (view.vote || talents.picking || ext.choice)) &&
+          (tdp.key(code) || tds.key(code)),
         canUse: i => !!view.inv[i]?.use,
         onPanel: deskPanel,
       })
@@ -531,6 +644,8 @@ export function createPhoneUI(root, opts = {}) {
       if (open) ((invSel = i), render());
       return;
     }
+    if (name === 'build' && ext.td) return openTd();
+    if (!name && tdp.open) return openTd(false);
     const p = { talents: 'tal', build: 'acts' }[name];
     if (p) return openPanel(p);
     if (panel) openPanel(null); // Esc
@@ -583,8 +698,56 @@ export function createPhoneUI(root, opts = {}) {
     }
   };
 
-  // kratak dodir u B (palica se nije pomerila): izbor mete u 3D svetu
   const taps = new Map();
+
+  // ---------------- zum prikaza B: dugmad + i −, dva prsta van palica, tocak na racunaru (zoom.js)
+  const limits = () => zoomLimits(tdMap);
+  const shownZoom = () => clampZoom(zoom, limits());
+  function setZoom(z, { save = true } = {}) {
+    const lim = limits(),
+      v = clampZoom(z, lim);
+    if (save) saveZoom((zoom = v));
+    const w = viewScale(v, tdMap);
+    g3d?.setZoom(w);
+    // domacin siri snimke po sirini pogleda; salje se na desetinku, ne za svaki pomeraj prsta
+    const q = Math.round(w * 10) / 10;
+    if (q !== zoomSent) send({ k: 'zoom', v: (zoomSent = q) });
+    zoomIn.disabled = v <= lim.min + 0.01;
+    zoomOut.disabled = v >= lim.max - 0.01;
+  }
+  const zoomBtn = (cls, text, key, dir) =>
+    press(h('button', { class: `zoom-btn ${cls}`, text, 'data-tl': key }), () => {
+      setZoom(stepZoom(shownZoom(), dir, limits()));
+      buzz(8);
+    });
+  // odaljavanje je vaznije (veliko dugme, prvo), priblizavanje je sporedno
+  const zoomOut = zoomBtn('out', '−', 'zoom.out', 1),
+    zoomIn = zoomBtn('in', '+', 'zoom.in', -1);
+  scr.play.append(h('div', { class: 'zoom-btns' }, zoomOut, zoomIn));
+  const pinch = createPinch({
+    zone: () => pinchZone(layer.clientWidth, layer.clientHeight, { swap: stickPrefs.swap }),
+    get: shownZoom,
+    set: z => setZoom(z),
+    limits,
+  });
+  // capture: zum vidi prste pre palica, a prst koji pripada zumu palice ne dobijaju
+  const onLayer = (type, f) => layer.addEventListener(type, f, { capture: true });
+  onLayer('pointerdown', e => {
+    if (desk || viewMode !== 'B' || e.target !== layer) return;
+    const r = pinch.down(e.pointerId, e.clientX, e.clientY, e.timeStamp);
+    if (!r) return;
+    e.stopImmediatePropagation();
+    e.preventDefault();
+    if (r.drop === null) return;
+    sticksApi?.drop(r.drop);
+    taps.clear(); // ovo nije bio dodir na metu
+  });
+  onLayer('pointermove', e => pinch.move(e.pointerId, e.clientX, e.clientY) && e.stopImmediatePropagation());
+  for (const t of ['pointerup', 'pointercancel'])
+    onLayer(t, e => pinch.up(e.pointerId) && e.stopImmediatePropagation());
+  if (desk) onLayer('wheel', e => setZoom(stepZoom(shownZoom(), Math.sign(e.deltaY), limits(), WHEEL)));
+
+  // kratak dodir u B (palica se nije pomerila): izbor mete u 3D svetu
   layer.addEventListener('pointerdown', e => {
     if (!desk && viewMode === 'B' && e.target === layer)
       taps.set(e.pointerId, { x: e.clientX, y: e.clientY, t: e.timeStamp });
@@ -594,8 +757,25 @@ export function createPhoneUI(root, opts = {}) {
     taps.delete(e.pointerId);
     if (!t0 || viewMode !== 'B' || !g3d) return;
     if (e.timeStamp - t0.t > TAP_MS || Math.hypot(e.clientX - t0.x, e.clientY - t0.y) > TAP_PX) return;
-    tapWorld(e.clientX, e.clientY);
+    if (!tapTower(e.clientX, e.clientY)) tapWorld(e.clientX, e.clientY);
   });
+  // TD, traka gradnje zatvorena: tap na kulu ili zid otvara panel uz desni palac (true = tap je potrosen); tap
+  // pored zatvara otvoren panel i ide dalje kao obican tap (meta)
+  function tapTower(x, y) {
+    if (!ext.td || tdp.open || !g3d?.pickTower) return false;
+    const p = g3d.pickTower(x, y);
+    if (p) {
+      tds.pickAt(p);
+      buzz(10);
+      return true;
+    }
+    if (tds.open) tds.close();
+    return false;
+  }
+  // panel glasanja ili izbora zauzima gornju polovinu prikaza B: kamera tada pokazuje junaka nize (ne ispod panela)
+  function focusBelow() {
+    g3d?.setFocus?.(!voteOv.hidden || !choiceOv.hidden ? 0.2 : 0);
+  }
   function tapWorld(x, y) {
     const p = g3d?.pick(x, y);
     if (!p) return null;
@@ -633,6 +813,11 @@ export function createPhoneUI(root, opts = {}) {
       .then(mod => {
         g3d = mod.createGame3D(scr.play, {
           gfx: gfxLevel,
+          // granice zuma zavise od mape; zapamceni zum ostaje, a ovde se samo ogranici
+          onMap: map => {
+            tdMap = map.mode === 'td';
+            setZoom(zoom, { save: false });
+          },
           onGap: () => {
             // fale niske tabele (propusten snimak sa tabelom): zamoli domacina da posalje celu, najvise 1/s
             const now = performance.now();
@@ -653,6 +838,7 @@ export function createPhoneUI(root, opts = {}) {
             }),
           );
         };
+        setZoom(zoom, { save: false });
         if (viewMode === 'B' && screen === 'play') g3d.start();
         // snimci koji su stigli dok se 3D ucitavao su propusteni (i tabela niski): zatrazi celu tabelu ponovo
         if (viewMode === 'B') send({ k: 'mode', v: 'B' });
@@ -778,6 +964,7 @@ export function createPhoneUI(root, opts = {}) {
   }
   function applyText() {
     root.querySelectorAll('[data-t]').forEach(el => (el.textContent = tr(el.dataset.t)));
+    nickIn.placeholder = tr('join.nick');
     root.querySelectorAll('.lang').forEach(el => (el.textContent = tr('lang')));
     // male ikonice: natpis za citace ekrana i dugi dodir (title)
     root.querySelectorAll('[data-tl]').forEach(el => {
@@ -826,8 +1013,41 @@ export function createPhoneUI(root, opts = {}) {
     shopBtn.classList.toggle('near', towerShops ? !!near : view.shop.near);
     shopBtn.classList.toggle('on', panel === 'shop');
     const list = contextActions(ext, view.hero.gold);
-    toolsBtn.hidden = !list.length;
-    badge(toolsBtn, list.length > 1 ? String(list.length) : '');
+    tdp.update(ext.td, view.hero.gold);
+    const sel = tdp.open ? null : (ext.td?.sel ?? null);
+    tds.update(sel, view.hero.gold);
+    g3d?.setSel?.(sel);
+    g3d?.setLit?.(ext.td?.lit ?? []);
+    g3d?.setBuild?.(tdp.open ? ext.td?.spot : null, ext.td?.size, { reach: ext.td?.reach, keep: ext.td?.keep });
+    // linije puta kroz lavirint: na zahtev, a zatvorena staza uvek
+    g3d?.setPath?.(ext.td?.path?.lanes.filter(l => ext.td.path.on || !l.open) ?? []);
+    g3d?.setBuildings?.(ext.bld);
+    const shut = ext.td?.path?.lanes.find(l => !l.open)?.target?.name ?? null;
+    if (shut && shut !== lastShut) showToast(tr('td.shut', { name: shut }), 3500);
+    lastShut = shut;
+    // najava sledeceg ulaza pred njegov talas (prikazi A i B), na jeziku telefona
+    const nx = ext.td?.next,
+      soon = nx && nx.n === ext.td.wave + 1 && nx.sides.length > 0;
+    gateNote.hidden = !soon;
+    if (soon) gateNote.textContent = gateText(getLang(), nx.n, nx.sides, nx.t);
+    // guzva u koridoru: lutalice izlaze na bok (kratko, kad se pojave)
+    const strays = ext.td?.strays ?? 0;
+    if (strays > 0 && !lastStrays) showToast(tr('td.strays'), 3000);
+    lastStrays = strays;
+    toolsBtn.hidden = !list.length && !ext.td;
+    // TD: cekic je gradnja; broj kula na njemu i mala tacka kad ima zlata za neku kulu (opsada: popravke kapija)
+    const td = ext.td,
+      tl = td ? 'hud.build' : 'hud.tools';
+    if (toolsBtn.dataset.tl !== tl) {
+      toolsBtn.dataset.tl = tl;
+      toolsBtn.title = tr(tl);
+      toolsBtn.setAttribute('aria-label', tr(tl));
+    }
+    badge(
+      toolsBtn,
+      td ? (td.cap ? `${td.towers}/${td.cap}` : String(td.towers)) : list.length > 1 ? String(list.length) : '',
+    );
+    toolsBtn.classList.toggle('attn', !!td && !tdp.open && td.types.some(x => x.can));
     if (!list.length && panel === 'acts') panel = null;
     const btns = list.map(a =>
       press(
@@ -861,6 +1081,7 @@ export function createPhoneUI(root, opts = {}) {
     // prvo zelja (krace traje), pa izbor nivoa: dva prozora se nikad ne preklapaju
     const voting = view.vote && (view.vote.mine ?? myVote) === null;
     choiceOv.hidden = !c || choiceSent === key || !!voting || talents.picking || panel === 'tal';
+    focusBelow();
     if (choiceOv.hidden) return;
     choiceTitle.textContent = tr('choice.title', { n: c.level });
     choiceOpts.replaceChildren(
@@ -914,6 +1135,7 @@ export function createPhoneUI(root, opts = {}) {
     talBtn.classList.toggle('near', talents.ready);
     badge(talBtn, talents.points ? String(talents.points) : '');
     renderChoice();
+    renderKombo();
     // magije
     view.abil.forEach((a, i) => {
       const u = abilBtns[i];
@@ -951,6 +1173,15 @@ export function createPhoneUI(root, opts = {}) {
       r.ph.textContent = bo.im ? tr('boss.immune') : bo.pn || tr('boss.phase', { n: bo.ph + 1, of: bo.of });
       setBar(r.b, bo.hp, 1, `${Math.round(bo.hp * 100)}%`);
     });
+    // mehanika bosa: najava (velika, gore u sredini, sa odbrojavanjem) i objasnjenje cake (sitno ispod)
+    const al = list.find(b => b.al),
+      hi = list.find(b => b.hi)?.hi ?? '';
+    bossAlert.hidden = !al;
+    if (al) bossAlert.textContent = `${alertText(al.al, getLang())} ${al.at > 0 ? Math.ceil(al.at) : ''}`.trim();
+    if (al && al.al + al.id !== lastAlert) buzz([60, 40, 60]);
+    lastAlert = al ? al.al + al.id : '';
+    bossHint.hidden = !hi || !!al;
+    bossHint.textContent = hi;
   }
 
   // ikonica, retkost i recept predmeta (7.11); bez podataka: opsta ikonica, obican
@@ -1082,6 +1313,7 @@ export function createPhoneUI(root, opts = {}) {
       if (v) buzz([20, 30, 20]);
     }
     voteOv.hidden = !v;
+    focusBelow();
     if (!v) return;
     const mine = v.mine ?? myVote,
       done = mine !== null;
@@ -1197,6 +1429,41 @@ export function createPhoneUI(root, opts = {}) {
     rects(m.ar, '#c08cf088', '#c08cf01a', 2); // arene
     rects(m.rm, '#ffffff55', '#ffffff0d', 1); // sobe dogadjaja
     rects(m.cs, '#e6dcc4', '#e6dcc422', 3); // zamak
+    // ulazi cudovista: ljubicast romb sa slovom strane; sledeci je veci, narandzast, sa pulsirajucim prstenom
+    const pulse = (Math.sin(performance.now() / 180) + 1) / 2;
+    each(
+      m.in ?? [],
+      (x, y, i) => {
+        const v = m.in[i + 2],
+          next = v >= 8,
+          k = next ? 1.7 : 1;
+        if (next) {
+          g.beginPath();
+          g.arc(x, y, u * (2 + pulse * 1.3), 0, Math.PI * 2);
+          g.strokeStyle = `rgba(255, 150, 40, ${0.9 - pulse * 0.6})`;
+          g.lineWidth = 2;
+          g.stroke();
+        }
+        shape(x, y, u * 2.2 * k, next ? '#ff9628' : '#b07aff', diamond);
+        const lx = Math.min(
+            r.x0 + r.dw - u * 1.6,
+            Math.max(r.x0 + u * 1.6, x + (x < r.x0 + r.dw / 2 ? 2.4 : -2.4) * u * k),
+          ),
+          ly = Math.min(
+            r.y0 + r.dh - u * 1.4,
+            Math.max(r.y0 + u * 1.4, y + (y < r.y0 + r.dh / 2 ? 2.4 : -2.4) * u * k),
+          );
+        g.font = `bold ${Math.round(u * (mini ? 1.8 : 2.4))}px sans-serif`;
+        g.textAlign = 'center';
+        g.textBaseline = 'middle';
+        g.lineWidth = 3;
+        g.strokeStyle = INK;
+        g.strokeText(sideShort(v & 7, getLang()), lx, ly);
+        g.fillStyle = next ? '#ffb35a' : '#d6c2ff';
+        g.fillText(sideShort(v & 7, getLang()), lx, ly);
+      },
+      3,
+    );
     // kapije: zelena ziva, crvena srusena (kvadrat na zidini)
     all(m.ga, u * 2, '#4ee06a');
     all(m.gb, u * 2, '#ff3b30');
@@ -1218,6 +1485,21 @@ export function createPhoneUI(root, opts = {}) {
         g.fillStyle = '#ffffff';
         for (let k = 0; k < lv; k++) g.fillRect(x - u + 1 + k * Math.max(2, (u * 2) / 3), y - u - 3, 2, 2);
       },
+      3,
+    );
+    // predstraze uz staze: mali plavi kvadrat (srusena crvena); sela: zelena / narandzasta (gori) / siva tacka
+    const sq = (x, y, h) => g.rect(x - h, y - h, h * 2, h * 2);
+    const hut = (x, y, h) => (
+      g.moveTo(x - h, y + h),
+      g.lineTo(x - h, y),
+      g.lineTo(x, y - h),
+      g.lineTo(x + h, y),
+      g.lineTo(x + h, y + h)
+    );
+    each(m.op ?? [], (x, y, i) => shape(x, y, u * 1.6, m.op[i + 2] ? '#3a8dff' : '#e2453c', sq), 3);
+    each(
+      m.vl ?? [],
+      (x, y, i) => shape(x, y, u * 2.2, ['#5fd06a', '#ff9628', '#6d6a70'][m.vl[i + 2]] ?? '#5fd06a', hut),
       3,
     );
     // neprijateljske zgrade: kasarna = tamnocrven kvadrat, ledena kula = cijan trougao, srusene = sivi X
@@ -1368,7 +1650,10 @@ export function createPhoneUI(root, opts = {}) {
     selectItem: i => ((invSel = i), render()),
     resendInput: () => (keyboard ? keyboard.resend(performance.now()) : input.resend()),
     // posle (ponovnog) ulaska: domacin mora znati prikaz (B = salje snimke, celu tabelu niski iznova)
-    resendMode: () => send({ k: 'mode', v: viewMode }),
+    resendMode: () => {
+      send({ k: 'mode', v: viewMode });
+      if (zoomSent !== BASE) send({ k: 'zoom', v: zoomSent });
+    },
     // posle (ponovnog) ulaska: zapamceni junak (domacin ga prihvata samo na ekranu izbora)
     resendPick() {
       const id = loadPick();
@@ -1387,8 +1672,12 @@ export function createPhoneUI(root, opts = {}) {
     get g3d() {
       return g3d;
     },
+    get zoom() {
+      return shownZoom();
+    },
     toggleSettings: on => toggleSettings(on),
     tapWorld: (x, y) => tapWorld(x, y),
+    openTowers: id => (openTd(true), tdp.choose(id)), // za proveru (dev stranica, slike)
     get stickPrefs() {
       return { ...stickPrefs };
     },

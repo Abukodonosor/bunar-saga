@@ -9,6 +9,7 @@ import { cleaveOf, classOf, PROJECTILE_DEFAULT } from './classes.js';
 import { passiveTrigger, tickPassive } from './passives.js';
 import { blockByWalls } from './walls.js';
 import { transform } from './talents.js';
+import { initKombo, komboHit } from './kombo.js';
 
 const SLOTS = 6;
 export const AIM_DEAD = 0.25; // desna palica ispod ovoga = pustena
@@ -66,6 +67,7 @@ export function createHero(s, p, def, x, z) {
     air: 0,
   };
   s.hooks.passive ||= passiveTrigger; // units.js okida 'damaged' i 'kill' bez uvoza (nema kruznog uvoza)
+  initKombo(s, h);
   recalc(s, h);
   h.hp = h.maxHp;
   return h;
@@ -256,6 +258,7 @@ function attack(s, h, t) {
   else {
     const dealt = damage(s, h, t, amt);
     if (h.lifesteal > 0 && dealt > 0) heal(s, h, h, dealt * h.lifesteal);
+    if (dealt > 0) komboHit(s, h);
     swing(s, h, t, amt);
     passiveTrigger(s, h, 'hit', t);
   }
@@ -301,6 +304,7 @@ function shotHit(s, p, t) {
     });
     for (const e of hits) damage(s, h, e, p.dmg * (sp.pct ?? 0.5));
   }
+  if (h.type === 'hero') komboHit(s, h);
   passiveTrigger(s, h, 'hit', t);
 }
 

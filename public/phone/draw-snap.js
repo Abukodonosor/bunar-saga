@@ -1,5 +1,7 @@
 // Crtanje snimka (prikaz B) na telefonu: isti modeli iz registra sadrzaja i ista pravila kao siege/draw.js, ali
 // iz interpoliranih entiteta snimka (engine/net/snapshot.js), sa podesavanjima za slabije telefone (gfx).
+import { MECH_LOOK } from '../logic/boss-alerts.js';
+import { drawPaths } from '../engine/render/td-lines.js';
 import { hex } from '../render/gl.js';
 import { FLAG } from '../engine/net/snapshot.js';
 
@@ -35,6 +37,10 @@ const RED = hex('#e2453c'),
   DARK = [0.12, 0.08, 0.12, 1],
   TELE = hex('#ff4a2a'); // upozorenje pred udar (isto kao na velikom ekranu)
 const colorOf = c => (typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c) ? hex(c) : [1, 1, 1]);
+const REACH = colorOf('#9fd8ff'); // TD: krug dometa gradnje oko junaka
+const SELECTED = colorOf('#ffd36b'); // TD: izabrana kula
+const STRAY = colorOf('#ffb43a'); // TD: lutalica
+const CP_LIT = colorOf('#9fe3ff'); // TD: kontrolna tacka kad talas prolazi
 
 // heightAt(x, z) = visina tla (teren); gfx = gfxSettings(...) iz prefs.js
 export function createSnapDraw(r, vox, content, sprite) {
@@ -130,12 +136,60 @@ export function createSnapDraw(r, vox, content, sprite) {
     }
   }
 
-  return {
+  const api = {
     missing,
+    build: null, // TD: mesto za kulu (game3d.setBuild)
+    rings: null, // TD: { reach, keep } dok je gradnja otvorena
+    sel: null, // TD: izabrana kula { x, z, range }
+    lit: [], // TD: kontrolne tacke koje svetle
+    path: [], // TD: put cudovista kroz lavirint (game3d.setPath)
     // frame = interp.sample(...); meId = moj junak; color = moja boja
     draw(frame, heightAt, gfx, t) {
+      drawPaths(r, api.path, heightAt, t);
+      for (const [x, z] of api.lit ?? []) {
+        const y = heightAt(x, z);
+        r.ring(x, z, 2.4, CP_LIT, 0.8, y + 0.1);
+        r.decal(x, y + 0.09, z, 2, 2, 0, 1, 0.04, CP_LIT, 0.3, true);
+      }
+      if (api.sel) {
+        const q = api.sel,
+          y = heightAt(q.x, q.z);
+        r.ring(q.x, q.z, 1.5, SELECTED, 0.95, y + 0.09);
+        if (q.range) {
+          r.ring(q.x, q.z, q.range, SELECTED, 0.75, y + 0.1);
+          r.decal(q.x, y + 0.09, q.z, q.range, q.range, 0, 1, 0.03, SELECTED, 0.35, true);
+        }
+      }
+      if (api.build) {
+        const b = api.build,
+          x = b.cx + b.size / 2,
+          z = b.cz + b.size / 2,
+          y = heightAt(x, z),
+          c = colorOf(b.ok ? '#7be07b' : '#e2453c');
+        r.decal(x, y + 0.08, z, b.size / 2, b.size / 2, 0, 2, 0.35, c, 0.7, true);
+        if (b.range) r.decal(x, y + 0.1, z, b.range, b.range, 0, 1, 0.03, c, 0.7, true);
+        const me = frame.ents.find(e => e.id === frame.me),
+          k = api.rings?.keep;
+        if (me && api.rings?.reach) r.ring(me.x, me.z, api.rings.reach, REACH, 0.55, heightAt(me.x, me.z) + 0.06);
+        if (k?.r) {
+          const wy = heightAt(k.x, k.z) + 0.07;
+          r.ring(k.x, k.z, k.r, colorOf('#e2453c'), 0.85 + 0.1 * Math.sin(t * 4), wy);
+          r.decal(k.x, wy - 0.01, k.z, k.r, k.r, 0, 1, 0.04, colorOf('#e2453c'), 0.25, true);
+        }
+      }
       for (const z of frame.ents) {
         if (z.type !== 'zone') continue;
+        const mech = MECH_LOOK[z.model];
+        if (mech) {
+          // marker mehanike bosa: pun ili isprekidan okvir, kugla je svetla i ima stub svetla (vidi se i bez boje)
+          const c = colorOf(mech.color),
+            y = heightAt(z.x, z.z) + 0.06;
+          r.ring(z.x, z.z, z.r, c, 0.95, y);
+          r.blob(z.x, z.z, z.r, mech.fill, y - 0.01, c);
+          if (z.model.startsWith('orb-'))
+            r.glow('oct', z.x, y + 0.8 + Math.sin(t * 4) * 0.15, z.z, 0.45, 0.45, 0.45, t, c, 0.95);
+          continue;
+        }
         if (z.model.startsWith('tg-')) {
           telegraph(z, heightAt(z.x, z.z) + 0.08, t);
           continue;
@@ -166,6 +220,21 @@ export function createSnapDraw(r, vox, content, sprite) {
             unit(e, heightAt, gfx, { lod, barW: e.flags & FLAG.elite ? 1.4 : e.type === 'summon' ? 0.5 : 0.8 });
             if (e.flags & FLAG.target && !(e.flags & FLAG.dead))
               r.ring(e.x, e.z, (e.r ?? 0.4) + 0.45, RED, 0.95, heightAt(e.x, e.z) + 0.06);
+            // TD lutalica: zuta oznaka iznad glave
+            if (e.flags & FLAG.stray && !(e.flags & FLAG.dead))
+              r.glow(
+                'pyr',
+                e.x,
+                heightAt(e.x, e.z) + 2.6 + Math.sin(t * 5) * 0.15,
+                e.z,
+                0.35,
+                0.45,
+                0.35,
+                0,
+                STRAY,
+                0.95,
+                Math.PI,
+              );
             break;
           }
           case 'hero':
@@ -182,4 +251,5 @@ export function createSnapDraw(r, vox, content, sprite) {
       }
     },
   };
+  return api;
 }

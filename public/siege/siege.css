@@ -936,6 +936,22 @@ kbd {
 .bar.xp > i {
   background: linear-gradient(90deg, #6a4aa8, var(--purple));
 }
+/* kombo brojac (docs/KOMBO.md): zlatna traka, puna svetli, uspeh bljesne zeleno */
+.bar.kombo {
+  height: 0.3rem;
+}
+.bar.kombo[hidden] {
+  display: none;
+}
+.bar.kombo > i {
+  background: linear-gradient(90deg, #b07a1a, #ffd34e);
+}
+.bar.kombo.full {
+  box-shadow: 0 0 0.4rem #ffd34e;
+}
+.bar.kombo.hit > i {
+  background: #7dff8a;
+}
 .pc-foot {
   display: flex;
   align-items: center;
@@ -2057,62 +2073,6 @@ kbd {
   }
 }
 
-/* ---------------- TD: panel gradnje racunara (H) */
-.hp-build {
-  z-index: 2;
-  right: calc(var(--mm-w, 25vw) + 0.5rem);
-  bottom: 9rem;
-  width: 22rem;
-}
-.td-types {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 0.25rem;
-}
-.td-type {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  padding: 0.2rem 0.35rem;
-  border: 0.1rem solid var(--gilt-lo);
-  border-radius: 0.15rem;
-  background: #0b0e1ccc;
-}
-.td-type.on {
-  border-color: var(--gold);
-  box-shadow: 0 0 0 0.1rem var(--gold);
-}
-.td-type.no {
-  opacity: 0.55;
-}
-.td-type small {
-  color: var(--gold);
-}
-.td-row,
-.td-here {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.35rem;
-  margin-top: 0.35rem;
-}
-.td-here span {
-  flex: 1 1 100%;
-  font-size: 0.8rem;
-}
-.td-row button,
-.td-here button {
-  padding: 0.15rem 0.45rem;
-  border: 0.1rem solid var(--gilt-lo);
-  border-radius: 0.15rem;
-  background: #1c2338;
-}
-.td-row button:disabled,
-.td-here button:disabled {
-  opacity: 0.5;
-  cursor: default;
-}
-
 /* ---------------- F3: merenje (fps, vreme frejma, nivo grafike) */
 .perf {
   position: fixed;
@@ -2177,4 +2137,186 @@ kbd {
   #lobby-tags {
     display: none;
   }
+}
+
+/* ---------- kolona akcija igraca za racunarom (siege/action-col.js): uz levu ivicu, nenapadna */
+.act-col {
+  position: absolute;
+  left: 0.5rem;
+  top: 7rem;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.3rem;
+  pointer-events: auto;
+}
+.act-col[hidden] {
+  display: none;
+}
+.act-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+.act-list[hidden] {
+  display: none;
+}
+.act-col .act {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  margin: 0;
+  color: var(--cream, #ece4d6);
+  background: #14111acc;
+  border: 1px solid #7a5a3299;
+  border-radius: 8px;
+  box-shadow: none;
+  opacity: 0.6;
+  cursor: pointer;
+  transition:
+    opacity 0.15s,
+    border-color 0.15s;
+}
+.act-col .act:hover,
+.act-col .act:focus-visible,
+.act-col .act.on {
+  opacity: 1;
+  border-color: #d9a441;
+}
+.act-col .act.on {
+  background: #2a2133;
+}
+.act-col .act.off {
+  opacity: 0.35;
+}
+.act-col .act kbd {
+  position: absolute;
+  left: 2px;
+  top: 1px;
+  padding: 0;
+  font-size: 9px;
+  line-height: 1;
+  color: #d9a441;
+  background: none;
+  border: 0;
+}
+.act-col .act em {
+  position: absolute;
+  right: -4px;
+  bottom: -5px;
+  min-width: 14px;
+  padding: 0 3px;
+  font-size: 9px;
+  font-style: normal;
+  line-height: 13px;
+  color: #ece4d6;
+  background: #14111a;
+  border: 1px solid #7a5a32;
+  border-radius: 6px;
+}
+.act-col .act em[hidden] {
+  display: none;
+}
+/* paznja: mala zlatna tacka; sjaj samo kratko, kad se tek pojavi */
+.act-col .act.attn::after {
+  content: '';
+  position: absolute;
+  right: 2px;
+  top: 2px;
+  width: 6px;
+  height: 6px;
+  background: #ffd36b;
+  border-radius: 50%;
+}
+.act-col .act.attn {
+  opacity: 0.85;
+}
+.act-col .act.pulse {
+  animation: act-pulse 0.8s ease-in-out 3;
+}
+@keyframes act-pulse {
+  50% {
+    border-color: #ffd36b;
+    box-shadow: 0 0 6px #ffd36b88;
+  }
+}
+.act-col .act-fold {
+  width: 18px;
+  height: 22px;
+  padding: 0;
+  margin: 0;
+  font-size: 14px;
+  line-height: 1;
+  color: #b0a596;
+  background: #14111a99;
+  border: 1px solid #7a5a3266;
+  border-radius: 6px;
+  box-shadow: none;
+  opacity: 0.6;
+  cursor: pointer;
+}
+.act-col .act-fold:hover {
+  opacity: 1;
+}
+@media (prefers-reduced-motion: reduce) {
+  .act-col .act.pulse {
+    animation: none;
+  }
+}
+
+/* TD: strelica na ivici ekrana prema ulazu koji se otvara sledeci (hud.js placeGates) */
+.gate-arrow {
+  position: absolute;
+  z-index: 4;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+.gate-arrow[hidden] {
+  display: none;
+}
+.gate-arrow i {
+  position: absolute;
+  left: -17px;
+  top: -17px;
+  width: 34px;
+  height: 34px;
+  background: #ff9628;
+  clip-path: polygon(100% 50%, 0 0, 22% 50%, 0 100%);
+  filter: drop-shadow(0 0 4px #ff962899);
+  animation: gate-pulse 1s ease-in-out infinite;
+}
+.gate-arrow b {
+  position: absolute;
+  left: -20px;
+  top: 19px;
+  width: 40px;
+  font-size: 15px;
+  font-weight: 700;
+  text-align: center;
+  color: #ffb35a;
+  text-shadow: 0 1px 2px #000;
+}
+@keyframes gate-pulse {
+  50% {
+    opacity: 0.55;
+  }
+}
+.hud-top .gate-next,
+#h-obj.gate-next {
+  color: #ffb35a;
+}
+
+/* mehanika bosa: velika najava („POMERI SE!") */
+.banner[data-kind='alert'] {
+  font-size: 2.2rem;
+  font-weight: 800;
+  color: #fff3d6;
+  background: #8a1f17e6;
+  border-color: #ffd36b;
+  text-shadow: 0 2px 0 #000;
 }

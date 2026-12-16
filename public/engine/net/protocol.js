@@ -1,6 +1,7 @@
 // Protokol telefon <-> domacin za hero siege (docs/ENGINE.md, odeljak 6; detalji u docs/KONTROLE.md). CISTO.
 // Poruke su SPOLJNI podaci: parser uvek pravi NOV objekat samo sa poznatim poljima (nikad ne vraca ulaz), brojeve
 // ogranicava, stringove skracuje, nizove secka; sve sto ne moze da se popravi je null.
+import { ZOOM_MIN, ZOOM_MAX } from './snapshot.js';
 
 export const STICK_STEP = 0.05; // palica se salje u koracima od 0,05: manje poruka, isti osecaj
 export const QMAX = 255; // mini-mapa: svaka osa kvantizovana na 0..255 (bajt), dovoljno za 96 polja
@@ -190,6 +191,9 @@ export function parsePhoneMsg(d, opts = {}) {
     }
     case 'recall':
       return { k: 'recall' };
+    case 'guard':
+      // kontekstno dugme (parry, izmicanje, zavrsni): bez polja, domacin sam bira sta radi (docs/KOMBO.md)
+      return { k: 'guard' };
     case 'choose': {
       const option = intIn(d.option, 0, LIMITS.opts - 1) ?? safeId(d.option);
       return option === null ? null : { k: 'choose', option };
@@ -204,7 +208,18 @@ export function parsePhoneMsg(d, opts = {}) {
     case 'upgrade': {
       // kula zamka ili kula igraca (TD: id 'td-N')
       const tower = safeId(d.tower);
-      return tower ? { k: 'upgrade', tower } : null;
+      if (!tower) return null;
+      // TD: na nivou 3 se bira jedna od dve grane
+      return d.branch === 0 || d.branch === 1 ? { k: 'upgrade', tower, branch: d.branch } : { k: 'upgrade', tower };
+    }
+    case 'tdPath':
+      // TD: prikazi put cudovista kroz lavirint
+      return typeof d.v === 'boolean' ? { k: 'tdPath', v: d.v } : null;
+    case 'tdPick': {
+      // TD: vrsta koju igrac drzi u ruci (krug dometa); null = nijedna
+      if (d.type === null) return { k: 'tdPick', type: null };
+      const type = safeId(d.type);
+      return type ? { k: 'tdPick', type } : null;
     }
     case 'build': {
       // TD: vrsta kule; polje (gornji levi ugao) samo uz granice mape, bez njega domacin gradi ispred junaka
@@ -221,6 +236,19 @@ export function parsePhoneMsg(d, opts = {}) {
     case 'sell': {
       const tower = safeId(d.tower);
       return tower ? { k: 'sell', tower } : null;
+    }
+    case 'tdSel': {
+      // TD: kula ili zid za panel uz nju; po id-u, po tacki na tlu (klik), ili null (zatvori)
+      if (d.tower === null) return { k: 'tdSel', tower: null };
+      if (d.tower !== undefined) {
+        const tower = safeId(d.tower);
+        return tower ? { k: 'tdSel', tower } : null;
+      }
+      const w = opts.bounds?.w,
+        h = opts.bounds?.h;
+      if (!isNum(w) || !isNum(h) || !isNum(d.x) || !isNum(d.z)) return null;
+      if (d.x < 0 || d.z < 0 || d.x > w || d.z > h) return null;
+      return { k: 'tdSel', x: Math.round(d.x * 10) / 10, z: Math.round(d.z * 10) / 10 };
     }
     case 'talent': {
       const node = safeId(d.node);
@@ -241,6 +269,11 @@ export function parsePhoneMsg(d, opts = {}) {
     case 'mode':
       // prikaz telefona: A = kontroler, B = igra na telefonu (domacin mu salje i `snap`, engine/net/snapshot.js)
       return VIEW_MODES.includes(d.v) ? { k: 'mode', v: d.v } : null;
+    case 'zoom': {
+      // prikaz B: koliko siroko telefon gleda (domacin po tome siri snimke)
+      const v = isNum(d.v) ? Math.round(d.v * 10) / 10 : null;
+      return v !== null && v >= ZOOM_MIN && v <= ZOOM_MAX ? { k: 'zoom', v } : null;
+    }
     case 'auto':
       // junak igra sam (domacin ga vodi) dok igrac ne dodirne palicu ili magiju; samo pravi boolean
       return typeof d.v === 'boolean' ? { k: 'auto', v: d.v } : null;
@@ -373,6 +406,27 @@ function parseRecall(r) {
     max: numIn(r.max, 0, 999, 0),
     pad: r.pad === true,
     can: r.can === true,
+  };
+}
+
+// Kontekstno dugme (docs/KOMBO.md): sta bi sada uradilo, brojac, hladjenje, pretnja, vrsta zavrsnog i brojac uspeha
+// (telefon vibrira kad `ok` poraste). null = domacin ga nema (stari domacin ili TD), pa dugmeta nema.
+const KOMBO_MODES = ['parry', 'dodge', 'fin'];
+const KOMBO_FIN = ['area', 'chain', 'aura'];
+function parseKombo(k) {
+  if (!isObj(k)) return null;
+  const max = Math.round(numIn(k.max, 1, 50, 10)),
+    cdMax = numIn(k.cdMax, 0, 99, 0);
+  return {
+    mode: KOMBO_MODES.includes(k.mode) ? k.mode : 'dodge',
+    n: Math.round(numIn(k.n, 0, max, 0)),
+    max,
+    cd: numIn(k.cd, 0, cdMax || 99, 0),
+    cdMax,
+    threat: k.threat === true,
+    fin: KOMBO_FIN.includes(k.fin) ? k.fin : 'area',
+    ok: Math.round(numIn(k.ok, 0, 1e9, 0)),
+    last: KOMBO_MODES.includes(k.last) ? k.last : '',
   };
 }
 
@@ -551,6 +605,7 @@ export function parseView(d) {
       ? [...new Set(d.quick.slice(0, INV_SLOTS).map(q => intIn(q, 0, INV_SLOTS - 1)))].filter(q => q !== null && inv[q])
       : [],
     recall: parseRecall(d.recall),
+    kombo: parseKombo(d.kombo),
     choice: parseChoice(d.choice),
     tal: parseTalents(d.tal),
     tree: parseTree(d.tree), // tekst stabla, samo u prvoj poruci partije (inace null)
@@ -578,9 +633,12 @@ export function parseView(d) {
       ga: parsePoints(m.ga, 16), // zive kapije
       gb: parsePoints(m.gb, 16), // srusene kapije
       sh: parsePoints(m.sh, 16), // kule-prodavnice
+      op: parseTriples(m.op, 32, 1), // predstraze [x, z, ziva 0/1]
+      vl: parseTriples(m.vl, 16, 2), // sela [x, z, 0 zivo / 1 gori / 2 spaljeno]
       cs: parsePoints(m.cs, 2).length === 4 ? parsePoints(m.cs, 2) : [], // zamak [x0, z0, x1, z1]
       rm: parseRects(m.rm, 32), // sobe dogadjaja
       ar: parseRects(m.ar, 8), // arene
+      in: parseTriples(m.in, 16, 15), // ulazi cudovista [x, z, strana 0..7 + 8 ako se otvara sledeci]
     },
     target: tg
       ? {
@@ -631,6 +689,9 @@ export function parseView(d) {
         of,
         pn: safeText(b.pn, LIMITS.name),
         im: b.im === true,
+        al: safeId(b.al) ?? '', // najava mehanike: kljuc natpisa (logic/boss-alerts.js)
+        at: numIn(b.at, 0, 30, 0),
+        hi: safeText(b.hi, LIMITS.msg),
       };
     }),
     stage: safeText(d.stage, LIMITS.name),

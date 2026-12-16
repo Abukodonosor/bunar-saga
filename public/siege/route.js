@@ -20,12 +20,22 @@ export function route(m) {
       return { cmd: m.shop ? { kind: 'buy', item: m.item, shop: m.shop } : { kind: 'buy', item: m.item } };
     case 'recall':
       return { cmd: { kind: 'recall' } };
+    case 'guard':
+      return { cmd: { kind: 'guard' } };
     case 'choose':
       return { cmd: { kind: 'choose', option: m.option } };
     case 'repair':
       return { cmd: m.gate ? { kind: 'repair', gate: m.gate } : { kind: 'repair', tower: m.tower } };
     case 'upgrade':
-      return { cmd: { kind: 'upgrade', tower: m.tower } };
+      return {
+        cmd: { kind: 'upgrade', tower: m.tower, ...(m.branch === undefined ? {} : { branch: m.branch }) },
+      };
+    case 'tdPath':
+      return { cmd: { kind: 'path', on: m.v } };
+    case 'tdPick':
+      return { cmd: { kind: 'pick', type: m.type } };
+    case 'tdSel':
+      return { cmd: m.tower === undefined ? { kind: 'select', x: m.x, z: m.z } : { kind: 'select', tower: m.tower } };
     case 'build':
       // TD: bez polja simulacija gradi ispred junaka
       return {
@@ -57,6 +67,6 @@ export function takesControl(rt) {
     const i = rt.input;
     return !!(i.mx || i.my || Number.isFinite(i.ax) || Number.isFinite(i.ay));
   }
-  if (rt.cmd) return !['vote', 'choose', 'talent'].includes(rt.cmd.kind);
+  if (rt.cmd) return !['vote', 'choose', 'talent', 'pick', 'path', 'select'].includes(rt.cmd.kind);
   return false;
 }

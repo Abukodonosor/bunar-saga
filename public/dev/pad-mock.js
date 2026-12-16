@@ -1,6 +1,9 @@
 // Lazni `view` za proveru telefona bez domacina (public/dev/pad.html) i za testove. CISTO.
 // Oblik je onaj koji ocekuje parseView (public/engine/net/protocol.js); integrator mapira viewFor(sim) na njega.
 // mockWorld pravi lazne snimke (prikaz B) oko bunara, da se 3D na telefonu vidi bez domacina.
+import { gateText } from '../logic/sides.js';
+import kule from '../content/td/kule.js';
+import { kip } from '../content/td/sinergije.js';
 import { encodeSnap, createStringTable, FLAG } from '../engine/net/snapshot.js';
 import contentIndex from '../content/index.js';
 import { createRegistry } from '../engine/content/registry.js';
@@ -22,6 +25,12 @@ export const MOCK_STATES = [
   'auto',
   'first',
   'talents',
+  'td',
+  'tdGrana',
+  'tdKula',
+  'boss',
+  'kombo',
+  'komboFin',
 ];
 
 // Pravo stablo Tesle na zadatom nivou sa uzetim cvorovima (isti kod kao u partiji)
@@ -210,6 +219,8 @@ function base() {
     },
     target: null,
     vote: null,
+    // kontekstno dugme (docs/KOMBO.md): Tesla je ranged, pa izmice
+    kombo: { mode: 'dodge', n: 4, max: 10, cd: 0, cdMax: 3, threat: false, fin: 'chain', ok: 0, last: '' },
     well: { hp: 820, maxHp: 1000 },
     msg: '',
   };
@@ -267,6 +278,13 @@ export function mockView(state = 'play') {
         of: 3,
       };
       break;
+    case 'kombo':
+      // najavljen udarac pada na junaka: dugme svetli crveno
+      v.kombo = { ...v.kombo, n: 7, threat: true };
+      break;
+    case 'komboFin':
+      v.kombo = { ...v.kombo, mode: 'fin', n: 10 };
+      break;
     case 'dead':
       v.hero.dead = true;
       v.hero.hp = 0;
@@ -285,6 +303,116 @@ export function mockView(state = 'play') {
       v.abil = v.abil.map((a, i) => ({ ...a, cd: 0, lvl: 0, on: open[i], lock: !open[i] }));
       return Object.assign(v2(v), { tal, tree });
     }
+    case 'td':
+    case 'tdGrana':
+    case 'tdKula': {
+      const defs = [...kule, kip];
+      // ulazi na mini-mapi (sever, istok i jug otvoreni, zapad se otvara sledeci) i najava u traci
+      v.kombo = null; // Odbrana kulama nema kombo
+      v.map.in = [128, 6, 0, 250, 128, 2, 128, 250, 4, 6, 128, 6 + 8];
+      v.stage = gateText('sr', 8, [6], 12);
+      const here = {
+        id: 'td-1',
+        name: state === 'td' ? 'Oluja' : 'Strelara',
+        level: state === 'td' ? 4 : 2,
+        max: 5,
+        up: state === 'td' ? 770 : null,
+        sell: 340,
+        repair: state === 'td' ? 60 : null,
+        broken: false,
+        power: 165,
+        branches:
+          state === 'td' ? null : kule[0].branches.map(b => ({ name: b.name, desc: b.desc, cost: b.levels[0].cost })),
+      };
+      return Object.assign(v2(v), {
+        gates: [],
+        towers: [],
+        td: {
+          state: state === 'tdKula' ? 'build' : 'wave',
+          t: state === 'tdKula' ? 12 : 0,
+          wave: 7,
+          next: state === 'tdKula' ? { n: 8, t: 12, sides: [6] } : null,
+          of: 20,
+          size: 2,
+          towers: 9,
+          cap: 34,
+          walls: 41,
+          wallCap: 88,
+          path:
+            state === 'td'
+              ? { on: true, len: 133, grow: 44, closed: 0, lanes: [{ open: true, line: [20, 10, 20, 30] }] }
+              : {
+                  on: false,
+                  len: 0,
+                  grow: 0,
+                  closed: 1,
+                  lanes: [{ open: false, target: { name: 'Zid', x: 20, z: 20 }, line: [] }],
+                },
+          spot: {
+            cx: 20,
+            cz: 20,
+            ok: true,
+            reason: null,
+            range: 7,
+            cover: 14,
+            grow: state === 'td' ? 6 : 0,
+            closes: state !== 'td',
+          },
+          types: defs.map(d => ({
+            id: d.id,
+            name: d.name,
+            cat: d.cat,
+            cost: d.levels[0].cost,
+            can: d.levels[0].cost < 140,
+          })),
+          here,
+          // tdKula: kliknuta kula sa panelom uz nju (unapredjenje i prodaja)
+          sel:
+            state === 'tdKula'
+              ? {
+                  ...here,
+                  name: 'Perunov hrast',
+                  level: 2,
+                  up: 160,
+                  branches: null,
+                  sell: 189,
+                  repair: 45,
+                  hp: 610,
+                  maxHp: 900,
+                  power: 125,
+                  range: 6.5,
+                  x: 52,
+                  z: 50,
+                  wall: false,
+                  near: true,
+                  reach: 4.5,
+                  upWhy: null,
+                  sellWhy: null,
+                  sellConfirm: false,
+                  gain: { dmg: 14, range: 0.5, hp: 450 },
+                }
+              : null,
+        },
+      });
+    }
+    // boss u areni sa najavom mehanike (plave oci) i objasnjenjem cake
+    case 'boss':
+      return Object.assign(v2(v), {
+        boss: [
+          {
+            id: 90,
+            name: 'Baba Roga',
+            hp: 0.46,
+            ph: 2,
+            of: 4,
+            pn: 'Plave oči',
+            im: false,
+            al: 'orb-blue',
+            at: 3.2,
+            hi: 'Plave oči: uzmi plavu kuglu sa poda, ili stani uz onog ko je ima!',
+          },
+        ],
+      });
     case 'auto':
       return Object.assign(v2(v), { auto: true });
     case 'won':
@@ -299,13 +427,20 @@ export function mockView(state = 'play') {
 // Lazni svet za prikaz B: moj junak (palica ga pomera), saveznik, horda koja kruzi, boss, kapija, zona, projektil.
 // input({ mx, my }) kao `in` poruka; snap(now) vraca { k: 'snap' } kao domacin (12 Hz bira pozivalac).
 // foes: broj cudovista oko junaka (merenje prikaza B sa velikom hordom: &foes=150)
-export function mockWorld({ heroModel = 'tesla', color = '#5ac8ff', map = 'dolina-osam', foes: nFoes = 40 } = {}) {
+export function mockWorld({
+  heroModel = 'tesla',
+  color = '#5ac8ff',
+  map = 'dolina-osam',
+  foes: nFoes = 40,
+  x = 48,
+  z = 54,
+} = {}) {
   const table = createStringTable();
   let known = 0,
     seq = 0,
     last = null,
     target = null;
-  const me = { id: 1, x: 48, z: 54, face: 0, mx: 0, my: 0, animT: 0 };
+  const me = { id: 1, x, z, face: 0, mx: 0, my: 0, animT: 0 };
   const foes = Array.from({ length: nFoes }, (_, i) => ({
     id: 100 + i,
     model: ['drekavac', 'bauk', 'vukodlak', 'psoglav'][i % 4],
