@@ -76,7 +76,7 @@ function program(gl, vs, fs) {
 }
 
 // ---- male matrice (column-major), bez alokacije po pozivu
-const mul = (out, a, b) => {
+export const mul = (out, a, b) => {
   for (let c = 0; c < 4; c++)
     for (let r = 0; r < 4; r++)
       out[c * 4 + r] = a[r] * b[c * 4] + a[4 + r] * b[c * 4 + 1] + a[8 + r] * b[c * 4 + 2] + a[12 + r] * b[c * 4 + 3];
@@ -84,7 +84,7 @@ const mul = (out, a, b) => {
 };
 const DEG = Math.PI / 180;
 // Lokalna matrica dela: T(at + pomeraj) * Ry * Rx * Rz * S(razmera) * T(-pivot)
-function local(out, at, pivot, pose) {
+export function local(out, at, pivot, pose) {
   const ry = (pose?.ry ?? 0) * DEG,
     rx = (pose?.rx ?? 0) * DEG,
     rz = (pose?.rz ?? 0) * DEG;
@@ -130,7 +130,7 @@ function local(out, at, pivot, pose) {
   return out;
 }
 // Koren pojave: T(x,y,z) * Ry(rot) * S(voxel * scale)
-function root(out, x, y, z, rot, s) {
+export function root(out, x, y, z, rot, s) {
   const c = Math.cos(rot) * s,
     sn = Math.sin(rot) * s;
   out.fill(0);
