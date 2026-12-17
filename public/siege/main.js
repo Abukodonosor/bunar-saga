@@ -22,9 +22,8 @@ import {
   stepSpeed,
 } from '../engine/input/desktop.js';
 import { createBots, botsThink, joinMidMatch, pickBotHeroes, THINK_EVERY } from '../engine/sim/bot.js';
-import { createRenderer } from '../render/gl.js';
+import { loadBackend } from '../render/backend.js';
 import * as sprite from '../render/sprites.js';
-import { createVoxelRenderer } from '../engine/voxel/render.js';
 import { createTerrain } from '../engine/render/terrain.js';
 import { buildingStateOf } from '../engine/sim/buildings.js';
 import { pickGround } from '../engine/render/camera.js';
@@ -101,9 +100,11 @@ const hud = createHud({
   toScreen: (x, y, z) => worldToScreen(x, y, z),
 });
 
+// render backend: stari WebGL2 ili Three.js (`?r=three`, docs/THREE-REALISTIC.md); isti ugovor, pa ostatak ne zna razliku
+const backend = await loadBackend();
 let r;
 try {
-  r = createRenderer($('view'));
+  r = backend.createRenderer($('view'));
 } catch (e) {
   $('error').textContent = `Grafika ne moze da se pokrene: ${e.message}`;
   $('error').hidden = false;
@@ -111,7 +112,7 @@ try {
 }
 r.setPost({ outline: 1 });
 r.setAtlas(sprite.buildAtlas());
-const vox = createVoxelRenderer(r);
+const vox = backend.createVoxelRenderer(r);
 // mreze modela prave se postepeno (najvise ~6 ms po frejmu), pa ni prvi frejm lobija ni prvi talas novih cudovista
 // ne zastaju; model bez gotove mreze se taj frejm ne crta
 vox.setMeshBudget(6);
@@ -909,6 +910,7 @@ function frame(ms) {
       if (p && HEROES.some(h => h.id === hero)) ((p.hero = hero), (p.ready = false), lobbyChanged());
     }
     terrain.draw(view, t, 1);
+    r.dress?.('meadow', { map: lobbyMap, nav: lobbyNav }); // samo Three: trava, magla i svici oko Bunara
   }
   lastDraw = vox.stats(); // pre r.draw: posle crtanja su liste instanci prazne
   if (dbg.noPost !== dbgPost) {
@@ -925,6 +927,8 @@ requestAnimationFrame(frame);
 
 // za dim-test i rucnu proveru
 window.__siege = {
+  renderer: backend.name,
+  gfxInfo: () => r.info?.() ?? null,
   get mode() {
     return mode;
   },
