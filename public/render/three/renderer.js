@@ -35,7 +35,9 @@ const linOut = s => raw(s).replace(/\}\s*$/, '  o.rgb = pow(max(o.rgb, 0.0), vec
 
 // Instancirani niz za oblike na tlu i sprite-ove (isti raspored kao batch u gl.js), raste po potrebi.
 function groundBatch(stride, attrs, corners, material, order) {
-  const base = new THREE.BufferAttribute(new Float32Array(corners), 2);
+  const base = new THREE.BufferAttribute(new Float32Array(corners), 2),
+    // Three broj temena uzima iz `position`: bez njega se nista ne crta (shader ga ne koristi)
+    count = new THREE.BufferAttribute(new Float32Array((corners.length / 2) * 3), 3);
   const mesh = new THREE.Mesh(new THREE.InstancedBufferGeometry(), material);
   mesh.frustumCulled = false;
   mesh.renderOrder = order;
@@ -51,6 +53,7 @@ function groundBatch(stride, attrs, corners, material, order) {
     mesh.geometry.dispose();
     const geo = new THREE.InstancedBufferGeometry();
     geo.setAttribute('a_corner', base);
+    geo.setAttribute('position', count);
     ib = new THREE.InstancedInterleavedBuffer(data, stride).setUsage(THREE.DynamicDrawUsage);
     let off = 0;
     for (const [name, size] of attrs) {
@@ -128,6 +131,7 @@ export function createRenderer(canvas) {
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap; // u r187 je PCF mek (PCFSoft je zastareo)
+  renderer.info.autoReset = false; // brojimo ceo frejm (scena + obrada slike + natpisi), ne samo poslednji prolaz
   const gl = renderer.getContext();
 
   const scene = new THREE.Scene(),
@@ -718,6 +722,7 @@ void main() {
       return { calls: i.calls, triangles: i.triangles, programs: renderer.info.programs?.length ?? 0 };
     },
     draw(cam) {
+      renderer.info.reset();
       if (built !== gfx) buildLevel();
       applyLook();
       const t = (performance.now() - time0) / 1000;
