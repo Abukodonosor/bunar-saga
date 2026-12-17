@@ -1,6 +1,7 @@
 // PBR materijali Three backenda (realisticna fantazija, docs/THREE-REALISTIC.md): MeshStandardMaterial dopunjen preko
 // onBeforeCompile, da svetlo, senke i IBL ostanu Three-ovi, a izgled po `mat` broju (ENGINE 7.11: 0 ravno, 1 zemlja,
-// 2 kamen, 3 sneg, 4 blato, 5 trava, 6 kaldrma, 7 drvo, 8 voda, 9 led, 10 metal) dolazi iz proceduralnih tekstura u
+// 2 kamen, 3 sneg, 4 blato, 5 trava, 6 kaldrma, 7 drvo, 8 voda, 9 led, 10 metal; 11 kamene ploce trga postoji samo
+// u Three-u) dolazi iz proceduralnih tekstura u
 // svetu: boja, hrapavost, metalnost i reljef (bump iz izvoda visine, bez tekstura). Isti dodaci za tri vrste:
 //   SHAPE  instancirani oblici (boja, sjaj i materijal po instanci),
 //   STATIC isto, uz pogadjanje materijala iz boje terena (autoMat starog renderera),
@@ -84,6 +85,16 @@ void pbrMat(float mat, vec3 wp, vec3 n, inout vec3 c, out float rough, out float
     float w = vnoise(uv * 1.6 + vec2(uTime * 0.25, uTime * 0.18)) + vnoise(uv * 3.1 - vec2(uTime * 0.3, 0.0)) * 0.5;
     c *= 0.75 + 0.3 * w;
     rough = 0.05; h = w * 0.35;
+  } else if (m == 11) { // velike kamene ploce trga: nepravilni redovi, fuge, istrošene ivice, mahovina u fugama
+    vec2 g = wp.xz * vec2(0.62, 0.8);
+    g.x += floor(g.y) * 0.37 + h21(vec2(floor(g.y), 3.0)) * 0.6;
+    vec2 f = fract(g);
+    float e = min(min(f.x, 1.0 - f.x), min(f.y, 1.0 - f.y)) + (v - 0.5) * 0.05;
+    float joint = 1.0 - smoothstep(0.015, 0.05, e);
+    float tone = 0.8 + 0.28 * h21(floor(g));
+    vec3 moss = vec3(0.05, 0.09, 0.04);
+    c = mix(c * tone * (0.85 + 0.25 * v) * (0.92 + 0.12 * big), moss, joint * 0.75);
+    rough = mix(0.7 + 0.2 * v, 0.95, joint); h = (1.0 - joint) * (0.6 + 0.4 * smoothstep(0.0, 0.2, e)) + v * 0.25;
   } else { // 10 metal
     c *= 0.82 + 0.22 * fbm(uv * 9.0);
     rough = 0.32 + 0.2 * v; metal = 0.85; h = v * 0.15;
@@ -103,15 +114,16 @@ const FOG_GLSL = `
 }
 `;
 
-// kind: 'shape' | 'static' | 'voxel'
-export function patchMaterial(material, shared, kind) {
+// kind: 'shape' | 'static' | 'voxel'. extra (opciono, za ukrase): { key, vertexPars, vertex (posle begin_vertex: menja
+// `transformed`), fragment (posle boje: menja `diffuseColor`, `pbrRough`) }.
+export function patchMaterial(material, shared, kind, extra = null) {
   const voxel = kind === 'voxel';
   material.defines = {
     ...(material.defines ?? {}),
     PBR_KIND_VOXEL: voxel ? 1 : 0,
     PBR_AUTO: kind === 'static' ? 1 : 0,
   };
-  material.customProgramCacheKey = () => `pbr-${kind}`;
+  material.customProgramCacheKey = () => `pbr-${kind}-${extra?.key ?? ''}`;
   material.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, shared);
     sh.vertexShader = sh.vertexShader
@@ -131,11 +143,14 @@ attribute vec2 iGM;
 varying vec4 vCol;
 varying vec2 vGM;
 varying vec3 vWp;
-varying vec3 vWn;`,
+varying vec3 vWn;
+uniform float uTime;
+${extra?.vertexPars ?? ''}`,
       )
       .replace(
         '#include <begin_vertex>',
         `#include <begin_vertex>
+${extra?.vertex ?? ''}
 #if PBR_KIND_VOXEL
 vCol = vec4(vcol, 1.0);
 vGM = vec2(vglow, 0.0);
@@ -196,6 +211,7 @@ pbrC = toLin(pbrC);
 pbrMat(pbrMatId, vWp, normalize(vWn), pbrC, pbrRough, pbrMetal, pbrH);
 diffuseColor.rgb *= pbrC;
 diffuseColor.a *= vCol.a;
+${extra?.fragment ?? ''}
 // laznji AO pri tlu: bocne strane blizu tla su tamnije (kontakt sa tlom)
 float pbrAO = mix(1.0, clamp(0.45 + vWp.y * 1.1, 0.45, 1.0), 1.0 - abs(normalize(vWn).y));`,
       )

@@ -416,7 +416,7 @@ export function createRenderer(canvas) {
     sun.shadow.radius = lv.shadow >= 2048 ? 3 : 2;
     for (const p of points) scene.remove(p);
     points = Array.from({ length: lv.lights }, () => {
-      const p = new THREE.PointLight(0xffffff, 0, 1, 1);
+      const p = new THREE.PointLight(0xffffff, 0, 1, 2); // fizicki pad (1/d^2) do poluprecnika
       scene.add(p);
       return p;
     });
@@ -509,7 +509,8 @@ void main() {
 
   // ---------------- dodaci samo za Three (trava, magla, svici...): r.dress(kind, opts) svaki frejm dok treba
   const dressings = new Map();
-  const dressCtx = { THREE, scene, shared, renderer, level: () => levelOf(gfx), lin };
+  // ctx.lights: svetla ukrasa za ovaj frejm ({ x, y, z, r, c: [r,g,b] * jacina }), idu u bazen pre svetala efekata
+  const dressCtx = { THREE, scene, shared, renderer, level: () => levelOf(gfx), lin, patchMaterial, lights: [] };
 
   // ---------------- veza za Three voxel renderer (render/three/voxel.js)
   const before = [],
@@ -753,31 +754,40 @@ void main() {
       }
       sun.target.updateMatrixWorld();
       // tackasta svetla: stalan bazen, visak ugasen (broj svetala se ne menja, pa se shaderi ne prevode ponovo)
+      // ukrasi prvi (svetla sveta: Bunar, fenjeri), pa svetla efekata
+      dressCtx.lights.length = 0;
+      shared.uMist.value = 0; // magla pri tlu samo dok je ukras trazi
+      for (const d of dressings.values()) {
+        const on = d.touched === frame;
+        d.group.visible = on;
+        if (on) d.update(t, cam, levelOf(gfx), d.opts);
+      }
+      const dl = dressCtx.lights;
       for (let i = 0; i < points.length; i++) {
-        const p = points[i];
-        if (i >= nLights) {
+        const p = points[i],
+          k = i - dl.length;
+        if (i >= dl.length + nLights) {
           p.intensity = 0;
           continue;
         }
-        const r = lightCol[i * 3],
-          g = lightCol[i * 3 + 1],
-          bl = lightCol[i * 3 + 2],
+        const L = k < 0 ? dl[i] : null,
+          r = L ? L.c[0] : lightCol[k * 3],
+          g = L ? L.c[1] : lightCol[k * 3 + 1],
+          bl = L ? L.c[2] : lightCol[k * 3 + 2],
           m = Math.max(r, g, bl, 1e-3);
-        p.position.set(lightPos[i * 4], lightPos[i * 4 + 1], lightPos[i * 4 + 2]);
-        p.distance = Math.max(0.5, lightPos[i * 4 + 3]);
+        if (L) p.position.set(L.x, L.y, L.z);
+        else p.position.set(lightPos[k * 4], lightPos[k * 4 + 1], lightPos[k * 4 + 2]);
+        p.distance = Math.max(0.5, L ? L.r : lightPos[k * 4 + 3]);
         p.color.setRGB((r / m) ** 2.2, (g / m) ** 2.2, (bl / m) ** 2.2);
-        p.intensity = Math.PI * m * p.distance * 0.6;
+        // na ~0,3 poluprecnika svetli kao m (stari renderer: m (1 - d/r)^2), dalje fizicki pada do ruba
+        const d0 = 0.3 * p.distance;
+        p.intensity = Math.PI * m * d0 * d0;
       }
       for (const L of allLayers) L.flush();
       for (const st of statics) if (st.mesh) st.mesh.visible = st.visible;
       for (const b of [blobs, rings, decals, decalsAdd, sprites, overSprites]) b.flush();
       sprites.mesh.visible = sprites.n > 0 && !!atlasU.value;
       overSprites.mesh.visible = overSprites.n > 0 && !!atlasU.value;
-      for (const d of dressings.values()) {
-        const on = d.touched === frame;
-        d.group.visible = on;
-        if (on) d.update(t, cam, levelOf(gfx), d.opts);
-      }
       for (const fn of before) fn(cam);
       // slika
       if (composer) composer.render();

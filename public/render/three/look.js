@@ -44,10 +44,11 @@ export function sceneParams(look, mood) {
   const g = mood?.grade ?? {};
   return {
     dir,
-    sun: { color: sun, intensity: PI * (night ? 1.15 : 1) },
-    hemi: { sky, ground, intensity: PI * (night ? 0.85 : 0.9) },
+    // jak mesec, slabiji ambijent: senke i oblik se vide (stari renderer je bio ravniji)
+    sun: { color: sun, intensity: PI * (night ? 1.5 : 1.1) },
+    hemi: { sky, ground, intensity: PI * (night ? 0.42 : 0.7) },
     // IBL iz proceduralnog neba: samo odsjaji (metal, voda, led) i malo punjenja senki
-    env: night ? 0.35 : 0.5,
+    env: night ? 0.3 : 0.45,
     sky: lerp(mood?.sky ?? look.sky, [0.05, 0.06, 0.12], night ? 0.3 : 0),
     fog,
     fogRange: [look.fogNear, look.fogFar],
@@ -61,7 +62,7 @@ export function sceneParams(look, mood) {
       shadow: g.shadow ?? [1, 1, 1],
       high: g.high ?? [1, 1, 1],
     },
-    bloom: { strength: night ? Math.max(0.6, (g.bloom ?? 0.4) * 1.3) : 0.35, threshold: 1, radius: 0.55 },
+    bloom: { strength: night ? 0.45 : 0.3, threshold: 1.1, radius: 0.5 },
     vignette: g.vig ?? look.vignette ?? 0,
     vignetteColor: g.vigColor ?? look.vignetteColor ?? [0, 0, 0],
   };

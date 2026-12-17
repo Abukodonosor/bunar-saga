@@ -3,7 +3,7 @@
 // zvuka; ne pokrece se kad je slobodne memorije manje od 1,5 GB (korisnik mozda igra na istoj masini).
 //
 //   nice node tools/three-shots.cjs [--out=docs/img/three] [--size=1920x1080] [--backends=gl,three]
-//                                   [--perf=high,medium,low] [--sec=6] [--game=1]
+//                                   [--perf=high,medium,low] [--sec=6] [--game=1] [--gfx=high]
 //   TDA_GPU=1 TDA_GPU_ANGLE=vulkan ...   pravi GPU (RTX 2060) za merenje; bez TDA_GPU je softverski (samo slike)
 const fs = require('fs');
 const path = require('path');
@@ -15,7 +15,8 @@ const OUT = arg('out', path.join(__dirname, '..', 'docs', 'img', 'three')),
   BACKENDS = arg('backends', 'gl,three').split(','),
   PERF = arg('perf', '').split(',').filter(Boolean),
   SEC = +arg('sec', 6),
-  GAME = arg('game', '1') !== '0';
+  GAME = arg('game', '1') !== '0',
+  SHOT_GFX = arg('gfx', 'high');
 
 function freeMb() {
   const m = /MemAvailable:\s+(\d+)/.exec(fs.readFileSync('/proc/meminfo', 'utf8'));
@@ -64,7 +65,7 @@ async function fps(t) {
   const results = [];
   try {
     for (const b of BACKENDS) {
-      const t = await open(chrome, b, 'high');
+      const t = await open(chrome, b, SHOT_GFX);
       await sleep(2500);
       await t.shot(path.join(OUT, `${b}-livada.png`));
       if (GAME) {

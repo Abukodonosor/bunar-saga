@@ -929,6 +929,10 @@ requestAnimationFrame(frame);
 window.__siege = {
   renderer: backend.name,
   gfxInfo: () => r.info?.() ?? null,
+  // renderer (alati za merenje i slike: tools/three-shots.cjs)
+  get renderer3() {
+    return r.three ? r : null;
+  },
   get mode() {
     return mode;
   },
