@@ -3,3 +3,5 @@ package-lock.json
 .claude
 # sablon sa __...__ redovima, nije ispravan YAML dok ga server.sh ne popuni
 deploy/bunar-saga.yaml
+# tudji kod (Three.js), pravi ga tools/vendor-three.mjs
+public/vendor
