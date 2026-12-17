@@ -7,8 +7,10 @@
 // high pun, medium ~trecina, low bez trave, svitaca i magle (ostaju trg i svetla).
 
 const PLAZA_R = 10, // isto kao lobby-scene.js
-  AREA_R = 34, // koliko daleko od Bunara se sadi (lobi kamera vidi ~±28 x ±16 polja)
-  CLUMPS_PER_CELL = 9;
+  AREA_R = 34, // koliko daleko od Bunara se traze svetla
+  GRASS_X = 31, // trava samo u elipsi koju lobi kamera vidi (~±28 x ±16 polja), da GPU ne crta nevidljivo
+  GRASS_Z = 21,
+  CLUMPS_PER_CELL = 6; // high: ~6 busenova po polju (merenje: 9 je bilo 0,8 M trouglova i 54 fps)
 
 // deterministicki slucajni broj iz celog broja
 function rng(seed) {
@@ -27,13 +29,13 @@ function clumpGeometry(THREE) {
     nrm = [],
     idx = [],
     R = rng(7);
-  const SEG = 3;
-  for (let b = 0; b < 7; b++) {
+  const SEG = 2;
+  for (let b = 0; b < 6; b++) {
     const a = R() * Math.PI * 2,
       ox = (R() - 0.5) * 0.35,
       oz = (R() - 0.5) * 0.35,
       h = 0.65 + R() * 0.45,
-      w = 0.035 + R() * 0.025,
+      w = 0.04 + R() * 0.03,
       bend = 0.15 + R() * 0.25,
       ca = Math.cos(a),
       sa = Math.sin(a),
@@ -182,7 +184,7 @@ export function createMeadow(ctx, { map, nav }) {
   const cells = [];
   for (let z = Math.floor(W.z - AREA_R); z <= W.z + AREA_R; z++)
     for (let x = Math.floor(W.x - AREA_R); x <= W.x + AREA_R; x++) {
-      if (cellAt(x, z) !== '.' || Math.hypot(x + 0.5 - W.x, z + 0.5 - W.z) > AREA_R) continue;
+      if (cellAt(x, z) !== '.' || Math.hypot((x + 0.5 - W.x) / GRASS_X, (z + 0.5 - W.z) / GRASS_Z) > 1) continue;
       cells.push([x, z]);
     }
   const maxClumps = cells.length * CLUMPS_PER_CELL;
