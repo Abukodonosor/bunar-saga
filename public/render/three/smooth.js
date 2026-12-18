@@ -197,8 +197,18 @@ export function smoothPart(part, palette, { glow = [], names = [], relax = 2, to
       verts[o + 9] = lit;
       verts[o + 10] = cls[ci];
     }
-    const s = qi * 4;
-    index.set([s, s + 1, s + 2, s, s + 2, s + 3], qi * 6);
+    // namotaj trouglova u smeru normale (Three ne crta zadnja lica)
+    const s = qi * 4,
+      P = c => cellV.get(q[c]),
+      a0 = P(0),
+      a1 = P(1),
+      a2 = P(2),
+      n0 = nrm.get(q[0]),
+      cx = (a1[1] - a0[1]) * (a2[2] - a0[2]) - (a1[2] - a0[2]) * (a2[1] - a0[1]),
+      cy = (a1[2] - a0[2]) * (a2[0] - a0[0]) - (a1[0] - a0[0]) * (a2[2] - a0[2]),
+      cz = (a1[0] - a0[0]) * (a2[1] - a0[1]) - (a1[1] - a0[1]) * (a2[0] - a0[0]);
+    if (cx * n0[0] + cy * n0[1] + cz * n0[2] >= 0) index.set([s, s + 1, s + 2, s, s + 2, s + 3], qi * 6);
+    else index.set([s, s + 2, s + 1, s, s + 3, s + 2], qi * 6);
   });
   return { verts, index, quads: quads.length };
 }

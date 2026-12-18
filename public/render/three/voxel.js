@@ -6,6 +6,7 @@ import { meshPart, STRIDE } from '../../engine/voxel/mesh.js';
 import { evalPoseCached } from '../../engine/voxel/anim.js';
 import { mul, local, root } from '../../engine/voxel/render.js';
 import { createHeroes } from './hero/index.js';
+import { smoothPart, SMOOTH_STRIDE } from './smooth.js';
 
 export function createVoxelRenderer(r) {
   const T = r.three;
@@ -16,7 +17,33 @@ export function createVoxelRenderer(r) {
   // 'hyper': glatki 3D lik gde postoji (ostali ostaju voxel); 'pixel': svi originalni voxel modeli. Menja se uzivo.
   let style = 'hyper';
   const material = T.patchMaterial(new THREE.MeshStandardMaterial({ roughness: 0.8 }), shared, 'voxel');
+  // hyper: cudovista i bosovi su glatki (surface nets) ali i dalje instancirani (horda od 300+ ostaje jeftina);
+  // klasa materijala po temenu bira hrapavost, metal i sitan reljef u lokalnim koordinatama (ne "pliva" u animaciji)
+  const SMOOTH_GROUPS = new Set(['monsters', 'bosses']);
+  const smoothMaterial = T.patchMaterial(new THREE.MeshStandardMaterial({ roughness: 0.8 }), shared, 'voxel', {
+    key: 'smooth',
+    vertexPars: 'attribute float vcls;\nvarying float vCls;\nvarying vec3 vLp;',
+    fragmentPars: 'varying float vCls;\nvarying vec3 vLp;',
+    vertex: 'vCls = vcls;\nvLp = position;',
+    fragment: `{
+  int c = int(vCls + 0.5);
+  vec3 lp = vLp;
+  // lp je u voxelima dela (1 voxel ~ 5 cm): sitan reljef najvise ~1 talas po voxelu, blag (bez moare tacaka)
+  if (c == 0) { pbrRough = 0.85; pbrH = vnoise(lp.xy * 1.2 + lp.z) * 0.08; }
+  else if (c == 1) { pbrRough = 0.55; pbrH = 0.0; }
+  else if (c == 2) { pbrRough = 0.5; pbrH = fbm(lp.xz * 0.7 + lp.y * 0.3) * 0.15; }
+  else if (c == 3) { pbrRough = 0.95; pbrH = vnoise(vec2(lp.x * 1.4 + lp.z * 0.9, lp.y * 0.3)) * 0.3; }
+  else if (c == 4) { pbrRough = 0.6; pbrH = vnoise(vec2(lp.x * 1.6, lp.y * 0.25)) * 0.15; }
+  else if (c == 5) { pbrRough = 0.32; pbrMetal = 0.9; pbrH = 0.0; }
+  else if (c == 6) { pbrRough = 0.28; pbrMetal = 1.0; pbrH = 0.0; }
+  else if (c == 7) { pbrRough = 0.7; pbrH = sin(lp.y * 1.5 + vnoise(lp.xz * 0.5) * 3.0) * 0.12; }
+  else if (c == 8) { pbrRough = 0.9; pbrH = fbm(lp.xy * 0.4 + lp.z * 0.2) * 0.3; }
+  else if (c == 9) { pbrRough = 0.08; }
+  else if (c == 11) { pbrRough = 0.7; pbrH = vnoise(lp.xz * 2.0) * 0.4; }
+}`,
+  });
   const meshes = new WeakMap(), // deo modela -> { mesh, tint, cap, n, empty }
+    smoothMeshes = new WeakMap(), // isto za glatke mreze (hyper)
     active = new Set(); // delovi sa instancama u ovom frejmu
   const scratch = { root: new Float32Array(16), loc: new Float32Array(16) },
     partWorld = new Map();
@@ -28,9 +55,9 @@ export function createVoxelRenderer(r) {
     pendingFrame = -1,
     lastStats = { meshes: 0, drawCalls: 0, instances: 0 };
 
-  const ready = md => md.parts.every(p => meshes.has(p));
-  function canMesh(md) {
-    if (budgetMs === Infinity || ready(md)) return true;
+  const ready = (md, sm) => md.parts.every(p => (sm ? smoothMeshes : meshes).has(p));
+  function canMesh(md, sm) {
+    if (budgetMs === Infinity || ready(md, sm)) return true;
     if (budgetFrame !== r.frame) ((budgetFrame = r.frame), (spentMs = 0));
     if (spentMs >= budgetMs) {
       if (pendingFrame !== r.frame) ((pendingFrame = r.frame), (pending = 0));
@@ -38,15 +65,15 @@ export function createVoxelRenderer(r) {
       return false;
     }
     const t0 = performance.now();
-    for (const p of md.parts) meshFor(md, p);
+    for (const p of md.parts) meshFor(md, p, sm);
     spentMs += performance.now() - t0;
     return true;
   }
 
-  function instanced(geo, cap) {
+  function instanced(geo, cap, mat = material) {
     const tint = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4).setUsage(THREE.DynamicDrawUsage);
     geo.setAttribute('iTint', tint);
-    const mesh = new THREE.InstancedMesh(geo, material, cap);
+    const mesh = new THREE.InstancedMesh(geo, mat, cap);
     mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     mesh.castShadow = mesh.receiveShadow = true;
     mesh.frustumCulled = false; // pojave se menjaju svaki frejm
@@ -56,9 +83,11 @@ export function createVoxelRenderer(r) {
     return { mesh, tint, cap };
   }
 
-  function meshFor(md, part) {
-    let m = meshes.get(part);
+  function meshFor(md, part, sm = false) {
+    const cache = sm ? smoothMeshes : meshes;
+    let m = cache.get(part);
     if (m) return m;
+    if (sm) return smoothFor(md, part);
     const { verts, index } = meshPart(part, md.palette, { glow: md.glow ?? [] });
     if (!index.length) {
       m = { empty: true };
@@ -78,13 +107,33 @@ export function createVoxelRenderer(r) {
     return m;
   }
 
+  function smoothFor(md, part) {
+    const { verts, index } = smoothPart(part, md.palette, { glow: md.glow ?? [], names: md.names ?? [], relax: 5 });
+    let m;
+    if (!index.length) m = { empty: true };
+    else {
+      const geo = new THREE.BufferGeometry(),
+        ib = new THREE.InterleavedBuffer(verts, SMOOTH_STRIDE);
+      geo.setAttribute('position', new THREE.InterleavedBufferAttribute(ib, 3, 0));
+      geo.setAttribute('normal', new THREE.InterleavedBufferAttribute(ib, 3, 3));
+      geo.setAttribute('vcol', new THREE.InterleavedBufferAttribute(ib, 3, 6));
+      geo.setAttribute('vglow', new THREE.InterleavedBufferAttribute(ib, 1, 9));
+      geo.setAttribute('vcls', new THREE.InterleavedBufferAttribute(ib, 1, 10));
+      geo.setIndex(new THREE.BufferAttribute(index, 1));
+      m = { ...instanced(geo, 16, smoothMaterial), geo, n: 0, empty: false, mat: smoothMaterial };
+      meshCount++;
+    }
+    smoothMeshes.set(part, m);
+    return m;
+  }
+
   function grow(m) {
     const old = m.mesh,
       oldTint = m.tint;
     scene.remove(old);
     old.dispose();
     m.geo.deleteAttribute('iTint');
-    Object.assign(m, instanced(m.geo, m.cap * 2));
+    Object.assign(m, instanced(m.geo, m.cap * 2, m.mat ?? material));
     m.mesh.instanceMatrix.array.set(old.instanceMatrix.array);
     m.tint.array.set(oldTint.array);
   }
@@ -129,8 +178,9 @@ export function createVoxelRenderer(r) {
   return {
     add(md, x, y, z, rot, anim, animT, opts = {}) {
       if (style === 'hyper' && heroes.has(md.id)) return heroes.add(md, x, y, z, rot, anim, animT, opts);
-      const use = (opts.lod && md.lods[opts.lod]) || md;
-      if (!canMesh(use)) return;
+      const use = (opts.lod && md.lods[opts.lod]) || md,
+        sm = style === 'hyper' && SMOOTH_GROUPS.has(md.meta?.group);
+      if (!canMesh(use, sm)) return;
       const pose = evalPoseCached(use, anim, animT),
         s = use.voxel * (opts.scale ?? 1),
         rootM = root(scratch.root, x, y, z, rot, s),
@@ -140,7 +190,7 @@ export function createVoxelRenderer(r) {
         if (!w) partWorld.set(part.name, (w = new Float32Array(16)));
         const parent = part.parent ? partWorld.get(part.parent) : rootM;
         mul(w, parent, local(scratch.loc, part.at, part.pivot, pose[part.name]));
-        push(meshFor(use, part), w, tint);
+        push(meshFor(use, part, sm), w, tint);
       }
     },
     setModelStyle(s) {

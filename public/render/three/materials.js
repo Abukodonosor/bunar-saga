@@ -114,7 +114,7 @@ const FOG_GLSL = `
 }
 `;
 
-// kind: 'shape' | 'static' | 'voxel'. extra (opciono, za ukrase): { key, vertexPars, vertex (posle begin_vertex: menja
+// kind: 'shape' | 'static' | 'voxel'. extra (opciono, za ukrase): { key, vertexPars, fragmentPars, vertex (posle begin_vertex: menja
 // `transformed`), fragment (posle boje: menja `diffuseColor`, `pbrRough`) }.
 export function patchMaterial(material, shared, kind, extra = null) {
   const voxel = kind === 'voxel';
@@ -192,6 +192,7 @@ varying vec4 vTint;
 varying vec3 vCell;
 #endif
 ${PBR_GLSL}
+${extra?.fragmentPars ?? ''}
 #if PBR_AUTO
 ${AUTOMAT_GLSL}
 #endif`,
