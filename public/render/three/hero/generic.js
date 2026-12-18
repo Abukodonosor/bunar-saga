@@ -64,6 +64,10 @@ export function buildGeneric(THREE, shared, md, spec) {
       legBare ? M.skin : M.pants,
     );
     if (golem) {
+      // kamena potkolenica do stopala (bez nje trup lebdi iznad stopala)
+      const shin = new T.DodecahedronGeometry(w * 1.25, 1);
+      shin.scale(1, 2.4, 1);
+      add(T, leg, shin, M.skin, [0, -L * 0.72, 0]);
       const foot = new T.DodecahedronGeometry(w * 1.6, 1);
       foot.scale(1, 0.7, 1.3);
       add(T, leg, foot, M.skin, [0, -L + w * 0.8, 0.03]);
