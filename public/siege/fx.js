@@ -2005,19 +2005,34 @@ export function createFx({ audio, content = null } = {}) {
         return;
       case 'recall': {
         const ctx = { ...ctxBase, x: ev.x, z: ev.z, tx: ev.x, tz: ev.z, at: 'caster', id: ev.id, color: '#9fdcff' };
-        if (ev.phase === 'start')
+        // kanalisanje crta draw.js iz stanja junaka (prekid nestaje odmah); ovde su samo pocetak, prekid i dolazak
+        if (ev.phase === 'start') run([{ fx: 'light', at: 'self', i: 1.5, r: 4, dur: 0.4 }], ctx);
+        else if (ev.phase === 'cancel')
           run(
             [
-              { fx: 'halo', at: 'self', r: 1.2, h: 2.4, dur: 3, n: 5 },
-              { fx: 'decal', at: 'self', kind: 'dash', r: 1.4, dur: 3, add: true },
+              { fx: 'decal', kind: 'ring', r: 1.2, dur: 0.35, add: true },
+              { fx: 'burst', n: 10, mesh: 'oct', speed: 2, up: 1.5, size: 0.06, life: 0.4, gravity: 3, add: true },
             ],
             ctx,
           );
         else if (ev.phase === 'done')
           run(
             [
-              { fx: 'column', r: 1, h: 7, dur: 0.7 },
-              { fx: 'light', i: 3, r: 6, dur: 0.6 },
+              { fx: 'column', r: 1.1, h: 8, dur: 0.8 },
+              { fx: 'light', i: 4, r: 7, dur: 0.7 },
+              { fx: 'shock', r: 2.6, w: 0.35, dur: 0.5 },
+              {
+                fx: 'burst',
+                n: 28,
+                mesh: 'oct',
+                speed: 3,
+                up: 5,
+                size: 0.08,
+                life: 0.9,
+                gravity: 2,
+                add: true,
+                color: ['#8fe3ff', '#ffffff'],
+              },
             ],
             ctx,
           );

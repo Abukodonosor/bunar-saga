@@ -27,7 +27,8 @@ const RED = hex('#e2453c'),
   BUILD_OK = hex('#7be07b'),
   BUILD_NO = hex('#e2453c'),
   BUILD_REACH = hex('#9fd8ff'), // krug dometa gradnje oko junaka
-  SELECTED = hex('#ffd36b'), // izabrana TD kula (panel uz nju)
+  SELECTED = hex('#ffd36b'),
+  RECALL = hex('#8fe3ff'), // povratak do Bunara: boja vode Bunara // izabrana TD kula (panel uz nju)
   STRAY = hex('#ffb43a'), // TD lutalica
   CP_LIT = hex('#9fe3ff'), // TD kontrolna tacka kad talas prolazi
   GATE_NEXT = hex('#ff9628'), // TD ulaz koji se otvara sledeci
@@ -152,6 +153,49 @@ export function createSiegeDraw(r, vox, content, sprite) {
   }
 
   // Jedna jedinica: model (ili zamena), senka, traka zivota, bljesak pogotka, boja statusa, let posle udarca.
+  // Povratak do Bunara (R) dok traje kanalisanje: runski krug na tlu koji se okrece, isecak koji se puni (napredak),
+  // stub svetla koji raste i iskre koje se dizu. Crta se iz stanja junaka svaki frejm, pa prekid nestaje odmah.
+  function recallChannel(h, pos, t, total, nav) {
+    const p = Math.max(0, Math.min(1, 1 - (h.recall.t ?? 0) / total)),
+      gy = nav.height(pos.x, pos.z) + 0.05,
+      R = 1.35;
+    r.decal(pos.x, gy, pos.z, R, R, 0, 4, t * 0.7, RECALL, 1, true);
+    r.decal(pos.x, gy, pos.z, R, R, 0, 1, 0.06, RECALL, 1, true);
+    r.decal(pos.x, gy + 0.005, pos.z, R * 0.72, R * 0.72, 0, 1, 0.08, RECALL, 0.8, true);
+    r.decal(pos.x, gy + 0.01, pos.z, R * 0.7, R * 0.7, t * 0.2, 3, Math.max(0.02, p * Math.PI), RECALL, 0.32, true);
+    for (let i = 0; i < 6; i++) {
+      const a = t * 0.9 + (i / 6) * Math.PI * 2;
+      r.glow(
+        'star',
+        pos.x + Math.cos(a) * R * 0.86,
+        gy + 0.08,
+        pos.z + Math.sin(a) * R * 0.86,
+        0.22,
+        0.04,
+        0.22,
+        a,
+        RECALL,
+        0.9,
+      );
+    }
+    r.glow('cyl', pos.x, gy, pos.z, 0.5, 0.4 + 3.2 * p, 0.5, 0, RECALL, 0.03 + 0.06 * p);
+    for (let i = 0; i < 12; i++) {
+      const k = (t * (0.5 + p) + i / 12) % 1,
+        a = i * 2.4 + t * 2;
+      r.glow(
+        'oct',
+        pos.x + Math.cos(a) * (0.7 - k * 0.4),
+        gy + k * (1 + 2.5 * p),
+        pos.z + Math.sin(a) * (0.7 - k * 0.4),
+        0.07,
+        0.07,
+        0.07,
+        a,
+        RECALL,
+        1 - k,
+      );
+    }
+  }
   function unit(u, t, nav, { lod = null, ring = null, barW = 0.8, showBar = true, scale = 1, spirit = false } = {}) {
     // preobrazaj (nivo 10): veci junak i kad nema poseban '-t' model
     if (u.transformed && u.def?.transform?.scale) scale *= u.def.transform.scale;
@@ -198,7 +242,10 @@ export function createSiegeDraw(r, vox, content, sprite) {
     const md = model(id) ?? (u.transformed ? model(u.model) : null);
     let top;
     if (md) {
-      vox.add(md, x, y, z, rotOf(u.face), dying ? 'idle' : u.anim, u.animT ?? 0, { lod, scale: s, tint });
+      // povratak (R): junak drzi podignute ruke iz svoje magije dok kanalise (isto za hyper i pixel modele)
+      const anim = dying ? 'idle' : u.recall ? 'cast' : u.anim,
+        animT = u.recall ? 0.4 + 0.02 * Math.sin(t * 5) : (u.animT ?? 0);
+      vox.add(md, x, y, z, rotOf(u.face), anim, animT, { lod, scale: s, tint });
       top = (md.meta?.height ?? 34) * md.voxel * s;
     } else {
       // zamena: stub u boji strane (junak zlatan, neprijatelj ljubicast), da se vidi gde je ko
@@ -572,6 +619,7 @@ export function createSiegeDraw(r, vox, content, sprite) {
           swing(h, pos, colorCached(vfx?.slash ?? '#fff1c8'), rad, arcDeg);
         }
         aimIndicator(h, pos, nav, colorCached(vfx?.color ?? h.color));
+        if (h.recall) recallChannel(h, pos, t, s.mode?.recall?.channel ?? 3, nav);
         // zakljucana meta: jasno vidljiva; inace tanka oznaka trenutne mete napada
         const tg = h.target ? s.byId?.get(h.target) : null;
         if (tg && !tg.dead) targetMarker(tg, nav, t, true);
