@@ -1,7 +1,7 @@
 // Kolona akcija igraca za racunarom (veliki ekran, WASD): jedna uska vertikalna kolona uz levu ivicu, ikonice jedna
-// ispod druge sa sitnim slovom tastera i malim brojacem: T talenti, G gradnja (samo TD), E prodavnica, F torba,
-// R povratak. Nenapadna: male, poluprovidne u mirovanju, pune na hover; kad treba paznja (neiskorisceni poeni, zlata
-// za kulu, ima sta da se kupi) kratko zasija pa ostaje samo mala tacka. Skuplja se strelicom i to se pamti.
+// ispod druge, svaka sa jasnom ikonicom, znackom tastera, kratkim natpisom i brojacem: T talenti, G gradnja (samo TD),
+// E prodavnica, F torba, R povratak. Stanja se vide: otvoreno (zlatno), trazi paznju (tacka i kratak sjaj), nedostupno
+// (sivo). Klik je isto sto i taster. Uz ivicu, ne pokriva igru; skuplja se strelicom i to se pamti.
 // actionModel je CIST (testira se u node-u); createActionCol samo crta i javlja klik (onAct(id)).
 import { HUD_ICONS } from '../phone/hud-icons.js';
 import { glyphEl } from '../phone/icons.js';
@@ -130,17 +130,21 @@ export function createActionCol({
         b.className = `act act-${r.id}`;
         b.dataset.act = r.id;
         const k = document.createElement('kbd'),
-          n = document.createElement('em');
+          n = document.createElement('em'),
+          lbl = document.createElement('span');
         k.textContent = r.key;
-        b.append(glyphEl(HUD_ICONS[r.icon], 30), k, n);
+        lbl.className = 'lbl';
+        b.append(glyphEl(HUD_ICONS[r.icon], 30), lbl, k, n);
         b.addEventListener('click', e => (e.stopPropagation(), onAct(r.id)));
-        x = { b, n, was: false, pulseUntil: 0 };
+        x = { b, n, lbl: b.querySelector('.lbl'), was: false, pulseUntil: 0 };
         btns.set(r.id, x);
       }
       list.append(x.b); // redosled kao u modelu
       if (r.attn && !x.was) x.pulseUntil = at + PULSE_MS; // tek sada trazi paznju: kratak sjaj
       x.was = r.attn;
       x.b.title = r.title;
+      x.lbl.textContent = r.title.replace(/ \(.\)$/, '');
+      x.b.disabled = r.off;
       x.b.setAttribute('aria-label', r.title);
       x.n.textContent = r.count;
       x.n.hidden = !r.count;
