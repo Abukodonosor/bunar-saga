@@ -3,8 +3,12 @@
 // zglob istog imena. Likovi se cuvaju u bazenu po modelu (pojava u frejmu = jedan lik iz bazena), visak se sakrije.
 import { evalPoseCached } from '../../../engine/voxel/anim.js';
 import { buildMarko } from './marko.js';
+import { buildGeneric } from './generic.js';
+import { SPECS } from './specs.js';
 
+// id modela -> graditelj(THREE, shared, md). Marko je rucno radjen, ostali iz opisa (hero/specs.js).
 export const BUILDERS = { marko: buildMarko };
+for (const [id, spec] of Object.entries(SPECS)) BUILDERS[id] = (T, sh, md) => buildGeneric(T, sh, md, spec);
 
 const DEG = Math.PI / 180;
 
@@ -13,8 +17,8 @@ export function createHeroes(T) {
   const pools = new Map(); // id modela -> { rigs: [], used }
   const touched = new Set();
 
-  function make(id) {
-    const b = BUILDERS[id](THREE, shared);
+  function make(md) {
+    const b = BUILDERS[md.id](THREE, shared, md);
     const joints = new Map();
     b.root.traverse(o => o.userData.rest && joints.set(o.name, o));
     b.joints = joints;
@@ -46,7 +50,7 @@ export function createHeroes(T) {
     add(md, x, y, z, rot, anim, animT, opts = {}) {
       let pool = pools.get(md.id);
       if (!pool) pools.set(md.id, (pool = { rigs: [], used: 0 }));
-      if (pool.used >= pool.rigs.length) pool.rigs.push(make(md.id));
+      if (pool.used >= pool.rigs.length) pool.rigs.push(make(md));
       const rig = pool.rigs[pool.used++];
       touched.add(pool);
       rig.root.visible = true;
