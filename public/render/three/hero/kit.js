@@ -26,11 +26,17 @@ const KINDS = {
 };
 
 // Rim (citljivost na tamnom tlu) + bljesak pogotka + boja statusa, kao stari voxel shader; uniforme su po liku.
-function patchHero(m, u) {
+// inst: bljesak i boja po POJAVI (atribut iTint instance), za horde iz instanciranih sablona (hero/instanced.js)
+function patchHero(m, u, inst = false) {
   m.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, u);
+    if (inst)
+      sh.vertexShader = sh.vertexShader
+        .replace('#include <common>', '#include <common>\nattribute vec4 iTint;\nvarying vec4 vInstTint;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvInstTint = iTint;');
+    const tintDecl = inst ? 'varying vec4 vInstTint;\n#define uTint vInstTint' : 'uniform vec4 uTint;';
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform vec3 uRim;\nuniform vec4 uTint;\nuniform float uRimK;')
+      .replace('#include <common>', `#include <common>\nuniform vec3 uRim;\n${tintDecl}\nuniform float uRimK;`)
       .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= uTint.rgb;')
       .replace(
         '#include <emissivemap_fragment>',
@@ -42,10 +48,10 @@ totalEmissiveRadiance += uRim * pow(1.0 - saturate(dot(normal, normalize(vViewPo
         '#include <opaque_fragment>\ngl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(2.0), uTint.a);',
       );
   };
-  m.customProgramCacheKey = () => 'hero';
+  m.customProgramCacheKey = () => (inst ? 'hero-inst' : 'hero');
 }
 
-export function createMaterials(THREE, shared) {
+export function createMaterials(THREE, shared, { instanced = false } = {}) {
   const u = { uRim: shared.uRim, uTint: { value: new THREE.Vector4(1, 1, 1, 0) }, uRimK: { value: 0.3 } };
   const made = [];
   function mat(kind, color, opts = {}) {
@@ -73,7 +79,7 @@ export function createMaterials(THREE, shared) {
       m.emissiveIntensity = opts.glow ?? k.emissive;
     }
     if (opts.side) m.side = opts.side;
-    patchHero(m, u);
+    patchHero(m, u, instanced);
     made.push(m);
     return m;
   }

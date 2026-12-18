@@ -7,6 +7,9 @@ import { evalPoseCached } from '../../engine/voxel/anim.js';
 import { mul, local, root } from '../../engine/voxel/render.js';
 import { createHeroes } from './hero/index.js';
 import { smoothPart, SMOOTH_STRIDE } from './smooth.js';
+import { createInstancedChars } from './hero/instanced.js';
+import { buildGeneric } from './hero/generic.js';
+import { MONSTER_SPECS } from './hero/monsters.js';
 
 export function createVoxelRenderer(r) {
   const T = r.three;
@@ -14,6 +17,13 @@ export function createVoxelRenderer(r) {
   const { THREE, scene, shared } = T;
   // glatki 3D likovi (realisticna fantazija) za modele koji imaju graditelja; ostali su jos voxel
   const heroes = createHeroes(T);
+  // hyper cudovista: isti graditelj kao junaci, ali instancirano (horde)
+  const monsters = createInstancedChars(
+    T,
+    Object.fromEntries(
+      Object.entries(MONSTER_SPECS).map(([id, sp]) => [id, (TT, sh, md, o) => buildGeneric(TT, sh, md, sp, o)]),
+    ),
+  );
   // 'hyper': glatki 3D lik gde postoji (ostali ostaju voxel); 'pixel': svi originalni voxel modeli. Menja se uzivo.
   let style = 'hyper';
   const material = T.patchMaterial(new THREE.MeshStandardMaterial({ roughness: 0.8 }), shared, 'voxel');
@@ -151,6 +161,7 @@ export function createVoxelRenderer(r) {
   // Pre crtanja: broj pojava i slanje samo popunjenog dela; posle crtanja: prazne liste za sledeci frejm.
   let shown = new Set();
   T.onBeforeRender(() => {
+    monsters.beforeRender();
     let instances = 0;
     for (const m of shown) if (!active.has(m)) ((m.mesh.visible = false), (m.mesh.count = 0));
     for (const m of active) {
@@ -170,6 +181,7 @@ export function createVoxelRenderer(r) {
   });
   T.onAfterRender(() => {
     heroes.endFrame();
+    monsters.afterRender();
     for (const m of active) m.n = 0;
     shown = new Set(active);
     active.clear();
@@ -178,6 +190,8 @@ export function createVoxelRenderer(r) {
   return {
     add(md, x, y, z, rot, anim, animT, opts = {}) {
       if (style === 'hyper' && heroes.has(md.id)) return heroes.add(md, x, y, z, rot, anim, animT, opts);
+      // cudovista u hyper modu: pun model (i za hordu; LOD ne treba jer je instancirano)
+      if (style === 'hyper' && monsters.has(md.id)) return monsters.add(md, x, y, z, rot, anim, animT, opts);
       const use = (opts.lod && md.lods[opts.lod]) || md,
         sm = style === 'hyper' && SMOOTH_GROUPS.has(md.meta?.group);
       if (!canMesh(use, sm)) return;

@@ -6,6 +6,9 @@
 // drskom na istom mestu: zamah u animaciji izgleda isto kao kod voxel modela.
 import { createMaterials, humanoid, add, lathe, taperedTube, merge, joint } from './kit.js';
 
+// predmeti koji se grade od temena (kao delovi voxel modela na glavi)
+const HEADGEAR = new Set(['crown', 'helm', 'wreath', 'horns', 'cap', 'hood', 'tophat', 'lionHood']);
+
 const BODY = {
   human: { height: 1.84, legRatio: 0.5, shoulders: 0.22, hips: 0.095, girth: 1.2, head: 1 },
   heavy: { height: 1.9, legRatio: 0.5, shoulders: 0.25, hips: 0.105, girth: 1.4, head: 1 },
@@ -24,9 +27,9 @@ const colorOf = (md, c, fallback = '#888888') => {
   return i > 0 ? md.palette[i] : fallback;
 };
 
-export function buildGeneric(THREE, shared, md, spec) {
+export function buildGeneric(THREE, shared, md, spec, opts = {}) {
   const T = THREE,
-    { mat, uniforms } = createMaterials(T, shared),
+    { mat, uniforms } = createMaterials(T, shared, opts),
     C = c => colorOf(md, c),
     B = { ...BODY[spec.body ?? 'human'], ...(spec.dims ?? {}) },
     J = humanoid(T, { height: B.height, shoulders: B.shoulders, hips: B.hips, legRatio: B.legRatio }),
@@ -47,7 +50,7 @@ export function buildGeneric(THREE, shared, md, spec) {
 
   // ---------------- noge
   const legBare = spec.legs === 'bare';
-  for (const leg of [J.legL, J.legR]) {
+  for (const leg of spec.legs === 'none' ? [] : [J.legL, J.legR]) {
     const L = hipY,
       w = 0.07 * B.girth * 0.85;
     add(
@@ -215,13 +218,14 @@ export function buildGeneric(THREE, shared, md, spec) {
 
   // ---------------- delovi sa imenima iz voxel modela (dodaci, odeca, oruzje)
   const PARENT = { hips: J.hips, torso: J.torso, head: J.head, armL: J.armL, armR: J.armR };
-  const jointFor = name => {
+  const jointFor = (name, restOf = null) => {
     const p = byName.get(name);
     if (!p) return null;
     const parent = PARENT[p.parent] ?? J[p.parent];
     if (!parent) return null;
     let rest;
-    if (p.parent === 'armL' || p.parent === 'armR') rest = parent.userData.hand;
+    if (restOf) rest = restOf;
+    else if (p.parent === 'armL' || p.parent === 'armR') rest = parent.userData.hand;
     else if (p.parent === 'head') rest = [0, hs * 1.15, 0];
     else if (p.parent === 'hips') rest = [0, 0, 0];
     else rest = [0, torsoH - 0.03, 0];
@@ -230,8 +234,17 @@ export function buildGeneric(THREE, shared, md, spec) {
     return j;
   };
   for (const item of spec.items ?? []) {
-    const j = item.part ? (J[item.part] ?? jointFor(item.part)) : null;
-    const host = j ?? J[item.on ?? 'torso'];
+    const j = item.part ? (J[item.part] ?? jointFor(item.part, item.rest ? item.rest.map(k => k * hs) : null)) : null;
+    let host = j ?? J[item.on ?? 'torso'];
+    // kape, krune, rogovi i vence bez svog dela stoje na temenu (zglob glave je na vratu)
+    if (!j && item.on === 'head' && HEADGEAR.has(item.kind)) {
+      if (!J.headTop) {
+        J.headTop = new T.Group();
+        J.headTop.position.set(0, hs * 1.15, 0);
+        J.head.add(J.headTop);
+      }
+      host = J.headTop;
+    }
     ITEMS[item.kind]?.({ T, J, j: host, item, mat, C, M, md, part: byName.get(item.part), vs, hs, g, hipY, torsoH });
   }
 
@@ -248,6 +261,57 @@ function buildHead(T, h, hs, spec, M, mat, C) {
     const eyeM = mat('glow', C('glow'), { glow: 5 });
     for (const sx of [-1, 1])
       add(T, h, new T.SphereGeometry(hs * 0.14, 10, 8), eyeM, [sx * hs * 0.38, hs * 1.15, hs * 0.92]);
+    return;
+  }
+  if (spec.head === 'wolf') {
+    // vucja/pasja glava: lobanja, njuska napred, crni nos, siljate usi, zute oci (donja vilica je zglob 'jaw')
+    const skull = new T.SphereGeometry(hs, 28, 20);
+    skull.scale(0.95, 0.95, 1.05);
+    add(T, h, skull, M.skin, [0, hs * 1.15, 0]);
+    add(
+      T,
+      h,
+      taperedTube(
+        T,
+        [
+          [0, hs * 1.1, hs * 0.5],
+          [0, hs * 0.98, hs * 1.3],
+          [0, hs * 0.92, hs * 1.75],
+        ],
+        hs * 0.5,
+        hs * 0.26,
+        { seg: 14, flat: 0.8 },
+      ),
+      spec.muzzle ? mat('fur', C(spec.muzzle)) : M.skin,
+    );
+    add(T, h, new T.SphereGeometry(hs * 0.15, 12, 10), mat('leather', C(spec.nose ?? 'nose')), [
+      0,
+      hs * 1.02,
+      hs * 1.85,
+    ]);
+    for (const sx of [-1, 1]) {
+      add(T, h, new T.SphereGeometry(hs * 0.12, 12, 10), mat('glow', C(spec.eyeGlow ?? 'eye'), { glow: 1.5 }), [
+        sx * hs * 0.4,
+        hs * 1.32,
+        hs * 0.75,
+      ]);
+      add(
+        T,
+        h,
+        taperedTube(
+          T,
+          [
+            [sx * hs * 0.5, hs * 1.75, -hs * 0.05],
+            [sx * hs * 0.62, hs * 2.2, -hs * 0.15],
+            [sx * hs * 0.66, hs * 2.55, -hs * 0.25],
+          ],
+          hs * 0.26,
+          hs * 0.02,
+          { seg: 10, flat: 0.45 },
+        ),
+        M.skin,
+      );
+    }
     return;
   }
   if (spec.head === 'anteater') {
@@ -1136,6 +1200,79 @@ const ITEMS = {
         [0, -i * 0.03, 0.02],
         [0, i * 1.57, 0],
       );
+  },
+  // donja vilica sa zubima na zglobu 'jaw' (ugriz u animaciji); stil 'wolf' je duga njuska, inace ljudska
+  jaw(x) {
+    const { T, j, item, mat, C, hs, M } = x;
+    const wolf = item.style === 'wolf';
+    const jaw = wolf
+      ? taperedTube(
+          T,
+          [
+            [0, -hs * 0.05, hs * 0.2],
+            [0, -hs * 0.12, hs * 0.9],
+            [0, -hs * 0.12, hs * 1.4],
+          ],
+          hs * 0.38,
+          hs * 0.18,
+          { seg: 12, flat: 0.5 },
+        )
+      : new T.SphereGeometry(hs * 0.7, 20, 14);
+    if (!wolf) jaw.scale(1, 0.55, 0.9);
+    add(T, j, jaw, item.color ? mat('skin', C(item.color)) : M.skin, wolf ? [0, 0, 0] : [0, -hs * 0.1, hs * 0.3]);
+    const tooth = mat('stone', C(item.teeth ?? 'tooth'));
+    const n = wolf ? 6 : 5;
+    for (let i = 0; i < n; i++) {
+      const a = (i / (n - 1) - 0.5) * (wolf ? 0.9 : 1.6),
+        c = new T.ConeGeometry(hs * 0.05, hs * 0.18, 6);
+      const zz = wolf ? hs * (0.6 + Math.abs(a) * -0.3 + 0.6) : hs * 0.85;
+      add(T, j, c, tooth, [Math.sin(a) * hs * (wolf ? 0.25 : 0.45), hs * 0.06, zz - Math.abs(a) * hs * 0.2]);
+    }
+  },
+  fangs(x) {
+    const { T, j, item, mat, C, hs } = x;
+    for (const sx of [-1, 1]) {
+      const c = new T.ConeGeometry(hs * 0.04, hs * 0.16, 6);
+      c.rotateX(Math.PI);
+      add(T, j, c, mat('stone', C(item.color ?? 'fang')), [sx * hs * 0.12, hs * 0.72, hs * 0.95]);
+    }
+  },
+  tusks(x) {
+    const { T, j, item, mat, C, hs } = x;
+    for (const sx of [-1, 1])
+      add(
+        T,
+        j,
+        taperedTube(
+          T,
+          [
+            [sx * hs * 0.35, hs * 0.6, hs * 0.8],
+            [sx * hs * 0.45, hs * 0.95, hs * 1.0],
+            [sx * hs * 0.4, hs * 1.25, hs * 0.95],
+          ],
+          hs * 0.09,
+          hs * 0.02,
+          { seg: 10 },
+        ),
+        mat('stone', C(item.color ?? 'tusk')),
+      );
+  },
+  hammer(x) {
+    held(x.T, x, (g, L) => {
+      const { T, mat, C, item } = x;
+      add(T, g, shaft(T, 0.025, 0.022, L, -L * 0.1), mat('wood', C(item.handle ?? 'wood')));
+      const head = new T.BoxGeometry(0.26, 0.16, 0.16);
+      add(T, g, head, mat('metal', C(item.color ?? 'iron')), [0, L * 0.82, 0]);
+      for (const sx of [-1, 1])
+        add(
+          T,
+          g,
+          new T.CylinderGeometry(0.07, 0.08, 0.04, 8),
+          mat('gold', C(item.trim ?? 'gold')),
+          [sx * 0.13, L * 0.82, 0],
+          [0, 0, Math.PI / 2],
+        );
+    });
   },
   // prazan zglob: deo voxel modela koji hyper model vec ima na glavi (brada, kosa), animacija ga sme pomerati
   beardPart() {},
