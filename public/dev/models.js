@@ -1,9 +1,9 @@
 // Galerija voxel modela: pregled svih junaka, cudovista i bosova, okretanje misem, animacije, LOD.
 // Parametri adrese (za screenshot alat): ?id=..&anim=walk&t=0.3 (zaustavljeno vreme)&yaw=30&pitch=20&zoom=1
 // &lod=horde&ui=0&group=heroes&grid=1 (svi iz grupe jedan do drugog).
-import { createRenderer, hex } from '../render/gl.js';
+import { hex } from '../render/gl.js';
+import { loadBackend } from '../render/backend.js';
 import { perspective, lookAt, multiply } from '../render/mat4.js';
-import { createVoxelRenderer } from '../engine/voxel/render.js';
 import { modelHeight } from '../engine/voxel/builder.js';
 import heroes from '../content/models/heroes/index.js';
 import monsters from '../content/models/monsters/index.js';
@@ -21,11 +21,13 @@ const GROUPS = {
 const all = Object.values(GROUPS).flatMap(([, list]) => list);
 if (q.get('ui') === '0') document.body.classList.add('noui');
 
-const r = createRenderer($('view'));
+// ?r=three: isti pregled u novom Three backendu (glatki junaci, PBR), docs/THREE-REALISTIC.md
+const backend = await loadBackend();
+const r = backend.createRenderer($('view'));
 r.setPost({ outline: 1 });
 // galerija je pregled modela, ne scena: bez izmaglice, da ni krajnji modeli u nizu ne izblede
 r.setLook({ fogNear: 1e4, fogFar: 2e4 });
-const vox = createVoxelRenderer(r);
+const vox = backend.createVoxelRenderer(r);
 
 const state = {
   id: q.get('id') ?? all[0]?.id,

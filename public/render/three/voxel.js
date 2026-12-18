@@ -5,11 +5,14 @@
 import { meshPart, STRIDE } from '../../engine/voxel/mesh.js';
 import { evalPoseCached } from '../../engine/voxel/anim.js';
 import { mul, local, root } from '../../engine/voxel/render.js';
+import { createHeroes } from './hero/index.js';
 
 export function createVoxelRenderer(r) {
   const T = r.three;
   if (!T) throw new Error('Three voxel renderer trazi Three renderer (render/three/renderer.js)');
   const { THREE, scene, shared } = T;
+  // glatki 3D likovi (realisticna fantazija) za modele koji imaju graditelja; ostali su jos voxel
+  const heroes = createHeroes(T);
   const material = T.patchMaterial(new THREE.MeshStandardMaterial({ roughness: 0.8 }), shared, 'voxel');
   const meshes = new WeakMap(), // deo modela -> { mesh, tint, cap, n, empty }
     active = new Set(); // delovi sa instancama u ovom frejmu
@@ -115,6 +118,7 @@ export function createVoxelRenderer(r) {
     lastStats = { meshes: meshCount, drawCalls: active.size, instances };
   });
   T.onAfterRender(() => {
+    heroes.endFrame();
     for (const m of active) m.n = 0;
     shown = new Set(active);
     active.clear();
@@ -122,6 +126,7 @@ export function createVoxelRenderer(r) {
 
   return {
     add(md, x, y, z, rot, anim, animT, opts = {}) {
+      if (heroes.has(md.id)) return heroes.add(md, x, y, z, rot, anim, animT, opts);
       const use = (opts.lod && md.lods[opts.lod]) || md;
       if (!canMesh(use)) return;
       const pose = evalPoseCached(use, anim, animT),
