@@ -82,8 +82,9 @@ export function createHud(opts) {
       content.modes[0]?.id ?? 'opsada',
     ),
     fx = load('tda.fx', ['low', 'high'], 'high'),
-    // modeli junaka u Three backendu: 'hyper' (glatki 3D gde postoji) ili 'pixel' (originalni voxel modeli)
-    models = load('tda.models', ['hyper', 'pixel'], 'hyper'),
+    // modeli u Three backendu: 'pixel' (originalni voxel modeli, podrazumevano) ili 'hyper' (realisticni 3D, po izboru);
+    // zapamcen izbor igraca ima prednost
+    models = load('tda.models', ['hyper', 'pixel'], 'pixel'),
     // parry i kombo (docs/KOMBO.md): pravilo cele partije, bira ga domacin pre pocetka; podrazumevano iskljuceno
     kombo = load('tda.kombo', ['1', '0'], '0') === '1';
   // tezina 1..10 (content/levels); bira se samo otkljucana, po modu
@@ -127,7 +128,8 @@ export function createHud(opts) {
     setText($('set-mode-v'), tx(`mode.${gameMode}`));
     drawLevels();
     setClass($('set-fx'), 'on', fx === 'high');
-    setText($('set-models-v'), tx(models === 'hyper' ? 'modelsHyper' : 'modelsPixel'));
+    setText($('set-models-v'), models === 'hyper' ? '☑' : '☐');
+    $('set-models').setAttribute('aria-checked', String(models === 'hyper'));
     setClass($('set-models'), 'on', models === 'hyper');
     setText($('set-kombo-v'), kombo ? tx('on') : tx('off'));
     setClass($('set-kombo'), 'on', kombo);

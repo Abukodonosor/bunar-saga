@@ -25,7 +25,7 @@ export function createVoxelRenderer(r) {
     ),
   );
   // 'hyper': glatki 3D lik gde postoji (ostali ostaju voxel); 'pixel': svi originalni voxel modeli. Menja se uzivo.
-  let style = 'hyper';
+  let style = 'pixel';
   const material = T.patchMaterial(new THREE.MeshStandardMaterial({ roughness: 0.8 }), shared, 'voxel');
   // hyper: cudovista i bosovi su glatki (surface nets) ali i dalje instancirani (horda od 300+ ostaje jeftina);
   // klasa materijala po temenu bira hrapavost, metal i sitan reljef u lokalnim koordinatama (ne "pliva" u animaciji)
