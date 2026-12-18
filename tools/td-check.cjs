@@ -11,7 +11,7 @@ const OUT = process.argv.find(a => a.startsWith('--out='))?.split('=')[1] ?? pat
     const t = await chrome.tab('http://tda.local/siege/', {
       label: 'racunar',
       files: path.join(__dirname, '..', 'public'),
-      init: `localStorage.setItem('tda.mode','td');localStorage.setItem('tda.hostPlays','1');localStorage.setItem('tda.nick','Proba')`,
+      init: `localStorage.setItem('tda.renderer','${process.env.TDA_RENDERER || 'gl'}');localStorage.setItem('tda.mode','td');localStorage.setItem('tda.hostPlays','1');localStorage.setItem('tda.nick','Proba')`,
     });
     await t.until(`!!window.__siege && !document.getElementById('loading')`, 60000);
     await t.ev('(window.__siege.setHostPlays(true), window.__siege.start(), 1)');
@@ -66,7 +66,7 @@ const OUT = process.argv.find(a => a.startsWith('--out='))?.split('=')[1] ?? pat
     const b = await chrome.tab('http://tda.local/siege/', {
       label: 'botovi',
       files: path.join(__dirname, '..', 'public'),
-      init: `localStorage.setItem('tda.mode','td');localStorage.setItem('tda.hostPlays','0')`,
+      init: `localStorage.setItem('tda.renderer','${process.env.TDA_RENDERER || 'gl'}');localStorage.setItem('tda.mode','td');localStorage.setItem('tda.hostPlays','0')`,
     });
     await b.until(`!!window.__siege && !document.getElementById('loading')`, 60000);
     await b.ev('(window.__siege.autoPlay(), 1)');
