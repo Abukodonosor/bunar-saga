@@ -285,6 +285,8 @@ export function createRenderer(canvas) {
       uniforms: { u_vp: vpU, ...uniforms },
       transparent: true,
       depthWrite: false,
+      // oznake na tlu leze u ravni xz: odozgo je namotaj suprotan, a stari renderer nije odsecao zadnja lica
+      side: THREE.DoubleSide,
       ...opts,
     });
   const blobAttrs = [
