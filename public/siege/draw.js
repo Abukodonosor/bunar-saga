@@ -482,8 +482,11 @@ export function createSiegeDraw(r, vox, content, sprite) {
         const g = s.td.grid,
           reachR = s.mode?.td?.build?.reach ?? 3.5;
         let keepShown = false;
+        const picks = []; // Three backend: polja u dometu i duh kule (r.dress('build')); stari renderer ga nema
         for (const h of s.heroes ?? []) {
           if (h.dead || !here(h) || !h.tdPick) continue;
+          const pick = { x: h.x, z: h.z, reach: reachR, spot: null };
+          picks.push(pick);
           r.ring(h.x, h.z, reachR, BUILD_REACH, 0.55, nav.height(h.x, h.z) + 0.06);
           if (!keepShown && g?.well) {
             keepShown = true;
@@ -496,6 +499,7 @@ export function createSiegeDraw(r, vox, content, sprite) {
             cursor?.hero === h ? { cx: Math.round(cursor.x - n / 2), cz: Math.round(cursor.z - n / 2) } : undefined;
           const p = buildPreview(s, h, at);
           if (!p) continue;
+          pick.spot = { cx: p.cx, cz: p.cz, n, ok: p.ok, closes: p.closes };
           const cx = p.cx + n / 2,
             cz = p.cz + n / 2,
             c = !p.ok ? BUILD_NO : p.closes ? BUILD_WARN : BUILD_OK, // zuto: zatvara put, kula postaje meta
@@ -503,6 +507,7 @@ export function createSiegeDraw(r, vox, content, sprite) {
           r.decal(cx, y + 0.08, cz, n / 2, n / 2, 0, 2, 0.35, c, 0.7, true);
           if (p.range) r.decal(cx, y + 0.1, cz, p.range, p.range, 0, 1, 0.03, c, 0.7, true);
         }
+        if (picks.length) r.dress?.('build', { nav, grid: g, cell: s.td.cell, picks });
       }
       // neprijatelji: horde u jednostavnijem LOD-u (300+ na ekranu), bosovi i elitni u punom
       for (const e of s.enemies ?? []) {
