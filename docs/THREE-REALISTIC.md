@@ -114,3 +114,30 @@ Faze 2–6 idu tek posle pregleda faze 1 (ovaj PR).
 - Stari ekran `/host/` (prva TD verzija sa hubom) više nije deo glavne igre (koristi ga samo `tools/smoke.cjs`).
   Predlog: ne prebacivati ga; pitanje za korisnika pre faze 6.
 - Veličina: Three (minifikovan) ~ 0,7 MB; učitava se samo sa Three backendom.
+
+## Stanje (2026-12-18, posle faze 1 i prvog junaka)
+
+Radi sa `/siege/?r=three` (podrazumevano je i dalje stari renderer, izbor se pamti):
+
+- ceo veliki ekran (lobi, Hero Siege, Odbrana kulama) crta Three: PBR materijali po `mat`, meka senka meseca, IBL,
+  bloom i grading, prava svetla fenjera, baklji i Bunara;
+- livada oko Bunara: kameni trg od ploca, trava na vetru, cvece, svici, iskre iz Bunara, niska magla;
+- Marko Kraljevic je gladak 3D lik (PBR koza, vuna, somot, krzno, zlato, gvozdje, drvo), iste animacije;
+- gradnja kula: polja u dometu svetle po tlu (zeleno slobodno, crveno zauzeto), providna kula na izabranom mestu u
+  boji ishoda; krug dometa kao ranije;
+- provere u browseru na Three (`TDA_RENDERER=three`): `tools/td-check.cjs` (gradnja, lavirint, grane, partija
+  botova), `tools/td-sel-check.cjs` (klik na kulu), `tools/pc-check.cjs` (izbor junaka sa drugog racunara, partija).
+
+Merenja (RTX 2060, 1080p, masina deljena sa drugim poslom, pojedinacna merenja su bucna):
+
+|                     | lobi    | partija, pocetak | partija, horda 300          |
+| ------------------- | ------- | ---------------- | --------------------------- |
+| Three high          | 60 fps  | 60 fps           | 48-60 fps (GPU; CPU 6,7 ms) |
+| Three medium / low  | 60 / 60 | 60 / 60          | ~59 / 60                    |
+| stari renderer high | 60      | 60               | 48-53 fps                   |
+
+Cilj „stabilnih 60 fps na high sa hordom" NIJE dostignut (ni stari renderer ga ne drzi); u lobiju i ranoj partiji jeste.
+
+Nije gotovo: ostali junaci, cudovista, bosovi, kule i props su jos voxel (gladak mesher `render/three/smooth.js` je
+napisan i testiran, ali iskljucen); teren van livade je i dalje kockast; efekti magija su stari oblici; telefon i PC
+prikaz (B) jos koriste stari renderer; Three nije podrazumevan. Preuzimanje CC0 asset-a ceka odluku korisnika.
