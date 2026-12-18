@@ -30,6 +30,8 @@ export function createVoxelRenderer(r) {
   // hyper: cudovista i bosovi su glatki (surface nets) ali i dalje instancirani (horda od 300+ ostaje jeftina);
   // klasa materijala po temenu bira hrapavost, metal i sitan reljef u lokalnim koordinatama (ne "pliva" u animaciji)
   const SMOOTH_GROUPS = new Set(['monsters', 'bosses']);
+  // kule (TD kule po nivoima, kasarne i ledene kule opsade): arhitektura u kamenu, drvetu i metalu
+  const SMOOTH_IDS = /^(td-|barracks|icetower)/;
   const smoothMaterial = T.patchMaterial(new THREE.MeshStandardMaterial({ roughness: 0.8 }), shared, 'voxel', {
     key: 'smooth',
     vertexPars: 'attribute float vcls;\nvarying float vCls;\nvarying vec3 vLp;',
@@ -193,7 +195,7 @@ export function createVoxelRenderer(r) {
       // cudovista u hyper modu: pun model (i za hordu; LOD ne treba jer je instancirano)
       if (style === 'hyper' && monsters.has(md.id)) return monsters.add(md, x, y, z, rot, anim, animT, opts);
       const use = (opts.lod && md.lods[opts.lod]) || md,
-        sm = style === 'hyper' && SMOOTH_GROUPS.has(md.meta?.group);
+        sm = style === 'hyper' && (SMOOTH_GROUPS.has(md.meta?.group) || SMOOTH_IDS.test(md.id));
       if (!canMesh(use, sm)) return;
       const pose = evalPoseCached(use, anim, animT),
         s = use.voxel * (opts.scale ?? 1),
