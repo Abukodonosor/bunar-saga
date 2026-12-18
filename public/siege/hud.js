@@ -255,7 +255,26 @@ export function createHud(opts) {
     }
     setTimeout(() => setText(b, tx('copy')), 2000);
   }
+  // Traka partije ne sme da prekrije gornje ploce (statistika, bos): ako se seku, spusta se ispod njih. Merenje
+  // rasporeda dva puta u sekundi (ne svaki frejm), radi i za uze ekrane i kad se pojavi traka bosa.
+  let wbT = 0;
+  function placeWatchbar() {
+    const now = performance.now();
+    if (now - wbT < 500) return;
+    wbT = now;
+    const bar = $('watchbar');
+    bar.style.setProperty('--wb-top', '1.7rem');
+    const b = bar.getBoundingClientRect();
+    let top = 0;
+    for (const el of document.querySelectorAll('#hud .top, #bossbar')) {
+      if (el.hidden) continue;
+      const r = el.getBoundingClientRect();
+      if (r.width && r.right > b.left - 4 && r.left < b.right && r.bottom > b.top) top = Math.max(top, r.bottom + 6);
+    }
+    if (top) bar.style.setProperty('--wb-top', `${Math.round(top)}px`);
+  }
   $('watchbar').addEventListener('click', e => {
+    if (e.target.closest('#w-help')) return $('watchbar').classList.toggle('show-keys');
     const b = e.target.closest('[data-watch]');
     if (!b) return;
     const k = b.dataset.watch;
@@ -512,6 +531,7 @@ export function createHud(opts) {
     const key = [o.spectating, camText, o.speed, o.paused, o.canWarp, o.hostActive, meHero && o.auto?.has(hostId)].join(
       '|',
     );
+    placeWatchbar();
     if (key === watchKey) return;
     watchKey = key;
     const bar = $('watchbar');
