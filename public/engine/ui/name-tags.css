@@ -16,6 +16,52 @@
   white-space: nowrap;
   will-change: transform;
 }
+.nt-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+/* nivo do nadimka: okrugla znacka u boji igraca; zasija kad junak dobije nivo */
+.nt-lv {
+  min-width: 18px;
+  padding: 0 4px;
+  font:
+    800 12px 'Trebuchet MS',
+    Verdana,
+    'DejaVu Sans',
+    sans-serif;
+  line-height: 16px;
+  text-align: center;
+  color: #ffe9a6;
+  background: #1a1206cc;
+  border: 2px solid #ffe9a6;
+  border-radius: 9px;
+}
+.nt-lv.flash {
+  animation: nt-lv-flash 1.2s ease-out;
+}
+@keyframes nt-lv-flash {
+  0% {
+    transform: scale(1.8);
+    background: #ffd46a;
+    color: #1a1206;
+    box-shadow: 0 0 18px #ffd46a;
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+/* krug nivoa svog junaka je dugme: otvara stablo talenata; sa zvezdom kad ima poena za trosenje */
+.nt-lv.click {
+  pointer-events: auto;
+  cursor: pointer;
+}
+.nt-lv.pick {
+  color: #1a1206;
+  background: linear-gradient(180deg, #ffe9a6, #e0a93a);
+  box-shadow: 0 0 10px #ffd46a;
+  animation: nt-pulse 1s ease-in-out infinite alternate;
+}
 .nt-name {
   font:
     700 14px 'Trebuchet MS',

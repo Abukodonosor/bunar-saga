@@ -821,6 +821,8 @@ const tagBox = document.createElement('div');
 tagBox.className = 'ntags';
 $('view').after(tagBox);
 const tags = createNameTags(tagBox, {
+  // zvezda iznad junaka igraca za racunarom: isti izbor kao taster T (talenti i magije)
+  onPick: id => s?.players?.[HOST]?.id === id && hud.panel('talents'),
   text: {
     level: n => tx('levelPop', { n }),
     pick: n => (n > 1 ? `★ ${n} · ${tx('pickTalent')}` : `★ ${tx('pickTalent')}`),
@@ -846,6 +848,7 @@ function drawTags() {
       color: h.color,
       level: h.level,
       mark: h.dead ? 0 : markOf(h),
+      pickable: h.pid === HOST,
       pos: h.area === s.area ? project(h.x, nav.height(h.x, h.z) + HEAD, h.z) : null,
     })),
   );
