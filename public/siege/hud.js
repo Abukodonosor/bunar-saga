@@ -82,6 +82,8 @@ export function createHud(opts) {
       content.modes[0]?.id ?? 'opsada',
     ),
     fx = load('tda.fx', ['low', 'high'], 'high'),
+    // modeli junaka u Three backendu: 'hyper' (glatki 3D gde postoji) ili 'pixel' (originalni voxel modeli)
+    models = load('tda.models', ['hyper', 'pixel'], 'hyper'),
     // parry i kombo (docs/KOMBO.md): pravilo cele partije, bira ga domacin pre pocetka; podrazumevano iskljuceno
     kombo = load('tda.kombo', ['1', '0'], '0') === '1';
   // tezina 1..10 (content/levels); bira se samo otkljucana, po modu
@@ -125,6 +127,8 @@ export function createHud(opts) {
     setText($('set-mode-v'), tx(`mode.${gameMode}`));
     drawLevels();
     setClass($('set-fx'), 'on', fx === 'high');
+    setText($('set-models-v'), tx(models === 'hyper' ? 'modelsHyper' : 'modelsPixel'));
+    setClass($('set-models'), 'on', models === 'hyper');
     setText($('set-kombo-v'), kombo ? tx('on') : tx('off'));
     setClass($('set-kombo'), 'on', kombo);
     if (mode === 'lobby') api.lobby(lastList);
@@ -192,6 +196,11 @@ export function createHud(opts) {
     save('tda.kombo', kombo ? '1' : '0');
     relabel();
   };
+  const toggleModels = () => {
+    models = models === 'hyper' ? 'pixel' : 'hyper';
+    save('tda.models', models);
+    relabel();
+  };
   const toggleFx = () => {
     fx = fx === 'low' ? 'high' : 'low';
     save('tda.fx', fx);
@@ -202,6 +211,7 @@ export function createHud(opts) {
     if (!b) return;
     if (b.id === 'set-lang') nextLang();
     if (b.id === 'set-fx') toggleFx();
+    if (b.id === 'set-models') toggleModels();
     if (b.id === 'set-kombo') toggleKombo();
     if (b.id === 'set-mode') cycleMode();
     if (b.dataset.level) setLevel(+b.dataset.level);
@@ -264,6 +274,7 @@ export function createHud(opts) {
       if (e.code === 'KeyG')
         setLevel(((level - 1 + (e.shiftKey ? -1 : 1) + progress.top(gameMode)) % progress.top(gameMode)) + 1);
       if (e.code === 'KeyF') toggleFx();
+      if (e.code === 'KeyV') toggleModels();
       if (e.code === 'KeyY') cycleMode();
       return;
     }
@@ -537,6 +548,10 @@ export function createHud(opts) {
     // parry i kombo za createSiege({ kombo }) (localStorage 'tda.kombo')
     get kombo() {
       return kombo;
+    },
+    // 'hyper' | 'pixel' (localStorage 'tda.models'): koji modeli junaka se crtaju u Three backendu
+    get models() {
+      return models;
     },
     // 'low' | 'high' (isto sto i localStorage 'tda.fx')
     get fx() {

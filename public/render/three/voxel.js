@@ -13,6 +13,8 @@ export function createVoxelRenderer(r) {
   const { THREE, scene, shared } = T;
   // glatki 3D likovi (realisticna fantazija) za modele koji imaju graditelja; ostali su jos voxel
   const heroes = createHeroes(T);
+  // 'hyper': glatki 3D lik gde postoji (ostali ostaju voxel); 'pixel': svi originalni voxel modeli. Menja se uzivo.
+  let style = 'hyper';
   const material = T.patchMaterial(new THREE.MeshStandardMaterial({ roughness: 0.8 }), shared, 'voxel');
   const meshes = new WeakMap(), // deo modela -> { mesh, tint, cap, n, empty }
     active = new Set(); // delovi sa instancama u ovom frejmu
@@ -126,7 +128,7 @@ export function createVoxelRenderer(r) {
 
   return {
     add(md, x, y, z, rot, anim, animT, opts = {}) {
-      if (heroes.has(md.id)) return heroes.add(md, x, y, z, rot, anim, animT, opts);
+      if (style === 'hyper' && heroes.has(md.id)) return heroes.add(md, x, y, z, rot, anim, animT, opts);
       const use = (opts.lod && md.lods[opts.lod]) || md;
       if (!canMesh(use)) return;
       const pose = evalPoseCached(use, anim, animT),
@@ -140,6 +142,12 @@ export function createVoxelRenderer(r) {
         mul(w, parent, local(scratch.loc, part.at, part.pivot, pose[part.name]));
         push(meshFor(use, part), w, tint);
       }
+    },
+    setModelStyle(s) {
+      style = s === 'pixel' ? 'pixel' : 'hyper';
+    },
+    get modelStyle() {
+      return style;
     },
     warm(md) {
       for (const v of [md, ...Object.values(md.lods)]) for (const p of v.parts) meshFor(v, p);

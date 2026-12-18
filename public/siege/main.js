@@ -116,6 +116,8 @@ const vox = backend.createVoxelRenderer(r);
 // mreze modela prave se postepeno (najvise ~6 ms po frejmu), pa ni prvi frejm lobija ni prvi talas novih cudovista
 // ne zastaju; model bez gotove mreze se taj frejm ne crta
 vox.setMeshBudget(6);
+// prekidac hyper/pixel modela postoji samo u Three backendu (stari renderer ima samo voxel modele)
+$('set-models').hidden = !vox.setModelStyle;
 loadMark('setup', loadStart);
 loadStart = performance.now();
 const lobbyScene = createLobbyScene({ r, vox, content, nav: lobbyNav, map: lobbyMap, hostId: HOST });
@@ -859,6 +861,7 @@ function frame(ms) {
   last = ms;
   const cpu0 = performance.now(); // ms iz rAF-a je pocetak frejma (pre cekanja), CPU merimo od stvarnog pocetka
   const aspect = r.resize();
+  vox.setModelStyle?.(hud.models); // prekidac u podesavanjima (taster V u lobiju) vazi odmah
   let view = cam;
   r.begin();
   if (mode === 'game' && s) {
