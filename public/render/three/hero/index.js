@@ -56,7 +56,7 @@ export function createHeroes(T) {
       rig.root.visible = true;
       rig.root.position.set(x, y, z);
       rig.root.rotation.set(0, rot, 0);
-      rig.root.scale.setScalar(opts.scale ?? 1);
+      rig.root.scale.setScalar((opts.scale ?? 1) * (rig.fitScale ?? 1));
       const tint = opts.tint ?? [1, 1, 1, 0];
       rig.uniforms.uTint.value.set(tint[0], tint[1], tint[2], tint[3]);
       pose(rig, md, anim, animT);

@@ -55,7 +55,7 @@ export function createInstancedChars(T, builders) {
       const geo = merge(THREE, gr.geos);
       return { ji: gr.ji, geo, material: gr.material, ...instanced(geo, gr.material, 32) };
     });
-    return { joints, parts, n: 0 };
+    return { joints, parts, n: 0, fit: rig.fitScale ?? 1 };
   }
 
   function instanced(geo, material, cap) {
@@ -91,7 +91,7 @@ export function createInstancedChars(T, builders) {
       if (t.n >= t.parts[0].cap) grow(t);
       const pose = evalPoseCached(md, anim, animT),
         vs = md.voxel;
-      rootM.compose(v.set(x, y, z), q.setFromEuler(e.set(0, rot, 0)), s.setScalar(opts.scale ?? 1));
+      rootM.compose(v.set(x, y, z), q.setFromEuler(e.set(0, rot, 0)), s.setScalar((opts.scale ?? 1) * t.fit));
       for (const j of t.joints) {
         const k = pose[j.name],
           r = j.rest;
