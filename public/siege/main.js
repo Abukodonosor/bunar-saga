@@ -118,6 +118,24 @@ const vox = backend.createVoxelRenderer(r);
 vox.setMeshBudget(6);
 // prekidac hyper/pixel modela postoji samo u Three backendu (stari renderer ima samo voxel modele)
 $('set-models').hidden = !vox.setModelStyle;
+// „Nova grafika": Three.js engine po izboru (podrazumevan je stari renderer). Backend se bira pri ucitavanju, pa se
+// izbor pamti i stranica ucita ponovo, bez ?r= u adresi (inace bi adresa pregazila izbor); soba ostaje (room-setup).
+{
+  const on = backend.name === 'three';
+  $('set-render-v').textContent = on ? '☑' : '☐';
+  $('set-render').setAttribute('aria-checked', String(on));
+  $('set-render').classList.toggle('on', on);
+  $('set-render').addEventListener('click', () => {
+    try {
+      localStorage.setItem('tda.renderer', on ? 'gl' : 'three');
+    } catch {
+      return;
+    }
+    const u = new URL(location.href);
+    u.searchParams.delete('r');
+    location.replace(u);
+  });
+}
 loadMark('setup', loadStart);
 loadStart = performance.now();
 const lobbyScene = createLobbyScene({ r, vox, content, nav: lobbyNav, map: lobbyMap, hostId: HOST });
