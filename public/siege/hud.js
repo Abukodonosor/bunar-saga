@@ -82,6 +82,9 @@ export function createHud(opts) {
       content.modes[0]?.id ?? 'opsada',
     ),
     fx = load('tda.fx', ['low', 'high'], 'high'),
+    // modeli u Three backendu: 'pixel' (originalni voxel modeli, podrazumevano) ili 'hyper' (realisticni 3D, po izboru);
+    // zapamcen izbor igraca ima prednost
+    models = load('tda.models', ['hyper', 'pixel'], 'pixel'),
     // parry i kombo (docs/KOMBO.md): pravilo cele partije, bira ga domacin pre pocetka; podrazumevano iskljuceno
     kombo = load('tda.kombo', ['1', '0'], '0') === '1';
   // tezina 1..10 (content/levels); bira se samo otkljucana, po modu
@@ -125,6 +128,9 @@ export function createHud(opts) {
     setText($('set-mode-v'), tx(`mode.${gameMode}`));
     drawLevels();
     setClass($('set-fx'), 'on', fx === 'high');
+    setText($('set-models-v'), models === 'hyper' ? '☑' : '☐');
+    $('set-models').setAttribute('aria-checked', String(models === 'hyper'));
+    setClass($('set-models'), 'on', models === 'hyper');
     setText($('set-kombo-v'), kombo ? tx('on') : tx('off'));
     setClass($('set-kombo'), 'on', kombo);
     if (mode === 'lobby') api.lobby(lastList);
@@ -192,6 +198,11 @@ export function createHud(opts) {
     save('tda.kombo', kombo ? '1' : '0');
     relabel();
   };
+  const toggleModels = () => {
+    models = models === 'hyper' ? 'pixel' : 'hyper';
+    save('tda.models', models);
+    relabel();
+  };
   const toggleFx = () => {
     fx = fx === 'low' ? 'high' : 'low';
     save('tda.fx', fx);
@@ -202,6 +213,7 @@ export function createHud(opts) {
     if (!b) return;
     if (b.id === 'set-lang') nextLang();
     if (b.id === 'set-fx') toggleFx();
+    if (b.id === 'set-models') toggleModels();
     if (b.id === 'set-kombo') toggleKombo();
     if (b.id === 'set-mode') cycleMode();
     if (b.dataset.level) setLevel(+b.dataset.level);
@@ -245,7 +257,26 @@ export function createHud(opts) {
     }
     setTimeout(() => setText(b, tx('copy')), 2000);
   }
+  // Traka partije ne sme da prekrije gornje ploce (statistika, bos): ako se seku, spusta se ispod njih. Merenje
+  // rasporeda dva puta u sekundi (ne svaki frejm), radi i za uze ekrane i kad se pojavi traka bosa.
+  let wbT = 0;
+  function placeWatchbar() {
+    const now = performance.now();
+    if (now - wbT < 500) return;
+    wbT = now;
+    const bar = $('watchbar');
+    bar.style.setProperty('--wb-top', '1.7rem');
+    const b = bar.getBoundingClientRect();
+    let top = 0;
+    for (const el of document.querySelectorAll('#hud .top, #bossbar')) {
+      if (el.hidden) continue;
+      const r = el.getBoundingClientRect();
+      if (r.width && r.right > b.left - 4 && r.left < b.right && r.bottom > b.top) top = Math.max(top, r.bottom + 6);
+    }
+    if (top) bar.style.setProperty('--wb-top', `${Math.round(top)}px`);
+  }
   $('watchbar').addEventListener('click', e => {
+    if (e.target.closest('#w-help')) return $('watchbar').classList.toggle('show-keys');
     const b = e.target.closest('[data-watch]');
     if (!b) return;
     const k = b.dataset.watch;
@@ -264,6 +295,7 @@ export function createHud(opts) {
       if (e.code === 'KeyG')
         setLevel(((level - 1 + (e.shiftKey ? -1 : 1) + progress.top(gameMode)) % progress.top(gameMode)) + 1);
       if (e.code === 'KeyF') toggleFx();
+      if (e.code === 'KeyV') toggleModels();
       if (e.code === 'KeyY') cycleMode();
       return;
     }
@@ -501,6 +533,7 @@ export function createHud(opts) {
     const key = [o.spectating, camText, o.speed, o.paused, o.canWarp, o.hostActive, meHero && o.auto?.has(hostId)].join(
       '|',
     );
+    placeWatchbar();
     if (key === watchKey) return;
     watchKey = key;
     const bar = $('watchbar');
@@ -537,6 +570,10 @@ export function createHud(opts) {
     // parry i kombo za createSiege({ kombo }) (localStorage 'tda.kombo')
     get kombo() {
       return kombo;
+    },
+    // 'hyper' | 'pixel' (localStorage 'tda.models'): koji modeli junaka se crtaju u Three backendu
+    get models() {
+      return models;
     },
     // 'low' | 'high' (isto sto i localStorage 'tda.fx')
     get fx() {

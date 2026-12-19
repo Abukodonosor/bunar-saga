@@ -204,6 +204,9 @@ void main() {
   o = vec4(u_vigColor, u_vig * smoothstep(0.55, 1.45, d));
 }`;
 
+// Oblici na tlu i sprite-ovi su isti u oba backenda: Three backend (render/three) koristi ove shadere kao RawShaderMaterial.
+export const GROUND_GLSL = { BLOB_VS, BLOB_FS, SPRITE_VS, SPRITE_FS, DECAL_VS, DECAL_FS, FLASH_FS, VIG_VS, VIG_FS };
+
 function program(gl, vs, fs) {
   const compile = (type, src) => {
     const s = gl.createShader(type);

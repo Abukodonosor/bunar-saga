@@ -182,6 +182,8 @@ export function model(id, opts, fn) {
     palette,
     // glow[i] = boja i svetli sama (indeks kao u paleti)
     glow: palette.map(h => !!h && (opts.glow ?? []).some(g => (named[g] ?? g) === h)),
+    // names[i] = kljuc palete za boju i ('skin', 'ironL', ...): render bira materijal (koza, metal, krzno...)
+    names: palette.map(h => (h ? (Object.keys(named).find(k => named[k] === h) ?? '') : '')),
     parts: [...parts.values()],
     anims,
     lods,

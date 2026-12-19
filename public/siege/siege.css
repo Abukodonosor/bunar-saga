@@ -1968,17 +1968,18 @@ kbd {
 }
 
 /* ---------------- traka partije (desno, ispod koda sobe): igras / gledalac, kamera, brzina, pauza, igram/gledam */
+/* Kompaktna: tasteri su iza „?" (hover ili klik); hud.js je spusta ispod gornjih ploca ako bi ih prekrila. */
 .watchbar {
   position: fixed;
   right: 0.5rem;
-  top: 1.7rem;
-  max-width: 17rem;
+  top: var(--wb-top, 1.7rem);
+  max-width: 15rem;
   justify-content: flex-end;
   display: flex;
   flex-wrap: wrap;
-  gap: 0.25rem 0.35rem;
+  gap: 0.2rem 0.3rem;
   align-items: center;
-  padding: 0.3rem 0.45rem;
+  padding: 0.2rem 0.35rem;
   background: #0d0c11d8;
   border: 0.08rem solid var(--gilt-lo);
   border-radius: 0.15rem;
@@ -2011,7 +2012,17 @@ kbd {
   cursor: default;
 }
 .watchbar .keys {
+  display: none;
   width: 100%;
+}
+.watchbar .help {
+  min-width: 1.2rem;
+  padding: 0 0.3rem;
+  font-weight: 900;
+}
+.watchbar .help:hover + .keys,
+.watchbar.show-keys .keys {
+  display: block;
 }
 .paused {
   position: fixed;
@@ -2164,59 +2175,88 @@ kbd {
 }
 .act-col .act {
   position: relative;
-  display: grid;
-  place-items: center;
-  width: 38px;
-  height: 38px;
-  padding: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  width: 66px;
+  height: 56px;
+  padding: 4px 0 2px;
   margin: 0;
   color: var(--cream, #ece4d6);
-  background: #14111acc;
-  border: 1px solid #7a5a3299;
-  border-radius: 8px;
-  box-shadow: none;
-  opacity: 0.6;
+  background: linear-gradient(180deg, #221c2aee, #14111aee);
+  border: 2px solid #7a5a32;
+  border-radius: 10px;
+  box-shadow: 0 2px 6px #000a;
+  opacity: 0.95;
   cursor: pointer;
   transition:
-    opacity 0.15s,
-    border-color 0.15s;
+    transform 0.08s,
+    border-color 0.15s,
+    box-shadow 0.15s;
+}
+.act-col .act .lbl {
+  font:
+    700 9.5px 'Trebuchet MS',
+    Verdana,
+    'DejaVu Sans',
+    sans-serif;
+  line-height: 1;
+  letter-spacing: 0.02em;
+  text-shadow: 0 1px 0 #000;
 }
 .act-col .act:hover,
-.act-col .act:focus-visible,
-.act-col .act.on {
-  opacity: 1;
+.act-col .act:focus-visible {
   border-color: #d9a441;
+  transform: translateY(-1px);
+  box-shadow: 0 0 8px #d9a44177;
+}
+.act-col .act:active {
+  transform: translateY(1px) scale(0.95);
 }
 .act-col .act.on {
-  background: #2a2133;
+  border-color: #ffd36b;
+  background: linear-gradient(180deg, #4a3a1e, #2a2133);
+  box-shadow: 0 0 10px #ffd36b88;
 }
-.act-col .act.off {
-  opacity: 0.35;
+.act-col .act.off,
+.act-col .act:disabled {
+  opacity: 0.45;
+  filter: grayscale(0.8);
+  cursor: not-allowed;
+  transform: none;
 }
 .act-col .act kbd {
   position: absolute;
-  left: 2px;
-  top: 1px;
-  padding: 0;
-  font-size: 9px;
-  line-height: 1;
-  color: #d9a441;
-  background: none;
-  border: 0;
+  left: -5px;
+  top: -6px;
+  min-width: 16px;
+  padding: 1px 3px;
+  font:
+    900 11px 'Trebuchet MS',
+    Verdana,
+    sans-serif;
+  line-height: 13px;
+  color: #1a1206;
+  background: linear-gradient(180deg, #ffe9a6, #d9a441);
+  border: 1px solid #1a1206;
+  border-radius: 5px;
 }
 .act-col .act em {
   position: absolute;
-  right: -4px;
-  bottom: -5px;
-  min-width: 14px;
-  padding: 0 3px;
-  font-size: 9px;
+  right: -7px;
+  top: -7px;
+  min-width: 18px;
+  padding: 0 4px;
+  font-size: 11px;
+  font-weight: 800;
   font-style: normal;
-  line-height: 13px;
-  color: #ece4d6;
+  line-height: 16px;
+  color: #fff6dc;
   background: #14111a;
-  border: 1px solid #7a5a32;
-  border-radius: 6px;
+  border: 1px solid #d9a441;
+  border-radius: 8px;
 }
 .act-col .act em[hidden] {
   display: none;
@@ -2225,15 +2265,16 @@ kbd {
 .act-col .act.attn::after {
   content: '';
   position: absolute;
-  right: 2px;
-  top: 2px;
-  width: 6px;
-  height: 6px;
+  right: 4px;
+  bottom: 16px;
+  width: 9px;
+  height: 9px;
+  box-shadow: 0 0 6px #ffd36b;
   background: #ffd36b;
   border-radius: 50%;
 }
 .act-col .act.attn {
-  opacity: 0.85;
+  border-color: #c9953a;
 }
 .act-col .act.pulse {
   animation: act-pulse 0.8s ease-in-out 3;

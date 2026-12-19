@@ -22,9 +22,8 @@ import {
   stepSpeed,
 } from '../engine/input/desktop.js';
 import { createBots, botsThink, joinMidMatch, pickBotHeroes, THINK_EVERY } from '../engine/sim/bot.js';
-import { createRenderer } from '../render/gl.js';
+import { loadBackend } from '../render/backend.js';
 import * as sprite from '../render/sprites.js';
-import { createVoxelRenderer } from '../engine/voxel/render.js';
 import { createTerrain } from '../engine/render/terrain.js';
 import { buildingStateOf } from '../engine/sim/buildings.js';
 import { pickGround } from '../engine/render/camera.js';
@@ -101,9 +100,11 @@ const hud = createHud({
   toScreen: (x, y, z) => worldToScreen(x, y, z),
 });
 
+// render backend: stari WebGL2 ili Three.js (`?r=three`, docs/THREE-REALISTIC.md); isti ugovor, pa ostatak ne zna razliku
+const backend = await loadBackend();
 let r;
 try {
-  r = createRenderer($('view'));
+  r = backend.createRenderer($('view'));
 } catch (e) {
   $('error').textContent = `Grafika ne moze da se pokrene: ${e.message}`;
   $('error').hidden = false;
@@ -111,10 +112,30 @@ try {
 }
 r.setPost({ outline: 1 });
 r.setAtlas(sprite.buildAtlas());
-const vox = createVoxelRenderer(r);
+const vox = backend.createVoxelRenderer(r);
 // mreze modela prave se postepeno (najvise ~6 ms po frejmu), pa ni prvi frejm lobija ni prvi talas novih cudovista
 // ne zastaju; model bez gotove mreze se taj frejm ne crta
 vox.setMeshBudget(6);
+// prekidac hyper/pixel modela postoji samo u Three backendu (stari renderer ima samo voxel modele)
+$('set-models').hidden = !vox.setModelStyle;
+// „Nova grafika": Three.js engine po izboru (podrazumevan je stari renderer). Backend se bira pri ucitavanju, pa se
+// izbor pamti i stranica ucita ponovo, bez ?r= u adresi (inace bi adresa pregazila izbor); soba ostaje (room-setup).
+{
+  const on = backend.name === 'three';
+  $('set-render-v').textContent = on ? '☑' : '☐';
+  $('set-render').setAttribute('aria-checked', String(on));
+  $('set-render').classList.toggle('on', on);
+  $('set-render').addEventListener('click', () => {
+    try {
+      localStorage.setItem('tda.renderer', on ? 'gl' : 'three');
+    } catch {
+      return;
+    }
+    const u = new URL(location.href);
+    u.searchParams.delete('r');
+    location.replace(u);
+  });
+}
 loadMark('setup', loadStart);
 loadStart = performance.now();
 const lobbyScene = createLobbyScene({ r, vox, content, nav: lobbyNav, map: lobbyMap, hostId: HOST });
@@ -818,6 +839,8 @@ const tagBox = document.createElement('div');
 tagBox.className = 'ntags';
 $('view').after(tagBox);
 const tags = createNameTags(tagBox, {
+  // zvezda iznad junaka igraca za racunarom: isti izbor kao taster T (talenti i magije)
+  onPick: id => s?.players?.[HOST]?.id === id && hud.panel('talents'),
   text: {
     level: n => tx('levelPop', { n }),
     pick: n => (n > 1 ? `★ ${n} · ${tx('pickTalent')}` : `★ ${tx('pickTalent')}`),
@@ -843,6 +866,7 @@ function drawTags() {
       color: h.color,
       level: h.level,
       mark: h.dead ? 0 : markOf(h),
+      pickable: h.pid === HOST,
       pos: h.area === s.area ? project(h.x, nav.height(h.x, h.z) + HEAD, h.z) : null,
     })),
   );
@@ -858,6 +882,7 @@ function frame(ms) {
   last = ms;
   const cpu0 = performance.now(); // ms iz rAF-a je pocetak frejma (pre cekanja), CPU merimo od stvarnog pocetka
   const aspect = r.resize();
+  vox.setModelStyle?.(hud.models); // prekidac u podesavanjima (taster V u lobiju) vazi odmah
   let view = cam;
   r.begin();
   if (mode === 'game' && s) {
@@ -909,6 +934,7 @@ function frame(ms) {
       if (p && HEROES.some(h => h.id === hero)) ((p.hero = hero), (p.ready = false), lobbyChanged());
     }
     terrain.draw(view, t, 1);
+    r.dress?.('meadow', { map: lobbyMap, nav: lobbyNav }); // samo Three: trava, magla i svici oko Bunara
   }
   lastDraw = vox.stats(); // pre r.draw: posle crtanja su liste instanci prazne
   if (dbg.noPost !== dbgPost) {
@@ -925,6 +951,12 @@ requestAnimationFrame(frame);
 
 // za dim-test i rucnu proveru
 window.__siege = {
+  renderer: backend.name,
+  gfxInfo: () => r.info?.() ?? null,
+  // renderer (alati za merenje i slike: tools/three-shots.cjs)
+  get renderer3() {
+    return r.three ? r : null;
+  },
   get mode() {
     return mode;
   },

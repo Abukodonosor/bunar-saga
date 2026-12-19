@@ -9,7 +9,10 @@ const { launch, sleep } = require('./cdp.cjs');
 const OUT = process.argv.find(a => a.startsWith('--out='))?.split('=')[1] ?? path.join(__dirname, '..', 'docs', 'img');
 const net = {
   files: path.join(__dirname, '..', 'public'),
-  init: fs.readFileSync(path.join(__dirname, 'fake-relay.js'), 'utf8'),
+  // TDA_RENDERER=three: veliki ekran na Three backendu (telefon i PC prikaz su jos stari renderer)
+  init:
+    fs.readFileSync(path.join(__dirname, 'fake-relay.js'), 'utf8') +
+    `;localStorage.setItem('tda.renderer','${process.env.TDA_RENDERER || 'gl'}');`,
 };
 
 (async () => {

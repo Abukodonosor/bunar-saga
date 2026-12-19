@@ -14,7 +14,7 @@ const OUT = process.argv.find(a => a.startsWith('--out='))?.split('=')[1] ?? pat
       width: 1920,
       height: 891,
       files: path.join(__dirname, '..', 'public'),
-      init: `localStorage.setItem('tda.mode','td');localStorage.setItem('tda.hostPlays','1');localStorage.setItem('tda.nick','Proba')`,
+      init: `localStorage.setItem('tda.renderer','${process.env.TDA_RENDERER || 'gl'}');localStorage.setItem('tda.mode','td');localStorage.setItem('tda.hostPlays','1');localStorage.setItem('tda.nick','Proba')`,
     });
     await t.until(`!!window.__siege && !document.getElementById('loading')`, 60000);
     await t.ev('(window.__siege.setHostPlays(true), window.__siege.start(), 1)');
