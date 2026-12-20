@@ -3,7 +3,7 @@
 // tamni kamen, sneg na visinama, blato u mocvari, magla. Bez sahovnice: ton tla dolazi iz mrlja (teren), a tekstura
 // iz materijala u shaderu. Teme koje ovde nisu opisane dolaze iz render/themes.js (stara TD verzija) uz BASE.
 import { THEMES } from '../../render/themes.js';
-import { hex } from '../../render/gl.js';
+import { hex } from '../../render/common.js';
 
 const conv = o =>
   Object.fromEntries(

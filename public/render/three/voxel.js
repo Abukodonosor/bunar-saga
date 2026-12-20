@@ -1,10 +1,10 @@
-// Voxel modeli u Three backendu, ISTI ugovor kao engine/voxel/render.js (createVoxelRenderer): add, warm,
+// Voxel modeli u Three engine-u (createVoxelRenderer): add, warm,
 // setMeshBudget, pending, stats. Svaki deo modela je jedna geometrija (isti meshPart), a sve pojave tog dela u frejmu su
 // jedan InstancedMesh: matrica dela (ista animacija i ista matematika kao ranije) ide pravo u instanceMatrix. Senke,
 // svetla, IBL i magla dolaze iz Three scene, materijal je PBR sa rim svetlom (render/three/materials.js).
 import { meshPart, STRIDE } from '../../engine/voxel/mesh.js';
 import { evalPoseCached } from '../../engine/voxel/anim.js';
-import { mul, local, root } from '../../engine/voxel/render.js';
+import { mul, local, root } from '../../engine/voxel/pose.js';
 import { createHeroes } from './hero/index.js';
 import { smoothPart, SMOOTH_STRIDE } from './smooth.js';
 import { createInstancedChars } from './hero/instanced.js';

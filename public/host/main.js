@@ -1,7 +1,8 @@
 // Veliki ekran: lobby (soba, QR) -> hub (livada, izbor cuvara i zone) -> partija u zoni -> hub ...
 // Domacin je autoritet: poruke telefona prolaze kroz parsePhoneMsg, pa kroz pravila (game.command / hub.hubMove).
 // Fiksni korak logike (1/60 s, najvise 5 koraka po frejmu).
-import { createRenderer, hex } from '../render/gl.js';
+import { createRenderer } from '../render/three/renderer.js';
+import { hex } from '../render/common.js';
 import { fitCamera } from '../render/mat4.js';
 import * as scene from '../render/scene.js';
 import * as sprite from '../render/sprites.js';

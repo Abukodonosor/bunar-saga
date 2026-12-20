@@ -2,7 +2,7 @@
 // cuvari igraca. Samo cita stanje huba (logic/hub.js) i napredak.
 import { fromAscii } from '../logic/grid.js';
 import { PORTALS } from '../logic/hub.js';
-import { hex } from './gl.js';
+import { hex } from './common.js';
 import * as scene from './scene.js';
 
 const ZONE_COLOR = { dolina: '#f2c14e', mocvara: '#5fa36a', suma: '#2f7a3e', planina: '#9fb7d8' };

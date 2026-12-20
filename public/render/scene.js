@@ -1,7 +1,7 @@
 // Stanje -> instance za renderer. Samo CITA podatke (mreza, partija), nikad ih ne menja.
 // Teren je u terrain.js, modeli u models.js; ovde su staza i kursori, a sve se izvozi odavde kao i ranije.
 import { GATE, cellsOf, flowField, pathFrom, xy } from '../logic/grid.js';
-import { hex } from './gl.js';
+import { hex } from './common.js';
 import { TILE_TOP } from './terrain.js';
 
 export { TILE_TOP, drawTerrain, drawWell, drawGates } from './terrain.js';

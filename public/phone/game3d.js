@@ -3,9 +3,9 @@
 // Ucitava se tek kad igrac ukljuci B (dinamicki import iz ui.js), pa kontroler A ostaje lak.
 import contentIndex from '../content/index.js';
 import { createRegistry } from '../engine/content/registry.js';
-import { createRenderer } from '../render/gl.js';
+import { createRenderer } from '../render/three/renderer.js';
 import * as sprite from '../render/sprites.js';
-import { createVoxelRenderer } from '../engine/voxel/render.js';
+import { createVoxelRenderer } from '../render/three/voxel.js';
 import { createTerrain } from '../engine/render/terrain.js';
 import { createCamera, updateCamera, pickGround } from '../engine/render/camera.js';
 import { aimAt, boundsFor } from './cam-aim.js';

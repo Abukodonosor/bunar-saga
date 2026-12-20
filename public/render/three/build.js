@@ -1,7 +1,7 @@
 // Gradnja kula u Three backendu (Odbrana kulama): jasno oznaceno tlo. Oko svakog junaka koji drzi kulu u ruci
 // polja u dometu gradnje svetle po tlu (prate visinu terena): slobodna zeleno, zauzeta ili zabranjena crveno, a na
 // izabranom mestu stoji providna kula (duh) u boji ishoda: zeleno moze, zuto zatvara put, crveno ne moze. Krug dometa
-// kule crta draw.js (isti za oba backenda). Samo CITA stanje (s.td.grid, s.td.cell): pravila gradnje su u simulaciji.
+// kule crta draw.js. Samo CITA stanje (s.td.grid, s.td.cell): pravila gradnje su u simulaciji.
 //
 // r.dress('build', { nav, grid, cell, picks: [{ x, z, reach, spot: { cx, cz, n, ok, closes } }] }) svaki frejm dok
 // neko gradi; bez poziva se sve sakrije.

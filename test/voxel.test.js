@@ -149,19 +149,36 @@ test('animacija: razmera (sx, sy, sz) je 1 kad nije zadata i interpolira se', ()
   assert.equal(evalPose(md, 'idle', 0).jezik.sx, 1);
 });
 
-// Lazni WebGL: svaki poziv vrati 1 (dovoljno da se mreze "naprave"; crtanje se ne proverava).
-const fakeR = () => {
-  const gl = new Proxy({}, { get: () => () => 1 });
-  return { gl, frame: 0, addPass() {}, addShadowPass() {}, sceneUniforms() {} };
-};
+// Three voxel renderer bez WebGL-a: prava Three scena i materijali (shaderi se ne prevode dok nema crtanja), a
+// onBeforeRender pozivi se cuvaju da test moze da "nacrta" frejm.
+async function threeR() {
+  const THREE = await import('../public/vendor/three/three.module.js');
+  const { createShared, patchMaterial } = await import('../public/render/three/materials.js');
+  const before = [];
+  const r = {
+    frame: 0,
+    three: {
+      THREE,
+      scene: new THREE.Scene(),
+      shared: createShared(),
+      patchMaterial,
+      level: () => ({}),
+      onBeforeRender: fn => before.push(fn),
+      onAfterRender() {},
+    },
+    render: () => before.forEach(fn => fn()),
+  };
+  return r;
+}
+// pravi voxeli (Three ne pravi mrezu za prazan deo)
 const testModel = id =>
   model(id, { palette: { a: '#887766' } }, m => {
-    m.part('telo', { size: [6, 8, 4], fill: 'a' });
+    m.part('telo', { size: [6, 8, 4] }).box(0, 0, 0, 5, 7, 3, 'a');
   });
 
 test('voxel: budzet mreza po frejmu - prvi frejm ne pravi sve modele odjednom, ostali stizu u sledecim', async () => {
-  const { createVoxelRenderer } = await import('../public/engine/voxel/render.js');
-  const r = fakeR(),
+  const { createVoxelRenderer } = await import('../public/render/three/voxel.js');
+  const r = await threeR(),
     vox = createVoxelRenderer(r);
   const models = Array.from({ length: 40 }, (_, i) => testModel(`b${i}`));
   vox.setMeshBudget(0.000001); // posle prvog modela budzet je potrosen
@@ -169,14 +186,17 @@ test('voxel: budzet mreza po frejmu - prvi frejm ne pravi sve modele odjednom, o
   do {
     r.frame++;
     for (const md of models) vox.add(md, 0, 0, 0, 0, 'idle', 0);
+    r.render();
     frames++;
   } while (vox.pending && frames < 100);
   assert.ok(frames > 1, 'mreze su rasporedjene na vise frejmova');
   assert.equal(vox.pending, 0, 'na kraju su svi modeli gotovi');
   assert.equal(vox.stats().meshes, 40);
   // bez budzeta (alati, testovi): sve odmah, nista ne ceka
-  const all = createVoxelRenderer(fakeR());
+  const r2 = await threeR(),
+    all = createVoxelRenderer(r2);
   for (const md of models) all.add(md, 0, 0, 0, 0, 'idle', 0);
+  r2.render();
   assert.equal(all.pending, 0);
   assert.equal(all.stats().meshes, 40);
 });

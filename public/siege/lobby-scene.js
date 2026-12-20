@@ -2,7 +2,7 @@
 // zatamnjeni "uskoro"), a svaki igrac vodi svog duha u svojoj boji i bira junaka stajanjem pored njega (prsten
 // napretka). Izabrani junak igra animaciju magije i dobija prsten boje igraca. Imena i oznake BLIZU/DALEKO su
 // HTML natpisi iznad glava (ostri na TV-u), pozicionirani projekcijom kroz kameru ovog prizora.
-import { hex } from '../render/gl.js';
+import { hex } from '../render/common.js';
 import { modelHeight } from '../engine/voxel/builder.js';
 import { createCamera, frameCamera } from '../engine/render/camera.js';
 import { tx, onLang } from './lang.js';

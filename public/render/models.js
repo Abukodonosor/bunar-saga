@@ -1,7 +1,7 @@
 // Modeli kula, cudovista, bosova i projektila, slozeni od prostih oblika. Samo CITA stanje partije.
 // Polja koja se citaju: kula {x, y, type, aim, fired, id, owner, rootedUntil?}; cudoviste {x, z, type, id, fly, hp,
 // maxHp, slowUntil, at, to, boss?, shieldUntil?}; projektil {x, z, h, kind, tx, tz}. Sve sto fali ima zamenu.
-import { hex } from './gl.js';
+import { hex } from './common.js';
 import { TILE_TOP } from './terrain.js';
 import { pose, part, mix, shade } from './rig.js';
 

@@ -105,7 +105,8 @@ async function main() {
     }
     const base = `http://localhost:${port}`;
     const host = await openTab(cdpPort, `${base}/host/`, 1280, 720, 'host');
-    await host.until(`/^[A-Z]{4}$/.test(document.getElementById('room-code')?.textContent ?? '')`);
+    // Three engine na softverskom GPU-u (SwiftShader) prevodi PBR shadere sporo: prvi ekran stize za ~13 s
+    await host.until(`/^[A-Z]{4}$/.test(document.getElementById('room-code')?.textContent ?? '')`, 30000);
     const code = await host.ev(`document.getElementById('room-code').textContent`);
     await host.until(`document.getElementById('qr').complete && document.getElementById('qr').naturalWidth > 0`);
     console.log(`soba ${code}`);

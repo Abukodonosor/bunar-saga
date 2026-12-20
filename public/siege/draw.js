@@ -3,7 +3,7 @@
 // sa lukom), zamah oruzja junaka iz blizine, indikator nisanjenja na tlu i jasna oznaka zakljucane mete. Vazne
 // oznake rastu sa zumom kamere (feel.zk), pa se vide i kad je kamera daleko. Projektili, zone, cestice, svetla i
 // brojevi stete su u fx.js. Modeli dolaze iz registra po id-u (u.model); bez modela se crta jednostavan oblik.
-import { hex } from '../render/gl.js';
+import { hex } from '../render/common.js';
 import { feel, abilityGeom } from './fx.js';
 import { HERO_VFX } from '../content/vfx/index.js';
 import { buildPreview, pathView, nextGates } from '../engine/sim/td.js';
@@ -529,7 +529,7 @@ export function createSiegeDraw(r, vox, content, sprite) {
         const g = s.td.grid,
           reachR = s.mode?.td?.build?.reach ?? 3.5;
         let keepShown = false;
-        const picks = []; // Three backend: polja u dometu i duh kule (r.dress('build')); stari renderer ga nema
+        const picks = []; // polja u dometu i duh kule (r.dress('build'))
         for (const h of s.heroes ?? []) {
           if (h.dead || !here(h) || !h.tdPick) continue;
           const pick = { x: h.x, z: h.z, reach: reachR, spot: null };

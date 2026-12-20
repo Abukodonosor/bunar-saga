@@ -1,7 +1,7 @@
 // Livada oko Bunara (lobi velikog ekrana) u realisticnoj fantaziji: kameni trg od ploca, gusta trava koja se njise na
 // vetru, cvece (pojedino svetli kao carobne pecurke), svici nad travom, iskre koje se dizu iz Bunara, niska magla i
-// prava svetla fenjera, baklji i Bunara. Postoji samo u Three backendu (r.dress('meadow', { map, nav })), stari
-// renderer crta lobi kao ranije. Mapa se cita (teren `ground`, props sa `light`), nista se ne menja.
+// prava svetla fenjera, baklji i Bunara. Crta se kroz r.dress('meadow', { map, nav });
+// gustine trave, svitaca i magle prate nivo grafike i kvacice igraca. Mapa se cita (teren `ground`, props sa `light`), nista se ne menja.
 //
 // Polozaji su deterministicki (seme iz koordinata), pa svaka slika izgleda isto. Gustina po nivou grafike (level.dress):
 // high pun, medium ~trecina, low bez trave, svitaca i magle (ostaju trg i svetla).
@@ -366,13 +366,18 @@ pbrRough = 0.75;`,
   return {
     group,
     update(t, cam, level) {
-      const dens = level.dress ?? 1;
-      grass.count = Math.round(gi * dens);
-      grass.visible = dens > 0;
-      motes.visible = mist.visible = dens > 0;
-      motes.geometry.setDrawRange(0, dens >= 1 ? NF + NS : Math.round((NF + NS) * 0.4));
+      // gustine po nivou i opcijama igraca (look.js applyOptions): trava, svici i iskre, magla pri tlu
+      const dens = level.dress ?? 1,
+        gd = level.grass ?? dens,
+        md = level.motes ?? dens,
+        fd = level.mist ?? dens;
+      grass.count = Math.round(gi * gd);
+      grass.visible = gd > 0;
+      motes.visible = md > 0;
+      mist.visible = fd > 0;
+      motes.geometry.setDrawRange(0, md >= 1 ? NF + NS : Math.round((NF + NS) * 0.4));
       moteMat.uniforms.uScale.value = ctx.renderer.domElement.height * 0.9;
-      shared.uMist.value = dens > 0 ? 0.12 : 0;
+      shared.uMist.value = fd > 0 ? 0.12 : 0;
       for (const L of lights) {
         const f = 1 + L.flicker * (Math.sin(t * 9 + L.ph) * 0.6 + Math.sin(t * 23 + L.ph * 3) * 0.4);
         const k = L.k * f;

@@ -1,20 +1,11 @@
-// Three backend: izbor backenda i ciste matrice moraju da daju isto sto i stari renderer (bez WebGL-a).
+// Three engine: ciste matrice moraju da daju isto sto i nekadasnji WebGL2 shader (bez WebGL-a).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { pickBackend, DEFAULT_BACKEND } from '../public/render/backend.js';
 import { shapeMatrix, cameraMatrices, mul4, shadowBox } from '../public/render/three/math.js';
 import { createCamera, frameCamera } from '../public/engine/render/camera.js';
 import { transformPoint } from '../public/render/mat4.js';
 
 const near = (a, b, eps = 1e-4) => Math.abs(a - b) < eps;
-
-test('backend: adresa ima prednost, pa zapamcen izbor, pa podrazumevani', () => {
-  assert.equal(pickBackend('?r=three', 'gl'), 'three');
-  assert.equal(pickBackend('?r=gl', 'three'), 'gl');
-  assert.equal(pickBackend('', 'three'), 'three');
-  assert.equal(pickBackend('?r=nesto', 'pogresno'), DEFAULT_BACKEND);
-  assert.equal(pickBackend(), DEFAULT_BACKEND);
-});
 
 // Stari LIT_VS: p = tilt(a_pos * scale) (Rz pa Rx), pa rotacija oko Y, pa pomeraj.
 function oldShader(p, [x, y, z, rot, sx, sy, sz, rx, rz]) {

@@ -330,6 +330,13 @@ kbd {
 .set-row.diff > span {
   width: 100%;
 }
+/* odeljak Grafika: naslov u svom redu, kvacice ispod */
+.set-row.gfx > h4 {
+  width: 100%;
+  margin: 0.1rem 0 0;
+  font-size: 0.7rem;
+  color: var(--gold);
+}
 /* tezine 1-10: zakljucane su blede, osvojene imaju zlatan broj */
 .levels {
   display: grid;
