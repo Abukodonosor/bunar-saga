@@ -1,6 +1,6 @@
 // Teme zona za render: boje tla, neba, svetlo i dekor. Samo podaci (boje vec pretvorene u [r,g,b] 0-1), pa se
 // mogu proveriti u node-u. Logika ne zna za teme: `~`, `t`, `^`, `#` su za nju sve stena.
-import { hex } from './gl.js';
+import { hex } from './common.js';
 
 const all = o => (Array.isArray(o) ? o.map(all) : typeof o === 'string' && o[0] === '#' ? hex(o) : o);
 const mapColors = o =>

@@ -1,8 +1,8 @@
 // Ugovor renderera za dark fantasy (ENGINE 7.11): brojevi materijala, raspolozenja i kvalitet grafike.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { MAT, MAX_LIGHTS, SCENE_GLSL } from '../public/render/shaders.js';
-import { MOODS, readGfx } from '../public/render/gl.js';
+import { MAT, MAX_LIGHTS, MOODS, readGfx } from '../public/render/common.js';
+import { PBR_GLSL } from '../public/render/three/materials.js';
 
 test('render: materijali imaju dogovorene brojeve i svaki ima granu u shaderu', () => {
   assert.deepEqual(MAT, {
@@ -18,7 +18,7 @@ test('render: materijali imaju dogovorene brojeve i svaki ima granu u shaderu', 
     ice: 9,
     metal: 10,
   });
-  for (const id of [1, 2, 3, 4, 5, 6, 7, 8]) assert.match(SCENE_GLSL, new RegExp(`m == ${id}\\b`), `mat ${id}`);
+  for (const id of [1, 2, 3, 4, 5, 6, 7, 8]) assert.match(PBR_GLSL, new RegExp(`m == ${id}\\b`), `mat ${id}`);
   assert.ok(MAX_LIGHTS >= 8 && MAX_LIGHTS <= 16);
 });
 
@@ -26,7 +26,7 @@ test('render: noc je tamna i ima grading, dan je neutralan', () => {
   const n = MOODS.night;
   assert.ok(n.sun.reduce((a, b) => a + b) / 3 < 1.1 && n.amb.every(v => v < 0.6), 'mesec i ambijent su priguseni');
   assert.ok(n.grade.sat < 1 && n.grade.vig > 0 && n.grade.bloom > 0);
-  assert.equal(MOODS.day.grade.tone ?? 0, 0, 'stare stranice bez filmske krive');
+  assert.equal(MOODS.day.grade.tone ?? 0, 0, 'dan bez filmske krive');
 });
 
 test('render: izbor kvaliteta je auto osim kad je izricito low, medium ili high', () => {

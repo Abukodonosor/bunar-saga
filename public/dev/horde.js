@@ -4,9 +4,10 @@
 // &anim=idle bira animaciju) - za grupnu sliku.
 // Rezultat ide u window.__horde: prosek frejma (razmak izmedju requestAnimationFrame) i CPU vreme frejma,
 // broj poziva crtanja, instanci, trouglova i temena (iz vox.stats() i mreza LOD-a).
-import { createRenderer, hex } from '../render/gl.js';
+import { createRenderer } from '../render/three/renderer.js';
+import { hex } from '../render/common.js';
 import { perspective, lookAt, multiply } from '../render/mat4.js';
-import { createVoxelRenderer } from '../engine/voxel/render.js';
+import { createVoxelRenderer } from '../render/three/voxel.js';
 import { meshPart } from '../engine/voxel/mesh.js';
 import { modelHeight } from '../engine/voxel/builder.js';
 import monsters from '../content/models/monsters/index.js';

@@ -22,10 +22,26 @@ export const LEVELS = {
 };
 export const levelOf = gfx => LEVELS[gfx] ?? LEVELS.high;
 
+// Nivo posle grafickih opcija igraca (common.js GFX_OPTIONS): opcija samo gasi ono sto nivo ima, nikad ne pali vise.
+// grass/motes/mist su gustine ukrasa livade (trava, svici i iskre, magla pri tlu), inace iste kao `dress`.
+export function applyOptions(lv, o = {}) {
+  const off = k => o[k] === false;
+  return {
+    ...lv,
+    shadow: off('shadows') ? 0 : lv.shadow,
+    bloom: lv.bloom && !off('bloom'),
+    grade: lv.grade && !off('grade'),
+    msaa: off('aa') ? 0 : lv.msaa,
+    grass: off('grass') ? 0 : lv.dress,
+    motes: off('motes') ? 0 : lv.dress,
+    mist: off('mist') ? 0 : lv.dress,
+  };
+}
+
 // Three deli difuzno svetlo sa pi (Lambert), stari renderer nije: ista boja svetla daje istu svetlinu pomnozena sa pi.
 const PI = Math.PI;
 
-// look: tema (DEFAULT_LOOK + oblast), mood: MOODS.* iz gl.js. Vraca sve sto renderer postavlja jednom po frejmu.
+// look: tema (DEFAULT_LOOK + oblast), mood: MOODS.* iz render/common.js. Vraca sve sto renderer postavlja jednom po frejmu.
 export function sceneParams(look, mood) {
   const night = !!mood?.grade?.tone;
   const L = norm(mood?.light ?? look.light);

@@ -1,8 +1,7 @@
-// Poredjenje starog (gl) i Three backenda na velikom ekranu: slike lobija (livada) i partije, plus fps po nivou
-// grafike. BEZ servera igre: stranice se sluze iz public/ (cdp files) uz tools/fake-relay.js. Jedan headless Chrome bez
+// Slike velikog ekrana na Three engine-u: lobi (livada) i partija, plus fps po nivou grafike. BEZ servera igre: stranice se sluze iz public/ (cdp files) uz tools/fake-relay.js. Jedan headless Chrome bez
 // zvuka; ne pokrece se kad je slobodne memorije manje od 1,5 GB (korisnik mozda igra na istoj masini).
 //
-//   nice node tools/three-shots.cjs [--out=docs/img/three] [--size=1920x1080] [--backends=gl,three]
+//   nice node tools/three-shots.cjs [--out=docs/img/three] [--size=1920x1080]
 //                                   [--perf=high,medium,low] [--sec=6] [--game=1] [--gfx=high]
 //                                   [--horde=300]   merenje u partiji sa hordom (kao perf-check), inace u lobiju
 //   TDA_GPU=1 TDA_GPU_ANGLE=vulkan ...   pravi GPU (RTX 2060) za merenje; bez TDA_GPU je softverski (samo slike)
@@ -15,7 +14,7 @@ const { launch, sleep } = require('./cdp.cjs');
 const arg = (name, d) => process.argv.find(a => a.startsWith(`--${name}=`))?.split('=')[1] ?? d;
 const OUT = arg('out', path.join(__dirname, '..', 'docs', 'img', 'three')),
   [W, H] = arg('size', '1920x1080').split('x').map(Number),
-  BACKENDS = arg('backends', 'gl,three').split(','),
+  BACKENDS = ['three'], // jedini engine; ime ostaje u imenima slika i tabeli
   PERF = arg('perf', '').split(',').filter(Boolean),
   SEC = +arg('sec', 6),
   GAME = arg('game', '1') !== '0',
@@ -29,7 +28,7 @@ function freeMb() {
 }
 
 async function open(chrome, backend, gfx) {
-  const t = await chrome.tab(`http://tda.local/siege/?r=${backend}`, {
+  const t = await chrome.tab(`http://tda.local/siege/`, {
     width: W,
     height: H,
     label: `${backend} ${gfx}`,

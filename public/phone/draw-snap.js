@@ -2,7 +2,7 @@
 // iz interpoliranih entiteta snimka (engine/net/snapshot.js), sa podesavanjima za slabije telefone (gfx).
 import { MECH_LOOK } from '../logic/boss-alerts.js';
 import { drawPaths } from '../engine/render/td-lines.js';
-import { hex } from '../render/gl.js';
+import { hex } from '../render/common.js';
 import { FLAG } from '../engine/net/snapshot.js';
 
 const FLY = 1.3;

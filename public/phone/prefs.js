@@ -69,7 +69,7 @@ export function weakDevice(nav = typeof navigator === 'undefined' ? {} : navigat
 
 // Podesavanja crtanja prikaza B za nivo grafike: razmera piksela (pikseli platna po CSS pikselu), konture, LOD
 // horde, broj efekata. dpr = devicePixelRatio uredjaja.
-// 'auto' bez merenja (pre prvih frejmova): slab uredjaj low, ostali medium. `render` = nivo renderera (gl.js).
+// 'auto' bez merenja (pre prvih frejmova): slab uredjaj low, ostali medium. `render` = nivo renderera (render/three/look.js LEVELS).
 export function gfxSettings(level, dpr = 1, weak = false) {
   const L = level === 'auto' ? (weak ? 'low' : 'medium') : level;
   if (L === 'low')

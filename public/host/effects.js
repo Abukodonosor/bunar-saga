@@ -2,7 +2,7 @@
 // oblacic i zvezdice pobedjenog cudovista, kapljice blata, sjaj gradnje, bosovi i moci cuvara).
 // API: add(ev, now) kad stigne dogadjaj; draw(r, now) svaki frejm. draw sam pomera cestice za (now - prosli now),
 // pa nema posebnog update-a; vreme je vreme partije (pauza zamrzne efekte). clear() brise sve (nova partija).
-import { hex } from '../render/gl.js';
+import { hex } from '../render/common.js';
 import { TILE_TOP } from '../render/scene.js';
 import { createParticles, emit, updateParticles, drawParticles } from '../render/particles.js';
 

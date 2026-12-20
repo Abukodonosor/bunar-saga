@@ -2,7 +2,37 @@
 
 Grana `feat/three-realistic` (od `origin/main` 2e978cd, PR #1 sa obe igre). PR ide u `main`.
 
-## Problem i cilj
+## Stanje (2026-12-20): samo Three engine
+
+Grana `feat/new-engine-only` (od `feat/three-realistic`). Stari WebGL2 renderer je uklonjen i nema više izbora
+engine-a: nema `?r=`, nema `localStorage 'tda.renderer'`, nema kvačice „Nova grafika". Svi ekrani crtaju Three-om:
+veliki ekran (`/siege/`), naslovna scena (`lobby/scene.js`), telefon i PC prikaz B (`phone/game3d.js`), portreti
+junaka (`phone/portrait.js`), stari TD ekran `/host/` i dev alati (modeli, horda, editor mapa).
+
+Obrisano: `render/gl.js`, `render/post.js` (kontura, SSAO, bloom starog renderera), `render/shaders.js`,
+`engine/voxel/render.js` (WebGL2 voxel prolaz) i `render/backend.js` (izbor engine-a). Ono što Three koristi iz njih
+je premešteno bez izmena: izgled, raspoloženja, `MAT`, `hex` i nivoi u `render/common.js`; GLSL za tlo, sprite-ove,
+šum i pogađanje materijala u `render/three/glsl.js`; matrice delova modela u `engine/voxel/pose.js`.
+
+**Odeljak Grafika** u podešavanjima lobija (velikog ekrana): kvačice koje se pamte na uređaju i važe odmah.
+
+| Kvačica            | Šta gasi                                      | Pamti se                        |
+| ------------------ | --------------------------------------------- | ------------------------------- |
+| Realistični modeli | glatki 3D junaci, čudovišta i kule (taster V) | `tda.models` (`hyper`/`pixel`)  |
+| Senke              | senka meseca                                  | `tda.gfxOpts` (JSON, `shadows`) |
+| Sjaj (bloom)       | razlivanje svetla magije i baklji             | `tda.gfxOpts` `bloom`           |
+| Obrada boja        | grading (zasićenje, hladne senke, kontrast)   | `tda.gfxOpts` `grade`           |
+| Glatke ivice       | MSAA                                          | `tda.gfxOpts` `aa`              |
+| Trava              | trava na vetru oko Bunara                     | `tda.gfxOpts` `grass`           |
+| Svici i iskre      | svici i iskre iz Bunara                       | `tda.gfxOpts` `motes`           |
+| Magla pri tlu      | niska magla na livadi                         | `tda.gfxOpts` `mist`            |
+| Sneg               | pahulje u noćnom raspoloženju                 | `tda.gfxOpts` `snow`            |
+
+Kvačica samo gasi deo koji nivo grafike ima (`render/three/look.js` `applyOptions`); automatski kvalitet i dalje
+spušta nivo kad uređaj ne stiže, pa uključena kvačica na slabom uređaju ne vraća senke. Podešavanje je po uređaju i
+važi na svim ekranima tog uređaja. „Efekti" (bljesak, drmanje, broj čestica, taster F) ostaju gde su bili.
+
+## Problem i cilj (plan, pre faze 6)
 
 Ceo izgled igre crta vlastiti WebGL2 renderer (`public/render/gl.js` + `engine/voxel/render.js`): low-poly oblici i
 voxeli, blob senke, kontura, pixel sprite-ovi. Cilj je da se **cela igra** (Hero Siege, Odbrana kulama, sve mape,
@@ -89,7 +119,7 @@ Chrome sa `--mute-audio`, ugašen na kraju; bez drugog servera igre (`tools/fake
 | 3. Junaci, neprijatelji, bosovi, kule | zaglađeni mesher voxel modela (surface nets) uz PBR klasifikaciju palete (metal, koža, tkanina, kristal, emisija), rune i oči koje svetle, rim light, LOD horde kao sada; kule po nivou                                                                                                                                             | `public/dev/models.html` poredi stari i novi izgled; horda 300+ u budžetu                                                                                                          |
 | 4. Efekti                             | magije, projektili, čestice (meke aditivne sa teksturom iz koda), svetla magija, decal-i na tlu, bljesak, brojevi štete                                                                                                                                                                                                             | `fx.js` vizuelno kompletan na Three; budžet sa hordom                                                                                                                              |
 | 5. Ostali ekrani                      | naslovna scena (`lobby/scene.js`), telefon prikaz B (`phone/game3d.js`, portreti) sa svojim budžetom (30 fps), dev alati (modeli, horda, editor mapa)                                                                                                                                                                               | sve stranice rade sa `?r=three`                                                                                                                                                    |
-| 6. Prebacivanje                       | Three postaje podrazumevan; `?r=gl` ostaje kao rezerva jedno izdanje; posle potvrde korisnika uklanja se stari renderer                                                                                                                                                                                                             | podrazumevano Three; rezerva radi                                                                                                                                                  |
+| 6. Prebacivanje (urađeno 2026-12-20)  | Three je jedini engine; stari renderer i izbor engine-a su uklonjeni (vidi Stanje na vrhu)                                                                                                                                                                                                                                          | podrazumevano Three; rezerva radi                                                                                                                                                  |
 
 Faze 2–6 idu tek posle pregleda faze 1 (ovaj PR).
 

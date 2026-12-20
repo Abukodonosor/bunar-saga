@@ -6,7 +6,7 @@
 // Manje efekata: localStorage 'tda.fx' = 'low' (ili taster F): bez bljeska i drmanja, manje cestica.
 import { MECH_LOOK } from '../logic/boss-alerts.js';
 import { createParticles, emit, updateParticles, drawParticles } from '../render/particles.js';
-import { hex, MAX_LIGHTS } from '../render/gl.js';
+import { hex, MAX_LIGHTS } from '../render/common.js';
 import { GLYPH_RECTS, GLYPH_W, GLYPH_H } from '../render/sprites.js';
 import {
   HERO_VFX,
@@ -2171,8 +2171,8 @@ export function createFx({ audio, content = null } = {}) {
           light(L.x, L.y, L.z, L.r, L.c, L.i * f);
         }
       }
-      // sneg u noci (raspolozenje kaze): retke pahulje oko kamere, sporo padaju i nose ih vetar
-      if (r.mood?.snow && cam && dt > 0) {
+      // sneg u noci (raspolozenje kaze, a igrac ga nije iskljucio): retke pahulje oko kamere, sporo padaju i nose ih vetar
+      if (r.mood?.snow && r.options?.snow !== false && cam && dt > 0) {
         snowAcc += dt * 26 * Q.parts * Math.min(2.5, cam.viewW / 30);
         for (; snowAcc >= 1; snowAcc--) {
           const x = cam.cx + (rnd() - 0.5) * cam.viewW * 1.1,

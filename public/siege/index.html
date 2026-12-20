@@ -74,14 +74,38 @@
           <div class="set-row">
             <button id="set-lang" class="btn"><span data-t="language"></span> <b id="set-lang-v"></b></button>
             <button id="set-fx" class="btn"><span data-t="effects"></span> <b id="set-fx-v"></b></button>
-            <button id="set-render" class="btn" role="checkbox" aria-checked="false">
-              <b id="set-render-v"></b> <span data-t="newGraphics"></span>
-            </button>
-            <button id="set-models" class="btn" role="checkbox" aria-checked="false" hidden>
-              <b id="set-models-v"></b> <span data-t="models"></span>
-            </button>
             <button id="set-mode" class="btn"><span data-t="gameMode"></span> <b id="set-mode-v"></b></button>
             <button id="set-kombo" class="btn"><span data-t="komboSet"></span> <b id="set-kombo-v"></b></button>
+          </div>
+          <div id="gfx-opts" class="set-row gfx">
+            <h4 data-t="graphics"></h4>
+            <button id="set-models" class="btn" role="checkbox" aria-checked="false">
+              <b id="set-models-v"></b> <span data-t="models"></span>
+            </button>
+            <button id="gfx-shadows" class="btn" role="checkbox" aria-checked="true" data-gfx="shadows">
+              <b></b> <span data-t="gfx.shadows"></span>
+            </button>
+            <button id="gfx-bloom" class="btn" role="checkbox" aria-checked="true" data-gfx="bloom">
+              <b></b> <span data-t="gfx.bloom"></span>
+            </button>
+            <button id="gfx-grade" class="btn" role="checkbox" aria-checked="true" data-gfx="grade">
+              <b></b> <span data-t="gfx.grade"></span>
+            </button>
+            <button id="gfx-aa" class="btn" role="checkbox" aria-checked="true" data-gfx="aa">
+              <b></b> <span data-t="gfx.aa"></span>
+            </button>
+            <button id="gfx-grass" class="btn" role="checkbox" aria-checked="true" data-gfx="grass">
+              <b></b> <span data-t="gfx.grass"></span>
+            </button>
+            <button id="gfx-motes" class="btn" role="checkbox" aria-checked="true" data-gfx="motes">
+              <b></b> <span data-t="gfx.motes"></span>
+            </button>
+            <button id="gfx-mist" class="btn" role="checkbox" aria-checked="true" data-gfx="mist">
+              <b></b> <span data-t="gfx.mist"></span>
+            </button>
+            <button id="gfx-snow" class="btn" role="checkbox" aria-checked="true" data-gfx="snow">
+              <b></b> <span data-t="gfx.snow"></span>
+            </button>
           </div>
           <div class="set-row diff">
             <span><span data-t="difficulty"></span> <b id="level-v"></b></span>

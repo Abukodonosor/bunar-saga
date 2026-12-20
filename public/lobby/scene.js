@@ -1,10 +1,10 @@
 // Ziva scena naslovne strane: noc, Bunar sa plavim sjajem, zamak i junaci oko njega, istim voxel engine-om kao igra.
 // Uvozi samo modele koje crta (ne ceo sadrzaj igre). Ucitava se tek kad naslovna vec radi (title.js), na racunaru koji
 // to moze; ostali imaju sliku iste scene (tools/title-shots.cjs je pravi odavde).
-import { createRenderer } from '../render/gl.js';
-import { MAT } from '../render/shaders.js';
+import { createRenderer } from '../render/three/renderer.js';
+import { MAT } from '../render/common.js';
 import { lookAt, multiply, perspective } from '../render/mat4.js';
-import { createVoxelRenderer } from '../engine/voxel/render.js';
+import { createVoxelRenderer } from '../render/three/voxel.js';
 import well from '../content/models/props/well.js';
 import fenjer from '../content/models/props/fenjer.js';
 import * as trees from '../content/models/props/drvece.js';

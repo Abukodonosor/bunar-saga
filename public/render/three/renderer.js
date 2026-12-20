@@ -1,5 +1,5 @@
-// Three.js renderer sa ISTIM ugovorom kao render/gl.js (createRenderer), za realisticnu fantaziju
-// (docs/THREE-REALISTIC.md). Pozivaoci ne znaju koji backend crta: begin() -> setLook()/setMood() ->
+// Three.js renderer igre (createRenderer), realisticna fantazija (docs/THREE-REALISTIC.md). Jedini engine; ugovor po
+// frejmu: begin() -> setLook()/setMood() ->
 // shape()/glow()/decal()/blob()/ring()/sprite() -> draw(cam).
 //
 // Preslikavanje:
@@ -8,7 +8,7 @@
 // - tlo i sprite-ovi: isti GLSL kao stari renderer (RawShaderMaterial), boja prevedena u linearni prostor;
 // - svetlo: mesec/sunce sa mekom senkom oko kamere, nebo (hemisfera + IBL), stalan bazen tackastih svetala;
 // - slika: HDR -> bloom -> grading -> tone mapping (OutputPass); vinjeta, bljesak i natpisi preko svega.
-// Ukrasi koji postoje samo ovde (trava, magla, svici) idu kroz r.dress(kind, opts) (stari renderer ga nema).
+// Ukrasi koji postoje samo ovde (trava, magla, svici) idu kroz r.dress(kind, opts).
 import * as THREE from '../../vendor/three/three.module.js';
 import { EffectComposer } from '../../vendor/three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from '../../vendor/three/addons/postprocessing/RenderPass.js';
@@ -16,24 +16,25 @@ import { ShaderPass } from '../../vendor/three/addons/postprocessing/ShaderPass.
 import { UnrealBloomPass } from '../../vendor/three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from '../../vendor/three/addons/postprocessing/OutputPass.js';
 import { MESHES } from '../meshes.js';
-import { DEFAULT_LOOK, MOODS, GFX_LEVELS, readGfx, GROUND_GLSL } from '../gl.js';
+import { DEFAULT_LOOK, MOODS, GFX_LEVELS, readGfx, readGfxOptions, saveGfxOptions } from '../common.js';
+import { GROUND_GLSL } from './glsl.js';
 import { shapeMatrix, cameraMatrices, shadowBox } from './math.js';
 import { createShared, patchMaterial, patchGlow } from './materials.js';
-import { sceneParams, levelOf } from './look.js';
+import { sceneParams, levelOf, applyOptions } from './look.js';
 import { DRESSERS } from './dress.js';
 
-export { MAX_LIGHTS, MAT, hex, DEFAULT_LOOK, MOODS, GFX_LEVELS, readGfx } from '../gl.js';
+export { MAX_LIGHTS, MAT, hex, DEFAULT_LOOK, MOODS, GFX_LEVELS, readGfx } from '../common.js';
 
 const GFX_KEY = 'tda.gfx';
 const lin = c => [c[0] ** 2.2, c[1] ** 2.2, c[2] ** 2.2];
 const setLin = (col, c) => col.setRGB(c[0] ** 2.2, c[1] ** 2.2, c[2] ** 2.2);
 
-// GLSL starog renderera za RawShaderMaterial: Three sam dodaje #version, a atribute vezuje po imenu.
+// GLSL iz glsl.js za RawShaderMaterial: Three sam dodaje #version, a atribute vezuje po imenu.
 const raw = s => s.replace('#version 300 es\n', '').replace(/layout\(location=\d+\)\s*/g, '');
 // izlaz u linearni prostor (scena se crta u HDR teksturu, OutputPass vraca u sRGB)
 const linOut = s => raw(s).replace(/\}\s*$/, '  o.rgb = pow(max(o.rgb, 0.0), vec3(2.2));\n}');
 
-// Instancirani niz za oblike na tlu i sprite-ove (isti raspored kao batch u gl.js), raste po potrebi.
+// Instancirani niz za oblike na tlu i sprite-ove, raste po potrebi.
 function groundBatch(stride, attrs, corners, material, order) {
   const base = new THREE.BufferAttribute(new Float32Array(corners), 2),
     // Three broj temena uzima iz `position`: bez njega se nista ne crta (shader ga ne koristi)
@@ -151,7 +152,8 @@ export function createRenderer(canvas) {
     lookSrc = null,
     lastCam = null,
     expo = 1,
-    built = null; // nivo za koji su napravljeni svetla i obrada slike
+    opts = readGfxOptions(), // kvacice igraca (senke, bloom...), common.js
+    built = null; // nivo + opcije za koje su napravljeni svetla i obrada slike
   const time0 = performance.now(),
     map = [0, 0, 1e4, 1e4],
     flash = [0, 0, 0, 0];
@@ -274,7 +276,7 @@ export function createRenderer(canvas) {
     gm[i * 2 + 1] = mat;
   };
 
-  // ---------------- tlo i sprite-ovi (GLSL starog renderera)
+  // ---------------- tlo i sprite-ovi (GLSL iz glsl.js)
   const G = GROUND_GLSL,
     vpU = { value: vpMat };
   const rawMat = (vs, fs, uniforms, opts) =>
@@ -410,9 +412,13 @@ export function createRenderer(canvas) {
     }).observe(canvas);
     observed = true;
   }
+  // trenutni nivo sa opcijama igraca; `key` kaze da li treba praviti svetla i obradu slike ponovo
+  const level = () => applyOptions(levelOf(gfx), opts);
+  let optsKey = JSON.stringify(opts);
+  const levelKey = () => gfx + optsKey;
   function buildLevel() {
-    const lv = levelOf(gfx);
-    built = gfx;
+    const lv = level();
+    built = levelKey();
     sun.castShadow = lv.shadow > 0;
     if (lv.shadow && sun.shadow.mapSize.x !== lv.shadow) {
       sun.shadow.mapSize.set(lv.shadow, lv.shadow);
@@ -428,7 +434,8 @@ export function createRenderer(canvas) {
     });
     composer?.dispose();
     composer = bloomPass = gradePass = null;
-    if (lv.bloom || lv.grade) {
+    // obrada slike i kad je samo MSAA ukljucen (bez nje platno nema antialiasing)
+    if (lv.bloom || lv.grade || lv.msaa) {
       const rt = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: lv.msaa });
       composer = new EffectComposer(renderer, rt);
       composer.addPass(new RenderPass(scene, camera));
@@ -516,7 +523,7 @@ void main() {
   // ---------------- dodaci samo za Three (trava, magla, svici...): r.dress(kind, opts) svaki frejm dok treba
   const dressings = new Map();
   // ctx.lights: svetla ukrasa za ovaj frejm ({ x, y, z, r, c: [r,g,b] * jacina }), idu u bazen pre svetala efekata
-  const dressCtx = { THREE, scene, shared, renderer, level: () => levelOf(gfx), lin, patchMaterial, lights: [] };
+  const dressCtx = { THREE, scene, shared, renderer, level, lin, patchMaterial, lights: [] };
 
   // ---------------- veza za Three voxel renderer (render/three/voxel.js)
   const before = [],
@@ -537,13 +544,13 @@ void main() {
       shared,
       renderer,
       patchMaterial,
-      level: () => levelOf(gfx),
+      level,
       onBeforeRender: fn => before.push(fn),
       onAfterRender: fn => after.push(fn),
     },
     resize() {
       if (!observed) ((cssW = canvas.clientWidth), (cssH = canvas.clientHeight));
-      if (built !== gfx) buildLevel();
+      if (built !== levelKey()) buildLevel();
       const pr = Math.min(globalThis.devicePixelRatio || 1, 2, levelOf(gfx).dpr),
         w = Math.max(1, Math.round(cssW)),
         h = Math.max(1, Math.round(cssH));
@@ -631,6 +638,14 @@ void main() {
       } catch {
         /* bez pamcenja */
       }
+    },
+    // graficke opcije igraca: { shadows, bloom, grade, aa, grass, motes, mist, snow } (common.js); pamte se
+    get options() {
+      return { ...opts };
+    },
+    setOptions(patch = {}) {
+      opts = saveGfxOptions({ ...opts, ...patch });
+      optsKey = JSON.stringify(opts);
     },
     setMood(m) {
       mood = typeof m === 'string' ? (MOODS[m] ?? MOODS.day) : (m ?? MOODS.day);
@@ -725,7 +740,7 @@ void main() {
     },
     draw(cam) {
       renderer.info.reset();
-      if (built !== gfx) buildLevel();
+      if (built !== levelKey()) buildLevel();
       applyLook();
       const t = (performance.now() - time0) / 1000;
       shared.uTime.value = t;
@@ -742,7 +757,7 @@ void main() {
       rightU.value.fromArray(cam.right ?? [1, 0, 0]);
       upU.value.fromArray(cam.up ?? [0, 1, 0]);
       // mesec: senka u kvadratu oko onoga sto kamera vidi
-      const lv = levelOf(gfx);
+      const lv = level();
       if (lv.shadow) {
         const b = shadowBox(cam, lv.shadow),
           sc = sun.shadow.camera;
@@ -767,7 +782,7 @@ void main() {
       for (const d of dressings.values()) {
         const on = d.touched === frame;
         d.group.visible = on;
-        if (on) d.update(t, cam, levelOf(gfx), d.opts);
+        if (on) d.update(t, cam, lv, d.opts);
       }
       const dl = dressCtx.lights;
       for (let i = 0; i < points.length; i++) {

@@ -3,7 +3,7 @@
 // TD mape (`mode: 'td'` ili `paths`): krug oko Bunara u kom se ne gradi, pocetne tacke, graf puteva (racvanje/spajanje),
 // probne kule koje proveravaju da put do bunara ostaje otvoren (docs/KAKO-DODATI.md, "TD mapa u editoru").
 import maps from '../content/maps/index.js';
-import { createRenderer } from '../render/gl.js';
+import { createRenderer } from '../render/three/renderer.js';
 import { createNav, validateMap } from '../engine/world/nav.js';
 import {
   decodeTerrain,
@@ -16,7 +16,7 @@ import {
 } from '../engine/world/format.js';
 import { createTerrain } from '../engine/render/terrain.js';
 import { createCamera, frameCamera, pickGround } from '../engine/render/camera.js';
-import { createVoxelRenderer } from '../engine/voxel/render.js';
+import { createVoxelRenderer } from '../render/three/voxel.js';
 import { gateCells } from '../engine/world/castle.js';
 import { routeFor, allRoutes, createTdGrid, canBuild, KEEP, GATE, CHECKPOINT } from '../engine/world/td.js';
 import { checkpointsOf } from '../siege/minimap.js';

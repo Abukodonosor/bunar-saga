@@ -33,9 +33,9 @@ export function createPortraits() {
 
   async function load() {
     loading ??= Promise.all([
-      import('../render/gl.js'),
+      import('../render/three/renderer.js'),
       import('../render/mat4.js'),
-      import('../engine/voxel/render.js'),
+      import('../render/three/voxel.js'),
       import('../engine/voxel/builder.js'),
       import('../engine/content/registry.js'),
       import('../content/index.js'),

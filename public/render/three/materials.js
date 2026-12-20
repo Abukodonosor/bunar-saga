@@ -8,7 +8,7 @@
 //   VOXEL  voxel modeli (boja po temenu, tint i beli bljesak po pojavi, rim svetlo za citljivost).
 // Magla: izmaglica van mape (kao ranije) + atmosferska izmaglica po daljini + niska carobna magla pri tlu.
 import * as THREE from '../../vendor/three/three.module.js';
-import { NOISE_GLSL, AUTOMAT_GLSL } from '../shaders.js';
+import { NOISE_GLSL, AUTOMAT_GLSL } from './glsl.js';
 
 // Deljene uniforme (isti objekti u svim materijalima: promena vazi odmah svuda).
 export function createShared() {
@@ -27,7 +27,7 @@ export function createShared() {
   };
 }
 
-const PBR_GLSL = `
+export const PBR_GLSL = `
 ${NOISE_GLSL}
 // sRGB boja iz igre -> linearna (Three racuna svetlo u linearnom prostoru)
 vec3 toLin(vec3 c) { return pow(max(c, 0.0), vec3(2.2)); }
