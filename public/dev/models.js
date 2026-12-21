@@ -1,6 +1,6 @@
 // Galerija voxel modela: pregled svih junaka, cudovista i bosova, okretanje misem, animacije, LOD.
 // Parametri adrese (za screenshot alat): ?id=..&anim=walk&t=0.3 (zaustavljeno vreme)&yaw=30&pitch=20&zoom=1
-// &lod=horde&ui=0&group=heroes&grid=1 (svi iz grupe jedan do drugog).
+// &lod=horde&ui=0&group=heroes&grid=1 (svi iz grupe jedan do drugog)&fy=0.9 (kamera gleda u lice).
 import { hex } from '../render/common.js';
 import { createRenderer } from '../render/three/renderer.js';
 import { createVoxelRenderer } from '../render/three/voxel.js';
@@ -39,6 +39,7 @@ const state = {
   yaw: q.has('yaw') ? +q.get('yaw') : 25,
   pitch: q.has('pitch') ? +q.get('pitch') : 18,
   zoom: q.has('zoom') ? +q.get('zoom') : 1,
+  fy: q.has('fy') ? +q.get('fy') : 0.45, // visina tacke u koju kamera gleda (deo visine modela): 0.9 = lice
   lod: q.get('lod') ?? '',
   grid: q.get('grid') === '1',
   group: q.get('group') ?? 'heroes',
@@ -128,7 +129,7 @@ function frame(ms) {
   const dist = (Math.max(height * 1.9, (span * 1.1) / (Math.tan(0.3) * aspect)) + 1.5) / state.zoom,
     yaw = (state.yaw * Math.PI) / 180,
     pitch = (state.pitch * Math.PI) / 180,
-    target = [0, height * 0.45, 0],
+    target = [0, height * state.fy, 0],
     eye = [
       target[0] + Math.sin(yaw) * Math.cos(pitch) * dist,
       target[1] + Math.sin(pitch) * dist,
