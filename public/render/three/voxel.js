@@ -68,17 +68,22 @@ export function createVoxelRenderer(r) {
     lastStats = { meshes: 0, drawCalls: 0, instances: 0 };
 
   const ready = (md, kind) => md.parts.every(p => caches[kind].has(p));
+  // Budzet po frejmu meri se po DELU modela: velik model (boss, WC3 mreza) se pravi kroz vise frejmova umesto da jedan
+  // frejm zastane; model se crta tek kad su svi delovi gotovi.
   function canMesh(md, kind) {
     if (budgetMs === Infinity || ready(md, kind)) return true;
     if (budgetFrame !== r.frame) ((budgetFrame = r.frame), (spentMs = 0));
-    if (spentMs >= budgetMs) {
-      if (pendingFrame !== r.frame) ((pendingFrame = r.frame), (pending = 0));
-      pending++;
-      return false;
+    for (const p of md.parts) {
+      if (caches[kind].has(p)) continue;
+      if (spentMs >= budgetMs) {
+        if (pendingFrame !== r.frame) ((pendingFrame = r.frame), (pending = 0));
+        pending++;
+        return false;
+      }
+      const t0 = performance.now();
+      meshFor(md, p, kind);
+      spentMs += performance.now() - t0;
     }
-    const t0 = performance.now();
-    for (const p of md.parts) meshFor(md, p, kind);
-    spentMs += performance.now() - t0;
     return true;
   }
 

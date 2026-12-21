@@ -223,3 +223,23 @@ test('voxel: kesirana poza je ista kao evalPose u zaokruzenom trenutku i deli se
   assert.ok(Math.abs(c.telo.ry - evalPose(md, 'idle', 0.26).telo.ry) < 6, 'greska zaokruzivanja je mala');
   assert.deepEqual(evalPoseCached(md, 'nema', 0.1), evalPoseCached(md, 'idle', 0.1), 'nepoznata animacija = idle');
 });
+
+test('voxel: budzet se meri po delu, pa velik model (boss, WC3) stize kroz vise frejmova i crta se tek ceo', async () => {
+  const { createVoxelRenderer } = await import('../public/render/three/voxel.js');
+  const r = await threeR(),
+    vox = createVoxelRenderer(r);
+  const big = model('veliki', { palette: { a: '#887766' } }, m => {
+    for (let i = 0; i < 12; i++) m.part(`d${i}`, { size: [6, 8, 4] }).box(0, 0, 0, 5, 7, 3, 'a');
+  });
+  vox.setMeshBudget(0.000001); // posle svakog dela budzet je potrosen
+  let frames = 0;
+  do {
+    r.frame++;
+    vox.add(big, 0, 0, 0, 0, 'idle', 0);
+    r.render();
+    frames++;
+    if (vox.pending) assert.equal(vox.stats().instances, 0, 'nedovrsen model se ne crta');
+  } while (vox.pending && frames < 50);
+  assert.ok(frames >= 12, `delovi su rasporedjeni na frejmove (${frames})`);
+  assert.equal(vox.stats().meshes, 12);
+});
