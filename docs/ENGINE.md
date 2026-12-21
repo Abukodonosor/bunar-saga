@@ -56,6 +56,24 @@ export default model('marko', { voxel: 0.05 /* svet po voxelu */, palette: { ...
   oko pivota (podrazumevano 1; 0 sakriva deo, npr. munja ili jezik koji izbija); interpolacija glatka.
 - `glow: ['kljuc', ...]` u opcijama modela: boje koje same svetle (iskre, žar, kugla svetlosti), bez senke i AO.
 
+### 2.1 Stilovi modela (Pixel, Realistični 3D, WC3)
+
+Isti voxel podaci crtaju se u tri stila. Igrač ga bira u odeljku Grafika ili na telefonu u Podešavanjima, a
+menjaju ga i taster V u lobiju, F4 i dugme uz zvuk (u lobiju i u partiji). Izbor se pamti na uređaju
+(`tda.models`, staro `hyper` = `realistic`) i važi na svim ekranima: veliki ekran, prikaz B, portreti, naslovna
+scena, dev alati. Stil menja samo crtanje: simulacija, mreža i hitbox su isti, a animacije su iste poze delova.
+
+- Registar je `render/model-style.js`. `STYLE_PLANS[stil](model)` vraća put crtanja: `voxel` (originalne kocke),
+  `smooth` (surface nets), `rig` (poseban 3D lik iz `render/three/hero`), `inst` (isti lik, instanciran za horde)
+  ili `wc3`. Novi stil je jedan zapis u registru i jedna funkcija mreže u `render/three/voxel.js` (`MESHERS`).
+- **WC3** (`render/three/lowpoly.js`): deo se ukrupni 2×2×2 (delovi sa licem i tanki delovi ostaju u punoj
+  rezoluciji), surface nets sa 3 koraka opuštanja, normala i boja po trouglu (vidljive fasete), zasićenije ravne
+  boje. Proporcije su `WC3_SHAPE`: razmera dela oko pivota (glava 1,32, ruke i šake 1,3, ramena 1,4, trup 1,14).
+  Za sada su u WC3 stilu samo junaci; čudovišta, bosovi i predmeti ostaju voxel.
+- Novi model ne treba ništa posebno: dobija sva tri stila iz svojih voxela. Poseban realistični lik je opcion
+  (`render/three/hero/specs.js` ili `monsters.js`).
+- Dev galerija: `/dev/models.html?style=pixel|realistic|wc3` (i `horde.html`).
+
 ## 3. Mapa (`content/maps/<id>.js`) i navigacija (`engine/world`)
 
 Mapa je podatak:

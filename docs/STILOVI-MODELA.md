@@ -55,11 +55,33 @@ Nije potvrđeno da je korisnik video baš ovo. Prikaz B i pravi telefon nisu pro
 - Budžet od 6 ms po frejmu (`setMeshBudget`) važi za voxel i zaglađene mreže, ali ne za 3D junake i čudovišta: oni se
   prave odjednom, u frejmu kad se prvi put pojave.
 
-## Predlog za korake 2–5
+## Urađeno (2026-12-21)
 
-1. Taster V i izbor stila rade i u partiji, uz regresioni test.
-2. Registar stilova (`pixel`, `realistic`, `wc3`) umesto poređenja sa `'hyper'` u `voxel.js`; stara vrednost `hyper`
-   se čita kao `realistic`. Zapamćen izbor čitaju svi ekrani; portreti dobijaju stil u ključu keša.
-3. Izbor od tri vrednosti u odeljku Grafika, SR i EN.
-4. WC3: isti voxel podaci i animacije, uz druge proporcije (veća glava, ramena i šake), ravne zasićene boje i grubu
-   low-poly mrežu, instancirano. Redom junaci, čudovišta, bosovi.
+| Commit                  | Šta                                                                                                                                                                                                                                                                                         |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `fix(siege)`            | Stil se menja i usred partije: dugme uz dugmad za zvuk i F4 (V je u partiji predmet u torbi). Regresioni test u `test/model-style.test.js`.                                                                                                                                                 |
+| `feat(render)` registar | `render/model-style.js`: stilovi, pamćenje (`tda.models`, staro `hyper` se čita kao `realistic`) i `STYLE_PLANS`. Prikaz B, portreti (keš po stilu), naslovna scena i dev alati prate izbor; telefon ima red „Stil modela". Kvačica u Grafici je sada izbor Pixel / Realistični 3D (/ WC3). |
+| `feat(render)` WC3      | `render/three/lowpoly.js` i `WC3_SHAPE`, za sada samo junaci.                                                                                                                                                                                                                               |
+
+Opis WC3 stila i registra je u `docs/ENGINE.md` 2.1.
+
+Junaci, Pixel pa WC3 (ista poza, isti voxel podaci):
+
+![Pixel](img/stilovi/junaci-pixel.png)
+![WC3](img/stilovi/junaci-wc3.png)
+
+WC3 junaci u partiji (čudovišta su još pixel): `img/stilovi/wc3-partija.png`.
+
+### Merenja
+
+- Mreže WC3 junaka (svih 26, node): 1,4 s, a voxel 0,7 s. Trouglova je 163 k, a voxel ima 223 k. Mreža se pravi
+  jednom po delu i ide u budžet od 6 ms po frejmu kao i voxel; prvo pojavljivanje junaka u WC3 stilu kratko koči duže.
+- fps u partiji nije pouzdano izmeren: mašina je bila pod tuđim opterećenjem (load ~17). Pixel i WC3 su u istoj
+  proveri bili oko 30 fps. Treba izmeriti kad mašina miruje (`TDA_GPU=1 node tools/perf-check.cjs`).
+- `npm run test:perf` (simulacija, navigacija, teren) je zelen; stil na to ne utiče.
+
+### Nije provereno
+
+- Pravi telefon (prikaz B, red „Stil modela", portreti po stilu); provereno je samo u kodu i testovima.
+- WC3 čudovišta i bosovi: čekaju tvoj pregled junaka. Isti mesher radi za njih (dovoljno je dodati grupu u `WC3_GROUPS`
+  i proveriti hordu od 300).
