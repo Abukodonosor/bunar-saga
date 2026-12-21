@@ -1,6 +1,6 @@
 // Odeljak Grafika u podesavanjima lobija: kvacice za opcije Three engine-a (senke, bloom, obrada boja, glatke ivice,
 // trava, svici i iskre, magla pri tlu, sneg). Klik menja sliku odmah (r.setOptions), a renderer pamti izbor na uredjaju
-// (common.js). Realisticne modele (set-models) vodi hud.js, jer ih zna i taster V.
+// (common.js). Stil modela (set-models) vodi hud.js, jer ga menjaju i V, F4 i dugme uz zvuk.
 import { GFX_OPTIONS } from '../render/common.js';
 
 // r: renderer sa `options` i `setOptions`; doc: document (u testu lazni).

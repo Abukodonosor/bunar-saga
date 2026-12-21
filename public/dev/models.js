@@ -4,6 +4,7 @@
 import { hex } from '../render/common.js';
 import { createRenderer } from '../render/three/renderer.js';
 import { createVoxelRenderer } from '../render/three/voxel.js';
+import { followModelStyle } from '../render/model-style.js';
 import { perspective, lookAt, multiply } from '../render/mat4.js';
 import { modelHeight } from '../engine/voxel/builder.js';
 import heroes from '../content/models/heroes/index.js';
@@ -27,6 +28,9 @@ r.setPost({ outline: 1 });
 // galerija je pregled modela, ne scena: bez izmaglice, da ni krajnji modeli u nizu ne izblede
 r.setLook({ fogNear: 1e4, fogFar: 2e4 });
 const vox = createVoxelRenderer(r);
+// stil modela: zapamcen izbor uredjaja, ili ?style=pixel|realistic|wc3 (poredjenje i slike: tools/model-shots.cjs)
+followModelStyle(vox);
+if (q.has('style')) vox.setModelStyle(q.get('style'));
 
 const state = {
   id: q.get('id') ?? all[0]?.id,

@@ -17,6 +17,7 @@ import {
 import { createTerrain } from '../engine/render/terrain.js';
 import { createCamera, frameCamera, pickGround } from '../engine/render/camera.js';
 import { createVoxelRenderer } from '../render/three/voxel.js';
+import { followModelStyle } from '../render/model-style.js';
 import { gateCells } from '../engine/world/castle.js';
 import { routeFor, allRoutes, createTdGrid, canBuild, KEEP, GATE, CHECKPOINT } from '../engine/world/td.js';
 import { checkpointsOf } from '../siege/minimap.js';
@@ -542,6 +543,7 @@ const canvas = $('view'),
   r = createRenderer(canvas),
   cam = createCamera(),
   vox = createVoxelRenderer(r);
+followModelStyle(vox);
 r.setPost({ outline: 1 });
 // props mape su voxel modeli iz registra sadrzaja (isto kao u igri)
 const drawProp = (rr, p, y, t) => {

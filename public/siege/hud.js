@@ -33,7 +33,7 @@ import { viewFor, voteView } from '../engine/sim/view.js';
 import { realSec } from '../engine/sim/tempo.js';
 import { bossesView } from '../engine/sim/bosses.js';
 import { CAST_LABELS } from '../engine/input/desktop.js';
-import { readModelStyle, saveModelStyle, nextModelStyle } from '../render/model-style.js';
+import { MODEL_STYLES, readModelStyle, saveModelStyle, nextModelStyle } from '../render/model-style.js';
 
 const store = () => {
   try {
@@ -128,9 +128,7 @@ export function createHud(opts) {
     setText($('set-mode-v'), tx(`mode.${gameMode}`));
     drawLevels();
     setClass($('set-fx'), 'on', fx === 'high');
-    setText($('set-models-v'), models === 'realistic' ? '☑' : '☐');
-    $('set-models').setAttribute('aria-checked', String(models === 'realistic'));
-    setClass($('set-models'), 'on', models === 'realistic');
+    drawModelStyles();
     setText($('set-kombo-v'), kombo ? tx('on') : tx('off'));
     setClass($('set-kombo'), 'on', kombo);
     if (mode === 'lobby') api.lobby(lastList);
@@ -140,6 +138,17 @@ export function createHud(opts) {
     if (roomCode) api.room(roomCode);
     if (room) api.roomInfo(room);
     setText($('room-copy'), tx('copy'));
+  }
+  // Stil modela u odeljku Grafika: po jedno dugme za svaki stil iz registra (render/model-style.js)
+  function drawModelStyles() {
+    setHtml(
+      $('set-models'),
+      MODEL_STYLES.map(
+        st =>
+          `<button class="btn${st === models ? ' on' : ''}" role="radio" aria-checked="${st === models}" ` +
+          `data-style="${st}">${esc(tx(`style.${st}`))}</button>`,
+      ).join(''),
+    );
   }
   function drawLevels() {
     const L = content.level(level);
@@ -198,11 +207,12 @@ export function createHud(opts) {
     save('tda.kombo', kombo ? '1' : '0');
     relabel();
   };
-  // sledeci stil u krug; radi i u partiji (dugme uz zvuk i F4, siege/model-style-button.js)
-  const toggleModels = () => {
-    models = saveModelStyle(nextModelStyle(models), store());
-    relabel();
+  // izbor stila (dugme u Grafici) ili sledeci u krug (V u lobiju; dugme uz zvuk i F4 i u partiji)
+  const setModels = st => {
+    models = saveModelStyle(st, store());
+    drawModelStyles();
   };
+  const toggleModels = () => setModels(nextModelStyle(models));
   const toggleFx = () => {
     fx = fx === 'low' ? 'high' : 'low';
     save('tda.fx', fx);
@@ -213,7 +223,7 @@ export function createHud(opts) {
     if (!b) return;
     if (b.id === 'set-lang') nextLang();
     if (b.id === 'set-fx') toggleFx();
-    if (b.id === 'set-models') toggleModels();
+    if (b.dataset.style) setModels(b.dataset.style);
     if (b.id === 'set-kombo') toggleKombo();
     if (b.id === 'set-mode') cycleMode();
     if (b.dataset.level) setLevel(+b.dataset.level);

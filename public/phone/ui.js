@@ -43,6 +43,7 @@ import {
   loadZoom,
   saveZoom,
 } from './prefs.js';
+import { MODEL_STYLES, readModelStyle, saveModelStyle } from '../render/model-style.js';
 
 const TAP_MS = 250, // kratak dodir u B (bez pomeranja) = izbor mete u svetu
   TAP_PX = 14;
@@ -932,6 +933,15 @@ export function createPhoneUI(root, opts = {}) {
           gfxLevel = v;
           saveGfx(v);
           g3d?.setGfx(v);
+          renderSettings();
+        },
+      ),
+      choiceRow(
+        'set.models',
+        MODEL_STYLES.map(s => [s, `set.style.${s}`]),
+        readModelStyle(),
+        v => {
+          g3d?.setModelStyle(saveModelStyle(v));
           renderSettings();
         },
       ),

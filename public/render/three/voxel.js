@@ -10,7 +10,7 @@ import { smoothPart, SMOOTH_STRIDE } from './smooth.js';
 import { createInstancedChars } from './hero/instanced.js';
 import { buildGeneric } from './hero/generic.js';
 import { MONSTER_SPECS } from './hero/monsters.js';
-import { parseModelStyle } from '../model-style.js';
+import { parseModelStyle, planFor } from '../model-style.js';
 
 export function createVoxelRenderer(r) {
   const T = r.three;
@@ -25,14 +25,12 @@ export function createVoxelRenderer(r) {
       Object.entries(MONSTER_SPECS).map(([id, sp]) => [id, (TT, sh, md, o) => buildGeneric(TT, sh, md, sp, o)]),
     ),
   );
-  // 'realistic': glatki 3D lik gde postoji (ostali zagladjen voxel); 'pixel': svi originalni voxel modeli. Uzivo.
+  // stil modela (render/model-style.js): planFor bira put crtanja po modelu; menja se uzivo
   let style = 'pixel';
+  const has = { rig: id => heroes.has(id), inst: id => monsters.has(id) };
   const material = T.patchMaterial(new THREE.MeshStandardMaterial({ roughness: 0.8 }), shared, 'voxel');
-  // hyper: cudovista i bosovi su glatki (surface nets) ali i dalje instancirani (horda od 300+ ostaje jeftina);
-  // klasa materijala po temenu bira hrapavost, metal i sitan reljef u lokalnim koordinatama (ne "pliva" u animaciji)
-  const SMOOTH_GROUPS = new Set(['monsters', 'bosses']);
-  // kule (TD kule po nivoima, kasarne i ledene kule opsade): arhitektura u kamenu, drvetu i metalu
-  const SMOOTH_IDS = /^(td-|barracks|icetower)/;
+  // realistic: zagladjeni voxel (surface nets), i dalje instanciran (horda od 300+ ostaje jeftina); klasa materijala
+  // po temenu bira hrapavost, metal i sitan reljef u lokalnim koordinatama (ne "pliva" u animaciji)
   const smoothMaterial = T.patchMaterial(new THREE.MeshStandardMaterial({ roughness: 0.8 }), shared, 'voxel', {
     key: 'smooth',
     vertexPars: 'attribute float vcls;\nvarying float vCls;\nvarying vec3 vLp;',
@@ -55,8 +53,8 @@ export function createVoxelRenderer(r) {
   else if (c == 11) { pbrRough = 0.7; pbrH = vnoise(lp.xz * 2.0) * 0.4; }
 }`,
   });
-  const meshes = new WeakMap(), // deo modela -> { mesh, tint, cap, n, empty }
-    smoothMeshes = new WeakMap(), // isto za glatke mreze (hyper)
+  // vrsta mreze ('voxel' | 'smooth') -> (deo modela -> { mesh, tint, cap, n, empty }); svaki stil ima svoje mreze
+  const caches = { voxel: new WeakMap(), smooth: new WeakMap() },
     active = new Set(); // delovi sa instancama u ovom frejmu
   const scratch = { root: new Float32Array(16), loc: new Float32Array(16) },
     partWorld = new Map();
@@ -68,9 +66,9 @@ export function createVoxelRenderer(r) {
     pendingFrame = -1,
     lastStats = { meshes: 0, drawCalls: 0, instances: 0 };
 
-  const ready = (md, sm) => md.parts.every(p => (sm ? smoothMeshes : meshes).has(p));
-  function canMesh(md, sm) {
-    if (budgetMs === Infinity || ready(md, sm)) return true;
+  const ready = (md, kind) => md.parts.every(p => caches[kind].has(p));
+  function canMesh(md, kind) {
+    if (budgetMs === Infinity || ready(md, kind)) return true;
     if (budgetFrame !== r.frame) ((budgetFrame = r.frame), (spentMs = 0));
     if (spentMs >= budgetMs) {
       if (pendingFrame !== r.frame) ((pendingFrame = r.frame), (pending = 0));
@@ -78,7 +76,7 @@ export function createVoxelRenderer(r) {
       return false;
     }
     const t0 = performance.now();
-    for (const p of md.parts) meshFor(md, p, sm);
+    for (const p of md.parts) meshFor(md, p, kind);
     spentMs += performance.now() - t0;
     return true;
   }
@@ -96,15 +94,17 @@ export function createVoxelRenderer(r) {
     return { mesh, tint, cap };
   }
 
-  function meshFor(md, part, sm = false) {
-    const cache = sm ? smoothMeshes : meshes;
-    let m = cache.get(part);
+  function meshFor(md, part, kind = 'voxel') {
+    const m = caches[kind].get(part);
     if (m) return m;
-    if (sm) return smoothFor(md, part);
+    return MESHERS[kind](md, part);
+  }
+  function voxelFor(md, part) {
+    let m;
     const { verts, index } = meshPart(part, md.palette, { glow: md.glow ?? [] });
     if (!index.length) {
       m = { empty: true };
-      meshes.set(part, m);
+      caches.voxel.set(part, m);
       return m;
     }
     const geo = new THREE.BufferGeometry(),
@@ -115,7 +115,7 @@ export function createVoxelRenderer(r) {
     geo.setAttribute('vglow', new THREE.InterleavedBufferAttribute(ib, 1, 9));
     geo.setIndex(new THREE.BufferAttribute(index, 1));
     m = { ...instanced(geo, 16), geo, n: 0, empty: false };
-    meshes.set(part, m);
+    caches.voxel.set(part, m);
     meshCount++;
     return m;
   }
@@ -136,9 +136,10 @@ export function createVoxelRenderer(r) {
       m = { ...instanced(geo, 16, smoothMaterial), geo, n: 0, empty: false, mat: smoothMaterial };
       meshCount++;
     }
-    smoothMeshes.set(part, m);
+    caches.smooth.set(part, m);
     return m;
   }
+  const MESHERS = { voxel: voxelFor, smooth: smoothFor };
 
   function grow(m) {
     const old = m.mesh,
@@ -192,12 +193,12 @@ export function createVoxelRenderer(r) {
 
   return {
     add(md, x, y, z, rot, anim, animT, opts = {}) {
-      if (style === 'realistic' && heroes.has(md.id)) return heroes.add(md, x, y, z, rot, anim, animT, opts);
-      // cudovista u hyper modu: pun model (i za hordu; LOD ne treba jer je instancirano)
-      if (style === 'realistic' && monsters.has(md.id)) return monsters.add(md, x, y, z, rot, anim, animT, opts);
-      const use = (opts.lod && md.lods[opts.lod]) || md,
-        sm = style === 'realistic' && (SMOOTH_GROUPS.has(md.meta?.group) || SMOOTH_IDS.test(md.id));
-      if (!canMesh(use, sm)) return;
+      const kind = planFor(style, md, has);
+      if (kind === 'rig') return heroes.add(md, x, y, z, rot, anim, animT, opts);
+      // instancirano glatko cudoviste: pun model i za hordu (LOD ne treba jer je instancirano)
+      if (kind === 'inst') return monsters.add(md, x, y, z, rot, anim, animT, opts);
+      const use = (opts.lod && md.lods[opts.lod]) || md;
+      if (!canMesh(use, kind)) return;
       const pose = evalPoseCached(use, anim, animT),
         s = use.voxel * (opts.scale ?? 1),
         rootM = root(scratch.root, x, y, z, rot, s),
@@ -207,18 +208,21 @@ export function createVoxelRenderer(r) {
         if (!w) partWorld.set(part.name, (w = new Float32Array(16)));
         const parent = part.parent ? partWorld.get(part.parent) : rootM;
         mul(w, parent, local(scratch.loc, part.at, part.pivot, pose[part.name]));
-        push(meshFor(use, part, sm), w, tint);
+        push(meshFor(use, part, kind), w, tint);
       }
     },
-    // stil iz render/model-style.js ('pixel' | 'realistic'; staro 'hyper' = 'realistic')
+    // stil iz render/model-style.js (staro 'hyper' = 'realistic')
     setModelStyle(s) {
       style = parseModelStyle(s);
     },
     get modelStyle() {
       return style;
     },
+    // mreze modela unapred, za stil koji je sada izabran (3D likovi se prave pri prvom crtanju)
     warm(md) {
-      for (const v of [md, ...Object.values(md.lods)]) for (const p of v.parts) meshFor(v, p);
+      const kind = planFor(style, md, has);
+      if (!caches[kind]) return;
+      for (const v of [md, ...Object.values(md.lods)]) for (const p of v.parts) meshFor(v, p, kind);
     },
     setMeshBudget(ms) {
       budgetMs = ms > 0 ? ms : Infinity;

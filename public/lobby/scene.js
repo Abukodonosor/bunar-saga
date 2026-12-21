@@ -5,6 +5,7 @@ import { createRenderer } from '../render/three/renderer.js';
 import { MAT } from '../render/common.js';
 import { lookAt, multiply, perspective } from '../render/mat4.js';
 import { createVoxelRenderer } from '../render/three/voxel.js';
+import { followModelStyle } from '../render/model-style.js';
 import well from '../content/models/props/well.js';
 import fenjer from '../content/models/props/fenjer.js';
 import * as trees from '../content/models/props/drvece.js';
@@ -90,6 +91,7 @@ export function createTitleScene(canvas, { shift = [0, 0], zoom = 1, gfx = 'medi
   r.setPost({ outline: 0.7 });
   r.setMood(MOOD);
   const vox = createVoxelRenderer(r);
+  followModelStyle(vox); // junaci oko Bunara u stilu koji je igrac izabrao
   const props = PROPS.map(([id, ...rest]) => [prop(id), ...rest]).filter(p => p[0]);
   // suma sa strane i iza, da ivice slike ne budu prazne
   for (let i = 0; i < 46; i++) {

@@ -102,3 +102,33 @@ test('regresija: veliki ekran obradjuje F4 pre grane samo-za-lobi, a F4 nije tas
   for (const f of ['../public/engine/input/desktop.js', '../public/siege/hud.js', '../public/siege/camera-director.js'])
     assert.ok(!readFileSync(new URL(f, import.meta.url), 'utf8').includes(`'${MODEL_STYLE_KEY_CODE}'`), f);
 });
+
+test('registar: pixel je uvek originalni voxel, realistic bira 3D lik, instancu ili zagladjen voxel', async () => {
+  const { planFor, STYLE_PLANS } = await import('../public/render/model-style.js');
+  const has = { rig: id => id === 'marko', inst: id => id === 'vukodlak' };
+  const md = (id, group) => ({ id, meta: { group } });
+  for (const m of [md('marko', 'heroes'), md('vukodlak', 'monsters'), md('bauk', 'monsters'), md('kuca', 'props')])
+    assert.equal(planFor('pixel', m, has), 'voxel', m.id);
+  assert.equal(planFor('realistic', md('marko', 'heroes'), has), 'rig');
+  assert.equal(planFor('hyper', md('marko', 'heroes'), has), 'rig', 'stara vrednost');
+  assert.equal(planFor('realistic', md('vukodlak', 'monsters'), has), 'inst');
+  assert.equal(planFor('realistic', md('bauk', 'monsters'), has), 'smooth');
+  assert.equal(planFor('realistic', md('td-luk-1', 'props'), has), 'smooth');
+  assert.equal(planFor('realistic', md('kuca', 'props'), has), 'voxel');
+  assert.deepEqual(Object.keys(STYLE_PLANS).sort(), [...MODEL_STYLES].sort(), 'svaki stil ima plan');
+});
+
+test('svi ekrani prate stil: prikaz B, portreti, naslovna scena i dev alati; tekstovi na oba jezika', async () => {
+  const src = f => readFileSync(new URL(`../public/${f}`, import.meta.url), 'utf8');
+  for (const f of ['phone/game3d.js', 'lobby/scene.js', 'dev/models.js', 'dev/horde.js', 'dev/map-editor.js'])
+    assert.match(src(f), /followModelStyle\(vox\)/, f);
+  assert.match(src('phone/portrait.js'), /keyOf\(model\)/, 'portret u kesu po stilu');
+  assert.match(src('phone/ui.js'), /'set\.models'/, 'izbor i na telefonu');
+  const { TEXT } = await import('../public/siege/lang.js');
+  const { extraSr, extraEn } = await import('../public/phone/lang-extra.js');
+  for (const st of MODEL_STYLES) {
+    for (const l of ['sr', 'en']) assert.ok(TEXT[l][`style.${st}`], `${l} style.${st}`);
+    assert.ok(extraSr[`set.style.${st}`] && extraEn[`set.style.${st}`], `telefon set.style.${st}`);
+  }
+  assert.match(src('siege/index.html'), /id="set-models" role="radiogroup"/);
+});

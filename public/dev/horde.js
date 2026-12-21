@@ -8,6 +8,7 @@ import { createRenderer } from '../render/three/renderer.js';
 import { hex } from '../render/common.js';
 import { perspective, lookAt, multiply } from '../render/mat4.js';
 import { createVoxelRenderer } from '../render/three/voxel.js';
+import { followModelStyle } from '../render/model-style.js';
 import { meshPart } from '../engine/voxel/mesh.js';
 import { modelHeight } from '../engine/voxel/builder.js';
 import monsters from '../content/models/monsters/index.js';
@@ -34,6 +35,8 @@ r.setPost({ outline: 1 });
 // izmaglica dalje nego u galeriji: cela horda (i ceo red modela) mora da se vidi
 const LOOK = { fogNear: 60, fogFar: 240 };
 const vox = createVoxelRenderer(r);
+followModelStyle(vox);
+if (q.has('style')) vox.setModelStyle(q.get('style')); // ?style=pixel|realistic|wc3
 for (const md of new Set(kinds)) vox.warm(md);
 
 // Trouglovi i temena po pojavi modela (zbir delova koji se crtaju).
