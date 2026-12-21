@@ -132,3 +132,53 @@ test('svi ekrani prate stil: prikaz B, portreti, naslovna scena i dev alati; tek
   }
   assert.match(src('siege/index.html'), /id="set-models" role="radiogroup"/);
 });
+
+test('WC3: junaci su low-poly, ostali ostaju voxel dok se ne odobre; proporcije su vece glave i ramena', async () => {
+  const { planFor, WC3_SHAPE } = await import('../public/render/model-style.js');
+  assert.equal(planFor('wc3', { id: 'marko', meta: { group: 'heroes' } }), 'wc3');
+  for (const g of ['monsters', 'bosses', 'props'])
+    assert.equal(planFor('wc3', { id: 'x', meta: { group: g } }), 'voxel');
+  assert.ok(
+    WC3_SHAPE.head.every(v => v > 1.2),
+    'velika glava',
+  );
+  assert.ok(WC3_SHAPE.armL[0] > 1.2 && WC3_SHAPE.armR[0] > 1.2, 'debele ruke');
+  assert.equal(WC3_SHAPE.legL, undefined, 'noge ostaju iste: junak stoji na istom tlu');
+});
+
+test('WC3 mreza: manje trouglova od voxela, unutar dela, fasetirana (normala po trouglu), zasicene boje', async () => {
+  const { lowPolyPart, coarsen, paint } = await import('../public/render/three/lowpoly.js');
+  const { meshPart } = await import('../public/engine/voxel/mesh.js');
+  const { default: marko } = await import('../public/content/models/heroes/marko.js');
+  const tris = (f, parts) => parts.reduce((n, p) => n + f(p), 0),
+    lpTris = p => lowPolyPart(p, marko.palette, { glow: marko.glow }).tris,
+    vxTris = p => meshPart(p, marko.palette, { glow: marko.glow }).index.length / 3;
+  // ukrupnjen deo (trup) i ceo junak imaju manje trouglova; glava ostaje u punoj rezoluciji (lice)
+  const torso = marko.parts.find(p => p.name === 'torso');
+  assert.ok(lpTris(torso) < vxTris(torso), `trup ${lpTris(torso)} < ${vxTris(torso)}`);
+  assert.ok(tris(lpTris, marko.parts) < tris(vxTris, marko.parts), 'ceo junak');
+  const head = marko.parts.find(p => p.name === 'head');
+  const lp = lowPolyPart(head, marko.palette, { glow: marko.glow });
+  assert.ok(lp.tris > 0);
+  const [w, h, d] = head.size;
+  for (let i = 0; i < lp.verts.length; i += 10) {
+    const [x, y, z] = lp.verts.subarray(i, i + 3);
+    assert.ok(x >= -0.01 && y >= -0.01 && z >= -0.01 && x <= w + 0.01 && y <= h + 0.01 && z <= d + 0.01, 'u delu');
+    assert.ok(Math.abs(Math.hypot(...lp.verts.subarray(i + 3, i + 6)) - 1) < 1e-4, 'jedinicna normala');
+  }
+  // sva tri temena trougla imaju istu normalu i boju (ravno bojeno, vidljive fasete)
+  for (let t = 0; t < lp.tris; t += 7) {
+    const a = lp.verts.subarray(t * 30 + 3, t * 30 + 9),
+      b = lp.verts.subarray(t * 30 + 23, t * 30 + 29);
+    assert.deepEqual([...a], [...b]);
+  }
+  assert.deepEqual(lowPolyPart(head, marko.palette), lowPolyPart(head, marko.palette), 'deterministicno');
+  // tanak deo (ruka) se ne ukrupnjava, pa ne nestaje
+  const arm = marko.parts.find(p => p.name === 'armR');
+  assert.ok(lowPolyPart(arm, marko.palette).tris > 0);
+  const c = coarsen({ size: [4, 2, 2], data: Uint8Array.from([1, 1, 0, 0, 0, 0, 0, 0, 1, 1, 0, 2, 1, 0, 0, 2]) });
+  assert.deepEqual(c.size, [2, 1, 1]);
+  assert.deepEqual([...c.data], [1, 2]);
+  const [r, g] = paint(0.6, 0.4, 0.4);
+  assert.ok(r - g > 0.2, 'zasicenije od ulaza (0.2)');
+});

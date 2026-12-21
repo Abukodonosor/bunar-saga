@@ -341,8 +341,10 @@ kbd {
 .set-models {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 0.3rem;
   width: 100%;
+  padding-right: 1.6rem; /* dugmad za zvuk i stil stoje uz ivicu (isto kao #level-info) */
 }
 #set-models {
   display: flex;

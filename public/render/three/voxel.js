@@ -10,7 +10,8 @@ import { smoothPart, SMOOTH_STRIDE } from './smooth.js';
 import { createInstancedChars } from './hero/instanced.js';
 import { buildGeneric } from './hero/generic.js';
 import { MONSTER_SPECS } from './hero/monsters.js';
-import { parseModelStyle, planFor } from '../model-style.js';
+import { parseModelStyle, planFor, WC3_SHAPE } from '../model-style.js';
+import { lowPolyPart, LOWPOLY_STRIDE } from './lowpoly.js';
 
 export function createVoxelRenderer(r) {
   const T = r.three;
@@ -54,7 +55,7 @@ export function createVoxelRenderer(r) {
 }`,
   });
   // vrsta mreze ('voxel' | 'smooth') -> (deo modela -> { mesh, tint, cap, n, empty }); svaki stil ima svoje mreze
-  const caches = { voxel: new WeakMap(), smooth: new WeakMap() },
+  const caches = { voxel: new WeakMap(), smooth: new WeakMap(), wc3: new WeakMap() },
     active = new Set(); // delovi sa instancama u ovom frejmu
   const scratch = { root: new Float32Array(16), loc: new Float32Array(16) },
     partWorld = new Map();
@@ -139,7 +140,40 @@ export function createVoxelRenderer(r) {
     caches.smooth.set(part, m);
     return m;
   }
-  const MESHERS = { voxel: voxelFor, smooth: smoothFor };
+  // WC3: fasetirana low-poly mreza (lowpoly.js), isti voxel materijal i isti atributi kao voxel mreza
+  function wc3For(md, part) {
+    const { verts, index } = lowPolyPart(part, md.palette, { glow: md.glow ?? [] });
+    let m;
+    if (!index.length) m = { empty: true };
+    else {
+      const geo = new THREE.BufferGeometry(),
+        ib = new THREE.InterleavedBuffer(verts, LOWPOLY_STRIDE);
+      geo.setAttribute('position', new THREE.InterleavedBufferAttribute(ib, 3, 0));
+      geo.setAttribute('normal', new THREE.InterleavedBufferAttribute(ib, 3, 3));
+      geo.setAttribute('vcol', new THREE.InterleavedBufferAttribute(ib, 3, 6));
+      geo.setAttribute('vglow', new THREE.InterleavedBufferAttribute(ib, 1, 9));
+      geo.setIndex(new THREE.BufferAttribute(index, 1));
+      m = { ...instanced(geo, 16), geo, n: 0, empty: false };
+      meshCount++;
+    }
+    caches.wc3.set(part, m);
+    return m;
+  }
+  const MESHERS = { voxel: voxelFor, smooth: smoothFor, wc3: wc3For };
+  // poza dela sa WC3 proporcijama (razmera iz animacije * razmera dela); jedan objekat za sve pozive, bez alokacije
+  const shaped = { rx: 0, ry: 0, rz: 0, x: 0, y: 0, z: 0, sx: 1, sy: 1, sz: 1 };
+  function shapePose(p, k) {
+    shaped.rx = p?.rx ?? 0;
+    shaped.ry = p?.ry ?? 0;
+    shaped.rz = p?.rz ?? 0;
+    shaped.x = p?.x ?? 0;
+    shaped.y = p?.y ?? 0;
+    shaped.z = p?.z ?? 0;
+    shaped.sx = (p?.sx ?? 1) * k[0];
+    shaped.sy = (p?.sy ?? 1) * k[1];
+    shaped.sz = (p?.sz ?? 1) * k[2];
+    return shaped;
+  }
 
   function grow(m) {
     const old = m.mesh,
@@ -207,7 +241,9 @@ export function createVoxelRenderer(r) {
         let w = partWorld.get(part.name);
         if (!w) partWorld.set(part.name, (w = new Float32Array(16)));
         const parent = part.parent ? partWorld.get(part.parent) : rootM;
-        mul(w, parent, local(scratch.loc, part.at, part.pivot, pose[part.name]));
+        const k = kind === 'wc3' && WC3_SHAPE[part.name],
+          pp = k ? shapePose(pose[part.name], k) : pose[part.name];
+        mul(w, parent, local(scratch.loc, part.at, part.pivot, pp));
         push(meshFor(use, part, kind), w, tint);
       }
     },
