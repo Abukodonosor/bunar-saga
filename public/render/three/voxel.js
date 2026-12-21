@@ -10,6 +10,7 @@ import { smoothPart, SMOOTH_STRIDE } from './smooth.js';
 import { createInstancedChars } from './hero/instanced.js';
 import { buildGeneric } from './hero/generic.js';
 import { MONSTER_SPECS } from './hero/monsters.js';
+import { parseModelStyle } from '../model-style.js';
 
 export function createVoxelRenderer(r) {
   const T = r.three;
@@ -24,7 +25,7 @@ export function createVoxelRenderer(r) {
       Object.entries(MONSTER_SPECS).map(([id, sp]) => [id, (TT, sh, md, o) => buildGeneric(TT, sh, md, sp, o)]),
     ),
   );
-  // 'hyper': glatki 3D lik gde postoji (ostali ostaju voxel); 'pixel': svi originalni voxel modeli. Menja se uzivo.
+  // 'realistic': glatki 3D lik gde postoji (ostali zagladjen voxel); 'pixel': svi originalni voxel modeli. Uzivo.
   let style = 'pixel';
   const material = T.patchMaterial(new THREE.MeshStandardMaterial({ roughness: 0.8 }), shared, 'voxel');
   // hyper: cudovista i bosovi su glatki (surface nets) ali i dalje instancirani (horda od 300+ ostaje jeftina);
@@ -191,11 +192,11 @@ export function createVoxelRenderer(r) {
 
   return {
     add(md, x, y, z, rot, anim, animT, opts = {}) {
-      if (style === 'hyper' && heroes.has(md.id)) return heroes.add(md, x, y, z, rot, anim, animT, opts);
+      if (style === 'realistic' && heroes.has(md.id)) return heroes.add(md, x, y, z, rot, anim, animT, opts);
       // cudovista u hyper modu: pun model (i za hordu; LOD ne treba jer je instancirano)
-      if (style === 'hyper' && monsters.has(md.id)) return monsters.add(md, x, y, z, rot, anim, animT, opts);
+      if (style === 'realistic' && monsters.has(md.id)) return monsters.add(md, x, y, z, rot, anim, animT, opts);
       const use = (opts.lod && md.lods[opts.lod]) || md,
-        sm = style === 'hyper' && (SMOOTH_GROUPS.has(md.meta?.group) || SMOOTH_IDS.test(md.id));
+        sm = style === 'realistic' && (SMOOTH_GROUPS.has(md.meta?.group) || SMOOTH_IDS.test(md.id));
       if (!canMesh(use, sm)) return;
       const pose = evalPoseCached(use, anim, animT),
         s = use.voxel * (opts.scale ?? 1),
@@ -209,8 +210,9 @@ export function createVoxelRenderer(r) {
         push(meshFor(use, part, sm), w, tint);
       }
     },
+    // stil iz render/model-style.js ('pixel' | 'realistic'; staro 'hyper' = 'realistic')
     setModelStyle(s) {
-      style = s === 'pixel' ? 'pixel' : 'hyper';
+      style = parseModelStyle(s);
     },
     get modelStyle() {
       return style;

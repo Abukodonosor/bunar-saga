@@ -8,7 +8,8 @@ const TITLE = {
   sfx: on => `Zvučni efekti: ${on ? 'uključeni' : 'isključeni'} (K)`,
 };
 
-// doc: document; audio: createAudio(). Vraca { sync, key(code) -> true ako je taster obradjen }.
+// doc: document; audio: createAudio(). Vraca { box, sync, key(code) -> true ako je taster obradjen }; u `box` ide i
+// dugme stila modela (model-style-button.js).
 export function createSoundButtons(doc, audio) {
   const box = doc.createElement('div');
   box.className = 'sound-btns';
@@ -45,6 +46,7 @@ export function createSoundButtons(doc, audio) {
   }
   sync();
   return {
+    box,
     sync,
     key(code) {
       const k = code === SOUND_KEYS.music ? 'music' : code === SOUND_KEYS.sfx ? 'sfx' : null;

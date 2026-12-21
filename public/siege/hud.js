@@ -33,6 +33,7 @@ import { viewFor, voteView } from '../engine/sim/view.js';
 import { realSec } from '../engine/sim/tempo.js';
 import { bossesView } from '../engine/sim/bosses.js';
 import { CAST_LABELS } from '../engine/input/desktop.js';
+import { readModelStyle, saveModelStyle, nextModelStyle } from '../render/model-style.js';
 
 const store = () => {
   try {
@@ -82,9 +83,8 @@ export function createHud(opts) {
       content.modes[0]?.id ?? 'opsada',
     ),
     fx = load('tda.fx', ['low', 'high'], 'high'),
-    // modeli u Three backendu: 'pixel' (originalni voxel modeli, podrazumevano) ili 'hyper' (realisticni 3D, po izboru);
-    // zapamcen izbor igraca ima prednost
-    models = load('tda.models', ['hyper', 'pixel'], 'pixel'),
+    // stil modela (render/model-style.js): 'pixel' (originalni voxel modeli, podrazumevano) ili 'realistic'
+    models = readModelStyle(store()),
     // parry i kombo (docs/KOMBO.md): pravilo cele partije, bira ga domacin pre pocetka; podrazumevano iskljuceno
     kombo = load('tda.kombo', ['1', '0'], '0') === '1';
   // tezina 1..10 (content/levels); bira se samo otkljucana, po modu
@@ -128,9 +128,9 @@ export function createHud(opts) {
     setText($('set-mode-v'), tx(`mode.${gameMode}`));
     drawLevels();
     setClass($('set-fx'), 'on', fx === 'high');
-    setText($('set-models-v'), models === 'hyper' ? '☑' : '☐');
-    $('set-models').setAttribute('aria-checked', String(models === 'hyper'));
-    setClass($('set-models'), 'on', models === 'hyper');
+    setText($('set-models-v'), models === 'realistic' ? '☑' : '☐');
+    $('set-models').setAttribute('aria-checked', String(models === 'realistic'));
+    setClass($('set-models'), 'on', models === 'realistic');
     setText($('set-kombo-v'), kombo ? tx('on') : tx('off'));
     setClass($('set-kombo'), 'on', kombo);
     if (mode === 'lobby') api.lobby(lastList);
@@ -198,9 +198,9 @@ export function createHud(opts) {
     save('tda.kombo', kombo ? '1' : '0');
     relabel();
   };
+  // sledeci stil u krug; radi i u partiji (dugme uz zvuk i F4, siege/model-style-button.js)
   const toggleModels = () => {
-    models = models === 'hyper' ? 'pixel' : 'hyper';
-    save('tda.models', models);
+    models = saveModelStyle(nextModelStyle(models), store());
     relabel();
   };
   const toggleFx = () => {
@@ -571,10 +571,11 @@ export function createHud(opts) {
     get kombo() {
       return kombo;
     },
-    // 'hyper' | 'pixel' (localStorage 'tda.models'): koji modeli junaka se crtaju u Three backendu
+    // stil modela (localStorage 'tda.models', render/model-style.js); vazi odmah, i u partiji
     get models() {
       return models;
     },
+    cycleModels: toggleModels,
     // 'low' | 'high' (isto sto i localStorage 'tda.fx')
     get fx() {
       return fx;
