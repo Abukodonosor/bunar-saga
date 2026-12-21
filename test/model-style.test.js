@@ -133,11 +133,11 @@ test('svi ekrani prate stil: prikaz B, portreti, naslovna scena i dev alati; tek
   assert.match(src('siege/index.html'), /id="set-models" role="radiogroup"/);
 });
 
-test('WC3: junaci su low-poly, ostali ostaju voxel dok se ne odobre; proporcije su vece glave i ramena', async () => {
+test('WC3: junaci, cudovista i bosovi su low-poly, predmeti voxel; proporcije su vece glave i ramena', async () => {
   const { planFor, WC3_SHAPE } = await import('../public/render/model-style.js');
-  assert.equal(planFor('wc3', { id: 'marko', meta: { group: 'heroes' } }), 'wc3');
-  for (const g of ['monsters', 'bosses', 'props'])
-    assert.equal(planFor('wc3', { id: 'x', meta: { group: g } }), 'voxel');
+  for (const g of ['heroes', 'monsters', 'bosses'])
+    assert.equal(planFor('wc3', { id: 'x', meta: { group: g } }), 'wc3');
+  assert.equal(planFor('wc3', { id: 'kuca', meta: { group: 'props' } }), 'voxel', 'predmeti ostaju voxel');
   assert.ok(
     WC3_SHAPE.head.every(v => v > 1.2),
     'velika glava',

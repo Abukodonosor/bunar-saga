@@ -57,11 +57,15 @@ export const nextModelStyle = (s, d = 1) => {
 //  'voxel'  originalni voxel model (uvek radi: svaki model ga ima).
 // has: { rig(id), inst(id) } = postoji li graditelj za taj id. Novi stil = jedan zapis ovde + njegova mreza u voxel.js.
 const SMOOTH_GROUPS = new Set(['monsters', 'bosses']);
-const WC3_GROUPS = new Set(['heroes']);
+const WC3_GROUPS = new Set(['heroes', 'monsters', 'bosses']);
 // WC3 proporcije: razmera dela oko njegovog pivota [x, y, z], mnozi se sa razmerom iz animacije. Deca dela (kapa na
 // glavi, oruzje u ruci) idu sa njim. Samo izgled: hitbox i simulacija ne znaju za ovo.
 export const WC3_SHAPE = Object.freeze({
   head: [1.32, 1.32, 1.32],
+  // bosovi sa vise glava (zmaj) i odvojenom vilicom
+  headL: [1.25, 1.25, 1.25],
+  headC: [1.25, 1.25, 1.25],
+  headR: [1.25, 1.25, 1.25],
   armL: [1.3, 1.08, 1.3],
   armR: [1.3, 1.08, 1.3],
   foreL: [1.3, 1.08, 1.3],
@@ -130,7 +134,7 @@ export const STYLE_PLANS = Object.freeze({
         : SMOOTH_GROUPS.has(md.meta?.group) || SMOOTH_IDS.test(md.id)
           ? 'smooth'
           : 'voxel',
-  // WC3 za sada samo junaci; cudovista i bosovi ostaju voxel dok ih korisnik ne vidi i odobri (STILOVI-MODELA.md)
+  // WC3: junaci, cudovista (i LOD horde) i bosovi; predmeti i kule ostaju voxel
   wc3: md => (WC3_GROUPS.has(md.meta?.group) ? 'wc3' : 'voxel'),
 });
 export const planFor = (style, md, has = {}) => STYLE_PLANS[parseModelStyle(style)](md, has);
