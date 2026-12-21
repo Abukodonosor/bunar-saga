@@ -243,3 +243,29 @@ test('voxel: budzet se meri po delu, pa velik model (boss, WC3) stize kroz vise 
   assert.ok(frames >= 12, `delovi su rasporedjeni na frejmove (${frames})`);
   assert.equal(vox.stats().meshes, 12);
 });
+
+test('horda 300 u WC3 stilu: isti broj poziva crtanja i instanci kao pixel (instancirano), ne vise trouglova', async () => {
+  const { createVoxelRenderer } = await import('../public/render/three/voxel.js');
+  const { default: monsters } = await import('../public/content/models/monsters/index.js');
+  const kinds = monsters.filter(md => md.lods.horde);
+  const run = async style => {
+    const r = await threeR(),
+      vox = createVoxelRenderer(r);
+    vox.setModelStyle(style);
+    r.frame++;
+    for (let i = 0; i < 300; i++)
+      vox.add(kinds[i % kinds.length], i % 20, 0, (i / 20) | 0, 0, 'walk', i * 0.1, { lod: 'horde' });
+    const st = vox.stats();
+    let tris = 0;
+    r.render();
+    r.three.scene.traverse(o => {
+      if (o.isInstancedMesh && o.visible) tris += (o.geometry.index.count / 3) * o.count;
+    });
+    return { ...st, tris };
+  };
+  const px = await run('pixel'),
+    wc3 = await run('wc3');
+  assert.equal(px.instances, wc3.instances);
+  assert.equal(wc3.drawCalls, px.drawCalls, 'jedan poziv po delu i vrsti, kao pixel');
+  assert.ok(wc3.tris <= px.tris, `trouglova ${wc3.tris} <= ${px.tris}`);
+});

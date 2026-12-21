@@ -136,7 +136,9 @@ function frame(ms) {
     avgCpuMs: +avg(cpu).toFixed(2),
     avgAddMs: +avg(adds).toFixed(2), // samo JS: poze, matrice i punjenje instanci
     stats,
-    triangles: tris,
+    triangles: tris, // procena iz voxel mreza (isto kao ranije, za poredjenje)
+    gpuTriangles: r.info?.()?.triangles ?? null, // stvarno nacrtano u ovom frejmu (vazi za svaki stil)
+    style: vox.modelStyle,
     vertices: tris * 2, // 4 temena po licu, 2 trougla po licu
   };
   info.textContent = [
