@@ -58,6 +58,22 @@ export const PATTERNS = {
   wood: (u, v) => Math.sin((u * 18 + fbm(u, v, 8, 4) * 2.5) * Math.PI * 2) * 0.35 + 0.5 + fbm(u, v, 32, 8) * 0.15,
   // koza lica: sitne pore, skoro glatko
   skin: (u, v) => fbm(u, v, 64, 41, 2) * 0.5 + 0.5,
+  // pancir (verizi): prstenovi u redovima, svaki drugi red pomeren za pola prstena
+  mail: (u, v) => {
+    const n = 32,
+      row = Math.floor(v * n),
+      x = u * n + (row & 1 ? 0.5 : 0),
+      fx = x - Math.floor(x) - 0.5,
+      fy = v * n - row - 0.5,
+      d = Math.hypot(fx, fy * 1.25);
+    return Math.max(0, 1 - Math.abs(d - 0.32) * 7) * 0.85 + fbm(u, v, 16, 13, 2) * 0.15;
+  },
+  // ploca oklopa: glatka, sa urezanim spiralnim ornamentom i sitnim udarcima
+  engrave: (u, v) => {
+    const w = Math.sin((u * 6 + Math.sin(v * Math.PI * 2 * 3) * 0.35) * Math.PI * 2),
+      line = Math.max(0, 1 - Math.abs(w) * 9) * 0.5;
+    return 0.6 - line + fbm(u, v, 32, 17, 2) * 0.1;
+  },
 };
 
 // Normal mapa i hrapavost iz sablona. strength: koliko je reljef izrazen; rough: [min, max] po visini (udubljenja

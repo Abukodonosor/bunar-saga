@@ -18,6 +18,9 @@ const KINDS = {
   fur: { tex: 'fur', strength: 6, rough: [0.85, 1], sheen: 0.8, sheenRoughness: 0.8, rep: 2 },
   hair: { tex: 'hair', strength: 2, rough: [0.62, 0.85], sheen: 0.25, rep: 2 },
   metal: { tex: 'metal', strength: 1.2, rough: [0.22, 0.5], metal: 1, rep: 2 },
+  // pancir i ploca sa urezima (Perun, put 1 u docs/REALISTICNI-MODELI.md)
+  mail: { tex: 'mail', strength: 5, rough: [0.3, 0.75], metal: 1, rep: 6 },
+  plate: { tex: 'engrave', strength: 1.2, rough: [0.18, 0.4], metal: 1, rep: 1 },
   gold: { tex: 'metal', strength: 0.8, rough: [0.32, 0.5], metal: 1, rep: 2 },
   wood: { tex: 'wood', strength: 2.5, rough: [0.55, 0.8], rep: 1 },
   stone: { tex: 'leather', strength: 5, rough: [0.7, 0.95], rep: 2 },

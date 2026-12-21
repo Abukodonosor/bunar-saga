@@ -37,9 +37,30 @@ Oznaka **(proc.)** znači procena, nije proverena u izvoru. Ostalo je iz izvora 
    Oba traže tvoju odluku (novac, nalog, upload slika). Pre toga treba jedna proba: jedan GLB lik sa našim zglobovima
    u galeriji, da se izmeri veličina i fps na telefonu.
 
-## Prototip: Perun (put 1)
+## Prototip: Perun (put 1, urađeno 2026-12-22)
 
-Vidi odeljak ispod i `/dev/models.html?id=perun&style=realistic`. Ostali junaci nisu menjani.
+Pogledaj: `/dev/models.html?id=perun&style=realistic` (lice izbliza: dodaj `&zoom=4.5&fy=0.9`). Ostali junaci, pa i
+`perun-t`, nisu menjani.
+
+| Pre                                   | Posle                                           | Lice                                          |
+| ------------------------------------- | ----------------------------------------------- | --------------------------------------------- |
+| ![pre](img/realisticni/perun-pre.png) | ![posle](img/realisticni/perun-posle-front.png) | ![lice](img/realisticni/perun-posle-face.png) |
+
+Napad i hod: `img/realisticni/perun-posle-attack.png`, `img/realisticni/perun-posle-back.png`.
+
+Šta je novo (`render/three/hero/perun.js`, `hero/sculpt.js`): vajana glava iz jedne guste kugle (obrve, duplje, nos,
+jagodice, usne, četvrtasta vilica), oči sa irisom i kapcima, bakarna kosa i puna brada od pramenova sa pletenicama,
+hrastov venac; grudni oklop sa mišićima i grebenom preko pancira, slojeviti naramenici sa zlatnim rubom, oklop ruku i
+nogu, plavi vez sa zlatnim rubom i munjom, plašt sa krznom, dvostrana sekira sa zakošenim sečivima i runama koje
+svetle. Nove teksture iz koda: pancir (prstenovi) i ploča sa urezima. Isti zglobovi, pa iste animacije.
+
+**Iskrena ocena:** mnogo bolje od lutke od cevi i čitljivo kao herojski ratnik, ali to je stilizovana fantazija, ne
+„skoro fotorealistično". Lice, kosa i nabori tkanine su granica koda: za izgled kao u HoMM trebaju vajani modeli i
+oslikane teksture (put 3 ili 4).
+
+**Cena:** 88,5 hiljada trouglova i 160 mreža (poziva crtanja) po liku, a stari Perun ima 21,7 hiljada i 63. Na
+računaru je to u redu; za telefon sa 8 junaka treba spojiti mreže po materijalu (oko 20 poziva) i proređiti glavu i
+kosu. To nije urađeno, jer čeka tvoju odluku o putu.
 
 ## Izvori
 

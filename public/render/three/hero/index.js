@@ -5,10 +5,13 @@ import { evalPoseCached } from '../../../engine/voxel/anim.js';
 import { buildMarko } from './marko.js';
 import { buildGeneric } from './generic.js';
 import { SPECS } from './specs.js';
+import { buildPerun } from './perun.js';
 
 // id modela -> graditelj(THREE, shared, md). Marko je rucno radjen, ostali iz opisa (hero/specs.js).
 export const BUILDERS = { marko: buildMarko };
 for (const [id, spec] of Object.entries(SPECS)) BUILDERS[id] = (T, sh, md) => buildGeneric(T, sh, md, spec);
+// prototip herojske fantazije (docs/REALISTICNI-MODELI.md): samo Perun, ostali junaci jos iz opisa
+BUILDERS.perun = buildPerun;
 
 const DEG = Math.PI / 180;
 
