@@ -10,7 +10,7 @@ import { smoothPart, SMOOTH_STRIDE } from './smooth.js';
 import { createInstancedChars } from './hero/instanced.js';
 import { buildGeneric } from './hero/generic.js';
 import { MONSTER_SPECS } from './hero/monsters.js';
-import { parseModelStyle, planFor, WC3_SHAPE } from '../model-style.js';
+import { parseModelStyle, planFor, wc3Pose } from '../model-style.js';
 import { lowPolyPart, LOWPOLY_STRIDE } from './lowpoly.js';
 
 export function createVoxelRenderer(r) {
@@ -160,20 +160,8 @@ export function createVoxelRenderer(r) {
     return m;
   }
   const MESHERS = { voxel: voxelFor, smooth: smoothFor, wc3: wc3For };
-  // poza dela sa WC3 proporcijama (razmera iz animacije * razmera dela); jedan objekat za sve pozive, bez alokacije
+  // poza dela u WC3 stilu (proporcije i mirovanje oruzja, model-style.js wc3Pose); jedan objekat, bez alokacije
   const shaped = { rx: 0, ry: 0, rz: 0, x: 0, y: 0, z: 0, sx: 1, sy: 1, sz: 1 };
-  function shapePose(p, k) {
-    shaped.rx = p?.rx ?? 0;
-    shaped.ry = p?.ry ?? 0;
-    shaped.rz = p?.rz ?? 0;
-    shaped.x = p?.x ?? 0;
-    shaped.y = p?.y ?? 0;
-    shaped.z = p?.z ?? 0;
-    shaped.sx = (p?.sx ?? 1) * k[0];
-    shaped.sy = (p?.sy ?? 1) * k[1];
-    shaped.sz = (p?.sz ?? 1) * k[2];
-    return shaped;
-  }
 
   function grow(m) {
     const old = m.mesh,
@@ -241,8 +229,7 @@ export function createVoxelRenderer(r) {
         let w = partWorld.get(part.name);
         if (!w) partWorld.set(part.name, (w = new Float32Array(16)));
         const parent = part.parent ? partWorld.get(part.parent) : rootM;
-        const k = kind === 'wc3' && WC3_SHAPE[part.name],
-          pp = k ? shapePose(pose[part.name], k) : pose[part.name];
+        const pp = kind === 'wc3' ? wc3Pose(md, anim, part.name, pose[part.name], shaped) : pose[part.name];
         mul(w, parent, local(scratch.loc, part.at, part.pivot, pp));
         push(meshFor(use, part, kind), w, tint);
       }

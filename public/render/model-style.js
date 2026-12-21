@@ -74,6 +74,51 @@ export const WC3_SHAPE = Object.freeze({
   shoulderR: [1.4, 1.4, 1.4],
   torso: [1.14, 1, 1.12],
 });
+// Junak u WC3 stilu ima vecu glavu, pa bi oruzje podignuto uz rame stajalo preko lica. U mirovanju i hodu (ne u
+// napadu i magiji) drzani deo se nagne nazad preko ramena, a ruka koja ga drzi se spusti; mereno test/helpers/face-cover.js
+// (najgore lice 35% -> 14%, Marko 26% -> ispod 10%).
+export const WC3_REST = Object.freeze({ anims: ['idle', 'walk'], heldRx: 45, armK: 0.4, groups: ['heroes'] });
+const ARM = /^arm[LR]$/,
+  LIMB = /^(arm|fore|hand)[LR]?$/;
+const restInfo = new WeakMap(); // model -> { held: Set, arms: Set }
+// delovi zakaceni ispod ruke (oruzje, baklja, kugla...) i ruke koje ih drze
+export function heldOf(md) {
+  let r = restInfo.get(md);
+  if (r) return r;
+  const by = new Map(md.parts.map(p => [p.name, p]));
+  r = { held: new Set(), arms: new Set() };
+  for (const p of md.parts) {
+    if (LIMB.test(p.name)) continue;
+    for (let q = by.get(p.parent); q; q = by.get(q.parent))
+      if (ARM.test(q.name)) {
+        r.held.add(p.name);
+        r.arms.add(q.name);
+        break;
+      }
+  }
+  restInfo.set(md, r);
+  return r;
+}
+// Poza dela u WC3 stilu: proporcije (WC3_SHAPE) i mirovanje oruzja (WC3_REST). `out` je objekat koji se puni (bez
+// alokacije po pozivu); vraca `p` neizmenjen kad se nista ne menja.
+export function wc3Pose(md, anim, name, p, out) {
+  const k = WC3_SHAPE[name],
+    rest = WC3_REST.groups.includes(md.meta?.group) && WC3_REST.anims.includes(anim) ? heldOf(md) : null,
+    held = rest?.held.has(name),
+    arm = rest?.arms.has(name);
+  if (!k && !held && !arm) return p;
+  const rx = p?.rx ?? 0;
+  out.rx = held ? rx + WC3_REST.heldRx : arm ? rx * WC3_REST.armK : rx;
+  out.ry = p?.ry ?? 0;
+  out.rz = p?.rz ?? 0;
+  out.x = p?.x ?? 0;
+  out.y = p?.y ?? 0;
+  out.z = p?.z ?? 0;
+  out.sx = (p?.sx ?? 1) * (k ? k[0] : 1);
+  out.sy = (p?.sy ?? 1) * (k ? k[1] : 1);
+  out.sz = (p?.sz ?? 1) * (k ? k[2] : 1);
+  return out;
+}
 const SMOOTH_IDS = /^(td-|barracks|icetower)/; // kule, kasarne i ledene kule: arhitektura u kamenu, drvetu i metalu
 export const STYLE_PLANS = Object.freeze({
   pixel: () => 'voxel',
