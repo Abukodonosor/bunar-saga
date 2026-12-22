@@ -48,7 +48,7 @@ export const TEXT = {
     copyManual: 'Link je označen',
     pickHint: 'Vodi svog duha levom palicom (ili WASD) i stani pored junaka',
     keysLobby:
-      'Enter počni · B Auto play · O igram/gledam · [ ] botovi · U popuna · Y mod · L jezik · G težina · F efekti · V stil modela · M zvuk',
+      'Enter počni · B Auto play · O igram/gledam · [ ] botovi · U popuna · Y mod · L jezik · G težina · M zvuk',
     soon: 'uskoro',
     settings: 'Podešavanja',
     language: 'Jezik',
@@ -263,7 +263,7 @@ export const TEXT = {
     copyManual: 'Link selected',
     pickHint: 'Move your spirit with the left stick (or WASD) and stand next to a hero',
     keysLobby:
-      'Enter start · B Auto play · O play/watch · [ ] bots · U fill · Y mode · L language · G difficulty · F effects · V model style · M sound',
+      'Enter start · B Auto play · O play/watch · [ ] bots · U fill · Y mode · L language · G difficulty · M sound',
     soon: 'soon',
     settings: 'Settings',
     language: 'Language',

@@ -11,6 +11,7 @@ import {
   growToFit,
   pointsInView,
 } from '../engine/render/camera.js';
+import { PLAYER_CHOICES } from '../render/choices.js';
 
 export const TUNING = Object.freeze({
   minView: [30, 17], // najblizi pogled (polja): ~30 sirine na 16:9 (blizi start; kamera se sama odaljava po potrebi)
@@ -105,6 +106,7 @@ export function shakeOffset(shakes, t, max = TUNING.maxShake) {
 }
 
 const lowFx = () => {
+  if (!PLAYER_CHOICES.graphics) return false; // izbor je sakriven: uvek pun prikaz (drmanje kamere)
   try {
     return globalThis.localStorage?.getItem('tda.fx') === 'low';
   } catch {

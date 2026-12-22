@@ -1,7 +1,13 @@
 // Graficke opcije igraca (odeljak Grafika): pamcenje na uredjaju, uticaj na nivo grafike i kvacice u lobiju.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { GFX_OPTIONS, parseGfxOptions, readGfxOptions, saveGfxOptions } from '../public/render/common.js';
+import {
+  GFX_OPTIONS,
+  parseGfxOptions,
+  readSavedGfxOptions as readGfxOptions,
+  saveGfxOptions,
+} from '../public/render/common.js';
+// zapamcene kvacice: kod ostaje i kad je izbor sakriven igracima (render/choices.js, test/hidden-choices.test.js)
 import { LEVELS, applyOptions } from '../public/render/three/look.js';
 import { bindGfxSettings } from '../public/siege/gfx-settings.js';
 

@@ -44,6 +44,7 @@ import {
   saveZoom,
 } from './prefs.js';
 import { MODEL_STYLES, readModelStyle, saveModelStyle } from '../render/model-style.js';
+import { PLAYER_CHOICES } from '../render/choices.js';
 
 const TAP_MS = 250, // kratak dodir u B (bez pomeranja) = izbor mete u svetu
   TAP_PX = 14;
@@ -76,7 +77,7 @@ export function createPhoneUI(root, opts = {}) {
     choiceSent = null, // izbor poslat za ovaj nivo (popup se skriva dok domacin ne javi novi)
     viewMode = desk ? 'B' : (opts.viewMode ?? loadView()), // 'A' | 'B'
     stickPrefs = loadStickPrefs(),
-    gfxLevel = loadGfx(),
+    gfxLevel = PLAYER_CHOICES.graphics ? loadGfx() : 'auto', // sakriven izbor: automatski kvalitet
     g3d = null, // prikaz B (ucitava se tek kad zatreba)
     g3dLoading = null,
     tdMap = false, // u Odbrani kulama je podrazumevani pogled dalji (lavirint)
@@ -925,26 +926,35 @@ export function createPhoneUI(root, opts = {}) {
         viewMode,
         v => (setMode(v), renderSettings()),
       ),
-      choiceRow(
-        'set.gfx',
-        GFX.map(g => [g, `set.gfx${g[0].toUpperCase()}${g.slice(1)}`]),
-        gfxLevel,
-        v => {
-          gfxLevel = v;
-          saveGfx(v);
-          g3d?.setGfx(v);
-          renderSettings();
-        },
-      ),
-      choiceRow(
-        'set.models',
-        MODEL_STYLES.map(s => [s, `set.style.${s}`]),
-        readModelStyle(),
-        v => {
-          g3d?.setModelStyle(saveModelStyle(v));
-          renderSettings();
-        },
-      ),
+      // grafika i stil modela: sakriveni izbori (render/choices.js), kod ostaje
+      ...(PLAYER_CHOICES.graphics
+        ? [
+            choiceRow(
+              'set.gfx',
+              GFX.map(g => [g, `set.gfx${g[0].toUpperCase()}${g.slice(1)}`]),
+              gfxLevel,
+              v => {
+                gfxLevel = v;
+                saveGfx(v);
+                g3d?.setGfx(v);
+                renderSettings();
+              },
+            ),
+          ]
+        : []),
+      ...(PLAYER_CHOICES.modelStyle
+        ? [
+            choiceRow(
+              'set.models',
+              MODEL_STYLES.map(s => [s, `set.style.${s}`]),
+              readModelStyle(),
+              v => {
+                g3d?.setModelStyle(saveModelStyle(v));
+                renderSettings();
+              },
+            ),
+          ]
+        : []),
       choiceRow(
         'set.lang',
         LANGS.map(l => [l, `lang.${l}`]),

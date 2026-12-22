@@ -22,6 +22,7 @@ import {
   TRANSFORM_DEFAULT,
   LEVELUP,
 } from '../content/vfx/index.js';
+import { PLAYER_CHOICES } from '../render/choices.js';
 
 export { abilityGeom };
 const FX_KEY = 'tda.fx';
@@ -61,6 +62,7 @@ const WHITE = [1, 1, 1];
 
 // Kvalitet iz localStorage (podrazumevano pun).
 function readQuality() {
+  if (!PLAYER_CHOICES.graphics) return 'high'; // izbor je sakriven: uvek pun prikaz
   try {
     return globalThis.localStorage?.getItem(FX_KEY) === 'low' ? 'low' : 'high';
   } catch {
@@ -83,7 +85,7 @@ export function createFx({ audio, content = null } = {}) {
   applyQuality();
   // taster F u lobiju: pun / smanjen prikaz (pamti se); u partiji je F torba
   globalThis.addEventListener?.('keydown', e => {
-    if (e.code !== 'KeyF' || e.repeat || e.target?.tagName === 'INPUT') return;
+    if (!PLAYER_CHOICES.graphics || e.code !== 'KeyF' || e.repeat || e.target?.tagName === 'INPUT') return;
     if (globalThis.document?.getElementById('lobby')?.hidden) return;
     quality = quality === 'low' ? 'high' : 'low';
     try {

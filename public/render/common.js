@@ -2,6 +2,7 @@
 // nivoi grafike i boje. Koriste ga Three engine (render/three) i kod scene koji opisuje sta se crta. CISTO, testira se u node-u.
 // Brojevi materijala su ugovor (ENGINE 7.11):
 // 0 ravna boja, 1 zemlja, 2 kamen, 3 sneg, 4 blato, 5 trava, 6 kaldrma/staza, 7 drvo, 8 voda, 9 led, 10 metal.
+import { PLAYER_CHOICES } from './choices.js';
 export const MAX_LIGHTS = 16;
 export const MAT = {
   flat: 0,
@@ -117,7 +118,12 @@ export function parseGfxOptions(v) {
   return out;
 }
 
+// Opcije koje renderer sada koristi: dok su graficki izbori sakriveni (render/choices.js), sve je ukljuceno.
 export function readGfxOptions() {
+  return PLAYER_CHOICES.graphics ? readSavedGfxOptions() : parseGfxOptions(null);
+}
+// Zapamcene kvacice igraca (cita ih igra samo kad su vidljive).
+export function readSavedGfxOptions() {
   try {
     return parseGfxOptions(globalThis.localStorage?.getItem(OPTS_KEY) ?? null);
   } catch {

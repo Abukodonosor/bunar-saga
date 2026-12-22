@@ -111,3 +111,21 @@ za tela i teksture, instancirana realistična čudovišta i bosovi), put `smooth
 kule) u `render/three/voxel.js`, natpisi stila na oba jezika i test prototipa Peruna. Ostaje: okruženje (livada,
 materijali, svetlo), Three.js engine, `render/three/smooth.js` (WC3 mreža ga koristi). Zapamćen realistični izbor
 se čita kao pixel.
+
+## Igra crta samo WC3, izbori su sakriveni (2026-12-22)
+
+Odluka korisnika: igrači ne biraju stil modela ni grafiku. `render/choices.js` (`PLAYER_CHOICES`) je jedno mesto:
+
+- Uvek WC3 (junaci, čudovišta, bosovi; predmeti i kule ostaju voxel) i sve grafičke opcije uključene. Zapamćeni izbori
+  (`tda.models`, `tda.gfxOpts`, `tda.fx`, Grafika na telefonu) se ne čitaju.
+- Sakriveno: odeljak Grafika (stil i kvačice), dugme Efekti, dugme stila uz zvuk, tasteri F4, V i F u lobiju, redovi
+  „Stil modela" i „Grafika (3D)" na telefonu, pomoć za te tastere.
+- Kod ostaje i radi (Pixel stil, kvačice, Efekti, telefon): `true` u `PLAYER_CHOICES` ga vraća; testovi starog
+  ponašanja čitaju zapamćeno preko `readSavedModelStyle` i `readSavedGfxOptions`. Test sakrivenog:
+  `test/hidden-choices.test.js`.
+- Automatski kvalitet ostaje: veliki ekran (`auto`) i telefon (prikaz B, cilj 30 fps, slab uređaj počinje na `low`)
+  i dalje spuštaju nivo kad uređaj ne stiže. Nivo `tda.gfx` koji postavljaju alati za merenje i dalje važi.
+
+**Telefon bez kvačica:** telefon ih nikad nije ni imao (kvačice su bile samo u lobiju velikog ekrana), pa se za njega
+ništa ne menja. Jedina razlika je da igrač više ne može ručno da izabere „Brzo" u prikazu B; automatski kvalitet to
+radi sam (spušta na `low` kad fps padne ispod 30). Na pravom telefonu to nije provereno.

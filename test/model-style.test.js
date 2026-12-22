@@ -1,11 +1,12 @@
 // Stil modela (docs/STILOVI-MODELA.md): zapamcen izbor, dugme i F4 koji rade i u partiji.
 import { test } from 'node:test';
+// Zapamcen stil i dugme: kod ostaje i kad je izbor sakriven igracima (render/choices.js, test/hidden-choices.test.js).
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
   MODEL_STYLES,
   parseModelStyle,
-  readModelStyle,
+  readSavedModelStyle as readModelStyle,
   saveModelStyle,
   nextModelStyle,
 } from '../public/render/model-style.js';
@@ -97,7 +98,7 @@ test('regresija: stil se menja i usred partije, dugmetom i tasterom F4 (V je tam
 test('regresija: veliki ekran obradjuje F4 pre grane samo-za-lobi, a F4 nije taster igre', () => {
   const main = readFileSync(new URL('../public/siege/main.js', import.meta.url), 'utf8');
   const handler = main.slice(main.indexOf("addEventListener('keydown', e => {\n  audio.unlock();"));
-  const f4 = handler.indexOf('styleBtn.key(e.code)'),
+  const f4 = handler.indexOf('styleBtn?.key(e.code)'),
     lobbyOnly = handler.indexOf("if (mode === 'lobby')");
   assert.ok(f4 > 0 && lobbyOnly > 0 && f4 < lobbyOnly, 'F4 mora da radi i van lobija');
   assert.match(main, /createModelStyleButton\(document, soundBtns\.box/);

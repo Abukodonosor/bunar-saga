@@ -14,6 +14,9 @@ Obrisano: `render/gl.js`, `render/post.js` (kontura, SSAO, bloom starog renderer
 je premešteno bez izmena: izgled, raspoloženja, `MAT`, `hex` i nivoi u `render/common.js`; GLSL za tlo, sprite-ove,
 šum i pogađanje materijala u `render/three/glsl.js`; matrice delova modela u `engine/voxel/pose.js`.
 
+> Od 2026-12-22 odeljak Grafika je sakriven igračima i sve opcije su uvek uključene (`render/choices.js`); kod
+> ostaje.
+
 **Odeljak Grafika** u podešavanjima lobija (velikog ekrana): kvačice koje se pamte na uređaju i važe odmah.
 
 | Kvačica       | Šta gasi                                    | Pamti se                        |

@@ -58,6 +58,9 @@ export default model('marko', { voxel: 0.05 /* svet po voxelu */, palette: { ...
 
 ### 2.1 Stilovi modela (Pixel, WC3)
 
+> Od 2026-12-22 igra uvek crta WC3, a izbor stila i grafike je sakriven igračima (`render/choices.js`); opis ispod
+> važi za kod koji ostaje.
+
 Isti voxel podaci crtaju se u dva stila. Igrač ga bira u odeljku Grafika ili na telefonu u Podešavanjima, a
 menjaju ga i taster V u lobiju, F4 i dugme uz zvuk (u lobiju i u partiji). Izbor se pamti na uređaju
 (`tda.models`; uklonjen realistični stil, ranije `realistic`/`hyper`, čita se kao `pixel`) i važi na svim ekranima: veliki ekran, prikaz B, portreti, naslovna

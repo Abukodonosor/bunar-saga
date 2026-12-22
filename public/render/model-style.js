@@ -1,5 +1,7 @@
 // Stil modela (docs/STILOVI-MODELA.md): jedan izbor po uredjaju za SVE ekrane (veliki ekran, prikaz B, portreti,
 // naslovna scena, dev alati). Menja se samo crtanje; simulacija, mreza i hitbox ne znaju za stil. CISTO (node test).
+import { PLAYER_CHOICES, FIXED_MODEL_STYLE } from './choices.js';
+
 export const MODEL_STYLES = Object.freeze(['pixel', 'wc3']);
 export const MODEL_STYLE_KEY = 'tda.models';
 export const DEFAULT_MODEL_STYLE = 'pixel';
@@ -17,7 +19,12 @@ const ls = () => {
     return null;
   }
 };
+// Stil koji igra sada crta: dok je izbor sakriven (render/choices.js) uvek isti, bez obzira na zapamceno.
 export function readModelStyle(store = ls()) {
+  return PLAYER_CHOICES.modelStyle ? readSavedModelStyle(store) : FIXED_MODEL_STYLE;
+}
+// Zapamcen izbor igraca (cita ga igra samo kad je izbor vidljiv).
+export function readSavedModelStyle(store = ls()) {
   try {
     return parseModelStyle(store?.getItem(MODEL_STYLE_KEY) ?? null);
   } catch {
@@ -37,6 +44,7 @@ export function saveModelStyle(v, store = ls()) {
 // iz drugog taba istog uredjaja (dogadjaj 'storage'). Vraca funkciju koja prestaje da prati.
 export function followModelStyle(vox, win = globalThis) {
   vox.setModelStyle(readModelStyle());
+  if (!PLAYER_CHOICES.modelStyle) return () => {};
   const on = e => {
     if (e.key === MODEL_STYLE_KEY) vox.setModelStyle(parseModelStyle(e.newValue));
   };

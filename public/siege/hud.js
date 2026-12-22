@@ -34,6 +34,7 @@ import { realSec } from '../engine/sim/tempo.js';
 import { bossesView } from '../engine/sim/bosses.js';
 import { CAST_LABELS } from '../engine/input/desktop.js';
 import { MODEL_STYLES, readModelStyle, saveModelStyle, nextModelStyle } from '../render/model-style.js';
+import { PLAYER_CHOICES } from '../render/choices.js';
 
 const store = () => {
   try {
@@ -82,7 +83,7 @@ export function createHud(opts) {
       content.modes.map(m => m.id),
       content.modes[0]?.id ?? 'opsada',
     ),
-    fx = load('tda.fx', ['low', 'high'], 'high'),
+    fx = PLAYER_CHOICES.graphics ? load('tda.fx', ['low', 'high'], 'high') : 'high',
     // stil modela (render/model-style.js): 'pixel' (originalni voxel modeli, podrazumevano) ili 'wc3'
     models = readModelStyle(store()),
     // parry i kombo (docs/KOMBO.md): pravilo cele partije, bira ga domacin pre pocetka; podrazumevano iskljuceno
@@ -141,6 +142,11 @@ export function createHud(opts) {
   }
   // Stil modela u odeljku Grafika: po jedno dugme za svaki stil iz registra (render/model-style.js)
   function drawModelStyles() {
+    // izbori sakriveni (render/choices.js): bez dugmadi stila, kvacica Grafike i dugmeta Efekti
+    setHidden($('set-models').parentElement, !PLAYER_CHOICES.modelStyle);
+    for (const b of document.querySelectorAll('#gfx-opts [data-gfx]')) setHidden(b, !PLAYER_CHOICES.graphics);
+    setHidden($('gfx-opts'), !PLAYER_CHOICES.modelStyle && !PLAYER_CHOICES.graphics);
+    setHidden($('set-fx'), !PLAYER_CHOICES.graphics);
     setHtml(
       $('set-models'),
       MODEL_STYLES.map(
@@ -209,11 +215,13 @@ export function createHud(opts) {
   };
   // izbor stila (dugme u Grafici) ili sledeci u krug (V u lobiju; dugme uz zvuk i F4 i u partiji)
   const setModels = st => {
+    if (!PLAYER_CHOICES.modelStyle) return;
     models = saveModelStyle(st, store());
     drawModelStyles();
   };
   const toggleModels = () => setModels(nextModelStyle(models));
   const toggleFx = () => {
+    if (!PLAYER_CHOICES.graphics) return;
     fx = fx === 'low' ? 'high' : 'low';
     save('tda.fx', fx);
     relabel();
