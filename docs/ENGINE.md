@@ -56,6 +56,26 @@ export default model('marko', { voxel: 0.05 /* svet po voxelu */, palette: { ...
   oko pivota (podrazumevano 1; 0 sakriva deo, npr. munja ili jezik koji izbija); interpolacija glatka.
 - `glow: ['kljuc', ...]` u opcijama modela: boje koje same svetle (iskre, žar, kugla svetlosti), bez senke i AO.
 
+### 2.1 Stilovi modela (Pixel, WC3)
+
+> Od 2026-12-22 igra uvek crta WC3, a izbor stila i grafike je sakriven igračima (`render/choices.js`); opis ispod
+> važi za kod koji ostaje.
+
+Isti voxel podaci crtaju se u dva stila. Igrač ga bira u odeljku Grafika ili na telefonu u Podešavanjima, a
+menjaju ga i taster V u lobiju, F4 i dugme uz zvuk (u lobiju i u partiji). Izbor se pamti na uređaju
+(`tda.models`; uklonjen realistični stil, ranije `realistic`/`hyper`, čita se kao `pixel`) i važi na svim ekranima: veliki ekran, prikaz B, portreti, naslovna
+scena, dev alati. Stil menja samo crtanje: simulacija, mreža i hitbox su isti, a animacije su iste poze delova.
+
+- Registar je `render/model-style.js`. `STYLE_PLANS[stil](model)` vraća put crtanja: `voxel` (originalne kocke)
+  ili `wc3`. Realistični stil (3D likovi junaka, čudovišta i bosova iz `render/three/hero`) je uklonjen 2026-12-22. Novi stil je jedan zapis u registru i jedna funkcija mreže u `render/three/voxel.js` (`MESHERS`).
+- **WC3** (`render/three/lowpoly.js`): deo se ukrupni 2×2×2 (delovi sa licem i tanki delovi ostaju u punoj
+  rezoluciji), surface nets sa 3 koraka opuštanja, normala i boja po trouglu (vidljive fasete), zasićenije ravne
+  boje. Proporcije su `WC3_SHAPE`: razmera dela oko pivota (glava 1,32, ruke i šake 1,3, ramena 1,4, trup 1,14).
+  U WC3 stilu su junaci, čudovišta (i LOD `horde`) i bosovi; predmeti i kule ostaju voxel. U mirovanju i hodu
+  junak drži oružje nazad preko ramena (`WC3_REST`), da veća glava ne ostane iza oružja.
+- Novi model ne treba ništa posebno: dobija oba stila iz svojih voxela.
+- Dev galerija: `/dev/models.html?style=pixel|wc3` (i `horde.html`).
+
 ## 3. Mapa (`content/maps/<id>.js`) i navigacija (`engine/world`)
 
 Mapa je podatak:

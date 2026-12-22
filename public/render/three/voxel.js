@@ -5,57 +5,18 @@
 import { meshPart, STRIDE } from '../../engine/voxel/mesh.js';
 import { evalPoseCached } from '../../engine/voxel/anim.js';
 import { mul, local, root } from '../../engine/voxel/pose.js';
-import { createHeroes } from './hero/index.js';
-import { smoothPart, SMOOTH_STRIDE } from './smooth.js';
-import { createInstancedChars } from './hero/instanced.js';
-import { buildGeneric } from './hero/generic.js';
-import { MONSTER_SPECS } from './hero/monsters.js';
+import { parseModelStyle, planFor, wc3Pose } from '../model-style.js';
+import { lowPolyPart, LOWPOLY_STRIDE } from './lowpoly.js';
 
 export function createVoxelRenderer(r) {
   const T = r.three;
   if (!T) throw new Error('Three voxel renderer trazi Three renderer (render/three/renderer.js)');
   const { THREE, scene, shared } = T;
-  // glatki 3D likovi (realisticna fantazija) za modele koji imaju graditelja; ostali su jos voxel
-  const heroes = createHeroes(T);
-  // hyper cudovista: isti graditelj kao junaci, ali instancirano (horde)
-  const monsters = createInstancedChars(
-    T,
-    Object.fromEntries(
-      Object.entries(MONSTER_SPECS).map(([id, sp]) => [id, (TT, sh, md, o) => buildGeneric(TT, sh, md, sp, o)]),
-    ),
-  );
-  // 'hyper': glatki 3D lik gde postoji (ostali ostaju voxel); 'pixel': svi originalni voxel modeli. Menja se uzivo.
+  // stil modela (render/model-style.js): planFor bira put crtanja po modelu; menja se uzivo
   let style = 'pixel';
   const material = T.patchMaterial(new THREE.MeshStandardMaterial({ roughness: 0.8 }), shared, 'voxel');
-  // hyper: cudovista i bosovi su glatki (surface nets) ali i dalje instancirani (horda od 300+ ostaje jeftina);
-  // klasa materijala po temenu bira hrapavost, metal i sitan reljef u lokalnim koordinatama (ne "pliva" u animaciji)
-  const SMOOTH_GROUPS = new Set(['monsters', 'bosses']);
-  // kule (TD kule po nivoima, kasarne i ledene kule opsade): arhitektura u kamenu, drvetu i metalu
-  const SMOOTH_IDS = /^(td-|barracks|icetower)/;
-  const smoothMaterial = T.patchMaterial(new THREE.MeshStandardMaterial({ roughness: 0.8 }), shared, 'voxel', {
-    key: 'smooth',
-    vertexPars: 'attribute float vcls;\nvarying float vCls;\nvarying vec3 vLp;',
-    fragmentPars: 'varying float vCls;\nvarying vec3 vLp;',
-    vertex: 'vCls = vcls;\nvLp = position;',
-    fragment: `{
-  int c = int(vCls + 0.5);
-  vec3 lp = vLp;
-  // lp je u voxelima dela (1 voxel ~ 5 cm): sitan reljef najvise ~1 talas po voxelu, blag (bez moare tacaka)
-  if (c == 0) { pbrRough = 0.85; pbrH = vnoise(lp.xy * 1.2 + lp.z) * 0.08; }
-  else if (c == 1) { pbrRough = 0.55; pbrH = 0.0; }
-  else if (c == 2) { pbrRough = 0.5; pbrH = fbm(lp.xz * 0.7 + lp.y * 0.3) * 0.15; }
-  else if (c == 3) { pbrRough = 0.95; pbrH = vnoise(vec2(lp.x * 1.4 + lp.z * 0.9, lp.y * 0.3)) * 0.3; }
-  else if (c == 4) { pbrRough = 0.6; pbrH = vnoise(vec2(lp.x * 1.6, lp.y * 0.25)) * 0.15; }
-  else if (c == 5) { pbrRough = 0.32; pbrMetal = 0.9; pbrH = 0.0; }
-  else if (c == 6) { pbrRough = 0.28; pbrMetal = 1.0; pbrH = 0.0; }
-  else if (c == 7) { pbrRough = 0.7; pbrH = sin(lp.y * 1.5 + vnoise(lp.xz * 0.5) * 3.0) * 0.12; }
-  else if (c == 8) { pbrRough = 0.9; pbrH = fbm(lp.xy * 0.4 + lp.z * 0.2) * 0.3; }
-  else if (c == 9) { pbrRough = 0.08; }
-  else if (c == 11) { pbrRough = 0.7; pbrH = vnoise(lp.xz * 2.0) * 0.4; }
-}`,
-  });
-  const meshes = new WeakMap(), // deo modela -> { mesh, tint, cap, n, empty }
-    smoothMeshes = new WeakMap(), // isto za glatke mreze (hyper)
+  // vrsta mreze ('voxel' | 'wc3') -> (deo modela -> { mesh, tint, cap, n, empty }); svaki stil ima svoje mreze
+  const caches = { voxel: new WeakMap(), wc3: new WeakMap() },
     active = new Set(); // delovi sa instancama u ovom frejmu
   const scratch = { root: new Float32Array(16), loc: new Float32Array(16) },
     partWorld = new Map();
@@ -67,18 +28,23 @@ export function createVoxelRenderer(r) {
     pendingFrame = -1,
     lastStats = { meshes: 0, drawCalls: 0, instances: 0 };
 
-  const ready = (md, sm) => md.parts.every(p => (sm ? smoothMeshes : meshes).has(p));
-  function canMesh(md, sm) {
-    if (budgetMs === Infinity || ready(md, sm)) return true;
+  const ready = (md, kind) => md.parts.every(p => caches[kind].has(p));
+  // Budzet po frejmu meri se po DELU modela: velik model (boss, WC3 mreza) se pravi kroz vise frejmova umesto da jedan
+  // frejm zastane; model se crta tek kad su svi delovi gotovi.
+  function canMesh(md, kind) {
+    if (budgetMs === Infinity || ready(md, kind)) return true;
     if (budgetFrame !== r.frame) ((budgetFrame = r.frame), (spentMs = 0));
-    if (spentMs >= budgetMs) {
-      if (pendingFrame !== r.frame) ((pendingFrame = r.frame), (pending = 0));
-      pending++;
-      return false;
+    for (const p of md.parts) {
+      if (caches[kind].has(p)) continue;
+      if (spentMs >= budgetMs) {
+        if (pendingFrame !== r.frame) ((pendingFrame = r.frame), (pending = 0));
+        pending++;
+        return false;
+      }
+      const t0 = performance.now();
+      meshFor(md, p, kind);
+      spentMs += performance.now() - t0;
     }
-    const t0 = performance.now();
-    for (const p of md.parts) meshFor(md, p, sm);
-    spentMs += performance.now() - t0;
     return true;
   }
 
@@ -95,15 +61,17 @@ export function createVoxelRenderer(r) {
     return { mesh, tint, cap };
   }
 
-  function meshFor(md, part, sm = false) {
-    const cache = sm ? smoothMeshes : meshes;
-    let m = cache.get(part);
+  function meshFor(md, part, kind = 'voxel') {
+    const m = caches[kind].get(part);
     if (m) return m;
-    if (sm) return smoothFor(md, part);
+    return MESHERS[kind](md, part);
+  }
+  function voxelFor(md, part) {
+    let m;
     const { verts, index } = meshPart(part, md.palette, { glow: md.glow ?? [] });
     if (!index.length) {
       m = { empty: true };
-      meshes.set(part, m);
+      caches.voxel.set(part, m);
       return m;
     }
     const geo = new THREE.BufferGeometry(),
@@ -114,30 +82,33 @@ export function createVoxelRenderer(r) {
     geo.setAttribute('vglow', new THREE.InterleavedBufferAttribute(ib, 1, 9));
     geo.setIndex(new THREE.BufferAttribute(index, 1));
     m = { ...instanced(geo, 16), geo, n: 0, empty: false };
-    meshes.set(part, m);
+    caches.voxel.set(part, m);
     meshCount++;
     return m;
   }
 
-  function smoothFor(md, part) {
-    const { verts, index } = smoothPart(part, md.palette, { glow: md.glow ?? [], names: md.names ?? [], relax: 5 });
+  // WC3: fasetirana low-poly mreza (lowpoly.js), isti voxel materijal i isti atributi kao voxel mreza
+  function wc3For(md, part) {
+    const { verts, index } = lowPolyPart(part, md.palette, { glow: md.glow ?? [] });
     let m;
     if (!index.length) m = { empty: true };
     else {
       const geo = new THREE.BufferGeometry(),
-        ib = new THREE.InterleavedBuffer(verts, SMOOTH_STRIDE);
+        ib = new THREE.InterleavedBuffer(verts, LOWPOLY_STRIDE);
       geo.setAttribute('position', new THREE.InterleavedBufferAttribute(ib, 3, 0));
       geo.setAttribute('normal', new THREE.InterleavedBufferAttribute(ib, 3, 3));
       geo.setAttribute('vcol', new THREE.InterleavedBufferAttribute(ib, 3, 6));
       geo.setAttribute('vglow', new THREE.InterleavedBufferAttribute(ib, 1, 9));
-      geo.setAttribute('vcls', new THREE.InterleavedBufferAttribute(ib, 1, 10));
       geo.setIndex(new THREE.BufferAttribute(index, 1));
-      m = { ...instanced(geo, 16, smoothMaterial), geo, n: 0, empty: false, mat: smoothMaterial };
+      m = { ...instanced(geo, 16), geo, n: 0, empty: false };
       meshCount++;
     }
-    smoothMeshes.set(part, m);
+    caches.wc3.set(part, m);
     return m;
   }
+  const MESHERS = { voxel: voxelFor, wc3: wc3For };
+  // poza dela u WC3 stilu (proporcije i mirovanje oruzja, model-style.js wc3Pose); jedan objekat, bez alokacije
+  const shaped = { rx: 0, ry: 0, rz: 0, x: 0, y: 0, z: 0, sx: 1, sy: 1, sz: 1 };
 
   function grow(m) {
     const old = m.mesh,
@@ -163,7 +134,6 @@ export function createVoxelRenderer(r) {
   // Pre crtanja: broj pojava i slanje samo popunjenog dela; posle crtanja: prazne liste za sledeci frejm.
   let shown = new Set();
   T.onBeforeRender(() => {
-    monsters.beforeRender();
     let instances = 0;
     for (const m of shown) if (!active.has(m)) ((m.mesh.visible = false), (m.mesh.count = 0));
     for (const m of active) {
@@ -182,8 +152,6 @@ export function createVoxelRenderer(r) {
     lastStats = { meshes: meshCount, drawCalls: active.size, instances };
   });
   T.onAfterRender(() => {
-    heroes.endFrame();
-    monsters.afterRender();
     for (const m of active) m.n = 0;
     shown = new Set(active);
     active.clear();
@@ -191,12 +159,9 @@ export function createVoxelRenderer(r) {
 
   return {
     add(md, x, y, z, rot, anim, animT, opts = {}) {
-      if (style === 'hyper' && heroes.has(md.id)) return heroes.add(md, x, y, z, rot, anim, animT, opts);
-      // cudovista u hyper modu: pun model (i za hordu; LOD ne treba jer je instancirano)
-      if (style === 'hyper' && monsters.has(md.id)) return monsters.add(md, x, y, z, rot, anim, animT, opts);
-      const use = (opts.lod && md.lods[opts.lod]) || md,
-        sm = style === 'hyper' && (SMOOTH_GROUPS.has(md.meta?.group) || SMOOTH_IDS.test(md.id));
-      if (!canMesh(use, sm)) return;
+      const kind = planFor(style, md);
+      const use = (opts.lod && md.lods[opts.lod]) || md;
+      if (!canMesh(use, kind)) return;
       const pose = evalPoseCached(use, anim, animT),
         s = use.voxel * (opts.scale ?? 1),
         rootM = root(scratch.root, x, y, z, rot, s),
@@ -205,18 +170,23 @@ export function createVoxelRenderer(r) {
         let w = partWorld.get(part.name);
         if (!w) partWorld.set(part.name, (w = new Float32Array(16)));
         const parent = part.parent ? partWorld.get(part.parent) : rootM;
-        mul(w, parent, local(scratch.loc, part.at, part.pivot, pose[part.name]));
-        push(meshFor(use, part, sm), w, tint);
+        const pp = kind === 'wc3' ? wc3Pose(md, anim, part.name, pose[part.name], shaped) : pose[part.name];
+        mul(w, parent, local(scratch.loc, part.at, part.pivot, pp));
+        push(meshFor(use, part, kind), w, tint);
       }
     },
+    // stil iz render/model-style.js; nepoznat (i uklonjen realisticni) = pixel
     setModelStyle(s) {
-      style = s === 'pixel' ? 'pixel' : 'hyper';
+      style = parseModelStyle(s);
     },
     get modelStyle() {
       return style;
     },
+    // mreze modela unapred, za stil koji je sada izabran (3D likovi se prave pri prvom crtanju)
     warm(md) {
-      for (const v of [md, ...Object.values(md.lods)]) for (const p of v.parts) meshFor(v, p);
+      const kind = planFor(style, md);
+      if (!caches[kind]) return;
+      for (const v of [md, ...Object.values(md.lods)]) for (const p of v.parts) meshFor(v, p, kind);
     },
     setMeshBudget(ms) {
       budgetMs = ms > 0 ? ms : Infinity;

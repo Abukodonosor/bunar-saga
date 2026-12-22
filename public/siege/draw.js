@@ -242,7 +242,7 @@ export function createSiegeDraw(r, vox, content, sprite) {
     const md = model(id) ?? (u.transformed ? model(u.model) : null);
     let top;
     if (md) {
-      // povratak (R): junak drzi podignute ruke iz svoje magije dok kanalise (isto za hyper i pixel modele)
+      // povratak (R): junak drzi podignute ruke iz svoje magije dok kanalise (isto u svakom stilu modela)
       const anim = dying ? 'idle' : u.recall ? 'cast' : u.anim,
         animT = u.recall ? 0.4 + 0.02 * Math.sin(t * 5) : (u.animT ?? 0);
       vox.add(md, x, y, z, rotOf(u.face), anim, animT, { lod, scale: s, tint });

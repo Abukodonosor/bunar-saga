@@ -51,10 +51,12 @@ import { pickView, abilityIcon } from './pick-view.js';
 import { treeView, levelMark, autoTalents } from '../engine/sim/talents.js';
 import { tickUpgrades } from '../engine/sim/upgrades.js';
 import { createSoundButtons } from './sound-buttons.js';
+import { createModelStyleButton } from './model-style-button.js';
 import { createNameTags } from '../engine/ui/name-tags.js';
 import { createTicker } from '../engine/ui/ticker.js';
 import { tx } from './lang.js';
 import { createAutoQuality, createFrameStats } from '../engine/render/autoquality.js';
+import { PLAYER_CHOICES } from '../render/choices.js';
 
 const $ = id => document.getElementById(id);
 // ---------------- ucitavanje: merenje faza (konzola i window.__loadTimes) i natpis na ekranu za ucitavanje
@@ -118,7 +120,7 @@ const vox = createVoxelRenderer(r);
 // ne zastaju; model bez gotove mreze se taj frejm ne crta
 vox.setMeshBudget(6);
 // kvacice u odeljku Grafika (senke, bloom, trava...): menjaju sliku odmah i pamte se na uredjaju
-bindGfxSettings({ r });
+if (PLAYER_CHOICES.graphics) bindGfxSettings({ r }); // kvacice su sakrivene (render/choices.js)
 loadMark('setup', loadStart);
 loadStart = performance.now();
 const lobbyScene = createLobbyScene({ r, vox, content, nav: lobbyNav, map: lobbyMap, hostId: HOST });
@@ -157,6 +159,14 @@ function useWorld(id) {
 const sdraw = createSiegeDraw(r, vox, content, sprite);
 const audio = createAudio();
 const soundBtns = createSoundButtons(document, audio);
+// stil modela i usred partije (V je tamo predmet u torbi): dugme uz zvuk i F4
+const styleBtn = !PLAYER_CHOICES.modelStyle
+  ? null
+  : createModelStyleButton(document, soundBtns.box, {
+      get: () => hud.models,
+      cycle: () => hud.cycleModels(),
+      label: st => `${tx('modelStyle')}: ${tx(`style.${st}`)}`,
+    });
 if ($('settings')) mountAudioSliders($('settings'), audio);
 const fx = createFx({ audio });
 useWorld(LOBBY_MAP);
@@ -696,6 +706,7 @@ addEventListener('keydown', e => {
   const g = gameKey(e.code);
   if (g === 'mute') return audio.setMuted(!audio.muted);
   if (soundBtns.key(e.code)) return;
+  if (styleBtn?.key(e.code)) return e.preventDefault();
   if (mode === 'lobby') {
     if (e.repeat) return;
     if (e.code === 'Enter') startGame();
@@ -855,7 +866,8 @@ function drawTags() {
   );
 }
 
-let last = performance.now();
+let last = performance.now(),
+  styleShown = ''; // stil i jezik koje dugme stila sada pokazuje
 function frame(ms) {
   // sledeci frejm se trazi odmah: greska u jednom frejmu (npr. u efektu) ne sme da zaustavi celu igru
   requestAnimationFrame(frame);
@@ -865,7 +877,9 @@ function frame(ms) {
   last = ms;
   const cpu0 = performance.now(); // ms iz rAF-a je pocetak frejma (pre cekanja), CPU merimo od stvarnog pocetka
   const aspect = r.resize();
-  vox.setModelStyle(hud.models); // prekidac u podesavanjima (taster V u lobiju) vazi odmah
+  vox.setModelStyle(hud.models); // podesavanja i V u lobiju, dugme i F4 i u partiji: vazi odmah
+  const styleNow = hud.models + tx('modelStyle');
+  if (styleNow !== styleShown) ((styleShown = styleNow), styleBtn?.sync());
   let view = cam;
   r.begin();
   if (mode === 'game' && s) {

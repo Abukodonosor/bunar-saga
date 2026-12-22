@@ -14,6 +14,7 @@ import { createSnapDraw } from './draw-snap.js';
 import { gfxSettings, weakDevice } from './prefs.js';
 import { createAutoQuality } from '../engine/render/autoquality.js';
 import { nearestFoe } from './logic.js';
+import { followModelStyle } from '../render/model-style.js';
 
 // parent: element u koji ide platno (ispod palica i HUD-a). opts: { gfx: 'low'|'high', onGap() }
 export function createGame3D(parent, opts = {}) {
@@ -24,6 +25,7 @@ export function createGame3D(parent, opts = {}) {
   const r = createRenderer(canvas);
   r.setAtlas(sprite.buildAtlas());
   const vox = createVoxelRenderer(r);
+  followModelStyle(vox); // isti stil modela kao na velikom ekranu ovog uredjaja
   const sdraw = createSnapDraw(r, vox, content, sprite);
   const table = createClientTable();
   const interp = createInterp({ delay: 100 });
@@ -236,6 +238,10 @@ export function createGame3D(parent, opts = {}) {
         if (d < bd) ((bd = d), (best = e));
       }
       return best ? { x: best.x, z: best.z } : null;
+    },
+    // stil modela iz podesavanja telefona (render/model-style.js), vazi odmah
+    setModelStyle(s) {
+      vox.setModelStyle(s);
     },
     // deo dubine pogleda za koji se junak pokazuje nize (0 = sredina); kamera do toga ide glatko
     setFocus(f) {

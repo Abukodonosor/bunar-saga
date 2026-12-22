@@ -337,6 +337,19 @@ kbd {
   font-size: 0.7rem;
   color: var(--gold);
 }
+/* stil modela: natpis pa tri dugmeta u jednom redu (Pixel | Realisticni 3D | WC3) */
+.set-models {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  width: 100%;
+  padding-right: 1.6rem; /* dugmad za zvuk i stil stoje uz ivicu (isto kao #level-info) */
+}
+#set-models {
+  display: flex;
+  gap: 0.2rem;
+}
 /* tezine 1-10: zakljucane su blede, osvojene imaju zlatan broj */
 .levels {
   display: grid;

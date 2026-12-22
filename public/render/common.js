@@ -2,6 +2,7 @@
 // nivoi grafike i boje. Koriste ga Three engine (render/three) i kod scene koji opisuje sta se crta. CISTO, testira se u node-u.
 // Brojevi materijala su ugovor (ENGINE 7.11):
 // 0 ravna boja, 1 zemlja, 2 kamen, 3 sneg, 4 blato, 5 trava, 6 kaldrma/staza, 7 drvo, 8 voda, 9 led, 10 metal.
+import { PLAYER_CHOICES } from './choices.js';
 export const MAX_LIGHTS = 16;
 export const MAT = {
   flat: 0,
@@ -98,7 +99,7 @@ export function readGfx() {
 
 // Graficke opcije igraca (kvacice u podesavanjima): svaka moze samo da ISKLJUCI deo slike koji nivo grafike ima, pa
 // automatski kvalitet i dalje spusta nivo kad uredjaj ne stize. Pamte se na uredjaju (localStorage 'tda.gfxOpts', JSON
-// objekat); podrazumevano je sve ukljuceno. Realisticni modeli ('tda.models') i puni efekti ('tda.fx') imaju svoje kljuceve.
+// objekat); podrazumevano je sve ukljuceno. Stil modela ('tda.models') i puni efekti ('tda.fx') imaju svoje kljuceve.
 const OPTS_KEY = 'tda.gfxOpts';
 export const GFX_OPTIONS = ['shadows', 'bloom', 'grade', 'aa', 'grass', 'motes', 'mist', 'snow'];
 
@@ -117,7 +118,12 @@ export function parseGfxOptions(v) {
   return out;
 }
 
+// Opcije koje renderer sada koristi: dok su graficki izbori sakriveni (render/choices.js), sve je ukljuceno.
 export function readGfxOptions() {
+  return PLAYER_CHOICES.graphics ? readSavedGfxOptions() : parseGfxOptions(null);
+}
+// Zapamcene kvacice igraca (cita ih igra samo kad su vidljive).
+export function readSavedGfxOptions() {
   try {
     return parseGfxOptions(globalThis.localStorage?.getItem(OPTS_KEY) ?? null);
   } catch {

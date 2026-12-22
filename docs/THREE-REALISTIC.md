@@ -14,19 +14,22 @@ Obrisano: `render/gl.js`, `render/post.js` (kontura, SSAO, bloom starog renderer
 je premešteno bez izmena: izgled, raspoloženja, `MAT`, `hex` i nivoi u `render/common.js`; GLSL za tlo, sprite-ove,
 šum i pogađanje materijala u `render/three/glsl.js`; matrice delova modela u `engine/voxel/pose.js`.
 
+> Od 2026-12-22 odeljak Grafika je sakriven igračima i sve opcije su uvek uključene (`render/choices.js`); kod
+> ostaje.
+
 **Odeljak Grafika** u podešavanjima lobija (velikog ekrana): kvačice koje se pamte na uređaju i važe odmah.
 
-| Kvačica            | Šta gasi                                      | Pamti se                        |
-| ------------------ | --------------------------------------------- | ------------------------------- |
-| Realistični modeli | glatki 3D junaci, čudovišta i kule (taster V) | `tda.models` (`hyper`/`pixel`)  |
-| Senke              | senka meseca                                  | `tda.gfxOpts` (JSON, `shadows`) |
-| Sjaj (bloom)       | razlivanje svetla magije i baklji             | `tda.gfxOpts` `bloom`           |
-| Obrada boja        | grading (zasićenje, hladne senke, kontrast)   | `tda.gfxOpts` `grade`           |
-| Glatke ivice       | MSAA                                          | `tda.gfxOpts` `aa`              |
-| Trava              | trava na vetru oko Bunara                     | `tda.gfxOpts` `grass`           |
-| Svici i iskre      | svici i iskre iz Bunara                       | `tda.gfxOpts` `motes`           |
-| Magla pri tlu      | niska magla na livadi                         | `tda.gfxOpts` `mist`            |
-| Sneg               | pahulje u noćnom raspoloženju                 | `tda.gfxOpts` `snow`            |
+| Kvačica       | Šta gasi                                    | Pamti se                        |
+| ------------- | ------------------------------------------- | ------------------------------- |
+| Stil modela   | Pixel ili WC3 (V, F4); realistični uklonjen | `tda.models` (ENGINE.md 2.1)    |
+| Senke         | senka meseca                                | `tda.gfxOpts` (JSON, `shadows`) |
+| Sjaj (bloom)  | razlivanje svetla magije i baklji           | `tda.gfxOpts` `bloom`           |
+| Obrada boja   | grading (zasićenje, hladne senke, kontrast) | `tda.gfxOpts` `grade`           |
+| Glatke ivice  | MSAA                                        | `tda.gfxOpts` `aa`              |
+| Trava         | trava na vetru oko Bunara                   | `tda.gfxOpts` `grass`           |
+| Svici i iskre | svici i iskre iz Bunara                     | `tda.gfxOpts` `motes`           |
+| Magla pri tlu | niska magla na livadi                       | `tda.gfxOpts` `mist`            |
+| Sneg          | pahulje u noćnom raspoloženju               | `tda.gfxOpts` `snow`            |
 
 Kvačica samo gasi deo koji nivo grafike ima (`render/three/look.js` `applyOptions`); automatski kvalitet i dalje
 spušta nivo kad uređaj ne stiže, pa uključena kvačica na slabom uređaju ne vraća senke. Podešavanje je po uređaju i

@@ -33,6 +33,8 @@ import { viewFor, voteView } from '../engine/sim/view.js';
 import { realSec } from '../engine/sim/tempo.js';
 import { bossesView } from '../engine/sim/bosses.js';
 import { CAST_LABELS } from '../engine/input/desktop.js';
+import { MODEL_STYLES, readModelStyle, saveModelStyle, nextModelStyle } from '../render/model-style.js';
+import { PLAYER_CHOICES } from '../render/choices.js';
 
 const store = () => {
   try {
@@ -81,10 +83,9 @@ export function createHud(opts) {
       content.modes.map(m => m.id),
       content.modes[0]?.id ?? 'opsada',
     ),
-    fx = load('tda.fx', ['low', 'high'], 'high'),
-    // modeli u Three backendu: 'pixel' (originalni voxel modeli, podrazumevano) ili 'hyper' (realisticni 3D, po izboru);
-    // zapamcen izbor igraca ima prednost
-    models = load('tda.models', ['hyper', 'pixel'], 'pixel'),
+    fx = PLAYER_CHOICES.graphics ? load('tda.fx', ['low', 'high'], 'high') : 'high',
+    // stil modela (render/model-style.js): 'pixel' (originalni voxel modeli, podrazumevano) ili 'wc3'
+    models = readModelStyle(store()),
     // parry i kombo (docs/KOMBO.md): pravilo cele partije, bira ga domacin pre pocetka; podrazumevano iskljuceno
     kombo = load('tda.kombo', ['1', '0'], '0') === '1';
   // tezina 1..10 (content/levels); bira se samo otkljucana, po modu
@@ -128,9 +129,7 @@ export function createHud(opts) {
     setText($('set-mode-v'), tx(`mode.${gameMode}`));
     drawLevels();
     setClass($('set-fx'), 'on', fx === 'high');
-    setText($('set-models-v'), models === 'hyper' ? '☑' : '☐');
-    $('set-models').setAttribute('aria-checked', String(models === 'hyper'));
-    setClass($('set-models'), 'on', models === 'hyper');
+    drawModelStyles();
     setText($('set-kombo-v'), kombo ? tx('on') : tx('off'));
     setClass($('set-kombo'), 'on', kombo);
     if (mode === 'lobby') api.lobby(lastList);
@@ -140,6 +139,22 @@ export function createHud(opts) {
     if (roomCode) api.room(roomCode);
     if (room) api.roomInfo(room);
     setText($('room-copy'), tx('copy'));
+  }
+  // Stil modela u odeljku Grafika: po jedno dugme za svaki stil iz registra (render/model-style.js)
+  function drawModelStyles() {
+    // izbori sakriveni (render/choices.js): bez dugmadi stila, kvacica Grafike i dugmeta Efekti
+    setHidden($('set-models').parentElement, !PLAYER_CHOICES.modelStyle);
+    for (const b of document.querySelectorAll('#gfx-opts [data-gfx]')) setHidden(b, !PLAYER_CHOICES.graphics);
+    setHidden($('gfx-opts'), !PLAYER_CHOICES.modelStyle && !PLAYER_CHOICES.graphics);
+    setHidden($('set-fx'), !PLAYER_CHOICES.graphics);
+    setHtml(
+      $('set-models'),
+      MODEL_STYLES.map(
+        st =>
+          `<button class="btn${st === models ? ' on' : ''}" role="radio" aria-checked="${st === models}" ` +
+          `data-style="${st}">${esc(tx(`style.${st}`))}</button>`,
+      ).join(''),
+    );
   }
   function drawLevels() {
     const L = content.level(level);
@@ -198,12 +213,15 @@ export function createHud(opts) {
     save('tda.kombo', kombo ? '1' : '0');
     relabel();
   };
-  const toggleModels = () => {
-    models = models === 'hyper' ? 'pixel' : 'hyper';
-    save('tda.models', models);
-    relabel();
+  // izbor stila (dugme u Grafici) ili sledeci u krug (V u lobiju; dugme uz zvuk i F4 i u partiji)
+  const setModels = st => {
+    if (!PLAYER_CHOICES.modelStyle) return;
+    models = saveModelStyle(st, store());
+    drawModelStyles();
   };
+  const toggleModels = () => setModels(nextModelStyle(models));
   const toggleFx = () => {
+    if (!PLAYER_CHOICES.graphics) return;
     fx = fx === 'low' ? 'high' : 'low';
     save('tda.fx', fx);
     relabel();
@@ -213,7 +231,7 @@ export function createHud(opts) {
     if (!b) return;
     if (b.id === 'set-lang') nextLang();
     if (b.id === 'set-fx') toggleFx();
-    if (b.id === 'set-models') toggleModels();
+    if (b.dataset.style) setModels(b.dataset.style);
     if (b.id === 'set-kombo') toggleKombo();
     if (b.id === 'set-mode') cycleMode();
     if (b.dataset.level) setLevel(+b.dataset.level);
@@ -571,10 +589,11 @@ export function createHud(opts) {
     get kombo() {
       return kombo;
     },
-    // 'hyper' | 'pixel' (localStorage 'tda.models'): koji modeli junaka se crtaju u Three backendu
+    // stil modela (localStorage 'tda.models', render/model-style.js); vazi odmah, i u partiji
     get models() {
       return models;
     },
+    cycleModels: toggleModels,
     // 'low' | 'high' (isto sto i localStorage 'tda.fx')
     get fx() {
       return fx;

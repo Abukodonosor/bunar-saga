@@ -4,6 +4,8 @@
 // portret se crta u istom kadru pre pozornice (izrez kvadrata iz platna u malo 2D platno), jedan na nekoliko
 // kadrova, pa traka dobija slike bez drugog konteksta. Sve se ucitava tek kad zatreba (dinamicki import), a
 // dispose() oslobadja WebGL kad se izbor zavrsi.
+import { readModelStyle } from '../render/model-style.js';
+
 const KEY = 'tda.portrait.v1.';
 const BG = [0.1, 0.08, 0.12]; // boja pozornice (tamna fantastika); CSS pozornice je ista
 const SIZE = 112; // CSS piksela portreta (crta se u dpr do 2)
@@ -23,7 +25,9 @@ const dpr = () => Math.min(2, globalThis.devicePixelRatio || 1);
 const ease = t => 1 - (1 - t) ** 3;
 
 export function createPortraits() {
-  const done = new Map(); // model -> dataURL | null
+  // portret zavisi od stila modela: kljuc keša je stil + model, a renderer crta u izabranom stilu
+  const keyOf = model => `${readModelStyle()}.${model}`;
+  const done = new Map(); // stil.model -> dataURL | null
   const waiting = new Map(); // model -> [resolve]
   const queue = [];
   let gfx = null, // { r, vox, content, modelHeight, mats, canvas }
@@ -77,6 +81,7 @@ export function createPortraits() {
     const { r, vox, content, modelHeight } = gfx;
     const md = content.model(model);
     if (!md) return false;
+    vox.setModelStyle(readModelStyle());
     const aspect = r.resize();
     r.begin();
     const h = modelHeight(md) * md.voxel;
@@ -106,9 +111,9 @@ export function createPortraits() {
   }
 
   function finish(model, url) {
-    done.set(model, url);
+    done.set(keyOf(model), url);
     try {
-      if (url) ss()?.setItem(KEY + model, url);
+      if (url) ss()?.setItem(KEY + keyOf(model), url);
     } catch {
       /* puno skladiste: portret vazi do zatvaranja */
     }
@@ -148,6 +153,7 @@ export function createPortraits() {
   // kadar pozornice: jedan ili (u prelazu) dva junaka, zlatni krug i senka
   function stageShot(s, ms) {
     const { r, vox, content, modelHeight } = gfx;
+    vox.setModelStyle(readModelStyle());
     const aspect = r.resize();
     r.begin();
     const md = content.model(s.model);
@@ -178,9 +184,10 @@ export function createPortraits() {
   return {
     // Promise<dataURL | null>; null = nema modela ili WebGL-a (portret ostaje sa inicijalima)
     get(model) {
-      if (done.has(model)) return Promise.resolve(done.get(model));
-      const saved = ss()?.getItem(KEY + model);
-      if (saved) return (done.set(model, saved), Promise.resolve(saved));
+      const k = keyOf(model);
+      if (done.has(k)) return Promise.resolve(done.get(k));
+      const saved = ss()?.getItem(KEY + k);
+      if (saved) return (done.set(k, saved), Promise.resolve(saved));
       return new Promise(res => {
         if (!waiting.has(model)) (waiting.set(model, []), queue.push(model));
         waiting.get(model).push(res);
