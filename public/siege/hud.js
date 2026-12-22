@@ -83,7 +83,7 @@ export function createHud(opts) {
       content.modes[0]?.id ?? 'opsada',
     ),
     fx = load('tda.fx', ['low', 'high'], 'high'),
-    // stil modela (render/model-style.js): 'pixel' (originalni voxel modeli, podrazumevano) ili 'realistic'
+    // stil modela (render/model-style.js): 'pixel' (originalni voxel modeli, podrazumevano) ili 'wc3'
     models = readModelStyle(store()),
     // parry i kombo (docs/KOMBO.md): pravilo cele partije, bira ga domacin pre pocetka; podrazumevano iskljuceno
     kombo = load('tda.kombo', ['1', '0'], '0') === '1';

@@ -98,7 +98,7 @@ export function readGfx() {
 
 // Graficke opcije igraca (kvacice u podesavanjima): svaka moze samo da ISKLJUCI deo slike koji nivo grafike ima, pa
 // automatski kvalitet i dalje spusta nivo kad uredjaj ne stize. Pamte se na uredjaju (localStorage 'tda.gfxOpts', JSON
-// objekat); podrazumevano je sve ukljuceno. Realisticni modeli ('tda.models') i puni efekti ('tda.fx') imaju svoje kljuceve.
+// objekat); podrazumevano je sve ukljuceno. Stil modela ('tda.models') i puni efekti ('tda.fx') imaju svoje kljuceve.
 const OPTS_KEY = 'tda.gfxOpts';
 export const GFX_OPTIONS = ['shadows', 'bloom', 'grade', 'aa', 'grass', 'motes', 'mist', 'snow'];
 

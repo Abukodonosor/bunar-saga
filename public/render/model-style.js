@@ -1,12 +1,12 @@
 // Stil modela (docs/STILOVI-MODELA.md): jedan izbor po uredjaju za SVE ekrane (veliki ekran, prikaz B, portreti,
 // naslovna scena, dev alati). Menja se samo crtanje; simulacija, mreza i hitbox ne znaju za stil. CISTO (node test).
-export const MODEL_STYLES = Object.freeze(['pixel', 'realistic', 'wc3']);
+export const MODEL_STYLES = Object.freeze(['pixel', 'wc3']);
 export const MODEL_STYLE_KEY = 'tda.models';
 export const DEFAULT_MODEL_STYLE = 'pixel';
 
-// Zapamcena vrednost -> stil. 'hyper' je ime realisticnog stila do 2026-12-21 (zapamcen izbor ostaje).
+// Zapamcena vrednost -> stil. Realisticni stil ('realistic', ranije 'hyper') je uklonjen 2026-12-22: takav zapamcen
+// izbor (i svaki nepoznat) postaje podrazumevani.
 export function parseModelStyle(v) {
-  if (v === 'hyper') return 'realistic';
   return MODEL_STYLES.includes(v) ? v : DEFAULT_MODEL_STYLE;
 }
 
@@ -50,13 +50,9 @@ export const nextModelStyle = (s, d = 1) => {
 };
 
 // Registar stilova: kako se model crta u stilu. Rezultat je put u render/three/voxel.js:
-//  'rig'    poseban glatki 3D lik (render/three/hero, junaci),
-//  'inst'   isti graditelj, instanciran za horde (cudovista, bosovi),
-//  'smooth' zagladjen voxel (surface nets) sa PBR klasama materijala,
 //  'wc3'    low-poly iz istih voxela (render/three/lowpoly.js) sa WC3 proporcijama (WC3_SHAPE),
 //  'voxel'  originalni voxel model (uvek radi: svaki model ga ima).
-// has: { rig(id), inst(id) } = postoji li graditelj za taj id. Novi stil = jedan zapis ovde + njegova mreza u voxel.js.
-const SMOOTH_GROUPS = new Set(['monsters', 'bosses']);
+// Novi stil = jedan zapis ovde + njegova mreza u voxel.js (MESHERS).
 const WC3_GROUPS = new Set(['heroes', 'monsters', 'bosses']);
 // WC3 proporcije: razmera dela oko njegovog pivota [x, y, z], mnozi se sa razmerom iz animacije. Deca dela (kapa na
 // glavi, oruzje u ruci) idu sa njim. Samo izgled: hitbox i simulacija ne znaju za ovo.
@@ -123,18 +119,9 @@ export function wc3Pose(md, anim, name, p, out) {
   out.sz = (p?.sz ?? 1) * (k ? k[2] : 1);
   return out;
 }
-const SMOOTH_IDS = /^(td-|barracks|icetower)/; // kule, kasarne i ledene kule: arhitektura u kamenu, drvetu i metalu
 export const STYLE_PLANS = Object.freeze({
   pixel: () => 'voxel',
-  realistic: (md, has) =>
-    has.rig?.(md.id)
-      ? 'rig'
-      : has.inst?.(md.id)
-        ? 'inst'
-        : SMOOTH_GROUPS.has(md.meta?.group) || SMOOTH_IDS.test(md.id)
-          ? 'smooth'
-          : 'voxel',
   // WC3: junaci, cudovista (i LOD horde) i bosovi; predmeti i kule ostaju voxel
   wc3: md => (WC3_GROUPS.has(md.meta?.group) ? 'wc3' : 'voxel'),
 });
-export const planFor = (style, md, has = {}) => STYLE_PLANS[parseModelStyle(style)](md, has);
+export const planFor = (style, md) => STYLE_PLANS[parseModelStyle(style)](md);

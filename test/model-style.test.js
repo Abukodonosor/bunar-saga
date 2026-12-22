@@ -16,9 +16,10 @@ const memStorage = () => {
   return { m, getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)) };
 };
 
-test('stil: podrazumevano pixel, staro "hyper" je realistic, nepoznato i pokvareno skladiste ne rusi igru', () => {
+test('stil: podrazumevano pixel, uklonjen realisticni (i staro "hyper") postaje pixel, pokvareno skladiste ne rusi igru', () => {
   assert.equal(parseModelStyle(null), 'pixel');
-  assert.equal(parseModelStyle('hyper'), 'realistic');
+  assert.equal(parseModelStyle('hyper'), 'pixel');
+  assert.equal(parseModelStyle('realistic'), 'pixel');
   assert.equal(parseModelStyle('pixel'), 'pixel');
   assert.equal(parseModelStyle('nesto'), 'pixel');
   const broken = {
@@ -30,13 +31,15 @@ test('stil: podrazumevano pixel, staro "hyper" je realistic, nepoznato i pokvare
     },
   };
   assert.equal(readModelStyle(broken), 'pixel');
-  assert.equal(saveModelStyle('realistic', broken), 'realistic');
+  assert.equal(saveModelStyle('wc3', broken), 'wc3');
 });
 
 test('stil: pamti se na uredjaju (isti kljuc tda.models) i ide u krug kroz sve stilove', () => {
   const st = memStorage();
-  st.setItem('tda.models', 'hyper');
-  assert.equal(readModelStyle(st), 'realistic', 'izbor napravljen pre ove verzije ostaje');
+  st.setItem('tda.models', 'realistic');
+  assert.equal(readModelStyle(st), 'pixel', 'zapamcen realisticni stil vise ne postoji');
+  st.setItem('tda.models', 'wc3');
+  assert.equal(readModelStyle(st), 'wc3');
   saveModelStyle('pixel', st);
   assert.equal(st.m.get('tda.models'), 'pixel');
   let s = 'pixel';
@@ -73,17 +76,17 @@ function fakeDoc() {
 
 test('regresija: stil se menja i usred partije, dugmetom i tasterom F4 (V je tamo predmet u torbi)', () => {
   const doc = fakeDoc();
-  let style = 'realistic';
+  let style = 'wc3';
   const btn = createModelStyleButton(doc, doc.box, {
     get: () => style,
     cycle: () => (style = nextModelStyle(style)),
     label: s => `Stil: ${s}`,
   });
   const b = doc.box.children[0];
-  assert.equal(b.dataset.style, 'realistic');
+  assert.equal(b.dataset.style, 'wc3');
   assert.match(b.title, /F4/);
   b.click();
-  assert.equal(style, nextModelStyle('realistic'));
+  assert.equal(style, nextModelStyle('wc3'));
   assert.equal(b.dataset.style, style, 'dugme pokazuje novi stil');
   const before = style;
   assert.equal(btn.key(MODEL_STYLE_KEY_CODE), true);
@@ -103,19 +106,20 @@ test('regresija: veliki ekran obradjuje F4 pre grane samo-za-lobi, a F4 nije tas
     assert.ok(!readFileSync(new URL(f, import.meta.url), 'utf8').includes(`'${MODEL_STYLE_KEY_CODE}'`), f);
 });
 
-test('registar: pixel je uvek originalni voxel, realistic bira 3D lik, instancu ili zagladjen voxel', async () => {
+test('registar: samo pixel i WC3; pixel je uvek originalni voxel, realisticnog stila i njegovih modela nema', async () => {
+  const fs = await import('node:fs');
   const { planFor, STYLE_PLANS } = await import('../public/render/model-style.js');
-  const has = { rig: id => id === 'marko', inst: id => id === 'vukodlak' };
   const md = (id, group) => ({ id, meta: { group } });
-  for (const m of [md('marko', 'heroes'), md('vukodlak', 'monsters'), md('bauk', 'monsters'), md('kuca', 'props')])
-    assert.equal(planFor('pixel', m, has), 'voxel', m.id);
-  assert.equal(planFor('realistic', md('marko', 'heroes'), has), 'rig');
-  assert.equal(planFor('hyper', md('marko', 'heroes'), has), 'rig', 'stara vrednost');
-  assert.equal(planFor('realistic', md('vukodlak', 'monsters'), has), 'inst');
-  assert.equal(planFor('realistic', md('bauk', 'monsters'), has), 'smooth');
-  assert.equal(planFor('realistic', md('td-luk-1', 'props'), has), 'smooth');
-  assert.equal(planFor('realistic', md('kuca', 'props'), has), 'voxel');
+  for (const m of [md('marko', 'heroes'), md('vukodlak', 'monsters'), md('kuca', 'props')])
+    assert.equal(planFor('pixel', m), 'voxel', m.id);
+  assert.equal(planFor('realistic', md('marko', 'heroes')), 'voxel', 'uklonjen stil crta pixel');
   assert.deepEqual(Object.keys(STYLE_PLANS).sort(), [...MODEL_STYLES].sort(), 'svaki stil ima plan');
+  assert.deepEqual([...MODEL_STYLES].sort(), ['pixel', 'wc3']);
+  assert.equal(
+    fs.existsSync(new URL('../public/render/three/hero', import.meta.url)),
+    false,
+    'realisticni modeli su obrisani',
+  );
 });
 
 test('svi ekrani prate stil: prikaz B, portreti, naslovna scena i dev alati; tekstovi na oba jezika', async () => {

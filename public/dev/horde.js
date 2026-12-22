@@ -36,7 +36,7 @@ r.setPost({ outline: 1 });
 const LOOK = { fogNear: 60, fogFar: 240 };
 const vox = createVoxelRenderer(r);
 followModelStyle(vox);
-if (q.has('style')) vox.setModelStyle(q.get('style')); // ?style=pixel|realistic|wc3
+if (q.has('style')) vox.setModelStyle(q.get('style')); // ?style=pixel|wc3
 for (const md of new Set(kinds)) vox.warm(md);
 
 // Trouglovi i temena po pojavi modela (zbir delova koji se crtaju).

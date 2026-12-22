@@ -1,7 +1,7 @@
 // Dugme za stil modela na velikom ekranu, uz dugmad za zvuk: radi i u lobiju i u PARTIJI. U partiji je V predmet u
 // torbi, a podesavanja lobija su sakrivena, pa je ovo (i taster F4) jedini nacin da se stil promeni usred igre.
 export const MODEL_STYLE_KEY_CODE = 'F4';
-const ICON = { pixel: '▦', realistic: '◆', wc3: '⬢' };
+const ICON = { pixel: '▦', wc3: '⬢' };
 
 // doc: document; box: element u koji ide dugme (kolona dugmadi za zvuk); get(): trenutni stil; cycle(): sledeci stil;
 // label(stil): natpis za title/aria (jezik bira pozivalac). Vraca { sync, key(code) -> true ako je taster obradjen }.

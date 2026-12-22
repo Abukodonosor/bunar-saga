@@ -1,5 +1,9 @@
 # Realistični stil: kako do junaka u stilu Heroes of Might and Magic
 
+> **Odluka 2026-12-22:** realistični stil je uklonjen (3D modeli junaka, čudovišta i bosova, i prototip Peruna).
+> Igra koristi WC3 modele. Ovaj dokument ostaje kao zapis poređenja puteva, ako se tema vrati; kod prototipa je u
+> istoriji grane `feat/model-styles` (commit `1e07a98`). Okruženje i Three.js engine nisu dirani.
+
 Stanje 2026-12-22. Korisnik: realistični stil izgleda vrlo loše. Cilj je izgled kao junaci iz HoMM: detaljni,
 herojske proporcije, bogat oklop i lica, skoro fotorealistično. Ne koriste se asseti iz HoMM (autorsko pravo), ništa
 se ne kupuje, ne otvara se nalog i ništa se ne šalje (upload) bez odluke korisnika.

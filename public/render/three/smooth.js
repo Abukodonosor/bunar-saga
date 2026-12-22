@@ -1,4 +1,4 @@
-// Glatka mreza iz voxel dela (surface nets), za realisticnu fantaziju u Three backendu. CISTO (testira se u node-u).
+// Glatka mreza iz voxel dela (surface nets); osnova WC3 mreze (lowpoly.js). CISTO (testira se u node-u).
 // Isti ulaz kao engine/voxel/mesh.js (deo modela + paleta), isti koordinatni sistem (voxeli dela), pa animacije i
 // matrice delova ostaju iste. Razlika: umesto kocki je zaobljena povrs sa glatkim normalama.
 //  - uzorci su centri voxela; teme celije je prosek preseka ivica (povrs prolazi izmedju punog i praznog);

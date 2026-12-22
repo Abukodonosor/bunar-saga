@@ -1,7 +1,7 @@
 // Merenje horde u headless Chrome-u: ucita public/dev/horde.html za n=300 i n=600 (LOD 'horde') i jednom za
 // n=300 sa punim modelima (poredjenje), pa ispise vreme frejma, CPU vreme, pozive crtanja, instance i trouglove.
 // Upotreba: node tools/horde-bench.cjs [--ns=300,600] [--frames=120] [--full=0] [--size=1280x720]
-//                                       [--styles=pixel,realistic,wc3] (stil modela, docs/STILOVI-MODELA.md)
+//                                       [--styles=pixel,wc3] (stil modela, docs/STILOVI-MODELA.md)
 // Stranice se sluze sa diska kroz CDP (bez servera igre). Bez TDA_GPU headless crta softverski (SwiftShader), pa su
 // apsolutni fps pesimisticni; pozivi crtanja, instance i trouglovi su isti kao na pravom GPU-u.
 // TDA_GPU=1 TDA_GPU_ANGLE=vulkan: pravi GPU (meriti samo kad masina miruje).

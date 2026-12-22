@@ -28,7 +28,7 @@ r.setPost({ outline: 1 });
 // galerija je pregled modela, ne scena: bez izmaglice, da ni krajnji modeli u nizu ne izblede
 r.setLook({ fogNear: 1e4, fogFar: 2e4 });
 const vox = createVoxelRenderer(r);
-// stil modela: zapamcen izbor uredjaja, ili ?style=pixel|realistic|wc3 (poredjenje i slike: tools/model-shots.cjs)
+// stil modela: zapamcen izbor uredjaja, ili ?style=pixel|wc3 (poredjenje i slike: tools/model-shots.cjs)
 followModelStyle(vox);
 if (q.has('style')) vox.setModelStyle(q.get('style'));
 

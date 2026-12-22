@@ -103,3 +103,11 @@ WC3 junaci u partiji (čudovišta su još pixel): `img/stilovi/wc3-partija.png`.
   Test u `voxel.test.js`: WC3 horda ima isti broj poziva crtanja (50) i instanci kao pixel i ne više trouglova.
   Pod tuđim opterećenjem (load 17–23) WC3 je jednom dao 60 fps kao pixel, a u ponovljenom merenju 20, pa fps
   tada nije pouzdan. Merenje na mirnoj mašini čeka (vidi izveštaj).
+
+## Realistični stil uklonjen (2026-12-22)
+
+Odluka korisnika. Obrisano: `public/render/three/hero/` (3D junaci po opisu i Marko i Perun izrađeni ručno, alat
+za tela i teksture, instancirana realistična čudovišta i bosovi), put `smooth` (zaglađen voxel za čudovišta, bosove i
+kule) u `render/three/voxel.js`, natpisi stila na oba jezika i test prototipa Peruna. Ostaje: okruženje (livada,
+materijali, svetlo), Three.js engine, `render/three/smooth.js` (WC3 mreža ga koristi). Zapamćen realistični izbor
+se čita kao pixel.

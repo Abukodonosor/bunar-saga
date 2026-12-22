@@ -18,7 +18,7 @@ je premešteno bez izmena: izgled, raspoloženja, `MAT`, `hex` i nivoi u `render
 
 | Kvačica       | Šta gasi                                    | Pamti se                        |
 | ------------- | ------------------------------------------- | ------------------------------- |
-| Stil modela   | Pixel, Realistični 3D ili WC3 (V, F4)       | `tda.models` (ENGINE.md 2.1)    |
+| Stil modela   | Pixel ili WC3 (V, F4); realistični uklonjen | `tda.models` (ENGINE.md 2.1)    |
 | Senke         | senka meseca                                | `tda.gfxOpts` (JSON, `shadows`) |
 | Sjaj (bloom)  | razlivanje svetla magije i baklji           | `tda.gfxOpts` `bloom`           |
 | Obrada boja   | grading (zasićenje, hladne senke, kontrast) | `tda.gfxOpts` `grade`           |
