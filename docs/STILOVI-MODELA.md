@@ -83,5 +83,23 @@ WC3 junaci u partiji (čudovišta su još pixel): `img/stilovi/wc3-partija.png`.
 ### Nije provereno
 
 - Pravi telefon (prikaz B, red „Stil modela", portreti po stilu); provereno je samo u kodu i testovima.
-- WC3 čudovišta i bosovi: čekaju tvoj pregled junaka. Isti mesher radi za njih (dovoljno je dodati grupu u `WC3_GROUPS`
-  i proveriti hordu od 300).
+
+## WC3 čudovišta, bosovi i oružje (2026-12-22)
+
+- Korisnik je odobrio WC3 junake. Isti mesher i proporcije sada važe i za čudovišta (i njihov LOD `horde`) i bosove;
+  bosovi sa više glava (zmaj) imaju i veće glave. Predmeti i kule ostaju voxel. Pixel i realistični su isti.
+  Slike: `img/stilovi/cudovista-wc3.png`, `img/stilovi/bosovi-wc3.png`.
+- Nijedan deo se ne gubi u WC3 mreži (provereno za sve modele i LOD-ove), a trouglova je isto ili manje (bosovi
+  oko pola).
+- **Oružje preko lica:** veće WC3 glave su stavljale oružje podignuto uz rame ispred lica (Marko 26%, Marko-T 34%
+  lica pokriveno u mirovanju). U mirovanju i hodu sada drška ide nazad preko ramena, a ruka koja drži visi niže
+  (`WC3_REST` u `render/model-style.js`); napad i magija su isti. Merenje lica je `test/helpers/face-cover.js`
+  (pogled spreda i odozgo, do 40 stepeni sa strane), test `test/wc3-faces.test.js`: najviše 15% za svakog junaka,
+  Marko najviše 10%. Bez ispravke test pada (proveren). Čudovišta i bosovi u WC3 ne pokrivaju lice više nego u
+  pixel stilu. Slika: `img/stilovi/wc3-oruzje-mirovanje.png`.
+- **Mreže kroz više frejmova:** budžet od 6 ms se sada meri po delu modela, ne po modelu, pa boss (130–200 ms za
+  WC3 mrežu) ne zaustavlja jedan frejm; model se crta kad su svi delovi gotovi (test u `voxel.test.js`).
+- **Horda od 300:** `tools/horde-bench.cjs --styles=pixel,realistic,wc3` (stranice sa diska, bez servera igre).
+  Test u `voxel.test.js`: WC3 horda ima isti broj poziva crtanja (50) i instanci kao pixel i ne više trouglova.
+  Pod tuđim opterećenjem (load 17–23) WC3 je jednom dao 60 fps kao pixel, a u ponovljenom merenju 20, pa fps
+  tada nije pouzdan. Merenje na mirnoj mašini čeka (vidi izveštaj).

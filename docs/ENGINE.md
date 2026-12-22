@@ -69,7 +69,8 @@ scena, dev alati. Stil menja samo crtanje: simulacija, mreža i hitbox su isti, 
 - **WC3** (`render/three/lowpoly.js`): deo se ukrupni 2×2×2 (delovi sa licem i tanki delovi ostaju u punoj
   rezoluciji), surface nets sa 3 koraka opuštanja, normala i boja po trouglu (vidljive fasete), zasićenije ravne
   boje. Proporcije su `WC3_SHAPE`: razmera dela oko pivota (glava 1,32, ruke i šake 1,3, ramena 1,4, trup 1,14).
-  Za sada su u WC3 stilu samo junaci; čudovišta, bosovi i predmeti ostaju voxel.
+  U WC3 stilu su junaci, čudovišta (i LOD `horde`) i bosovi; predmeti i kule ostaju voxel. U mirovanju i hodu
+  junak drži oružje nazad preko ramena (`WC3_REST`), da veća glava ne ostane iza oružja.
 - Novi model ne treba ništa posebno: dobija sva tri stila iz svojih voxela. Poseban realistični lik je opcion
   (`render/three/hero/specs.js` ili `monsters.js`).
 - Dev galerija: `/dev/models.html?style=pixel|realistic|wc3` (i `horde.html`).
